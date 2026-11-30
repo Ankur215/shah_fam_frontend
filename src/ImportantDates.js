@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import FormDialog from './FormDialog';
-import { API_URL, apiFetch, readApiResponse } from './api';
+import { API_URL, apiJson } from './api';
 import UpcomingEventCard, { useCurrentTime } from './UpcomingEventCard';
 import { formatElapsedYears } from './elapsedYears';
 import { formatDate as displayDate, localDateString } from './dates';
@@ -38,7 +38,7 @@ function ImportantDates({ members, membersLoading, membersError, onRetryMembers,
     setError('');
     async function load() {
       try {
-        const data = await readApiResponse(await apiFetch(endpoint));
+        const data = await apiJson(endpoint);
         if (!Array.isArray(data)) throw new Error('Unexpected response from the server.');
         if (current) setDates(data);
       } catch (loadError) {
@@ -65,7 +65,7 @@ function ImportantDates({ members, membersLoading, membersError, onRetryMembers,
     setBusy(true);
     setFormError('');
     try {
-      const saved = await readApiResponse(await apiFetch(
+      const saved = await apiJson(
         editing.id ? `${endpoint}/${editing.id}` : endpoint,
         {
           method: editing.id ? 'PUT' : 'POST',
@@ -77,7 +77,7 @@ function ImportantDates({ members, membersLoading, membersError, onRetryMembers,
             familyMemberId: form.get('familyMemberId') ? Number(form.get('familyMemberId')) : null,
           }),
         }
-      ));
+      );
       setDates((previous) => editing.id
         ? previous.map((item) => item.id === saved.id ? saved : item)
         : [...previous, saved]);
@@ -94,7 +94,7 @@ function ImportantDates({ members, membersLoading, membersError, onRetryMembers,
     setBusy(true);
     setError('');
     try {
-      await readApiResponse(await apiFetch(`${endpoint}/${item.id}`, { method: 'DELETE' }));
+      await apiJson(`${endpoint}/${item.id}`, { method: 'DELETE' });
       setDates((previous) => previous.filter((date) => date.id !== item.id));
     } catch (deleteError) {
       setError(`Could not delete important date. ${deleteError.message}`);
@@ -113,11 +113,11 @@ function ImportantDates({ members, membersLoading, membersError, onRetryMembers,
     setBusy(true);
     setError('');
     try {
-      const saved = await readApiResponse(await apiFetch(`${endpoint}/order`, {
+      const saved = await apiJson(`${endpoint}/order`, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ dateIds: reordered.map((item) => item.id) }),
-      }));
+      });
       if (!Array.isArray(saved)) throw new Error('Unexpected response from the server.');
       setDates(saved);
     } catch (reorderError) {

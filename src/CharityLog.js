@@ -3,6 +3,7 @@ import './CharityLog.css';
 import { API_URL, apiFetch, readApiResponse } from './api';
 import FormDialog from './FormDialog';
 import { formatDate, localDateString as getLocalDateString } from './dates';
+import { totalAmountsByCurrency } from './amounts';
 
 const CHARITY_ENDPOINT = `${API_URL}/api/charity-records`;
 
@@ -27,24 +28,9 @@ function sortRecords(records) {
 }
 
 function summarizeAmounts(records) {
-  const totalsByCurrency = new Map();
-  records.forEach((record) => {
-    if (record.amount === '' || record.amount === null || record.amount === undefined) {
-      return;
-    }
-    const amount = Number(record.amount);
-    if (!Number.isFinite(amount) || amount < 0) return;
-    const currency = String(record.currency || '').trim().toUpperCase();
-    const cents = Math.round(amount * 100);
-    totalsByCurrency.set(currency, (totalsByCurrency.get(currency) || 0) + cents);
-  });
-
-  const totals = [...totalsByCurrency.entries()]
-    .sort(([first], [second]) => first.localeCompare(second))
-    .map(
-      ([currency, cents]) =>
-        `${(cents / 100).toFixed(2)}${currency ? ` ${currency}` : ''}`
-    );
+  const totals = totalAmountsByCurrency(records).map(
+    ({ currency, amount }) => `${amount}${currency ? ` ${currency}` : ''}`
+  );
   return totals.length ? totals.join(' · ') : 'No amounts recorded';
 }
 

@@ -35,11 +35,22 @@ export async function readApiResponse(response) {
     const message =
       typeof data?.error === 'string'
         ? data.error
-        : `The server returned HTTP ${response.status}.`;
+        : `Server returned HTTP ${response.status} with ${
+            body ? 'an invalid response.' : 'an empty response.'
+          }`;
     throw new Error(message);
   }
   if (data === null) {
     throw new Error('The API returned an empty or invalid JSON response.');
   }
   return data;
+}
+
+// Sends a request and returns the parsed JSON body. Requests with a body are
+// sent as JSON unless the caller sets its own headers.
+export async function apiJson(url, options = {}) {
+  const requestOptions = options.body
+    ? { ...options, headers: { ...options.headers, 'Content-Type': 'application/json' } }
+    : options;
+  return readApiResponse(await apiFetch(url, requestOptions));
 }

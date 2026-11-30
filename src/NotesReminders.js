@@ -5,7 +5,7 @@ import StarterKit from '@tiptap/starter-kit';
 import { Markdown } from '@tiptap/markdown';
 import TaskList from '@tiptap/extension-task-list';
 import TaskItem from '@tiptap/extension-task-item';
-import { API_URL, apiFetch, readApiResponse } from './api';
+import { API_URL, apiJson } from './api';
 import FormDialog from './FormDialog';
 import { BULLET_STYLES, NoteListHierarchy, canIndentList, canOutdentList, indentList, outdentList } from './NoteListHierarchy';
 import { NoteSections, expandNoteSections } from './NoteSections';
@@ -70,13 +70,6 @@ function currentList(editor) {
     if (['bulletList', 'orderedList', 'taskList'].includes(node.type.name)) return node;
   }
   return null;
-}
-
-async function requestJson(url, options = {}) {
-  const response = await apiFetch(url, options.body
-    ? { ...options, headers: { ...options.headers, 'Content-Type': 'application/json' } }
-    : options);
-  return readApiResponse(response);
 }
 
 function reminderDate(reminder) {
@@ -231,12 +224,12 @@ const NotesReminders = forwardRef(function NotesReminders(props, ref) {
 
   const loadData = useCallback(async () => {
     const [nextNotes, nextReminders, nextTrashNotes, nextTrashReminders, nextLists, nextTrashLists] = await Promise.all([
-      requestJson(NOTES_ENDPOINT),
-      requestJson(REMINDERS_ENDPOINT),
-      requestJson(`${NOTES_ENDPOINT}?trash=true`),
-      requestJson(`${REMINDERS_ENDPOINT}?trash=true`),
-      requestJson(REMINDER_LISTS_ENDPOINT),
-      requestJson(`${REMINDER_LISTS_ENDPOINT}?trash=true`),
+      apiJson(NOTES_ENDPOINT),
+      apiJson(REMINDERS_ENDPOINT),
+      apiJson(`${NOTES_ENDPOINT}?trash=true`),
+      apiJson(`${REMINDERS_ENDPOINT}?trash=true`),
+      apiJson(REMINDER_LISTS_ENDPOINT),
+      apiJson(`${REMINDER_LISTS_ENDPOINT}?trash=true`),
     ]);
     setNotes(nextNotes);
     setReminders(nextReminders);
@@ -248,7 +241,7 @@ const NotesReminders = forwardRef(function NotesReminders(props, ref) {
 
   const loadNotes = useCallback(async () => {
     try {
-      const nextNotes = await requestJson(NOTES_ENDPOINT);
+      const nextNotes = await apiJson(NOTES_ENDPOINT);
       setNotes(nextNotes);
     } catch (err) {
       setLoadError(`Note saved, but the list could not be refreshed: ${err.message}`);
@@ -313,7 +306,7 @@ const NotesReminders = forwardRef(function NotesReminders(props, ref) {
     setBusy(true);
     setError('');
     try {
-      await requestJson(url, options);
+      await apiJson(url, options);
       await refreshAfterChange();
       return true;
     } catch (err) {
@@ -381,7 +374,7 @@ const NotesReminders = forwardRef(function NotesReminders(props, ref) {
   }
 
   async function saveNote(id, draft) {
-    const saved = await requestJson(id ? `${NOTES_ENDPOINT}/${id}` : NOTES_ENDPOINT, {
+    const saved = await apiJson(id ? `${NOTES_ENDPOINT}/${id}` : NOTES_ENDPOINT, {
       method: id ? 'PUT' : 'POST',
       body: JSON.stringify(draft),
     });
@@ -392,7 +385,7 @@ const NotesReminders = forwardRef(function NotesReminders(props, ref) {
     setBusy(true);
     setError('');
     try {
-      await requestJson(id ? `${REMINDERS_ENDPOINT}/${id}` : REMINDERS_ENDPOINT, {
+      await apiJson(id ? `${REMINDERS_ENDPOINT}/${id}` : REMINDERS_ENDPOINT, {
         method: id ? 'PUT' : 'POST', body: JSON.stringify(draft),
       });
       await refreshAfterChange();
@@ -408,7 +401,7 @@ const NotesReminders = forwardRef(function NotesReminders(props, ref) {
     setBusy(true);
     setError('');
     try {
-      const saved = await requestJson(id ? `${REMINDER_LISTS_ENDPOINT}/${id}` : REMINDER_LISTS_ENDPOINT, {
+      const saved = await apiJson(id ? `${REMINDER_LISTS_ENDPOINT}/${id}` : REMINDER_LISTS_ENDPOINT, {
         method: id ? 'PUT' : 'POST', body: JSON.stringify(draft),
       });
       await refreshAfterChange();

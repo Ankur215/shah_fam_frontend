@@ -8,7 +8,7 @@ import ImportantDates from './ImportantDates';
 import NotesReminders from './NotesReminders';
 import AccountManagement from './AccountManagement';
 import AuthPage from './AuthPage';
-import { API_URL, apiFetch } from './api';
+import { API_URL, apiFetch, readApiResponse } from './api';
 import { formatElapsedYears } from './elapsedYears';
 import { formatDate as formatUtcDate, localDateString as getLocalDateString } from './dates';
 
@@ -235,35 +235,6 @@ function validateMember(member, countryCode, phoneNumber) {
   }
 
   return errors;
-}
-
-async function readApiResponse(response) {
-  const body = await response.text();
-  let data = null;
-
-  if (body) {
-    try {
-      data = JSON.parse(body);
-    } catch {
-      data = null;
-    }
-  }
-
-  if (!response.ok) {
-    const message =
-      typeof data?.error === 'string'
-        ? data.error
-        : `Server returned HTTP ${response.status} with ${
-            body ? 'an invalid response.' : 'an empty response.'
-          }`;
-    throw new Error(message);
-  }
-
-  if (data === null) {
-    throw new Error('The API returned an empty or invalid JSON response.');
-  }
-
-  return data;
 }
 
 function getInitials(firstName, lastName) {

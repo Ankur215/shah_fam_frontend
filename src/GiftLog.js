@@ -3,28 +3,14 @@ import './GiftLog.css';
 import { API_URL, apiFetch, readApiResponse } from './api';
 import FormDialog from './FormDialog';
 import { formatDate as formatGiftDate, localDateString as getLocalDateString } from './dates';
+import { totalAmountsByCurrency } from './amounts';
 
 const GIFTS_ENDPOINT = `${API_URL}/api/gifts`;
 
 function summarizeGiftAmounts(gifts) {
-  const totalsByCurrency = new Map();
-
-  gifts.forEach((gift) => {
-    if (gift.amount === '' || gift.amount === null || gift.amount === undefined) return;
-    const amount = Number(gift.amount);
-    if (!Number.isFinite(amount) || amount < 0) return;
-
-    const currency = String(gift.currency || '').trim().toUpperCase();
-    const cents = Math.round(amount * 100);
-    totalsByCurrency.set(currency, (totalsByCurrency.get(currency) || 0) + cents);
-  });
-
-  const totals = [...totalsByCurrency.entries()]
-    .sort(([firstCurrency], [secondCurrency]) => firstCurrency.localeCompare(secondCurrency))
-    .map(([currency, cents]) => {
-      const amount = (cents / 100).toFixed(2);
-      return currency ? `${amount} ${currency}` : `${amount} (no currency)`;
-    });
+  const totals = totalAmountsByCurrency(gifts).map(({ currency, amount }) =>
+    currency ? `${amount} ${currency}` : `${amount} (no currency)`
+  );
 
   return totals.length ? `Total: ${totals.join(' · ')}` : 'No amounts recorded';
 }
