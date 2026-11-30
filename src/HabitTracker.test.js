@@ -289,7 +289,7 @@ test('Enter renames a habit, then a new habit line creates a daily habit in the 
 
   fireEvent.change(newLine, { target: { value: 'Stretch' } });
   fireEvent.keyDown(newLine, { key: 'Enter' });
-  await waitFor(() => expect(screen.getByRole('textbox', { name: 'Habit Stretch' })).toBeInTheDocument());
+  expect(await screen.findByRole('textbox', { name: 'Habit Stretch' })).toBeInTheDocument();
   const post = global.fetch.mock.calls.find(([url, options]) => url === '/api/habits' && options?.method === 'POST');
   expect(JSON.parse(post[1].body)).toEqual(expect.objectContaining({
     name: 'Stretch', group_name: 'Health', schedule_type: 'daily', start_date: today,

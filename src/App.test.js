@@ -63,9 +63,9 @@ afterEach(() => {
 });
 
 async function renderOnFamilyMembers() {
-  const app = render(<App />);
+  const view = render(<App />);
   fireEvent.click(await screen.findByRole('button', { name: 'Family', exact: true }));
-  return app;
+  return view;
 }
 
 test('shows the family illustration on the logo introduction, not the family page', async () => {
@@ -222,7 +222,7 @@ test('sidebar reset keeps unsaved note edits when saving fails', async () => {
   expect(await screen.findByText('Failed to save note: Save failed')).toBeInTheDocument();
   expect(within(content).getByRole('heading', { name: 'Before' })).toBeInTheDocument();
   fireEvent.click(within(sidebar).getByRole('button', { name: 'Notes & Reminders' }));
-  await waitFor(() => expect(screen.getByText('Failed to save note: Save failed')).toBeInTheDocument());
+  expect(await screen.findByText('Failed to save note: Save failed')).toBeInTheDocument();
   expect(within(content).getByRole('heading', { name: 'Before' })).toBeInTheDocument();
   expect(within(screen.getByRole('navigation', { name: 'Notes and reminders navigation' }))
     .getByRole('button', { name: 'Notes' })).toHaveAttribute('aria-current', 'page');

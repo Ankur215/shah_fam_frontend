@@ -729,6 +729,11 @@ test.each([
   expect(content).toHaveTextContent('Item');
 });
 
+// Checked state of the "Child" task checkbox in `container`, or null when Child is not a task item.
+function childTaskChecked(container) {
+  return within(container).queryByRole('checkbox', { name: /^Task item checkbox for Child/ })?.checked ?? null;
+}
+
 function hierarchyItem(itemType, text, nested = []) {
   return {
     type: itemType,
@@ -792,7 +797,7 @@ test.each(hierarchyListTypes)('indents and outdents whole %s items and preserves
   const reopened = await screen.findByRole('textbox', { name: 'Note content' });
   expect(reopened.querySelectorAll(selector)).toHaveLength(3);
   expect(reopened).toHaveTextContent('Grandchild');
-  if (itemType === 'taskItem') expect(within(reopened).getByRole('checkbox', { name: /^Task item checkbox for Child/ })).toBeChecked();
+  expect(childTaskChecked(reopened)).toBe(itemType === 'taskItem' ? true : null);
 });
 
 test.each([
@@ -818,8 +823,7 @@ test.each([
   await selectHierarchyText(content, 'Child');
   fireEvent.keyDown(content, { key: 'Tab' });
   const nested = content.querySelector(`${selector} ${selector}`);
-  if (listType === 'bulletList') expect(nested.style.listStyleType).toBe(style);
-  else expect(nested.getAttribute('type')).toBe(style);
+  expect(listType === 'bulletList' ? nested.style.listStyleType : nested.getAttribute('type')).toBe(style);
 });
 
 test('advances bullet styles across levels and preserves them after reopening', async () => {
@@ -1030,7 +1034,7 @@ test.each([
   fireEvent.keyDown(content, { key: 'Backspace' });
   fireEvent.keyDown(content, { key: 'Backspace' });
   expect(content).toHaveTextContent('Child');
-  if (childItem === 'taskItem') expect(within(content).getByRole('checkbox', { name: /^Task item checkbox for Child/ })).toBeChecked();
+  expect(childTaskChecked(content)).toBe(childItem === 'taskItem' ? true : null);
 });
 
 test('Delete at a parent boundary keeps nested checklist items', async () => {
@@ -1086,12 +1090,12 @@ test.each([
   expect(item.closest('ul, ol').parentElement).toBe(content);
   expect(item).toHaveTextContent('Grandchild');
   expect(item.parentElement.getAttribute('data-type')).toBe(innerItem === 'taskItem' ? 'taskList' : null);
-  if (innerItem === 'taskItem') expect(within(item).getByRole('checkbox', { name: /^Task item checkbox for Child/ })).toBeChecked();
+  expect(childTaskChecked(item)).toBe(innerItem === 'taskItem' ? true : null);
   fireEvent.keyDown(content, { key: 'Tab' });
   const nestedChild = within(content).getByText('Child', { selector: 'p' }).closest('li');
   expect(nestedChild.parentElement.parentElement.closest('li')).toHaveTextContent('Parent');
   expect(nestedChild).toHaveTextContent('Grandchild');
-  if (innerItem === 'taskItem') expect(within(nestedChild).getByRole('checkbox', { name: /^Task item checkbox for Child/ })).toBeChecked();
+  expect(childTaskChecked(nestedChild)).toBe(innerItem === 'taskItem' ? true : null);
 });
 
 test('outdenting a mixed list item preserves preceding, following, and child items', async () => {
@@ -1317,15 +1321,15 @@ test.each([1, 2, 3, 4, 5, 6])('H%i collapses up to the next same-level heading',
   const content = await screen.findByRole('textbox', { name: 'Note content' });
   fireEvent.click(within(content).getByRole('button', { name: 'Collapse section Parent' }));
   expect(within(content).getByText('Parent body')).toHaveClass('nr-folded-content');
-  if (level < 6) {
-    expect(content.querySelector(`h${level + 1}`)).toHaveClass('nr-folded-content');
-    expect(within(content).queryByRole('button', { name: 'Collapse section Child', hidden: true })).not.toBeInTheDocument();
-  }
+  // H6 has no lower-level "Child" heading to fold.
+  const childHeading = content.querySelector(`h${level + 1}`);
+  expect(childHeading?.classList.contains('nr-folded-content') ?? false).toBe(level < 6);
+  expect(within(content).queryByRole('button', { name: 'Collapse section Child', hidden: true })).not.toBeInTheDocument();
   expect(within(content).getByText('Next body')).not.toHaveClass('nr-folded-content');
   expect(within(content).getByRole('button', { name: 'Collapse section Next' })).toBeInTheDocument();
   fireEvent.click(within(content).getByRole('button', { name: 'Expand section Parent' }));
   expect(within(content).getByText('Parent body')).not.toHaveClass('nr-folded-content');
-  if (level < 6) expect(within(content).getByRole('button', { name: 'Collapse section Child' })).toBeInTheDocument();
+  expect(within(content).queryByRole('button', { name: 'Collapse section Child' }) !== null).toBe(level < 6);
   expect(global.fetch.mock.calls.some(([, options]) => options?.method === 'PUT')).toBe(false);
 });
 
