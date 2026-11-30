@@ -1756,10 +1756,10 @@ test('shows pinned and completed views and sends reminder actions', async () => 
   await screen.findByRole('heading', { name: 'Completed reminders' });
   expect(screen.getByText('Finished call')).toBeInTheDocument();
   fireEvent.click(within(screen.getByRole('navigation', { name: 'Reminders sections' })).getByRole('button', { name: 'Reminders' }));
-  fireEvent.click(await screen.findByRole('button', { name: 'Snooze 1h' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Complete Call home' }));
   await waitFor(() => expect(global.fetch).toHaveBeenCalledWith('/api/reminders/2', expect.objectContaining({
     method: 'PUT',
-    body: expect.stringContaining('snoozed_until'),
+    body: JSON.stringify({ is_completed: true }),
   })));
 });
 
@@ -1837,21 +1837,18 @@ test('creates a list with multiple undated items, edits item notes, and keeps co
   fireEvent.click(within(listDialog).getByRole('button', { name: 'Save list' }));
   expect(await screen.findByRole('heading', { name: 'Groceries' })).toBeInTheDocument();
   for (const title of ['Milk', 'Bread']) {
-    fireEvent.change(screen.getByLabelText('New reminder item'), { target: { value: title } });
-    fireEvent.click(screen.getByRole('button', { name: 'Add', exact: true }));
-    await screen.findByRole('heading', { name: title });
+    const newLine = screen.getByRole('textbox', { name: 'New reminder' });
+    fireEvent.change(newLine, { target: { value: title } });
+    fireEvent.keyDown(newLine, { key: 'Enter' });
+    await screen.findByRole('textbox', { name: `Reminder ${title}` });
   }
   const detail = screen.getByLabelText('Reminder list detail');
-  expect(within(detail).getAllByText('No due date')).toHaveLength(2);
-  expect(within(detail).getByLabelText('New reminder item').compareDocumentPosition(
-    within(detail).getByRole('heading', { name: 'Milk' })
-  ) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  const lineOrder = () => within(detail).getAllByRole('textbox').map((input) => input.getAttribute('aria-label'));
+  expect(lineOrder()).toEqual(['Reminder Milk', 'Reminder Bread', 'New reminder']);
   fireEvent.click(within(detail).getByRole('button', { name: 'Complete Milk' }));
   await waitFor(() => expect(within(detail).getByRole('button', { name: 'Reopen Milk' })).toHaveTextContent('✓'));
-  expect(within(detail).getAllByRole('heading').map((heading) => heading.textContent))
-    .toEqual(['Groceries', 'Bread', 'Milk']);
-  const bread = within(detail).getByRole('heading', { name: 'Bread' }).closest('article');
-  fireEvent.click(within(bread).getByRole('button', { name: 'Edit' }));
+  expect(lineOrder()).toEqual(['Reminder Bread', 'Reminder Milk', 'New reminder']);
+  fireEvent.click(within(detail).getByRole('button', { name: 'Details for Bread' }));
   const itemDialog = await screen.findByRole('dialog', { name: 'Edit reminder' });
   fireEvent.change(within(itemDialog).getByLabelText(/Notes/), { target: { value: 'Whole grain' } });
   fireEvent.click(within(itemDialog).getByRole('button', { name: 'Save Reminder' }));
@@ -1881,8 +1878,8 @@ test('hides list notes and priority filter without changing existing list data o
   const detail = await screen.findByLabelText('Reminder list detail');
   expect(within(detail).queryByLabelText('List notes')).not.toBeInTheDocument();
   expect(within(detail).queryByRole('combobox', { name: 'Priority' })).not.toBeInTheDocument();
-  expect(within(detail).getByRole('heading', { name: 'High priority' })).toBeInTheDocument();
-  expect(within(detail).getByRole('heading', { name: 'Low priority' })).toBeInTheDocument();
+  expect(within(detail).getByRole('textbox', { name: 'Reminder High priority' })).toBeInTheDocument();
+  expect(within(detail).getByRole('textbox', { name: 'Reminder Low priority' })).toBeInTheDocument();
   fireEvent.click(within(detail).getByRole('button', { name: 'Rename' }));
   const dialog = screen.getByRole('dialog', { name: 'Edit reminder list' });
   fireEvent.change(within(dialog).getByLabelText('List name'), { target: { value: 'Renamed' } });
@@ -1892,8 +1889,7 @@ test('hides list notes and priority filter without changing existing list data o
   expect(global.fetch).toHaveBeenCalledWith('/api/reminder-lists/10', expect.objectContaining({
     method: 'PUT', body: JSON.stringify({ name: 'Renamed' }),
   }));
-  const lowItem = within(detail).getByRole('heading', { name: 'Low priority' }).closest('article');
-  fireEvent.click(within(lowItem).getByRole('button', { name: 'Edit' }));
+  fireEvent.click(within(detail).getByRole('button', { name: 'Details for Low priority' }));
   expect(within(await screen.findByRole('dialog', { name: 'Edit reminder' }))
     .getByLabelText('Priority')).toHaveValue('Low');
 });
@@ -1943,7 +1939,7 @@ test('trashes and restores a reminder list and confirms permanent deletion', asy
   await screen.findByLabelText('Reminder lists');
   fireEvent.click(await screen.findByRole('button', { name: /Family 1 remaining/ }));
   fireEvent.click(await screen.findByRole('button', { name: 'Trash list' }));
-  await waitFor(() => expect(screen.queryByRole('heading', { name: 'Call home' })).not.toBeInTheDocument());
+  await waitFor(() => expect(screen.queryByRole('textbox', { name: 'Reminder Call home' })).not.toBeInTheDocument());
   fireEvent.click(screen.getByRole('button', { name: 'Trash', exact: true }));
   expect(await screen.findByText('Reminder list and its items')).toBeInTheDocument();
   fireEvent.click(screen.getByRole('button', { name: 'Delete permanently' }));
@@ -1953,7 +1949,7 @@ test('trashes and restores a reminder list and confirms permanent deletion', asy
   await waitFor(() => expect(global.fetch).toHaveBeenCalledWith('/api/reminder-lists/11/restore', { method: 'POST' }));
   fireEvent.click(within(screen.getByRole('navigation', { name: 'Reminders sections' })).getByRole('button', { name: 'Reminders' }));
   fireEvent.click(await screen.findByRole('button', { name: /Family 1 remaining/ }));
-  expect(await screen.findByRole('heading', { name: 'Call home' })).toBeInTheDocument();
+  expect(await screen.findByRole('textbox', { name: 'Reminder Call home' })).toBeInTheDocument();
 });
 
 test('the Reminders tab offers + New List, which opens the new reminder list dialog', async () => {
@@ -2026,8 +2022,8 @@ test('each reminder list is one row and selecting it shows its reminders', async
   fireEvent.click(sidebar.getByRole('button', { name: /^Trip 1 remaining/ }));
   const detail = within(screen.getByLabelText('Reminder list detail'));
   expect(detail.getByRole('heading', { name: 'Trip' })).toBeInTheDocument();
-  expect(detail.getByText('Pack bags')).toBeInTheDocument();
-  expect(detail.queryByText('Call home')).not.toBeInTheDocument();
+  expect(detail.getByRole('textbox', { name: 'Reminder Pack bags' })).toBeInTheDocument();
+  expect(detail.queryByRole('textbox', { name: 'Reminder Call home' })).not.toBeInTheDocument();
 });
 test('reminder lists have group tabs and a menu to edit their group and tags', async () => {
   const trip = { id: 12, name: 'Trip', description: '', is_default: false, group_name: 'Family', tags: ['travel'] };
@@ -2053,4 +2049,58 @@ test('reminder lists have group tabs and a menu to edit their group and tags', a
   await waitFor(() => expect(global.fetch).toHaveBeenCalledWith('/api/reminder-lists/10', expect.objectContaining({
     method: 'PUT', body: JSON.stringify({ group_name: 'Home' }),
   })));
+});
+
+test('reminders are editable lines and Enter saves then moves to the new reminder line', async () => {
+  global.fetch = jest.fn((url, options) => {
+    if (options?.method === 'PUT') return Promise.resolve(response({ id: 2 }));
+    return Promise.resolve(response(
+      url === '/api/reminder-lists' ? [defaultList] : url === '/api/reminders' ? [reminder] : []
+    ));
+  });
+  render(<NotesReminders />);
+  await screen.findByText('Nothing overdue.');
+  fireEvent.click(screen.getByRole('button', { name: 'Reminders', exact: true }));
+  const detail = within(await screen.findByLabelText('Reminder list detail'));
+  const input = await detail.findByRole('textbox', { name: 'Reminder Call home' });
+  input.focus();
+  fireEvent.change(input, { target: { value: 'Call grandma' } });
+  fireEvent.keyDown(input, { key: 'Enter' });
+  await waitFor(() => expect(global.fetch).toHaveBeenCalledWith('/api/reminders/2', expect.objectContaining({
+    method: 'PUT', body: JSON.stringify({ title: 'Call grandma' }),
+  })));
+  expect(screen.getByRole('textbox', { name: 'New reminder' })).toHaveFocus();
+});
+
+test('Escape cancels an in-place reminder title edit', async () => {
+  global.fetch = jest.fn((url) => Promise.resolve(response(
+    url === '/api/reminder-lists' ? [defaultList] : url === '/api/reminders' ? [reminder] : []
+  )));
+  render(<NotesReminders />);
+  await screen.findByText('Nothing overdue.');
+  fireEvent.click(screen.getByRole('button', { name: 'Reminders', exact: true }));
+  const detail = within(await screen.findByLabelText('Reminder list detail'));
+  const input = await detail.findByRole('textbox', { name: 'Reminder Call home' });
+  input.focus();
+  fireEvent.change(input, { target: { value: 'Something else' } });
+  fireEvent.keyDown(input, { key: 'Escape' });
+  expect(input).toHaveValue('Call home');
+  expect(global.fetch).not.toHaveBeenCalledWith('/api/reminders/2', expect.objectContaining({ method: 'PUT' }));
+});
+
+test('one button hides and shows completed reminders in a list', async () => {
+  const done = { ...reminder, id: 3, title: 'Finished call', is_completed: true, list_id: 10 };
+  global.fetch = jest.fn((url) => Promise.resolve(response(
+    url === '/api/reminder-lists' ? [defaultList] : url === '/api/reminders' ? [{ ...reminder, list_id: 10 }, done] : []
+  )));
+  render(<NotesReminders />);
+  await screen.findByText('Nothing overdue.');
+  fireEvent.click(screen.getByRole('button', { name: 'Reminders', exact: true }));
+  const detail = within(await screen.findByLabelText('Reminder list detail'));
+  expect(await detail.findByRole('textbox', { name: 'Reminder Finished call' })).toBeInTheDocument();
+  fireEvent.click(detail.getByRole('button', { name: 'Hide completed (1)' }));
+  expect(detail.queryByRole('textbox', { name: 'Reminder Finished call' })).not.toBeInTheDocument();
+  expect(detail.getByRole('textbox', { name: 'Reminder Call home' })).toBeInTheDocument();
+  fireEvent.click(detail.getByRole('button', { name: 'Show completed (1)' }));
+  expect(detail.getByRole('textbox', { name: 'Reminder Finished call' })).toBeInTheDocument();
 });

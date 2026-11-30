@@ -313,3 +313,23 @@
 @media (prefers-reduced-motion: reduce) {
   .notes-reminders-container *, .notes-reminders-container *::before { transition: none; }
 }
+
+/* Reminder list as editable lines of text, like a checklist note */
+.nr-lines { display: grid; margin: 0; padding: 0; list-style: none; }
+.nr-line { display: grid; grid-template-columns: 26px minmax(0, 1fr) auto; align-items: start; gap: 10px; padding: 7px 4px; border-bottom: 1px solid var(--family-border); }
+.nr-line .nr-check { margin-top: 3px; }
+.nr-line-body { display: grid; gap: 2px; min-width: 0; }
+.nr-line-text { width: 100%; padding: 3px 4px; border: 0; border-radius: 5px; background: transparent; color: var(--family-heading); font: inherit; font-size: 15px; }
+.nr-line-text:focus { outline: none; background: var(--family-tint); }
+.nr-line-text::placeholder { color: #a3aea6; }
+.nr-line-meta { padding: 0 4px; color: #77857b; font-size: 12px; overflow-wrap: anywhere; }
+.nr-line-meta.nr-priority-high { color: #a74d48; }
+.nr-line-done .nr-line-text { color: #89968c; text-decoration: line-through; }
+.nr-line-actions { display: flex; gap: 2px; opacity: 0; transition: opacity .12s ease; }
+.nr-line:hover .nr-line-actions, .nr-line:focus-within .nr-line-actions { opacity: 1; }
+.nr-line-actions button { width: 28px; height: 28px; border: 0; border-radius: 50%; background: transparent; color: var(--family-primary-strong); font-size: 15px; cursor: pointer; }
+.nr-line-actions button:hover { background: var(--family-tint); }
+.nr-line-actions button:disabled { opacity: .5; cursor: not-allowed; }
+.nr-line-new { border-bottom: 0; }
+.nr-check-placeholder { display: block; width: 23px; height: 23px; border: 1.5px dashed var(--family-border); border-radius: 50%; }
+@media (hover: none) { .nr-line-actions { opacity: 1; } }

@@ -821,11 +821,14 @@ function ReminderWorkspace({
   const [tabKey, setTabKey] = useState('__all__');
   const [showDetail, setShowDetail] = useState(false);
   const [menuId, setMenuId] = useState(null);
+  const [showCompleted, setShowCompleted] = useState(true);
   const selected = lists.find((list) => list.id === selectedListId);
   const defaultId = lists.find((list) => list.is_default)?.id;
-  const items = reminders.filter((item) =>
+  const listItems = reminders.filter((item) =>
     (item.list_id ?? defaultId) === selectedListId
   ).sort((first, second) => Number(first.is_completed) - Number(second.is_completed));
+  const completedCount = listItems.filter((item) => item.is_completed).length;
+  const items = showCompleted ? listItems : listItems.filter((item) => !item.is_completed);
   const groupNames = [...new Set(lists.map((list) => list.group_name).filter(Boolean))]
     .sort((a, b) => a.localeCompare(b));
   const ungrouped = lists.filter((list) => !list.group_name);
@@ -883,6 +886,10 @@ function ReminderWorkspace({
           <button type="button" className="nr-note-back" onClick={() => setShowDetail(false)}>‹ Lists</button>
           <h2 className="nr-reminder-list-title">{selected.name}</h2>
           <div className="nr-actions">
+            {completedCount > 0 && <button type="button" aria-pressed={!showCompleted}
+              onClick={() => setShowCompleted(!showCompleted)}>
+              {showCompleted ? 'Hide' : 'Show'} completed ({completedCount})
+            </button>}
             {selected.access !== 'view' && <button type="button" disabled={busy} onClick={() => onEditList(selected)}>Rename</button>}
             {selected.is_owner !== false && <button type="button" disabled={busy} onClick={() => setSharingList(true)}>Share</button>}
             {selected.is_owner !== false && !selected.is_default && <button type="button" disabled={busy}
@@ -925,48 +932,99 @@ function GroupTagsDialog({ item, field, groupNames, busy, error, onSave, onClose
   </FormDialog>;
 }
 
+const PRIORITY_NOTE = { High: 'High priority', Low: 'Low priority' };
+
+function reminderLineMeta(item) {
+  const parts = [];
+  if (item.snoozed_until) parts.push(`Snoozed until ${reminderDate(item).toLocaleString()}`);
+  else if (item.due_date) parts.push(`${formatDay(item.due_date)}${item.due_time ? ` · ${item.due_time.slice(0, 5)}` : ''}`);
+  if (item.recurrence) parts.push(`Repeats ${item.recurrence}`);
+  if (PRIORITY_NOTE[item.priority]) parts.push(PRIORITY_NOTE[item.priority]);
+  if (item.description) parts.push(item.description);
+  return parts.join(' · ');
+}
+
+// One reminder as an editable line of text, like a checklist in a note.
+// Enter or leaving the line saves the title (Enter then moves to the new-reminder
+// line); Escape restores it; an empty title is not saved.
+function ReminderLine({ item, disabled, busy, onSave, onToggle, onDetails, onTrash, onEnter }) {
+  const [draft, setDraft] = useState(item.title);
+  const cancelled = useRef(false);
+
+  useEffect(() => { setDraft(item.title); }, [item.title]);
+
+  function commit() {
+    const title = draft.trim();
+    if (cancelled.current || !title) {
+      cancelled.current = false;
+      setDraft(item.title);
+      return;
+    }
+    if (title !== item.title) onSave(title);
+  }
+
+  const meta = reminderLineMeta(item);
+  return <li className={`nr-line${item.is_completed ? ' nr-line-done' : ''}`}>
+    <button type="button" className="nr-check" disabled={busy || disabled} aria-pressed={item.is_completed}
+      aria-label={`${item.is_completed ? 'Reopen' : 'Complete'} ${item.title}`} onClick={onToggle}>
+      {item.is_completed ? '✓' : ''}
+    </button>
+    <div className="nr-line-body">
+      <input className="nr-line-text" aria-label={`Reminder ${item.title}`} maxLength={255}
+        value={draft} readOnly={disabled} onChange={(event) => setDraft(event.target.value)} onBlur={commit}
+        onKeyDown={(event) => {
+          if (event.key === 'Enter') {
+            event.preventDefault();
+            event.currentTarget.blur();
+            onEnter();
+          } else if (event.key === 'Escape') {
+            cancelled.current = true;
+            event.currentTarget.blur();
+          }
+        }} />
+      {meta && <small className={`nr-line-meta${item.priority === 'High' ? ' nr-priority-high' : ''}`}>{meta}</small>}
+    </div>
+    {!disabled && <div className="nr-line-actions">
+      <button type="button" aria-label={`Details for ${item.title}`} title="Details" onClick={onDetails}>ⓘ</button>
+      <button type="button" aria-label={`Trash ${item.title}`} title="Move to trash" disabled={busy} onClick={onTrash}>×</button>
+    </div>}
+  </li>;
+}
+
 function ReminderListDetails({ list, items, busy, onAddItem, onEditItem, onUpdateItem, onTrashItem }) {
   const [newItem, setNewItem] = useState('');
+  const newItemInput = useRef(null);
+  const canAdd = list.access !== 'view';
 
-  return <div className="nr-reminder-list-content">
-    <form className="nr-add-reminder" onSubmit={async (event) => {
-      event.preventDefault();
-      if (!newItem.trim()) return;
-      if (await onAddItem(newItem.trim(), list.id)) setNewItem('');
-    }}>
-      <label htmlFor="nr-new-reminder-item">New reminder item</label>
-      <div><input id="nr-new-reminder-item" maxLength={255} required value={newItem}
-        placeholder="Add an item..." onChange={(event) => setNewItem(event.target.value)} />
-        <button type="submit" className="nr-button nr-button-primary" disabled={busy}>Add</button></div>
-    </form>
-    <div className="nr-reminder-items">
-      {items.map((item) => <article className="nr-reminder-item" key={item.id}>
-        <button type="button" className="nr-check" disabled={busy} aria-pressed={item.is_completed}
-          aria-label={`${item.is_completed ? 'Reopen' : 'Complete'} ${item.title}`}
-          onClick={() => onUpdateItem(item, { is_completed: !item.is_completed })}>
-          {item.is_completed ? '✓' : ''}
-        </button>
-        <div className="nr-reminder-item-body">
-          <h3 className={item.is_completed ? 'nr-reminder-item-completed' : ''}>{item.title}</h3>
-          {item.description && <p>{item.description}</p>}
-          <div className="nr-meta">
-            <span>{item.snoozed_until ? `Snoozed until ${reminderDate(item).toLocaleString()}` : item.due_date ? `Due ${formatDay(item.due_date)}${item.due_time ? ` · ${item.due_time.slice(0, 5)}` : ''}` : 'No due date'}</span>
-            <span className={`nr-priority nr-priority-${item.priority.toLowerCase()}`}>{item.priority}</span>
-            {item.recurrence && <span>Repeats {item.recurrence}</span>}
-          </div>
-          <div className="nr-actions">
-            {!item.is_completed && <>
-              <button type="button" disabled={busy} onClick={() => onUpdateItem(item, { snoozed_until: new Date(Date.now() + 3600000).toISOString() })}>Snooze 1h</button>
-              <button type="button" disabled={busy} onClick={() => onUpdateItem(item, { snoozed_until: new Date(Date.now() + 86400000).toISOString() })}>Snooze 1d</button>
-            </>}
-            <button type="button" onClick={() => onEditItem(item)}>Edit</button>
-            <button type="button" disabled={busy} onClick={() => onTrashItem(item)}>Trash</button>
-          </div>
-        </div>
-      </article>)}
-      {!items.length && <p className="nr-note-list-empty">No items in this list.</p>}
-    </div>
-  </div>;
+  async function addItem() {
+    const title = newItem.trim();
+    if (!title) return;
+    if (await onAddItem(title, list.id)) setNewItem('');
+    newItemInput.current?.focus();
+  }
+
+  return <ul className="nr-lines" aria-label={`${list.name} reminders`}>
+    {items.map((item) => <ReminderLine key={item.id} item={item} busy={busy}
+      disabled={item.access === 'view'}
+      onSave={(title) => onUpdateItem(item, { title })}
+      onToggle={() => onUpdateItem(item, { is_completed: !item.is_completed })}
+      onDetails={() => onEditItem(item)} onTrash={() => onTrashItem(item)}
+      onEnter={() => newItemInput.current?.focus()} />)}
+    {canAdd && <li className="nr-line nr-line-new">
+      <span className="nr-check nr-check-placeholder" aria-hidden="true" />
+      <div className="nr-line-body">
+        <input ref={newItemInput} className="nr-line-text" aria-label="New reminder" placeholder="New reminder"
+          maxLength={255} value={newItem} disabled={busy} onChange={(event) => setNewItem(event.target.value)}
+          onKeyDown={(event) => {
+            if (event.key === 'Enter') {
+              event.preventDefault();
+              addItem();
+            }
+          }} />
+      </div>
+    </li>}
+    {!items.length && !canAdd && <li className="nr-note-list-empty">No items in this list.</li>}
+  </ul>;
 }
 
 function ReminderListEditor({ list, busy, error, onSave, onClose }) {
