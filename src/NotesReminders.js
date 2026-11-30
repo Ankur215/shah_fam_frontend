@@ -9,6 +9,8 @@ import { API_URL, apiJson } from './api';
 import FormDialog from './FormDialog';
 import { BULLET_STYLES, NoteListHierarchy, canIndentList, canOutdentList, indentList, outdentList } from './NoteListHierarchy';
 import { NoteSections, expandNoteSections } from './NoteSections';
+import HabitTracker from './HabitTracker';
+import ShareDialog from './Sharing';
 import { localDateString as localDate } from './dates';
 import './NotesReminders.css';
 
@@ -47,10 +49,11 @@ const ListStyles = Extension.create({
     }];
   },
 });
-const MAIN_VIEWS = ['Dashboard', 'Notes', 'Reminders'];
+const MAIN_VIEWS = ['Dashboard', 'Notes', 'Reminders', 'Habits'];
 const SUB_VIEWS = {
   Notes: ['Notes', 'Pinned', 'Notes Trash'],
   Reminders: ['Reminders', 'Calendar', 'Completed', 'Reminders Trash'],
+  Habits: ['Today', 'All Habits', 'Habit Calendar', 'Archived'],
 };
 const NOTE_EXTENSIONS = [
   StarterKit.configure({ link: false }),
@@ -174,6 +177,7 @@ const NotesReminders = forwardRef(function NotesReminders(props, ref) {
   const [trashReminderLists, setTrashReminderLists] = useState([]);
   const [selectedListId, setSelectedListId] = useState(null);
   const [listEditor, setListEditor] = useState(null);
+  const [noteShare, setNoteShare] = useState(null);
   const [trashNotes, setTrashNotes] = useState([]);
   const [trashReminders, setTrashReminders] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -563,14 +567,14 @@ const NotesReminders = forwardRef(function NotesReminders(props, ref) {
     <div className="nr-navigation">
       <nav className="section-tabs nr-nav" aria-label="Notes and reminders navigation">
         {MAIN_VIEWS.map((item) => <button key={item} type="button" aria-current={activeMainView === item ? 'page' : undefined}
-          className={activeMainView === item ? 'active' : ''} onClick={() => switchView(item)}>{item}</button>)}
+          className={activeMainView === item ? 'active' : ''} onClick={() => switchView(item === 'Habits' ? 'Today' : item)}>{item}</button>)}
       </nav>
       {SUB_VIEWS[activeMainView] && <nav className="nr-subnav" aria-label={`${activeMainView} sections`}>
         {SUB_VIEWS[activeMainView].map((item) => <button key={item} type="button" aria-current={view === item ? 'page' : undefined}
           className={view === item ? 'nr-subnav-active' : ''} onClick={() => switchView(item)}>{item.endsWith(' Trash') ? 'Trash' : item}</button>)}
       </nav>}
     </div>
-    <div className="members-panel nr-search-panel">
+    <div className="members-panel nr-search-panel" hidden={activeMainView === 'Habits'}>
       <div className="member-toolbar nr-search-toolbar">
         <label className="search-box">
           <span className="search-icon" aria-hidden="true">⌕</span>
@@ -601,7 +605,7 @@ const NotesReminders = forwardRef(function NotesReminders(props, ref) {
         {refreshing ? 'Retrying…' : 'Retry loading'}
       </button>
     </div>}
-    {loading ? <p className="nr-empty">Loading notes and reminders...</p> : !hasLoaded ? null : query ? <>
+    {activeMainView === 'Habits' ? <HabitTracker view={view} /> : loading ? <p className="nr-empty">Loading notes and reminders...</p> : !hasLoaded ? null : query ? <>
       {section('Notes', matchingNotes, noteList, 'No matching notes.')}
       {section('Reminders', matchingReminders, reminderList, 'No matching reminders.')}
       {section('Reminder lists', matchingLists, (lists, empty) => lists.length
@@ -731,6 +735,8 @@ const NotesReminders = forwardRef(function NotesReminders(props, ref) {
             <NoteFormatting editor={activeEditor && activeEditor.key === selection?.key ? activeEditor.editor : null}
               disabled={!selection || switchingNote} />
             {selectedNote?.id && <div className="nr-actions">
+              {selectedNote.is_owner !== false && <button type="button" disabled={busy}
+                onClick={() => setNoteShare(selectedNote)}>Share</button>}
               <button type="button" disabled={busy} onClick={() => mutate(`${NOTES_ENDPOINT}/${selectedNote.id}`, {
                 method: 'PUT', body: JSON.stringify({ is_pinned: !selectedNote.is_pinned }),
               }, 'Could not update note')}>{selectedNote.is_pinned ? 'Unpin' : 'Pin'}</button>
@@ -758,6 +764,8 @@ const NotesReminders = forwardRef(function NotesReminders(props, ref) {
     </div>
     {noteEditor && <NoteEditor ref={dialogEditor} disabled={switchingNote} note={noteEditor} groupNames={groupNames} onSave={saveNote} onRefresh={loadNotes} onClose={() => setNoteEditor(null)} />}
     {reminderEditor && <ReminderEditor reminder={reminderEditor} lists={reminderLists} busy={busy} error={error} onSave={saveReminder} onClose={() => setReminderEditor(null)} />}
+    {noteShare && <ShareDialog module="note" itemType="item" item={noteShare}
+      title={`Share ${noteShare.title}`} onClose={() => { setNoteShare(null); refreshAfterChange(); }} />}
     {listEditor && <ReminderListEditor list={listEditor} busy={busy} error={error} onSave={saveReminderList} onClose={() => setListEditor(null)} />}
   </div>;
 });
@@ -767,6 +775,7 @@ const ReminderWorkspace = forwardRef(function ReminderWorkspace({
   onEditList, onEditItem, onUpdateItem, onTrashItem, onTrashList, onAddItem,
 }, ref) {
   const [showDetail, setShowDetail] = useState(false);
+  const [sharingList, setSharingList] = useState(false);
   const selected = lists.find((list) => list.id === selectedListId);
   const defaultId = lists.find((list) => list.is_default)?.id;
   const items = reminders.filter((item) =>
@@ -799,10 +808,14 @@ const ReminderWorkspace = forwardRef(function ReminderWorkspace({
           <button type="button" className="nr-note-back" onClick={() => setShowDetail(false)}>‹ Lists</button>
           <h2 className="nr-reminder-list-title">{selected.name}</h2>
           <div className="nr-actions">
-            <button type="button" disabled={busy} onClick={() => onEditList(selected)}>Rename</button>
-            {!selected.is_default && <button type="button" disabled={busy}
+            {selected.access !== 'view' && <button type="button" disabled={busy} onClick={() => onEditList(selected)}>Rename</button>}
+            {selected.is_owner !== false && <button type="button" disabled={busy} onClick={() => setSharingList(true)}>Share</button>}
+            {selected.is_owner !== false && !selected.is_default && <button type="button" disabled={busy}
               onClick={() => onTrashList(selected)}>Trash list</button>}
           </div>
+          {selected.is_owner === false && <p className="nr-help">Shared with you{selected.access === 'view' ? ' (view only)' : ''}.</p>}
+          {sharingList && <ShareDialog module="reminder" itemType="list" item={selected}
+            title={`Share ${selected.name}`} onClose={() => setSharingList(false)} />}
         </div>
         <ReminderListDetails key={selected.id} list={selected} items={items}
           busy={busy} onAddItem={onAddItem}

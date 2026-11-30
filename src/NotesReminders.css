@@ -43,6 +43,7 @@
 }
 .nr-subnav button.nr-subnav-active { border-bottom-color: var(--family-primary); color: var(--family-primary-strong); }
 .nr-search-panel { padding-top: 0; padding-bottom: 0; }
+.nr-search-panel[hidden] { display: none; }
 .nr-search-toolbar { border: 0; }
 .nr-search-actions { display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: 8px; }
 .nr-load-error { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px; padding: 14px 16px; border: 1px solid #e8c1be; border-radius: 10px; background: #fff0ef; color: #8d3935; font-size: 13px; line-height: 1.5; }

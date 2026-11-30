@@ -1771,7 +1771,7 @@ test('organizes notes and reminders under their main tabs with separate trash vi
   await screen.findByText('Nothing overdue.');
   const main = within(screen.getByRole('navigation', { name: 'Notes and reminders navigation' }));
   expect(main.getAllByRole('button').map((button) => button.textContent))
-    .toEqual(['Dashboard', 'Notes', 'Reminders']);
+    .toEqual(['Dashboard', 'Notes', 'Reminders', 'Habits']);
   expect(screen.queryByRole('navigation', { name: 'Notes sections' })).not.toBeInTheDocument();
 
   fireEvent.click(main.getByRole('button', { name: 'Notes' }));
