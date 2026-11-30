@@ -1,5 +1,6 @@
 import { useMemo } from 'react';
 import './FamilyGraph.css';
+import { memberFullName } from './members';
 
 const NODE_WIDTH = 110;
 const NODE_GAP = 16;
@@ -7,10 +8,6 @@ const NODE_HEIGHT = 92;
 const ROW_GAP = 80;
 const GRAPH_MARGIN = 8;
 const GRAPH_TOP = 40;
-
-function getMemberName(member) {
-  return `${member.firstName} ${member.lastName || ''}`.trim();
-}
 
 function getRelationshipOrder(member) {
   const relationship = (member.relationship || '').toLocaleLowerCase();
@@ -82,7 +79,7 @@ function createFamilyGraph(members) {
   const units = [...unitsById.values()];
   units.forEach((unit) => {
     unit.members.sort((first, second) =>
-      getMemberName(first).localeCompare(getMemberName(second))
+      memberFullName(first).localeCompare(memberFullName(second))
     );
     unit.members.forEach((member) => {
       (member.parentIds || []).forEach((parentId) => {
@@ -177,7 +174,7 @@ function createFamilyGraph(members) {
     const relationshipDifference =
       getRelationshipOrder(first) - getRelationshipOrder(second);
     if (relationshipDifference !== 0) return relationshipDifference;
-    return getMemberName(first).localeCompare(getMemberName(second));
+    return memberFullName(first).localeCompare(memberFullName(second));
   };
   const getUnitAnchor = (unit) =>
     unit.members
@@ -204,7 +201,7 @@ function createFamilyGraph(members) {
     }
     return firstHasParents
       ? compareMembersByBranch(first, second)
-      : getMemberName(first).localeCompare(getMemberName(second));
+      : memberFullName(first).localeCompare(memberFullName(second));
   };
 
   const childrenByParentUnitId = new Map();
@@ -543,7 +540,7 @@ function FamilyGraph({ members, isLoading, isLoadError, onRetry, onManageMembers
                             height: `${position.cardHeight}px`,
                           }}
                         >
-                          <strong>{getMemberName(member)}</strong>
+                          <strong>{memberFullName(member)}</strong>
                           <span>{member.relationship || 'Family member'}</span>
                         </article>
                       );

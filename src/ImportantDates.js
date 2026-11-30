@@ -3,6 +3,7 @@ import FormDialog from './FormDialog';
 import { API_URL, apiJson } from './api';
 import UpcomingEventCard, { useCurrentTime } from './UpcomingEventCard';
 import { formatElapsedYears } from './elapsedYears';
+import { memberFullName } from './members';
 import { formatDate as displayDate, localDateString } from './dates';
 
 const endpoint = `${API_URL}/api/important-dates`;
@@ -69,7 +70,6 @@ function ImportantDates({ members, membersLoading, membersError, onRetryMembers,
         editing.id ? `${endpoint}/${editing.id}` : endpoint,
         {
           method: editing.id ? 'PUT' : 'POST',
-          headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
             title,
             date: form.get('date'),
@@ -115,7 +115,6 @@ function ImportantDates({ members, membersLoading, membersError, onRetryMembers,
     try {
       const saved = await apiJson(`${endpoint}/order`, {
         method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ dateIds: reordered.map((item) => item.id) }),
       });
       if (!Array.isArray(saved)) throw new Error('Unexpected response from the server.');
@@ -212,7 +211,7 @@ function ImportantDates({ members, membersLoading, membersError, onRetryMembers,
                 <div className="important-date-label">
                   <strong className="important-date-title">{item.title}</strong>
                   <span>{item.repeatYearly ? 'Yearly' : 'One-time'}
-                    {member && ` · ${`${member.firstName} ${member.lastName || ''}`.trim()}`}
+                    {member && ` · ${memberFullName(member)}`}
                   </span>
                 </div>
                 <div className="important-date-when">
@@ -243,7 +242,7 @@ function ImportantDates({ members, membersLoading, membersError, onRetryMembers,
             </select></label>
             <label>Family member (optional)<select name="familyMemberId" defaultValue={editing.familyMemberId || ''}>
               <option value="">Entire family</option>
-              {members.map((member) => <option key={member.id} value={member.id}>{`${member.firstName} ${member.lastName || ''}`.trim()}</option>)}
+              {members.map((member) => <option key={member.id} value={member.id}>{memberFullName(member)}</option>)}
             </select></label>
           </div>
           {formError && <p className="error-message" role="alert">{formError}</p>}

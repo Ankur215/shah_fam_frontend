@@ -1,9 +1,11 @@
 import { useEffect, useMemo, useState } from 'react';
 import './CharityLog.css';
-import { API_URL, apiFetch, readApiResponse } from './api';
+import { API_URL, apiJson } from './api';
+import useGivingFamilyMembers from './useGivingFamilyMembers';
 import FormDialog from './FormDialog';
 import { formatDate, localDateString as getLocalDateString } from './dates';
 import { totalAmountsByCurrency } from './amounts';
+import { memberFullName } from './members';
 
 const CHARITY_ENDPOINT = `${API_URL}/api/charity-records`;
 
@@ -104,7 +106,7 @@ function CharityRecordEntry({
           {record.familyMemberIds.map((id) => {
             const member = familyMembers.find((item) => item.id === id);
             return member
-              ? `${member.firstName} ${member.lastName || ''}`.trim()
+              ? memberFullName(member)
               : 'Linked family member';
           }).join(', ')}
         </p>
@@ -140,8 +142,9 @@ function CharityLog({
   familyMembers = [], loadFamilyMembers = false, hidden = false,
 }) {
   const [records, setRecords] = useState([]);
-  const [assignedFamilyMembers, setAssignedFamilyMembers] = useState([]);
-  const [familyMemberError, setFamilyMemberError] = useState('');
+  const [assignedFamilyMembers, familyMemberError] = useGivingFamilyMembers(
+    `${CHARITY_ENDPOINT}/family-members`, loadFamilyMembers, 'charity records'
+  );
   const [editingRecord, setEditingRecord] = useState(null);
   const [isFormOpen, setIsFormOpen] = useState(false);
   const [selectedFamilyMemberIds, setSelectedFamilyMemberIds] = useState([]);
@@ -163,34 +166,6 @@ function CharityLog({
   }
 
   useEffect(() => {
-    if (!loadFamilyMembers) return undefined;
-    let isCurrent = true;
-
-    async function loadAssignedFamilyMembers() {
-      setFamilyMemberError('');
-      try {
-        const response = await apiFetch(`${CHARITY_ENDPOINT}/family-members`);
-        const data = await readApiResponse(response);
-        if (!Array.isArray(data)) {
-          throw new Error('The server returned an invalid family member list.');
-        }
-        if (isCurrent) setAssignedFamilyMembers(data);
-      } catch (loadError) {
-        if (isCurrent) {
-          setFamilyMemberError(
-            `Could not load family members for charity records. ${loadError.message || 'Please try again.'}`
-          );
-        }
-      }
-    }
-
-    loadAssignedFamilyMembers();
-    return () => {
-      isCurrent = false;
-    };
-  }, [loadFamilyMembers]);
-
-  useEffect(() => {
     let isCurrent = true;
 
     async function loadRecords() {
@@ -198,8 +173,7 @@ function CharityLog({
       setError('');
       setIsLoadError(false);
       try {
-        const response = await apiFetch(CHARITY_ENDPOINT);
-        const data = await readApiResponse(response);
+        const data = await apiJson(CHARITY_ENDPOINT);
         if (!Array.isArray(data)) {
           throw new Error('The server returned an unexpected charity records response.');
         }
@@ -247,17 +221,15 @@ function CharityLog({
     setIsSaving(true);
     setError('');
     try {
-      const response = await apiFetch(
+      const savedRecord = await apiJson(
         editingRecord
           ? `${CHARITY_ENDPOINT}/${editingRecord.id}`
           : CHARITY_ENDPOINT,
         {
           method: editingRecord ? 'PUT' : 'POST',
-          headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify(record),
         }
       );
-      const savedRecord = await readApiResponse(response);
       setRecords((currentRecords) => {
         if (editingRecord) {
           return sortRecords(
@@ -297,10 +269,9 @@ function CharityLog({
     setDeletingRecordId(record.id);
     setError('');
     try {
-      const response = await apiFetch(`${CHARITY_ENDPOINT}/${record.id}`, {
+      await apiJson(`${CHARITY_ENDPOINT}/${record.id}`, {
         method: 'DELETE',
       });
-      await readApiResponse(response);
       setRecords((currentRecords) =>
         currentRecords.filter((currentRecord) => currentRecord.id !== record.id)
       );
@@ -335,12 +306,10 @@ function CharityLog({
     setError('');
 
     try {
-      const response = await apiFetch(`${CHARITY_ENDPOINT}/order`, {
+      const savedRecords = await apiJson(`${CHARITY_ENDPOINT}/order`, {
         method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ recordIds: reorderedRecords.map((record) => record.id) }),
       });
-      const savedRecords = await readApiResponse(response);
       if (!Array.isArray(savedRecords)) {
         throw new Error('The server returned an unexpected charity record order.');
       }

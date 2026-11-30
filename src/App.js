@@ -10,6 +10,7 @@ import AccountManagement from './AccountManagement';
 import AuthPage from './AuthPage';
 import { API_URL, apiFetch, readApiResponse } from './api';
 import { formatElapsedYears } from './elapsedYears';
+import { memberFullName } from './members';
 import { formatDate as formatUtcDate, localDateString as getLocalDateString } from './dates';
 
 const FAMILY_MEMBERS_ENDPOINT = `${API_URL}/api/family-members`;
@@ -264,15 +265,10 @@ function getNextCelebration(members) {
           upcomingDate = new Date(year, eventDate.getMonth(), eventDate.getDate());
         }
 
-        const formattedDate = [
-          upcomingDate.getFullYear(),
-          String(upcomingDate.getMonth() + 1).padStart(2, '0'),
-          String(upcomingDate.getDate()).padStart(2, '0'),
-        ].join('-');
         return {
-          date: formattedDate,
+          date: getLocalDateString(upcomingDate),
           type,
-          memberName: `${member.firstName} ${member.lastName || ''}`.trim(),
+          memberName: memberFullName(member),
         };
       })
   );
@@ -698,7 +694,7 @@ function App() {
   }
 
   async function deleteMember(member) {
-    const fullName = `${member.firstName} ${member.lastName || ''}`.trim();
+    const fullName = memberFullName(member);
     if (!window.confirm(`Archive ${fullName} and remove them from the family list?`)) {
       return;
     }
@@ -1218,7 +1214,7 @@ function App() {
                       <button
                         className="member-move-button"
                         type="button"
-                        aria-label={`Move ${member.firstName} ${member.lastName || ''} up`}
+                        aria-label={`Move ${memberFullName(member)} up`}
                         title={search.trim() ? 'Clear search to reorder the full list' : 'Move up'}
                         disabled={
                           isReorderingMembers || Boolean(search.trim()) || index === 0
@@ -1230,7 +1226,7 @@ function App() {
                       <button
                         className="member-move-button"
                         type="button"
-                        aria-label={`Move ${member.firstName} ${member.lastName || ''} down`}
+                        aria-label={`Move ${memberFullName(member)} down`}
                         title={
                           search.trim()
                             ? 'Clear search to reorder the full list'
@@ -1249,7 +1245,7 @@ function App() {
                         className="member-edit-button"
                         type="button"
                         disabled={isReorderingMembers || deletingMemberId !== null}
-                        aria-label={`Edit ${member.firstName} ${member.lastName || ''}`.trim()}
+                        aria-label={`Edit ${memberFullName(member)}`}
                         onClick={() => openMemberForm(member)}
                       >
                         Edit
@@ -1258,7 +1254,7 @@ function App() {
                         className="member-edit-button"
                         type="button"
                         disabled={isReorderingMembers || deletingMemberId !== null}
-                        aria-label={`Delete ${member.firstName} ${member.lastName || ''}`.trim()}
+                        aria-label={`Delete ${memberFullName(member)}`}
                         onClick={() => deleteMember(member)}
                       >
                         {deletingMemberId === member.id ? 'Archiving…' : 'Delete'}
@@ -1491,7 +1487,7 @@ function App() {
                                 member.id
                               )}
                             />
-                            {`${member.firstName} ${member.lastName || ''}`.trim()}
+                            {memberFullName(member)}
                           </label>
                         ))}
                       </div>
@@ -1510,7 +1506,7 @@ function App() {
                                 member.id
                               )}
                             />
-                            {`${member.firstName} ${member.lastName || ''}`.trim()}
+                            {memberFullName(member)}
                           </label>
                         ))}
                       </div>

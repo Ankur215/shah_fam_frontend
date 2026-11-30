@@ -217,7 +217,7 @@ test('sidebar reset keeps unsaved note edits when saving fails', async () => {
   const content = await screen.findByRole('textbox', { name: 'Note content' });
   fireEvent.click(content);
   fireEvent.click(screen.getByText('Headings'));
-  fireEvent.click(screen.getByRole('button', { name: 'Heading - H2' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Heading' }));
   fireEvent.click(within(sidebar).getByRole('button', { name: 'Family', exact: true }));
   expect(await screen.findByText('Failed to save note: Save failed')).toBeInTheDocument();
   expect(within(content).getByRole('heading', { name: 'Before' })).toBeInTheDocument();
@@ -477,7 +477,8 @@ test('opens notes for a super admin and loads its data', async () => {
   render(<App />);
 
   fireEvent.click(await screen.findByRole('button', { name: 'Notes & Reminders' }));
-  expect(await screen.findByRole('heading', { name: 'Family plans' })).toBeInTheDocument();
+  fireEvent.click(await screen.findByRole('button', { name: 'Notes', exact: true }));
+  expect(await screen.findByRole('button', { name: /^Family plans/ })).toBeInTheDocument();
 });
 
 test('shows notes navigation only when granted and opens it for a notes-only user', async () => {
@@ -490,6 +491,7 @@ test('shows notes navigation only when granted and opens it for a notes-only use
   fireEvent.click(await screen.findByRole('button', { name: 'Open your family space' }));
   expect(await screen.findByRole('heading', { name: 'Notes & Reminders' })).toBeInTheDocument();
   expect(screen.getByRole('button', { name: 'Notes & Reminders' })).toBeInTheDocument();
+  fireEvent.click(await screen.findByRole('button', { name: 'Notes', exact: true }));
   expect(await screen.findByText('No notes yet. Create one to get started!')).toBeInTheDocument();
 });
 
@@ -504,10 +506,12 @@ test('reports a failed note save instead of closing the form', async () => {
   );
   render(<App />);
   fireEvent.click(await screen.findByRole('button', { name: 'Notes & Reminders' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Notes', exact: true }));
   await screen.findByText('No notes yet. Create one to get started!');
   fireEvent.click(screen.getByRole('button', { name: '+ New Note' }));
-  fireEvent.change(screen.getByPlaceholderText('Note title'), { target: { value: 'Plans' } });
-  expect(await screen.findByText('Failed to save note: Could not save note.', {}, { timeout: 3000 })).toBeInTheDocument();
+  fireEvent.change(await screen.findByPlaceholderText('Note title'), { target: { value: 'Plans' } });
+  expect((await screen.findAllByText('Failed to save note: Could not save note.', {}, { timeout: 3000 })).length)
+    .toBeGreaterThan(0);
   expect(screen.getByPlaceholderText('Note title')).toHaveValue('Plans');
   expect(global.fetch).toHaveBeenCalledWith('/api/notes', expect.objectContaining({
     method: 'POST',
@@ -525,12 +529,12 @@ test('keeps unsaved note edits when navigating away fails', async () => {
   ));
   render(<App />);
   fireEvent.click(await screen.findByRole('button', { name: 'Notes & Reminders' }));
-  await screen.findByRole('heading', { name: 'Plans' });
-  fireEvent.click(screen.getByRole('button', { name: 'Notes', exact: true }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Notes', exact: true }));
+  await screen.findByRole('button', { name: /^Plans/ });
   const content = await screen.findByRole('textbox', { name: 'Note content' });
   fireEvent.click(content);
   fireEvent.click(screen.getByText('Headings'));
-  fireEvent.click(screen.getByRole('button', { name: 'Heading - H2' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Heading' }));
   fireEvent.click(screen.getByRole('button', { name: 'Family', exact: true }));
   expect(await screen.findByText('Failed to save note: Could not save note.')).toBeInTheDocument();
   expect(within(content).getByRole('heading', { name: 'Before' })).toBeInTheDocument();
@@ -642,6 +646,20 @@ test('updates the upcoming event countdown every second', () => {
   } finally {
     jest.useRealTimers();
   }
+});
+
+test('labels move buttons without extra spaces when a member has no last name', async () => {
+  const firstMember = { ...savedMember, id: 1, firstName: 'Asha', lastName: '' };
+  const secondMember = { ...savedMember, id: 2, firstName: 'Rohan', lastName: '' };
+  global.fetch = jest.fn()
+    .mockResolvedValueOnce(authenticatedResponse())
+    .mockResolvedValueOnce(apiResponse([firstMember, secondMember]));
+
+  await renderOnFamilyMembers();
+  const moveUp = await screen.findByRole('button', { name: 'Move Rohan up' });
+  expect(moveUp).toHaveAttribute('aria-label', 'Move Rohan up');
+  expect(screen.getByRole('button', { name: 'Move Asha down' }))
+    .toHaveAttribute('aria-label', 'Move Asha down');
 });
 
 test('moves a family member and saves the reordered sequence', async () => {

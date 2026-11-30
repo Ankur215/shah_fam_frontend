@@ -1,9 +1,11 @@
 import { useEffect, useMemo, useState } from 'react';
 import './GiftLog.css';
-import { API_URL, apiFetch, readApiResponse } from './api';
+import { API_URL, apiJson } from './api';
+import useGivingFamilyMembers from './useGivingFamilyMembers';
 import FormDialog from './FormDialog';
 import { formatDate as formatGiftDate, localDateString as getLocalDateString } from './dates';
 import { totalAmountsByCurrency } from './amounts';
+import { memberFullName } from './members';
 
 const GIFTS_ENDPOINT = `${API_URL}/api/gifts`;
 
@@ -92,8 +94,9 @@ function GiftLog({
   familyMembers = [], loadFamilyMembers = false, hidden = false,
 }) {
   const [gifts, setGifts] = useState([]);
-  const [assignedFamilyMembers, setAssignedFamilyMembers] = useState([]);
-  const [familyMemberError, setFamilyMemberError] = useState('');
+  const [assignedFamilyMembers, familyMemberError] = useGivingFamilyMembers(
+    `${GIFTS_ENDPOINT}/family-members`, loadFamilyMembers, 'gift records'
+  );
   const [editingGift, setEditingGift] = useState(null);
   const [isFormOpen, setIsFormOpen] = useState(false);
   const [selectedFamilyMemberIds, setSelectedFamilyMemberIds] = useState([]);
@@ -121,34 +124,6 @@ function GiftLog({
   }
 
   useEffect(() => {
-    if (!loadFamilyMembers) return undefined;
-    let isCurrent = true;
-
-    async function loadAssignedFamilyMembers() {
-      setFamilyMemberError('');
-      try {
-        const response = await apiFetch(`${GIFTS_ENDPOINT}/family-members`);
-        const data = await readApiResponse(response);
-        if (!Array.isArray(data)) {
-          throw new Error('The server returned an invalid family member list.');
-        }
-        if (isCurrent) setAssignedFamilyMembers(data);
-      } catch (loadError) {
-        if (isCurrent) {
-          setFamilyMemberError(
-            `Could not load family members for gift records. ${loadError.message || 'Please try again.'}`
-          );
-        }
-      }
-    }
-
-    loadAssignedFamilyMembers();
-    return () => {
-      isCurrent = false;
-    };
-  }, [loadFamilyMembers]);
-
-  useEffect(() => {
     let isCurrent = true;
 
     async function loadGifts() {
@@ -156,8 +131,7 @@ function GiftLog({
       setError('');
       setIsLoadError(false);
       try {
-        const response = await apiFetch(GIFTS_ENDPOINT);
-        const data = await readApiResponse(response);
+        const data = await apiJson(GIFTS_ENDPOINT);
         if (!Array.isArray(data)) {
           throw new Error('The server returned an unexpected gifts response.');
         }
@@ -201,15 +175,13 @@ function GiftLog({
     setIsSaving(true);
     setError('');
     try {
-      const response = await apiFetch(
+      const savedGift = await apiJson(
         editingGift ? `${GIFTS_ENDPOINT}/${editingGift.id}` : GIFTS_ENDPOINT,
         {
           method: editingGift ? 'PUT' : 'POST',
-          headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify(gift),
         }
       );
-      const savedGift = await readApiResponse(response);
       const savedRecipientKey = savedGift.recipientName.trim().toLocaleLowerCase();
       setExpandedGroups((currentGroups) => ({
         ...currentGroups,
@@ -249,10 +221,9 @@ function GiftLog({
     setDeletingGiftId(gift.id);
     setError('');
     try {
-      const response = await apiFetch(`${GIFTS_ENDPOINT}/${gift.id}`, {
+      await apiJson(`${GIFTS_ENDPOINT}/${gift.id}`, {
         method: 'DELETE',
       });
-      await readApiResponse(response);
       setGifts((currentGifts) =>
         currentGifts.filter((currentGift) => currentGift.id !== gift.id)
       );
@@ -292,12 +263,10 @@ function GiftLog({
     setError('');
 
     try {
-      const response = await apiFetch(`${GIFTS_ENDPOINT}/order`, {
+      const savedGifts = await apiJson(`${GIFTS_ENDPOINT}/order`, {
         method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ giftIds: reorderedGifts.map((gift) => gift.id) }),
       });
-      const savedGifts = await readApiResponse(response);
       if (!Array.isArray(savedGifts)) {
         throw new Error('The server returned an unexpected gifts order response.');
       }
@@ -428,7 +397,7 @@ function GiftLog({
                   {giftFamilyMembers.map((member) => (
                     <option
                       key={member.id}
-                      value={`${member.firstName} ${member.lastName || ''}`.trim()}
+                      value={memberFullName(member)}
                     />
                   ))}
                 </datalist>
