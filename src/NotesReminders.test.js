@@ -2072,6 +2072,29 @@ test('reminders are editable lines and Enter saves then moves to the new reminde
   expect(screen.getByRole('textbox', { name: 'New reminder' })).toHaveFocus();
 });
 
+test('the new reminder line stays usable while the previous reminder saves', async () => {
+  let finishSave;
+  global.fetch = jest.fn((url, options) => {
+    if (options?.method === 'PUT') return new Promise((resolve) => { finishSave = () => resolve(response({ id: 2 })); });
+    return Promise.resolve(response(
+      url === '/api/reminder-lists' ? [defaultList] : url === '/api/reminders' ? [{ ...reminder, list_id: 10 }] : []
+    ));
+  });
+  render(<NotesReminders />);
+  await screen.findByText('Nothing overdue.');
+  fireEvent.click(screen.getByRole('button', { name: 'Reminders', exact: true }));
+  const input = await screen.findByRole('textbox', { name: 'Reminder Call home' });
+  input.focus();
+  fireEvent.change(input, { target: { value: 'Call grandma' } });
+  fireEvent.keyDown(input, { key: 'Enter' });
+  const newLine = screen.getByRole('textbox', { name: 'New reminder' });
+  await waitFor(() => expect(global.fetch).toHaveBeenCalledWith('/api/reminders/2', expect.objectContaining({ method: 'PUT' })));
+  expect(newLine).toBeEnabled();
+  expect(newLine).toHaveFocus();
+  await act(async () => finishSave());
+  expect(newLine).toHaveFocus();
+});
+
 test('Escape cancels an in-place reminder title edit', async () => {
   global.fetch = jest.fn((url) => Promise.resolve(response(
     url === '/api/reminder-lists' ? [defaultList] : url === '/api/reminders' ? [reminder] : []

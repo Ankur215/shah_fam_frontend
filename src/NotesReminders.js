@@ -998,7 +998,9 @@ function ReminderListDetails({ list, items, busy, onAddItem, onEditItem, onUpdat
 
   async function addItem() {
     const title = newItem.trim();
-    if (!title) return;
+    // The line stays enabled while a save runs (disabling it would drop the
+    // cursor after Enter); just wait for that save before adding.
+    if (!title || busy) return;
     if (await onAddItem(title, list.id)) setNewItem('');
     newItemInput.current?.focus();
   }
@@ -1014,7 +1016,7 @@ function ReminderListDetails({ list, items, busy, onAddItem, onEditItem, onUpdat
       <span className="nr-check nr-check-placeholder" aria-hidden="true" />
       <div className="nr-line-body">
         <input ref={newItemInput} className="nr-line-text" aria-label="New reminder" placeholder="New reminder"
-          maxLength={255} value={newItem} disabled={busy} onChange={(event) => setNewItem(event.target.value)}
+          maxLength={255} value={newItem} onChange={(event) => setNewItem(event.target.value)}
           onKeyDown={(event) => {
             if (event.key === 'Enter') {
               event.preventDefault();
