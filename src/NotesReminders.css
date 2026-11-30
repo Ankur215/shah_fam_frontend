@@ -116,14 +116,15 @@
 .nr-note-sidebar-heading h2 { margin: 0; color: var(--family-heading); font: 500 19px Georgia, serif; }
 .nr-note-sidebar-heading span, .nr-note-list-empty { color: #89968c; font-size: 11px; }
 .nr-note-list-empty { padding: 4px 9px; line-height: 1.5; }
-.nr-note-list-group + .nr-note-list-group { margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--family-border); }
-.nr-note-group-heading { margin: 6px 2px 6px; }
-.nr-note-group-heading button { display: flex; width: 100%; align-items: center; gap: 8px; padding: 10px 10px; border: 0; border-radius: 8px; background: transparent; color: var(--family-heading); font-size: 15px; font-weight: 700; text-align: left; cursor: pointer; }
-.nr-note-group-heading button:hover { background: var(--family-tint); }
-.nr-note-group-heading button.nr-note-group-ungrouped { color: #66766b; font-style: italic; }
-.nr-note-group-chevron { width: 14px; flex: 0 0 14px; color: var(--family-primary-strong); font-size: 13px; font-style: normal; }
-.nr-note-group-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.nr-note-group-count { min-width: 26px; padding: 3px 9px; border-radius: 999px; background: #fff; color: var(--family-primary-strong); font-size: 12px; font-style: normal; text-align: center; }
+.nr-note-tabs { display: flex; gap: 6px; margin: 0 4px 10px; padding-bottom: 12px; overflow-x: auto; border-bottom: 1px solid var(--family-border); }
+.nr-note-tab { display: inline-flex; flex: 0 0 auto; align-items: center; gap: 6px; max-width: 180px; min-height: 34px; padding: 6px 12px; border: 1px solid var(--family-border); border-radius: 999px; background: #fff; color: var(--family-primary-strong); font-size: 13px; font-weight: 600; white-space: nowrap; cursor: pointer; }
+.nr-note-tab:hover { background: var(--family-tint); }
+.nr-note-tab-name { overflow: hidden; text-overflow: ellipsis; }
+.nr-note-tab-count { min-width: 20px; padding: 1px 6px; border-radius: 999px; background: var(--family-tint); color: var(--family-primary-strong); font-size: 11px; text-align: center; }
+.nr-note-tab-ungrouped .nr-note-tab-name { font-style: italic; }
+.nr-note-tab-active { border-color: var(--family-primary); background: var(--family-primary); color: #fff; }
+.nr-note-tab-active:hover { background: var(--family-primary-dark); }
+.nr-note-tab-active .nr-note-tab-count { background: rgba(255, 255, 255, .25); color: #fff; }
 .nr-note-list-entry { min-width: 0; }
 .nr-note-list-row { display: flex; align-items: center; gap: 2px; }
 .nr-note-list-item {
@@ -155,7 +156,6 @@
 .nr-note-detail-toolbar { display: flex; min-height: 35px; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px; margin-bottom: 18px; }
 .nr-note-back { display: none; border: 0; background: transparent; color: var(--family-primary-strong); font-size: 13px; font-weight: 600; }
 .nr-note-detail-empty { margin: 100px 0; color: #89968c; font-size: 12px; text-align: center; }
-.nr-reminder-workspace .nr-note-list-item { width: 100%; }
 .nr-reminder-list-title { flex: 1; margin: 0; color: var(--family-heading); font: 500 24px Georgia, serif; overflow-wrap: anywhere; }
 .nr-reminder-list-content { display: grid; gap: 18px; }
 .nr-add-reminder label { display: grid; gap: 6px; color: var(--family-heading); font-size: 11px; font-weight: 700; }

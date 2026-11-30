@@ -215,10 +215,12 @@ test('displays grouped notes and lets users assign an existing or new group', as
   render(<NotesReminders />);
   await screen.findByText('Family recipes');
   fireEvent.click(screen.getByRole('button', { name: 'Notes', exact: true }));
-  expect(screen.getByRole('heading', { name: 'Family' })).toBeInTheDocument();
-  expect(screen.getByRole('heading', { name: 'Ungrouped' })).toBeInTheDocument();
-  expect(screen.getByRole('button', { name: 'Family, 1 note' })).toHaveAttribute('aria-expanded', 'true');
-  const familySection = screen.getByRole('heading', { name: 'Family' }).closest('section');
+  const tabs = within(screen.getByRole('navigation', { name: 'Note groups' }));
+  expect(tabs.getByRole('button', { name: 'All, 2 notes' })).toHaveAttribute('aria-pressed', 'true');
+  expect(tabs.getByRole('button', { name: 'Ungrouped, 1 note' })).toBeInTheDocument();
+  fireEvent.click(tabs.getByRole('button', { name: 'Family, 1 note' }));
+  const familySection = screen.getByRole('region', { name: 'Family notes' });
+  expect(within(familySection).queryByText('Unsorted')).not.toBeInTheDocument();
   fireEvent.click(within(familySection).getByRole('button', { name: 'Options for Family recipes' }));
   fireEvent.click(screen.getByRole('button', { name: 'Add or edit group' }));
   const dialog = await screen.findByRole('dialog', { name: 'Add or edit group' });
@@ -1751,9 +1753,9 @@ test('shows pinned and completed views and sends reminder actions', async () => 
   expect(await within(screen.getByLabelText('Note list')).findByText('Family recipes')).toBeInTheDocument();
   fireEvent.click(screen.getByRole('button', { name: 'Reminders', exact: true }));
   fireEvent.click(await screen.findByRole('button', { name: 'Completed' }));
-  expect(await screen.findByText('Finished call')).toBeInTheDocument();
-  fireEvent.click(within(screen.getByRole('navigation', { name: 'Reminders sections' }))
-    .getByRole('button', { name: 'Reminders' }));
+  await screen.findByRole('heading', { name: 'Completed reminders' });
+  expect(screen.getByText('Finished call')).toBeInTheDocument();
+  fireEvent.click(within(screen.getByRole('navigation', { name: 'Reminders sections' })).getByRole('button', { name: 'Reminders' }));
   fireEvent.click(await screen.findByRole('button', { name: 'Snooze 1h' }));
   await waitFor(() => expect(global.fetch).toHaveBeenCalledWith('/api/reminders/2', expect.objectContaining({
     method: 'PUT',
@@ -1875,6 +1877,7 @@ test('hides list notes and priority filter without changing existing list data o
   render(<NotesReminders />);
   await screen.findByText('Nothing overdue.');
   fireEvent.click(screen.getByRole('button', { name: 'Reminders', exact: true }));
+  await screen.findByLabelText('Reminder lists');
   const detail = await screen.findByLabelText('Reminder list detail');
   expect(within(detail).queryByLabelText('List notes')).not.toBeInTheDocument();
   expect(within(detail).queryByRole('combobox', { name: 'Priority' })).not.toBeInTheDocument();
@@ -1937,6 +1940,7 @@ test('trashes and restores a reminder list and confirms permanent deletion', asy
   render(<NotesReminders />);
   await screen.findByText('Nothing overdue.');
   fireEvent.click(screen.getByRole('button', { name: 'Reminders', exact: true }));
+  await screen.findByLabelText('Reminder lists');
   fireEvent.click(await screen.findByRole('button', { name: /Family 1 remaining/ }));
   fireEvent.click(await screen.findByRole('button', { name: 'Trash list' }));
   await waitFor(() => expect(screen.queryByRole('heading', { name: 'Call home' })).not.toBeInTheDocument());
@@ -1984,19 +1988,69 @@ test('the note options menu no longer offers rename', async () => {
   expect(within(menu).getByRole('button', { name: 'Add or edit tags' })).toBeInTheDocument();
 });
 
-test('note groups collapse and the list shows plain-text previews', async () => {
+test('note group tabs filter the list and the list shows plain-text previews', async () => {
   const formatted = { ...note, id: 5, title: 'Trip', group_name: 'Family',
     content: '# Packing\n1. Shoes\n- **Passport**&nbsp;' };
-  global.fetch = jest.fn((url) => Promise.resolve(response(url === '/api/notes' ? [note, formatted] : [])));
+  const loose = { ...note, id: 6, title: 'Loose ideas', group_name: null };
+  global.fetch = jest.fn((url) => Promise.resolve(response(url === '/api/notes' ? [note, formatted, loose] : [])));
   render(<NotesReminders />);
   await screen.findByText('Family recipes');
   fireEvent.click(screen.getByRole('button', { name: 'Notes', exact: true }));
   const sidebar = within(screen.getByLabelText('Note list'));
   expect(sidebar.getByText('Packing Shoes Passport')).toBeInTheDocument();
+  expect(sidebar.getByText('Loose ideas')).toBeInTheDocument();
 
-  const group = sidebar.getByRole('button', { name: 'Family, 2 notes' });
-  expect(group).toHaveAttribute('aria-expanded', 'true');
-  fireEvent.click(group);
-  expect(group).toHaveAttribute('aria-expanded', 'false');
-  expect(sidebar.queryByText('Packing Shoes Passport')).not.toBeInTheDocument();
+  const tabs = within(screen.getByRole('navigation', { name: 'Note groups' }));
+  fireEvent.click(tabs.getByRole('button', { name: 'Ungrouped, 1 note' }));
+  expect(tabs.getByRole('button', { name: 'Ungrouped, 1 note' })).toHaveAttribute('aria-pressed', 'true');
+  expect(sidebar.getByText('Loose ideas')).toBeInTheDocument();
+  expect(sidebar.queryByText('Trip')).not.toBeInTheDocument();
+
+  fireEvent.click(tabs.getByRole('button', { name: 'Family, 2 notes' }));
+  expect(sidebar.getByText('Trip')).toBeInTheDocument();
+  expect(sidebar.queryByText('Loose ideas')).not.toBeInTheDocument();
+});
+
+test('each reminder list is one row and selecting it shows its reminders', async () => {
+  const trip = { id: 12, name: 'Trip', description: '', is_default: false };
+  const packing = { ...reminder, id: 30, title: 'Pack bags', list_id: 12 };
+  global.fetch = jest.fn((url) => Promise.resolve(response(
+    url === '/api/reminder-lists' ? [defaultList, trip] : url === '/api/reminders' ? [reminder, packing] : []
+  )));
+  render(<NotesReminders />);
+  await screen.findByText('Nothing overdue.');
+  fireEvent.click(within(screen.getByRole('navigation', { name: 'Notes and reminders navigation' }))
+    .getByRole('button', { name: 'Reminders' }));
+  const sidebar = within(await screen.findByLabelText('Reminder lists'));
+  expect(sidebar.queryByText('Pack bags')).not.toBeInTheDocument();
+  fireEvent.click(sidebar.getByRole('button', { name: /^Trip 1 remaining/ }));
+  const detail = within(screen.getByLabelText('Reminder list detail'));
+  expect(detail.getByRole('heading', { name: 'Trip' })).toBeInTheDocument();
+  expect(detail.getByText('Pack bags')).toBeInTheDocument();
+  expect(detail.queryByText('Call home')).not.toBeInTheDocument();
+});
+test('reminder lists have group tabs and a menu to edit their group and tags', async () => {
+  const trip = { id: 12, name: 'Trip', description: '', is_default: false, group_name: 'Family', tags: ['travel'] };
+  global.fetch = jest.fn((url, options) => {
+    if (options?.method === 'PUT') return Promise.resolve(response({ id: 10 }));
+    return Promise.resolve(response(url === '/api/reminder-lists' ? [defaultList, trip] : []));
+  });
+  render(<NotesReminders />);
+  await screen.findByText('Nothing overdue.');
+  fireEvent.click(screen.getByRole('button', { name: 'Reminders', exact: true }));
+  const sidebar = within(await screen.findByLabelText('Reminder lists'));
+  const tabs = within(sidebar.getByRole('navigation', { name: 'List groups' }));
+  fireEvent.click(tabs.getByRole('button', { name: 'Family, 1 list' }));
+  expect(sidebar.getByText('#travel')).toBeInTheDocument();
+  expect(sidebar.queryByRole('button', { name: /^Reminders 0 remaining/ })).not.toBeInTheDocument();
+
+  fireEvent.click(tabs.getByRole('button', { name: 'Ungrouped, 1 list' }));
+  fireEvent.click(sidebar.getByRole('button', { name: 'Options for Reminders' }));
+  fireEvent.click(sidebar.getByRole('button', { name: 'Add or edit group' }));
+  const dialog = screen.getByRole('dialog', { name: 'Add or edit group' });
+  fireEvent.change(within(dialog).getByLabelText(/Group/), { target: { value: 'Home' } });
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
+  await waitFor(() => expect(global.fetch).toHaveBeenCalledWith('/api/reminder-lists/10', expect.objectContaining({
+    method: 'PUT', body: JSON.stringify({ group_name: 'Home' }),
+  })));
 });

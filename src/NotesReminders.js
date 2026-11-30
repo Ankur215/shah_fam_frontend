@@ -192,7 +192,7 @@ const NotesReminders = forwardRef(function NotesReminders(props, ref) {
   const [selectedListId, setSelectedListId] = useState(null);
   const [listEditor, setListEditor] = useState(null);
   const [noteShare, setNoteShare] = useState(null);
-  const [collapsedGroups, setCollapsedGroups] = useState(() => new Set());
+  const [noteGroupTab, setNoteGroupTab] = useState('__all__');
   const [trashNotes, setTrashNotes] = useState([]);
   const [trashReminders, setTrashReminders] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -210,12 +210,12 @@ const NotesReminders = forwardRef(function NotesReminders(props, ref) {
   const [metadataEdit, setMetadataEdit] = useState(null);
   const inlineEditor = useRef(null);
   const dialogEditor = useRef(null);
-  const reminderWorkspace = useRef(null);
   const noteMenu = useRef(null);
   const noteMenuButton = useRef(null);
   const selectionCounter = useRef(0);
   const switching = useRef(false);
   const [reminderEditor, setReminderEditor] = useState(null);
+  const [listMeta, setListMeta] = useState(null);
   const [search, setSearch] = useState('');
   const [dashboardCategory, setDashboardCategory] = useState('Overdue');
   const [selectedDate, setSelectedDate] = useState(localDate());
@@ -426,7 +426,6 @@ const NotesReminders = forwardRef(function NotesReminders(props, ref) {
       await refreshAfterChange();
       setSelectedListId(saved.id);
       setListEditor(null);
-      reminderWorkspace.current?.showDetail();
     } catch (err) {
       setError(`Failed to save reminder list: ${err.message}`);
     } finally {
@@ -452,7 +451,7 @@ const NotesReminders = forwardRef(function NotesReminders(props, ref) {
   }
 
   function updateReminder(item, changes) {
-    mutate(`${REMINDERS_ENDPOINT}/${item.id}`, {
+    return mutate(`${REMINDERS_ENDPOINT}/${item.id}`, {
       method: 'PUT', body: JSON.stringify(changes),
     }, 'Could not update reminder');
   }
@@ -464,7 +463,7 @@ const NotesReminders = forwardRef(function NotesReminders(props, ref) {
   const matchingReminders = reminders.filter((reminder) =>
     matchesSearch([reminder.title, reminder.description, reminder.priority, reminder.recurrence], query));
   const matchingLists = reminderLists.filter((list) =>
-    matchesSearch([list.name], query));
+    matchesSearch([list.name, list.group_name, ...(list.tags || [])], query));
   const pending = reminders.filter((item) => !item.is_completed && reminderDate(item))
     .sort((a, b) => reminderDate(a) - reminderDate(b));
   const overdue = pending.filter((item) => reminderDate(item) < now);
@@ -546,6 +545,13 @@ const NotesReminders = forwardRef(function NotesReminders(props, ref) {
     visibleGroups.get(group).push(note);
   });
   const visibleGroupNames = [...visibleGroups.keys()].filter(Boolean).sort((a, b) => a.localeCompare(b));
+  const noteTabs = [
+    { key: '__all__', label: 'All', notes: visibleNotes },
+    ...visibleGroupNames.map((name) => ({ key: name, label: name, notes: visibleGroups.get(name) })),
+    ...(visibleGroups.has(null) ? [{ key: '__ungrouped__', label: 'Ungrouped', notes: visibleGroups.get(null) }] : []),
+  ];
+  // A group's tab disappears once it has no notes; fall back to All.
+  const activeNoteTab = noteTabs.find((tab) => tab.key === noteGroupTab) || noteTabs[0];
   const selectedNote = notes.find((note) => note.id === selection?.note.id) || selection?.note;
 
   useEffect(() => {
@@ -632,7 +638,6 @@ const NotesReminders = forwardRef(function NotesReminders(props, ref) {
             setSelectedListId(list.id);
             setView('Reminders');
             setSearch('');
-            reminderWorkspace.current?.showDetail();
           }}><strong>{list.name}</strong></button>)}</div>
         : <p className="nr-empty">{empty}</p>, 'No matching reminder lists.')}
     </> : view === 'Dashboard' ? <>
@@ -694,11 +699,12 @@ const NotesReminders = forwardRef(function NotesReminders(props, ref) {
               <div className="nr-actions"><button type="button" disabled={busy} onClick={() => restore(item.type, item)}>Restore</button>
                 <button type="button" disabled={busy} onClick={() => permanentlyDelete(item.type, item)}>Delete permanently</button></div></article>)}</div>}
       </section>}
-    <ReminderWorkspace ref={reminderWorkspace}
+    <ReminderWorkspace
       hidden={!hasLoaded || loading || Boolean(query) || view !== 'Reminders'}
       lists={reminderLists} reminders={reminders} selectedListId={selectedListId}
       onSelect={setSelectedListId} busy={busy}
-      onEditList={(list) => setListEditor(list)} onEditItem={(item) => setReminderEditor(item)}
+      onEditList={(list) => setListEditor(list)} onEditMeta={(list, field) => setListMeta({ list, field })}
+      onEditItem={(item) => setReminderEditor(item)}
       onUpdateItem={updateReminder} onTrashItem={(item) => moveToTrash('reminder', item)}
       onTrashList={(list) => mutate(`${REMINDER_LISTS_ENDPOINT}/${list.id}`, { method: 'DELETE' }, 'Could not move list to trash')}
       onAddItem={async (title, listId) => mutate(REMINDERS_ENDPOINT, {
@@ -710,31 +716,19 @@ const NotesReminders = forwardRef(function NotesReminders(props, ref) {
         <div className="nr-note-sidebar-heading"><h2>{view === 'Pinned' ? 'Pinned notes' : 'Notes'}</h2><span>{visibleNotes.length} {visibleNotes.length === 1 ? 'note' : 'notes'}</span></div>
         {!loading && !query && (view === 'Notes' || view === 'Pinned') && !visibleNotes.length &&
           <p className="nr-note-list-empty">{view === 'Pinned' ? 'Pin a note to keep it close.' : 'No notes yet. Create one to get started!'}</p>}
-        {!loading && !query && (view === 'Notes' || view === 'Pinned') &&
-          [...visibleGroupNames, ...(visibleGroups.has(null) ? [null] : [])].map((group) =>
-          <section className="nr-note-list-group" key={group === null ? '__ungrouped__' : `group-${group}`}>
-            {(() => {
-              const groupKey = group === null ? '__ungrouped__' : group;
-              const count = visibleGroups.get(group).length;
-              const label = group === null ? 'Ungrouped' : group;
-              const collapsed = collapsedGroups.has(groupKey);
-              return <h3 className="nr-note-group-heading">
-                <button type="button" aria-expanded={!collapsed}
-                  aria-label={`${label}, ${count} ${count === 1 ? 'note' : 'notes'}`}
-                  className={group === null ? 'nr-note-group-ungrouped' : ''}
-                  onClick={() => setCollapsedGroups((current) => {
-                    const next = new Set(current);
-                    if (next.has(groupKey)) next.delete(groupKey);
-                    else next.add(groupKey);
-                    return next;
-                  })}>
-                  <span className="nr-note-group-chevron" aria-hidden="true">{collapsed ? '▸' : '▾'}</span>
-                  <span className="nr-note-group-name">{label}</span>
-                  <span className="nr-note-group-count" aria-hidden="true">{count}</span>
-                </button>
-              </h3>;
-            })()}
-            {!collapsedGroups.has(group === null ? '__ungrouped__' : group) && visibleGroups.get(group).map((note) => <div key={note.id} className="nr-note-list-entry"
+        {!loading && !query && (view === 'Notes' || view === 'Pinned') && visibleNotes.length > 0 && <>
+          <nav className="nr-note-tabs" aria-label="Note groups">
+            {noteTabs.map((tab) => <button type="button" key={tab.key}
+              aria-pressed={activeNoteTab.key === tab.key}
+              aria-label={`${tab.label}, ${tab.notes.length} ${tab.notes.length === 1 ? 'note' : 'notes'}`}
+              className={`nr-note-tab${activeNoteTab.key === tab.key ? ' nr-note-tab-active' : ''}${tab.key === '__ungrouped__' ? ' nr-note-tab-ungrouped' : ''}`}
+              onClick={() => setNoteGroupTab(tab.key)}>
+              <span className="nr-note-tab-name">{tab.label}</span>
+              <span className="nr-note-tab-count" aria-hidden="true">{tab.notes.length}</span>
+            </button>)}
+          </nav>
+          <section className="nr-note-list-group" aria-label={`${activeNoteTab.label} notes`}>
+            {activeNoteTab.notes.map((note) => <div key={note.id} className="nr-note-list-entry"
               ref={noteMenuId === note.id ? noteMenu : undefined}
               onContextMenu={(event) => {
                 if (switchingNote) return;
@@ -761,7 +755,8 @@ const NotesReminders = forwardRef(function NotesReminders(props, ref) {
                 <button type="button" onClick={() => editNoteMetadata(note, 'tags')}>Add or edit tags</button>
               </div>}
             </div>)}
-          </section>)}
+          </section>
+        </>}
       </aside>
       <section className="nr-note-detail" aria-label="Note editor">
         <div className="nr-note-detail-toolbar">
@@ -801,6 +796,14 @@ const NotesReminders = forwardRef(function NotesReminders(props, ref) {
       </section>
     </div>
     {noteEditor && <NoteEditor ref={dialogEditor} disabled={switchingNote} note={noteEditor} groupNames={groupNames} onSave={saveNote} onRefresh={loadNotes} onClose={() => setNoteEditor(null)} />}
+    {listMeta && <GroupTagsDialog item={listMeta.list} field={listMeta.field}
+      groupNames={[...new Set(reminderLists.map((list) => list.group_name).filter(Boolean))].sort((a, b) => a.localeCompare(b))}
+      busy={busy} error={error} onClose={() => setListMeta(null)}
+      onSave={async (changes) => {
+        if (await mutate(`${REMINDER_LISTS_ENDPOINT}/${listMeta.list.id}`, {
+          method: 'PUT', body: JSON.stringify(changes),
+        }, 'Could not update reminder list')) setListMeta(null);
+      }} />}
     {reminderEditor && <ReminderEditor reminder={reminderEditor} lists={reminderLists} busy={busy} error={error} onSave={saveReminder} onClose={() => setReminderEditor(null)} />}
     {noteShare && <ShareDialog module="note" itemType="item" item={noteShare}
       title={`Share ${noteShare.title}`} onClose={() => { setNoteShare(null); refreshAfterChange(); }} />}
@@ -808,36 +811,71 @@ const NotesReminders = forwardRef(function NotesReminders(props, ref) {
   </div>;
 });
 
-const ReminderWorkspace = forwardRef(function ReminderWorkspace({
+// Reminder lists laid out like notes: group tabs and one row per list on the
+// left, the selected list's reminders on the right.
+function ReminderWorkspace({
   hidden, lists, reminders, selectedListId, onSelect, busy,
-  onEditList, onEditItem, onUpdateItem, onTrashItem, onTrashList, onAddItem,
-}, ref) {
-  const [showDetail, setShowDetail] = useState(false);
+  onEditList, onEditMeta, onEditItem, onUpdateItem, onTrashItem, onTrashList, onAddItem,
+}) {
   const [sharingList, setSharingList] = useState(false);
+  const [tabKey, setTabKey] = useState('__all__');
+  const [showDetail, setShowDetail] = useState(false);
+  const [menuId, setMenuId] = useState(null);
   const selected = lists.find((list) => list.id === selectedListId);
   const defaultId = lists.find((list) => list.is_default)?.id;
   const items = reminders.filter((item) =>
     (item.list_id ?? defaultId) === selectedListId
   ).sort((first, second) => Number(first.is_completed) - Number(second.is_completed));
+  const groupNames = [...new Set(lists.map((list) => list.group_name).filter(Boolean))]
+    .sort((a, b) => a.localeCompare(b));
+  const ungrouped = lists.filter((list) => !list.group_name);
+  const tabs = [
+    { key: '__all__', label: 'All', lists },
+    ...groupNames.map((name) => ({ key: name, label: name, lists: lists.filter((list) => list.group_name === name) })),
+    ...(ungrouped.length ? [{ key: '__ungrouped__', label: 'Ungrouped', lists: ungrouped }] : []),
+  ];
+  // A group's tab disappears once it has no lists; fall back to All.
+  const activeTab = tabs.find((tab) => tab.key === tabKey) || tabs[0];
 
-  useImperativeHandle(ref, () => ({ showDetail: () => setShowDetail(true) }), []);
-
-  function selectList(id) {
-    onSelect(id);
-    setShowDetail(true);
-  }
-
-  return <div className={`nr-note-workspace nr-reminder-workspace${showDetail ? ' nr-note-detail-open' : ''}`} hidden={hidden}>
+  if (hidden) return null;
+  return <div className={`nr-note-workspace${showDetail ? ' nr-note-detail-open' : ''}`}>
     <aside className="nr-note-sidebar" aria-label="Reminder lists">
       <div className="nr-note-sidebar-heading"><h2>Lists</h2><span>{lists.length} {lists.length === 1 ? 'list' : 'lists'}</span></div>
-      {lists.map((list) => <button key={list.id} type="button"
-        className={`nr-note-list-item${selectedListId === list.id ? ' nr-note-list-selected' : ''}`}
-        aria-current={selectedListId === list.id ? 'true' : undefined}
-        onClick={() => selectList(list.id)}>
-        <strong>{list.name}</strong>
-        <span>{reminders.filter((item) => (item.list_id ?? defaultId) === list.id && !item.is_completed).length} remaining</span>
-      </button>)}
-      {!lists.length && <p className="nr-note-list-empty">No reminder lists yet.</p>}
+      {lists.length > 0 && <nav className="nr-note-tabs" aria-label="List groups">
+        {tabs.map((tab) => <button type="button" key={tab.key} aria-pressed={activeTab.key === tab.key}
+          aria-label={`${tab.label}, ${tab.lists.length} ${tab.lists.length === 1 ? 'list' : 'lists'}`}
+          className={`nr-note-tab${activeTab.key === tab.key ? ' nr-note-tab-active' : ''}${tab.key === '__ungrouped__' ? ' nr-note-tab-ungrouped' : ''}`}
+          onClick={() => setTabKey(tab.key)}>
+          <span className="nr-note-tab-name">{tab.label}</span>
+          <span className="nr-note-tab-count" aria-hidden="true">{tab.lists.length}</span>
+        </button>)}
+      </nav>}
+      {!lists.length && <p className="nr-note-list-empty">No reminder lists yet. Use + New List to create one.</p>}
+      <section className="nr-note-list-group" aria-label={`${activeTab.label} lists`}>
+        {activeTab.lists.map((list) => {
+          const remaining = reminders.filter((item) =>
+            (item.list_id ?? defaultId) === list.id && !item.is_completed).length;
+          return <div key={list.id} className="nr-note-list-entry">
+            <div className="nr-note-list-row">
+              <button type="button"
+                className={`nr-note-list-item${selectedListId === list.id ? ' nr-note-list-selected' : ''}`}
+                aria-current={selectedListId === list.id ? 'true' : undefined}
+                onClick={() => { setMenuId(null); onSelect(list.id); setShowDetail(true); }}>
+                <strong>{list.name}</strong>
+                <span>{remaining} remaining</span>
+                {list.tags?.length > 0 && <small>{list.tags.map((tag) => `#${tag}`).join(' ')}</small>}
+              </button>
+              {list.access !== 'view' && <button type="button" className="nr-note-menu-trigger"
+                aria-label={`Options for ${list.name}`} aria-expanded={menuId === list.id}
+                onClick={() => setMenuId(menuId === list.id ? null : list.id)}>⋯</button>}
+            </div>
+            {menuId === list.id && <div className="nr-note-menu" role="group" aria-label={`Options for ${list.name}`}>
+              <button type="button" onClick={() => { setMenuId(null); onEditMeta(list, 'groupName'); }}>Add or edit group</button>
+              <button type="button" onClick={() => { setMenuId(null); onEditMeta(list, 'tags'); }}>Add or edit tags</button>
+            </div>}
+          </div>;
+        })}
+      </section>
     </aside>
     <section className="nr-note-detail" aria-label="Reminder list detail">
       {selected ? <>
@@ -857,10 +895,35 @@ const ReminderWorkspace = forwardRef(function ReminderWorkspace({
         <ReminderListDetails key={selected.id} list={selected} items={items}
           busy={busy} onAddItem={onAddItem}
           onEditItem={onEditItem} onUpdateItem={onUpdateItem} onTrashItem={onTrashItem} />
-      </> : <p className="nr-note-detail-empty">Choose a list or create one to get started.</p>}
+      </> : <p className="nr-note-detail-empty">{lists.length ? 'Choose a list to see its reminders.' : 'No reminder lists yet.'}</p>}
     </section>
   </div>;
-});
+}
+
+function GroupTagsDialog({ item, field, groupNames, busy, error, onSave, onClose }) {
+  const isGroup = field === 'groupName';
+  const listId = useId();
+  const [value, setValue] = useState(isGroup ? (item.group_name || '') : (item.tags || []).join(', '));
+  return <FormDialog title={isGroup ? 'Add or edit group' : 'Add or edit tags'} onClose={onClose} isBusy={busy}>
+    <form className="nr-form" onSubmit={(event) => {
+      event.preventDefault();
+      onSave(isGroup
+        ? { group_name: value.trim() || null }
+        : { tags: [...new Set(value.split(',').map((tag) => tag.trim()).filter(Boolean))] });
+    }}>
+      {isGroup
+        ? <label>Group <span className="nr-help">(type a new name or choose an existing group)</span>
+          <input list={listId} maxLength={100} value={value} onChange={(event) => setValue(event.target.value)} />
+          <datalist id={listId}>{groupNames.map((name) => <option key={name} value={name} />)}</datalist></label>
+        : <label>Tags <span className="nr-help">(separate with commas)</span>
+          <input value={value} placeholder="e.g. parents, weekly" onChange={(event) => setValue(event.target.value)} /></label>}
+      {isGroup && <p className="nr-help">Leave empty to move the list to Ungrouped.</p>}
+      {error && <p className="nr-error" role="alert">{error}</p>}
+      <div className="nr-form-footer"><button type="button" className="nr-button nr-button-secondary" disabled={busy} onClick={onClose}>Cancel</button>
+        <button type="submit" className="nr-button nr-button-primary" disabled={busy}>Save</button></div>
+    </form>
+  </FormDialog>;
+}
 
 function ReminderListDetails({ list, items, busy, onAddItem, onEditItem, onUpdateItem, onTrashItem }) {
   const [newItem, setNewItem] = useState('');
