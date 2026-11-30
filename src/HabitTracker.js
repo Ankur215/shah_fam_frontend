@@ -17,7 +17,7 @@ import {
   vacationOn,
   weekdayOf,
 } from './habits';
-import ShareDialog from './Sharing';
+import ShareDialog, { habitGroupShareApi } from './Sharing';
 import './HabitTracker.css';
 
 const HABITS_ENDPOINT = `${API_URL}/api/habits`;
@@ -46,9 +46,12 @@ function HabitTracker({ view }) {
   const [vacationEditor, setVacationEditor] = useState(null); // {} for new, or the vacation being edited
   const [calendarHabitId, setCalendarHabitId] = useState(null);
   const [groupTab, setGroupTab] = useState('__all__');
-  const [selectedHabitId, setSelectedHabitId] = useState(null);
-  const [showHabitDetail, setShowHabitDetail] = useState(false);
-  const [habitMenuId, setHabitMenuId] = useState(null);
+  const [selectedGroupKey, setSelectedGroupKey] = useState(null);
+  const [showGroupDetail, setShowGroupDetail] = useState(false);
+  const [newHabitName, setNewHabitName] = useState('');
+  const [showCompletedHabits, setShowCompletedHabits] = useState(true);
+  const [groupSharing, setGroupSharing] = useState(null);
+  const newHabitInput = useRef(null);
   const [groupDialog, setGroupDialog] = useState(null);
   const [selectedDate, setSelectedDate] = useState(() => localDate());
   const [month, setMonth] = useState(() => {
@@ -165,6 +168,31 @@ function HabitTracker({ view }) {
       setFormError(`Could not save habit. ${err.message}`);
     } finally {
       setBusy(false);
+    }
+  }
+
+  // Enter on the "New habit" line: a daily habit in the current group. The full
+  // editor is still available for schedules and reminders.
+  async function quickAddHabit(groupKey) {
+    const name = newHabitName.trim();
+    if (!name || busy) return;
+    setBusy(true);
+    setError('');
+    try {
+      await apiJson(HABITS_ENDPOINT, {
+        method: 'POST',
+        body: JSON.stringify({
+          name, group_name: groupKey === '__ungrouped__' ? null : groupKey,
+          schedule_type: 'daily', schedule_days: [], start_date: today,
+        }),
+      });
+      setNewHabitName('');
+      await loadHabits();
+    } catch (err) {
+      setError(`Could not add habit. ${err.message}`);
+    } finally {
+      setBusy(false);
+      newHabitInput.current?.focus();
     }
   }
 
@@ -349,54 +377,87 @@ function HabitTracker({ view }) {
     </article>;
   }
 
+  // All Habits works like reminder lists: one row per group on the left, the
+  // selected group's habits as entries on the right.
   function renderAll() {
-    // Keep the selection inside the current group tab.
-    const selected = groupedHabits.find((habit) => habit.id === selectedHabitId) || groupedHabits[0] || null;
-    return <div className={`nr-note-workspace${showHabitDetail ? ' nr-note-detail-open' : ''}`}>
-      <aside className="nr-note-sidebar" aria-label="Habit list">
-        <div className="nr-note-sidebar-heading"><h2>Habits</h2>
-          <span>{groupedHabits.length} {groupedHabits.length === 1 ? 'habit' : 'habits'}</span></div>
-        {renderGroupTabs()}
-        {groupedHabits.length === 0 && <p className="nr-note-list-empty">No habits yet. Create one to get started!</p>}
-        <section className="nr-note-list-group" aria-label={`${activeGroupTab.label} habits`}>
-          {groupedHabits.map((habit) => <div key={habit.id} className="nr-note-list-entry">
-            <div className="nr-note-list-row">
+    const groups = [
+      ...groupNames.map((name) => ({ key: name, label: name, habits: activeHabits.filter((habit) => habit.group_name === name) })),
+      ...(ungroupedHabits.length ? [{ key: '__ungrouped__', label: 'Ungrouped', habits: ungroupedHabits }] : []),
+    ];
+    const selectedGroup = groups.find((group) => group.key === selectedGroupKey) || groups[0] || null;
+    const doneToday = (habit) => habit.completed_dates.includes(today);
+    const completedCount = selectedGroup ? selectedGroup.habits.filter(doneToday).length : 0;
+    const shownHabits = !selectedGroup ? [] : showCompletedHabits
+      ? selectedGroup.habits : selectedGroup.habits.filter((habit) => !doneToday(habit));
+    return <div className={`nr-note-workspace${showGroupDetail ? ' nr-note-detail-open' : ''}`}>
+      <aside className="nr-note-sidebar" aria-label="Habit groups list">
+        <div className="nr-note-sidebar-heading"><h2>Groups</h2>
+          <span>{groups.length} {groups.length === 1 ? 'group' : 'groups'}</span></div>
+        {!groups.length && <p className="nr-note-list-empty">No habits yet. Create one to get started!</p>}
+        <section className="nr-note-list-group">
+          {groups.map((group) => {
+            const due = group.habits.filter((habit) => isHabitDue(habit, today));
+            const done = due.filter((habit) => habit.completed_dates.includes(today)).length;
+            return <div key={group.key} className="nr-note-list-entry">
               <button type="button"
-                className={`nr-note-list-item${selected?.id === habit.id ? ' nr-note-list-selected' : ''}`}
-                aria-current={selected?.id === habit.id ? 'true' : undefined}
-                onClick={() => { setHabitMenuId(null); setSelectedHabitId(habit.id); setShowHabitDetail(true); }}>
-                <strong>{habit.name}</strong>
-                <span>{describeSchedule(habit)}{habit.group_name && ` · ${habit.group_name}`}</span>
-                <small>{streakText(habit, today)}</small>
+                className={`nr-note-list-item${selectedGroup?.key === group.key ? ' nr-note-list-selected' : ''}`}
+                aria-current={selectedGroup?.key === group.key ? 'true' : undefined}
+                onClick={() => { setSelectedGroupKey(group.key); setShowGroupDetail(true); }}>
+                <strong className={group.key === '__ungrouped__' ? 'habit-ungrouped-name' : ''}>{group.label}</strong>
+                <span>{group.habits.length} {group.habits.length === 1 ? 'habit' : 'habits'} · {done} of {due.length} done today</span>
               </button>
-              {habit.access !== 'view' && <button type="button" className="nr-note-menu-trigger"
-                aria-label={`Options for ${habit.name}`} aria-expanded={habitMenuId === habit.id}
-                onClick={() => setHabitMenuId(habitMenuId === habit.id ? null : habit.id)}>⋯</button>}
-            </div>
-            {habitMenuId === habit.id && <div className="nr-note-menu" role="group" aria-label={`Options for ${habit.name}`}>
-              <button type="button" onClick={() => { setHabitMenuId(null); setGroupDialog(habit); }}>Add or edit group</button>
-            </div>}
-          </div>)}
+            </div>;
+          })}
         </section>
       </aside>
-      <section className="nr-note-detail" aria-label="Habit detail">
-        {selected ? <>
+      <section className="nr-note-detail" aria-label="Habit group detail">
+        {selectedGroup ? <>
           <div className="nr-note-detail-toolbar">
-            <button type="button" className="nr-note-back" onClick={() => setShowHabitDetail(false)}>‹ Habits</button>
-            <h2 className="nr-reminder-list-title">{selected.name}</h2>
+            <button type="button" className="nr-note-back" onClick={() => setShowGroupDetail(false)}>‹ Groups</button>
+            <h2 className="nr-reminder-list-title">{selectedGroup.label}</h2>
             <div className="nr-actions">
-              {selected.access !== 'view' && <button type="button" onClick={() => { setFormError(''); setEditor(selected); }}>Edit</button>}
-              {selected.is_owner && <button type="button" onClick={() => setSharing({ module: 'habit', itemType: 'item', item: selected, title: `Share ${selected.name}` })}>Share</button>}
-              {selected.access !== 'view' && <button type="button" onClick={() => changeHabit(selected, { is_archived: true })}>Archive</button>}
-              {selected.is_owner && <button type="button" onClick={() => deleteHabit(selected)}>Delete</button>}
+              {selectedGroup.key !== '__ungrouped__' && selectedGroup.habits.some((habit) => habit.is_owner) &&
+                <button type="button" disabled={busy} onClick={() => setGroupSharing(selectedGroup.label)}>Share</button>}
+              {completedCount > 0 && <button type="button" aria-pressed={!showCompletedHabits}
+                onClick={() => setShowCompletedHabits(!showCompletedHabits)}>
+                {showCompletedHabits ? 'Hide' : 'Show'} completed ({completedCount})
+              </button>}
+              <button type="button" disabled={busy} onClick={() => {
+                setFormError('');
+                setEditor({ group_name: selectedGroup.key === '__ungrouped__' ? null : selectedGroup.label });
+              }}>+ Add habit</button>
             </div>
           </div>
-          <div className="habit-detail">
-            {renderHabitFocus(selected)}
-            <HabitHistory habit={selected} today={today} busy={busy}
-              onToggle={(day) => toggleCompletion(selected, day)} />
-          </div>
-        </> : <p className="nr-note-detail-empty">Choose a habit to see its progress.</p>}
+          <ul className="nr-lines habit-lines" aria-label={`${selectedGroup.label} habits`}>
+            {shownHabits.map((habit) => {
+              const dueToday = isHabitDue(habit, today);
+              const done = habit.completed_dates.includes(today);
+              return <HabitLine key={habit.id} habit={habit} done={done}
+                disabled={habit.access === 'view'}
+                check={dueToday
+                  ? renderHabitCheck(habit, today)
+                  : <span className="nr-check nr-check-placeholder habit-not-due" title="Not due today" aria-hidden="true" />}
+                meta={`${describeSchedule(habit)} · ${streakText(habit, today)}${dueToday ? '' : ' · not due today'}`}
+                onRename={(name) => changeHabit(habit, { name })}
+                onDetails={() => setDetailId(habit.id)}
+                onMove={() => setGroupDialog(habit)}
+                onEnter={() => newHabitInput.current?.focus()} />;
+            })}
+            <li className="nr-line nr-line-new">
+              <span className="nr-check nr-check-placeholder habit-not-due" aria-hidden="true" />
+              <div className="nr-line-body">
+                <input ref={newHabitInput} className="nr-line-text" aria-label="New habit" placeholder="New habit"
+                  maxLength={100} value={newHabitName} onChange={(event) => setNewHabitName(event.target.value)}
+                  onKeyDown={(event) => {
+                    if (event.key === 'Enter') {
+                      event.preventDefault();
+                      quickAddHabit(selectedGroup.key);
+                    }
+                  }} />
+              </div>
+            </li>
+          </ul>
+        </> : <p className="nr-note-detail-empty">Choose a group to see its habits.</p>}
       </section>
     </div>;
   }
@@ -546,6 +607,8 @@ function HabitTracker({ view }) {
     {groupDialog && <HabitGroupDialog habit={groupDialog} groupNames={groupNames} busy={busy}
       onClose={() => setGroupDialog(null)}
       onSave={async (groupName) => { await changeHabit(groupDialog, { group_name: groupName }); setGroupDialog(null); }} />}
+    {groupSharing && <ShareDialog api={habitGroupShareApi(groupSharing)} title={`Share ${groupSharing}`}
+      onClose={() => { setGroupSharing(null); loadHabits(); }} />}
     {sharing && <ShareDialog module={sharing.module} itemType={sharing.itemType} item={sharing.item}
       title={sharing.title} onClose={() => { setSharing(null); loadHabits(); }} />}
   </div>;
@@ -584,6 +647,49 @@ function VacationEditor({ vacation, today, busy, error, onSave, onClose }) {
       </div>
     </form>
   </FormDialog>;
+}
+
+// One habit as an editable line, like a reminder. Enter or leaving the line
+// saves the name (Enter then moves to the new-habit line); Escape restores it.
+function HabitLine({ habit, done, disabled, check, meta, onRename, onDetails, onMove, onEnter }) {
+  const [draft, setDraft] = useState(habit.name);
+  const cancelled = useRef(false);
+
+  useEffect(() => { setDraft(habit.name); }, [habit.name]);
+
+  function commit() {
+    const name = draft.trim();
+    if (cancelled.current || !name) {
+      cancelled.current = false;
+      setDraft(habit.name);
+      return;
+    }
+    if (name !== habit.name) onRename(name);
+  }
+
+  return <li className={`nr-line${done ? ' nr-line-done' : ''}`}>
+    {check}
+    <div className="nr-line-body">
+      <input className="nr-line-text" aria-label={`Habit ${habit.name}`} maxLength={100}
+        value={draft} readOnly={disabled} onChange={(event) => setDraft(event.target.value)} onBlur={commit}
+        onKeyDown={(event) => {
+          if (event.key === 'Enter') {
+            event.preventDefault();
+            event.currentTarget.blur();
+            onEnter();
+          } else if (event.key === 'Escape') {
+            cancelled.current = true;
+            event.currentTarget.blur();
+          }
+        }} />
+      <small className="nr-line-meta">{meta}</small>
+    </div>
+    <div className="nr-line-actions">
+      <button type="button" aria-label={`Details for ${habit.name}`} title="Details" onClick={onDetails}>ⓘ</button>
+      {!disabled && <button type="button" aria-label={`Move ${habit.name} to another group`}
+        title="Move to another group" onClick={onMove}>⇄</button>}
+    </div>
+  </li>;
 }
 
 // The last 30 days of a habit; tapping a due day marks it done or missed.

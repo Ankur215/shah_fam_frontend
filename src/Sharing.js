@@ -5,6 +5,7 @@ import './Sharing.css';
 
 const MEMBERS_ENDPOINT = `${API_URL}/api/workspace-members`;
 const SHARES_ENDPOINT = `${API_URL}/api/shares`;
+const HABIT_GROUP_SHARES_ENDPOINT = `${API_URL}/api/habit-group-shares`;
 const ACCESS_OPTIONS = [
   { value: 'view', label: 'Can View' },
   { value: 'edit', label: 'Can Edit' },
@@ -14,22 +15,50 @@ function initials(name = '') {
   return name.split(' ').filter(Boolean).slice(0, 2).map((part) => part[0]).join('').toUpperCase() || '?';
 }
 
-// Share sheet for one note, habit, reminder list or habit: people you add can
-// view or edit it, and you can change or stop each person's access.
-function ShareDialog({ module, itemType, item, title, onClose }) {
+// How the share sheet reads and changes sharing for one item or reminder list.
+function itemShareApi(module, itemType, itemId) {
+  const query = `module=${module}&item_type=${itemType}&item_id=${itemId}`;
+  return {
+    key: query,
+    list: () => apiJson(`${SHARES_ENDPOINT}?${query}`),
+    grant: (userId, permission) => apiJson(SHARES_ENDPOINT, {
+      method: 'POST',
+      body: JSON.stringify({ module, item_type: itemType, item_id: itemId, user_id: userId, permission }),
+    }),
+    revoke: (share) => apiJson(`${SHARES_ENDPOINT}/${share.id}`, { method: 'DELETE' }),
+  };
+}
+
+// Sharing for every habit you own in one habit group.
+export function habitGroupShareApi(groupName) {
+  const group = encodeURIComponent(groupName);
+  return {
+    key: `habit-group:${groupName}`,
+    list: () => apiJson(`${HABIT_GROUP_SHARES_ENDPOINT}?group=${group}`),
+    grant: (userId, permission) => apiJson(HABIT_GROUP_SHARES_ENDPOINT, {
+      method: 'POST',
+      body: JSON.stringify({ group_name: groupName, user_id: userId, permission }),
+    }),
+    revoke: (share) => apiJson(`${HABIT_GROUP_SHARES_ENDPOINT}?group=${group}&user_id=${share.user_id}`, { method: 'DELETE' }),
+  };
+}
+
+// Share sheet: people you add can view or edit, and you can change or stop each
+// person's access. Pass `api` to share something other than a single item.
+function ShareDialog({ module, itemType, item, api: customApi, title, onClose }) {
   const [people, setPeople] = useState([]);
   const [shares, setShares] = useState([]);
   const [selectedIds, setSelectedIds] = useState([]);
   const [permission, setPermission] = useState('view');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
-  const query = `module=${module}&item_type=${itemType}&item_id=${item.id}`;
+  const api = customApi || itemShareApi(module, itemType, item.id);
 
   async function load() {
     try {
       const [nextPeople, nextShares] = await Promise.all([
         apiJson(MEMBERS_ENDPOINT),
-        apiJson(`${SHARES_ENDPOINT}?${query}`),
+        api.list(),
       ]);
       setPeople(nextPeople);
       setShares(nextShares);
@@ -42,7 +71,7 @@ function ShareDialog({ module, itemType, item, title, onClose }) {
   useEffect(() => {
     load();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [query]);
+  }, [api.key]);
 
   async function run(action, failure) {
     setBusy(true);
@@ -58,10 +87,7 @@ function ShareDialog({ module, itemType, item, title, onClose }) {
   }
 
   function grant(userId, nextPermission) {
-    return apiJson(SHARES_ENDPOINT, {
-      method: 'POST',
-      body: JSON.stringify({ module, item_type: itemType, item_id: item.id, user_id: userId, permission: nextPermission }),
-    });
+    return api.grant(userId, nextPermission);
   }
 
   function addSelected() {
@@ -73,7 +99,7 @@ function ShareDialog({ module, itemType, item, title, onClose }) {
   }
 
   function stopSharing(share) {
-    run(() => apiJson(`${SHARES_ENDPOINT}/${share.id}`, { method: 'DELETE' }), 'Could not remove access.');
+    run(() => api.revoke(share), 'Could not remove access.');
   }
 
   const sharedIds = new Set(shares.map((share) => share.user_id));
