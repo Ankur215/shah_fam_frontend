@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { formatDate } from './dates';
 
 export function useCurrentTime() {
   const [now, setNow] = useState(() => Date.now());
@@ -32,9 +33,7 @@ export default function UpcomingEventCard({ date, description, now, emptyMessage
           <>
             <div className="summary-celebration-date">
               <strong className="summary-number summary-date">
-                {new Intl.DateTimeFormat('en', {
-                  month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC',
-                }).format(new Date(`${date}T00:00:00Z`))}
+                {formatDate(date)}
               </strong>
               <span className="upcoming-countdown" aria-live="off">
                 {formatCountdown(date, now)}

@@ -9,6 +9,7 @@ import { API_URL, apiFetch, readApiResponse } from './api';
 import FormDialog from './FormDialog';
 import { BULLET_STYLES, NoteListHierarchy, canIndentList, canOutdentList, indentList, outdentList } from './NoteListHierarchy';
 import { NoteSections, expandNoteSections } from './NoteSections';
+import { localDateString as localDate } from './dates';
 import './NotesReminders.css';
 
 const NOTES_ENDPOINT = `${API_URL}/api/notes`;
@@ -76,10 +77,6 @@ async function requestJson(url, options = {}) {
     ? { ...options, headers: { ...options.headers, 'Content-Type': 'application/json' } }
     : options);
   return readApiResponse(response);
-}
-
-function localDate(date = new Date()) {
-  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
 }
 
 function reminderDate(reminder) {

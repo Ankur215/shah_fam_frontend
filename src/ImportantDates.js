@@ -3,16 +3,9 @@ import FormDialog from './FormDialog';
 import { API_URL, apiFetch, readApiResponse } from './api';
 import UpcomingEventCard, { useCurrentTime } from './UpcomingEventCard';
 import { formatElapsedYears } from './elapsedYears';
+import { formatDate as displayDate, localDateString } from './dates';
 
 const endpoint = `${API_URL}/api/important-dates`;
-
-function localDateString(date) {
-  return [
-    date.getFullYear(),
-    String(date.getMonth() + 1).padStart(2, '0'),
-    String(date.getDate()).padStart(2, '0'),
-  ].join('-');
-}
 
 export function nextDate(date, yearly, today = localDateString(new Date())) {
   if (!yearly || date > today) return date;
@@ -24,12 +17,6 @@ export function nextDate(date, yearly, today = localDateString(new Date())) {
   const year = Number(today.slice(0, 4));
   const thisYear = occurrence(year);
   return thisYear < today ? occurrence(year + 1) : thisYear;
-}
-
-function displayDate(value) {
-  return new Intl.DateTimeFormat('en', {
-    month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC',
-  }).format(new Date(`${value}T00:00:00Z`));
 }
 
 function ImportantDates({ members, membersLoading, membersError, onRetryMembers, canEdit }) {

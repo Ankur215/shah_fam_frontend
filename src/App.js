@@ -10,6 +10,7 @@ import AccountManagement from './AccountManagement';
 import AuthPage from './AuthPage';
 import { API_URL, apiFetch } from './api';
 import { formatElapsedYears } from './elapsedYears';
+import { formatDate as formatUtcDate, localDateString as getLocalDateString } from './dates';
 
 const FAMILY_MEMBERS_ENDPOINT = `${API_URL}/api/family-members`;
 const MODULES = [
@@ -100,13 +101,6 @@ const COUNTRIES = [
   { value: 'QA', name: 'Qatar', dialingCode: '+974' },
   { value: 'ZA', name: 'South Africa', dialingCode: '+27' },
 ];
-
-function getLocalDateString() {
-  const today = new Date();
-  const month = String(today.getMonth() + 1).padStart(2, '0');
-  const day = String(today.getDate()).padStart(2, '0');
-  return `${today.getFullYear()}-${month}-${day}`;
-}
 
 function getPhoneParts(phone = '') {
   const normalizedPhone = typeof phone === 'string' ? phone : '';
@@ -278,12 +272,7 @@ function getInitials(firstName, lastName) {
 
 function formatDate(date) {
   if (!date) return '—';
-  return new Intl.DateTimeFormat('en', {
-    month: 'short',
-    day: 'numeric',
-    year: 'numeric',
-    timeZone: 'UTC',
-  }).format(new Date(`${date}T00:00:00Z`));
+  return formatUtcDate(date);
 }
 
 function getNextCelebration(members) {

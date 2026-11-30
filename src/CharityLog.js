@@ -2,25 +2,9 @@ import { useEffect, useMemo, useState } from 'react';
 import './CharityLog.css';
 import { API_URL, apiFetch, readApiResponse } from './api';
 import FormDialog from './FormDialog';
+import { formatDate, localDateString as getLocalDateString } from './dates';
 
 const CHARITY_ENDPOINT = `${API_URL}/api/charity-records`;
-const DATE_FORMATTER = new Intl.DateTimeFormat('en', {
-  month: 'short',
-  day: 'numeric',
-  year: 'numeric',
-  timeZone: 'UTC',
-});
-
-function getLocalDateString() {
-  const today = new Date();
-  const month = String(today.getMonth() + 1).padStart(2, '0');
-  const day = String(today.getDate()).padStart(2, '0');
-  return `${today.getFullYear()}-${month}-${day}`;
-}
-
-function formatDate(date) {
-  return DATE_FORMATTER.format(new Date(`${date}T00:00:00Z`));
-}
 
 function sortRecords(records) {
   return [...records].sort(
