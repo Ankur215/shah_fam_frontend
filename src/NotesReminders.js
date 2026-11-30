@@ -127,6 +127,20 @@ function notePreview(content = '') {
     : content;
 }
 
+// One-line plain-text preview for the note list: no markdown markers or HTML entities.
+function noteListText(content) {
+  return notePreview(content)
+    .replace(/&nbsp;|&#160;/gi, ' ')
+    .split('\n')
+    .map((line) => line
+      .replace(/^\s*(#{1,6}\s+|>\s*|[-*+]\s+(\[[ xX]\]\s+)?|\d+\.\s+|[a-zA-Z]\.\s+)/, '')
+      .replace(/\*\*|__|~~|`/g, '')
+      .replace(/^-{3,}$/, '')
+      .trim())
+    .filter(Boolean)
+    .join(' ');
+}
+
 function hasUnderline(node) {
   return node.marks?.some((mark) => mark.type === 'underline')
     || node.content?.some(hasUnderline);
@@ -178,6 +192,7 @@ const NotesReminders = forwardRef(function NotesReminders(props, ref) {
   const [selectedListId, setSelectedListId] = useState(null);
   const [listEditor, setListEditor] = useState(null);
   const [noteShare, setNoteShare] = useState(null);
+  const [collapsedGroups, setCollapsedGroups] = useState(() => new Set());
   const [trashNotes, setTrashNotes] = useState([]);
   const [trashReminders, setTrashReminders] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -698,8 +713,28 @@ const NotesReminders = forwardRef(function NotesReminders(props, ref) {
         {!loading && !query && (view === 'Notes' || view === 'Pinned') &&
           [...visibleGroupNames, ...(visibleGroups.has(null) ? [null] : [])].map((group) =>
           <section className="nr-note-list-group" key={group === null ? '__ungrouped__' : `group-${group}`}>
-            <h3>{group === null ? 'Ungrouped notes' : `Group: ${group}`}</h3>
-            {visibleGroups.get(group).map((note) => <div key={note.id} className="nr-note-list-entry"
+            {(() => {
+              const groupKey = group === null ? '__ungrouped__' : group;
+              const count = visibleGroups.get(group).length;
+              const label = group === null ? 'Ungrouped' : group;
+              const collapsed = collapsedGroups.has(groupKey);
+              return <h3 className="nr-note-group-heading">
+                <button type="button" aria-expanded={!collapsed}
+                  aria-label={`${label}, ${count} ${count === 1 ? 'note' : 'notes'}`}
+                  className={group === null ? 'nr-note-group-ungrouped' : ''}
+                  onClick={() => setCollapsedGroups((current) => {
+                    const next = new Set(current);
+                    if (next.has(groupKey)) next.delete(groupKey);
+                    else next.add(groupKey);
+                    return next;
+                  })}>
+                  <span className="nr-note-group-chevron" aria-hidden="true">{collapsed ? '▸' : '▾'}</span>
+                  <span className="nr-note-group-name">{label}</span>
+                  <span className="nr-note-group-count" aria-hidden="true">{count}</span>
+                </button>
+              </h3>;
+            })()}
+            {!collapsedGroups.has(group === null ? '__ungrouped__' : group) && visibleGroups.get(group).map((note) => <div key={note.id} className="nr-note-list-entry"
               ref={noteMenuId === note.id ? noteMenu : undefined}
               onContextMenu={(event) => {
                 if (switchingNote) return;
@@ -713,7 +748,7 @@ const NotesReminders = forwardRef(function NotesReminders(props, ref) {
                   disabled={switchingNote}
                   onClick={() => { setNoteMenuId(null); changeSelection({ ...note }); }}>
                   <strong>{note.title}</strong>
-                  <span>{notePreview(note.content).replace(/\n/g, ' ') || 'No additional text'}</span>
+                  <span>{noteListText(note.content) || 'No additional text'}</span>
                   <small>{new Date(note.updated_at).toLocaleDateString()}{note.is_pinned ? ' · Pinned' : ''}</small>
                 </button>
                 <button type="button" className="nr-note-menu-trigger" aria-label={`Options for ${note.title}`}

@@ -215,9 +215,10 @@ test('displays grouped notes and lets users assign an existing or new group', as
   render(<NotesReminders />);
   await screen.findByText('Family recipes');
   fireEvent.click(screen.getByRole('button', { name: 'Notes', exact: true }));
-  expect(screen.getByRole('heading', { name: 'Group: Family' })).toBeInTheDocument();
-  expect(screen.getByRole('heading', { name: 'Ungrouped notes' })).toBeInTheDocument();
-  const familySection = screen.getByRole('heading', { name: 'Group: Family' }).closest('section');
+  expect(screen.getByRole('heading', { name: 'Family' })).toBeInTheDocument();
+  expect(screen.getByRole('heading', { name: 'Ungrouped' })).toBeInTheDocument();
+  expect(screen.getByRole('button', { name: 'Family, 1 note' })).toHaveAttribute('aria-expanded', 'true');
+  const familySection = screen.getByRole('heading', { name: 'Family' }).closest('section');
   fireEvent.click(within(familySection).getByRole('button', { name: 'Options for Family recipes' }));
   fireEvent.click(screen.getByRole('button', { name: 'Add or edit group' }));
   const dialog = await screen.findByRole('dialog', { name: 'Add or edit group' });
@@ -1981,4 +1982,21 @@ test('the note options menu no longer offers rename', async () => {
   const menu = screen.getByRole('group', { name: 'Options for Family recipes' });
   expect(within(menu).queryByRole('button', { name: 'Rename note' })).not.toBeInTheDocument();
   expect(within(menu).getByRole('button', { name: 'Add or edit tags' })).toBeInTheDocument();
+});
+
+test('note groups collapse and the list shows plain-text previews', async () => {
+  const formatted = { ...note, id: 5, title: 'Trip', group_name: 'Family',
+    content: '# Packing\n1. Shoes\n- **Passport**&nbsp;' };
+  global.fetch = jest.fn((url) => Promise.resolve(response(url === '/api/notes' ? [note, formatted] : [])));
+  render(<NotesReminders />);
+  await screen.findByText('Family recipes');
+  fireEvent.click(screen.getByRole('button', { name: 'Notes', exact: true }));
+  const sidebar = within(screen.getByLabelText('Note list'));
+  expect(sidebar.getByText('Packing Shoes Passport')).toBeInTheDocument();
+
+  const group = sidebar.getByRole('button', { name: 'Family, 2 notes' });
+  expect(group).toHaveAttribute('aria-expanded', 'true');
+  fireEvent.click(group);
+  expect(group).toHaveAttribute('aria-expanded', 'false');
+  expect(sidebar.queryByText('Packing Shoes Passport')).not.toBeInTheDocument();
 });
