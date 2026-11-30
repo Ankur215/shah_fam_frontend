@@ -68,7 +68,6 @@
 .habit-tab:hover { background: var(--family-tint); }
 .habit-tab-active { border-color: var(--family-primary); background: var(--family-primary); color: #fff; }
 .habit-tab-active:hover { background: var(--family-primary-dark); }
-.habit-progress-track { display: grid; gap: 6px; }
 .habit-dot { display: inline-block; width: 11px; height: 11px; flex: 0 0 auto; border-radius: 3px; border: 1px solid var(--family-border); background: #fff; }
 
 .nr-calendar-grid button.habit-day-done { background: var(--family-primary); border-color: var(--family-primary); color: #fff; }
@@ -111,3 +110,4 @@
   .habit-ring { width: 72px; height: 72px; }
   .habit-stat-grid { grid-template-columns: 1fr; }
 }
+.habit-group-tabs { margin: 0 0 14px; }

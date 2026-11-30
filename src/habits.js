@@ -76,18 +76,6 @@ export function dayStatus(habit, day, today, vacations = []) {
   return day === today ? 'open' : 'missed';
 }
 
-// Status of each of the last `count` days, oldest first.
-export function dayStates(habit, today, count, vacations = []) {
-  const states = [];
-  for (let offset = count - 1; offset >= 0; offset -= 1) {
-    const day = addDays(today, -offset);
-    states.push({ day, status: dayStatus(habit, day, today, vacations) });
-  }
-  return states;
-}
-
-// Columns are weeks (oldest first, Monday to Sunday), ending with the week of today.
-// Days after today are returned with day: null.
 export function heatmapWeeks(habit, today, vacations = [], weeks = 12) {
   const thisMonday = addDays(today, -weekdayOf(today));
   const firstMonday = addDays(thisMonday, -(weeks - 1) * 7);

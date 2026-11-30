@@ -148,21 +148,26 @@ test('vacations are managed in the Habit Calendar tab, not All Habits', async ()
   expect(screen.getByRole('button', { name: '+ Add vacation' })).toBeInTheDocument();
 });
 
-test('All Habits shows each habit progress bar without the calendar tabs', async () => {
+test('All Habits lists habits on the left and shows the selected habit on the right', async () => {
   global.fetch = jest.fn((url) => Promise.resolve(response(
     url === '/api/habits' ? [
       habitFixture({ id: 1, name: 'Drink water', start_date: addDays(today, -40), completed_dates: [today] }),
       habitFixture({ id: 2, name: 'Walk', start_date: addDays(today, -40), completed_dates: [] }),
     ] : []
   )));
-  const { container } = render(<HabitTracker view="All Habits" />);
+  render(<HabitTracker view="All Habits" />);
 
-  expect(await screen.findByRole('progressbar', { name: 'Drink water, last 30 days' })).toBeInTheDocument();
-  expect(screen.getByRole('progressbar', { name: 'Walk, last 30 days' })).toBeInTheDocument();
-  expect(container.querySelectorAll('.habit-dots .habit-dot')).toHaveLength(28);
+  const list = within(await screen.findByLabelText('Habit list'));
+  expect(list.getByRole('button', { name: /^Drink water/ })).toHaveAttribute('aria-current', 'true');
+  const detail = within(screen.getByLabelText('Habit detail'));
+  expect(detail.getByRole('progressbar', { name: 'Drink water, last 30 days' })).toBeInTheDocument();
+  expect(detail.getByRole('heading', { name: 'Completion history' })).toBeInTheDocument();
+
+  fireEvent.click(list.getByRole('button', { name: /^Walk/ }));
+  expect(detail.getByRole('progressbar', { name: 'Walk, last 30 days' })).toBeInTheDocument();
+  expect(detail.queryByRole('progressbar', { name: 'Drink water, last 30 days' })).not.toBeInTheDocument();
   expect(screen.queryByRole('navigation', { name: 'Calendar habit tabs' })).not.toBeInTheDocument();
 });
-
 test('Habit Calendar filters to one habit with its progress and status-colored days', async () => {
   global.fetch = jest.fn((url) => Promise.resolve(response(
     url === '/api/habits' ? [
@@ -205,5 +210,52 @@ test('a habit can be shared from its card and added people get view access', asy
   await waitFor(() => expect(global.fetch).toHaveBeenCalledWith('/api/shares', expect.objectContaining({
     method: 'POST',
     body: JSON.stringify({ module: 'habit', item_type: 'item', item_id: 7, user_id: 9, permission: 'view' }),
+  })));
+});
+
+test('habit group tabs filter the list and the editor saves the group', async () => {
+  global.fetch = jest.fn((url, options) => {
+    if (options?.method === 'PUT') return Promise.resolve(response({ id: 7 }));
+    if (url === '/api/habits') return Promise.resolve(response([
+      habitFixture({ id: 7, name: 'Stretch', group_name: 'Morning', is_owner: true }),
+      habitFixture({ id: 8, name: 'Read', group_name: null, is_owner: true }),
+    ]));
+    return Promise.resolve(response([]));
+  });
+  render(<HabitTracker view="All Habits" />);
+
+  const tabs = within(await screen.findByRole('navigation', { name: 'Habit groups' }));
+  const list = within(screen.getByLabelText('Habit list'));
+  expect(list.getByText('Every day · Morning')).toBeInTheDocument();
+  fireEvent.click(tabs.getByRole('button', { name: 'Morning, 1 habit' }));
+  expect(list.getByText('Stretch')).toBeInTheDocument();
+  expect(list.queryByText('Read')).not.toBeInTheDocument();
+  fireEvent.click(tabs.getByRole('button', { name: 'Ungrouped, 1 habit' }));
+  expect(list.getByText('Read')).toBeInTheDocument();
+
+  fireEvent.click(screen.getByRole('button', { name: 'Edit' }));
+  const dialog = screen.getByRole('dialog', { name: 'Edit habit' });
+  fireEvent.change(within(dialog).getByLabelText(/^Group/), { target: { value: 'Evening' } });
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Save Habit' }));
+  await waitFor(() => expect(global.fetch).toHaveBeenCalledWith('/api/habits/8', expect.objectContaining({ method: 'PUT' })));
+  const body = JSON.parse(global.fetch.mock.calls.find(([url, options]) => url === '/api/habits/8' && options?.method === 'PUT')[1].body);
+  expect(body.group_name).toBe('Evening');
+});
+
+test('the habit menu sets a group from the list', async () => {
+  global.fetch = jest.fn((url, options) => {
+    if (options?.method === 'PUT') return Promise.resolve(response({ id: 8 }));
+    if (url === '/api/habits') return Promise.resolve(response([habitFixture({ id: 8, name: 'Read', is_owner: true })]));
+    return Promise.resolve(response([]));
+  });
+  render(<HabitTracker view="All Habits" />);
+  const list = within(await screen.findByLabelText('Habit list'));
+  fireEvent.click(list.getByRole('button', { name: 'Options for Read' }));
+  fireEvent.click(list.getByRole('button', { name: 'Add or edit group' }));
+  const dialog = screen.getByRole('dialog', { name: 'Add or edit group' });
+  fireEvent.change(within(dialog).getByLabelText(/Group/), { target: { value: 'Evening' } });
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
+  await waitFor(() => expect(global.fetch).toHaveBeenCalledWith('/api/habits/8', expect.objectContaining({
+    method: 'PUT', body: JSON.stringify({ group_name: 'Evening' }),
   })));
 });
