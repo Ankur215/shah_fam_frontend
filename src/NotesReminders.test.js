@@ -117,10 +117,11 @@ test('shows only the relevant creation action in notes and reminder sections', a
 
   fireEvent.click(nav.getByRole('button', { name: 'Reminders' }));
   fireEvent.click(screen.getByRole('button', { name: 'Calendar' }));
-  expect(screen.getByRole('button', { name: '+ New Reminder' })).toBeInTheDocument();
+  expect(screen.getByRole('button', { name: '+ New List' })).toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: '+ New Reminder' })).not.toBeInTheDocument();
   expect(screen.queryByRole('button', { name: '+ New Note' })).not.toBeInTheDocument();
   fireEvent.click(screen.getByRole('button', { name: 'Completed' }));
-  expect(screen.getByRole('button', { name: '+ New Reminder' })).toBeInTheDocument();
+  expect(screen.getByRole('button', { name: '+ New List' })).toBeInTheDocument();
   expect(screen.queryByRole('button', { name: '+ New Note' })).not.toBeInTheDocument();
 
   fireEvent.click(within(screen.getByRole('navigation', { name: 'Reminders sections' })).getByRole('button', { name: 'Trash' }));
@@ -300,8 +301,7 @@ test('renames a note from its options and updates the note list', async () => {
   await screen.findByText('Family recipes');
   fireEvent.click(screen.getByRole('button', { name: 'Notes', exact: true }));
   expect(screen.queryByPlaceholderText('Note title')).not.toBeInTheDocument();
-  fireEvent.click(screen.getByRole('button', { name: 'Options for Family recipes' }));
-  fireEvent.click(screen.getByRole('button', { name: 'Rename note' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Rename' }));
   const dialog = await screen.findByRole('dialog', { name: 'Rename note' });
   const title = within(dialog).getByLabelText('Title');
   expect(title).toHaveValue('Family recipes');
@@ -323,8 +323,7 @@ test('keeps the rename dialog open when the title is empty', async () => {
   render(<NotesReminders />);
   await screen.findByText('Family recipes');
   fireEvent.click(screen.getByRole('button', { name: 'Notes', exact: true }));
-  fireEvent.click(screen.getByRole('button', { name: 'Options for Family recipes' }));
-  fireEvent.click(screen.getByRole('button', { name: 'Rename note' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Rename' }));
   const dialog = await screen.findByRole('dialog', { name: 'Rename note' });
   fireEvent.change(within(dialog).getByLabelText('Title'), { target: { value: ' ' } });
   fireEvent.click(within(dialog).getByRole('button', { name: 'Done' }));
@@ -1672,8 +1671,7 @@ test('preserves legacy lines and literal angle brackets while editing another fi
   expect(content.querySelector('br')).toBeInTheDocument();
   expect(content).toHaveTextContent('Keep <milk> & eggs');
   expect(content).toHaveTextContent('<b>literal</b>');
-  fireEvent.click(screen.getByRole('button', { name: 'Options for Family recipes' }));
-  fireEvent.click(screen.getByRole('button', { name: 'Rename note' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Rename' }));
   const dialog = await screen.findByRole('dialog', { name: 'Rename note' });
   fireEvent.change(within(dialog).getByLabelText('Title'), { target: { value: 'Updated' } });
   await waitFor(() => expect(global.fetch).toHaveBeenCalledWith('/api/notes/1', expect.objectContaining({
@@ -1829,7 +1827,7 @@ test('creates a list with multiple undated items, edits item notes, and keeps co
   render(<NotesReminders />);
   await screen.findByText('Nothing overdue.');
   fireEvent.click(screen.getByRole('button', { name: 'Reminders', exact: true }));
-  fireEvent.click(await screen.findByRole('button', { name: '+ New list' }));
+  fireEvent.click(await screen.findByRole('button', { name: '+ New List' }));
   const listDialog = await screen.findByRole('dialog', { name: 'New reminder list' });
   fireEvent.change(within(listDialog).getByLabelText('List name'), { target: { value: 'Groceries' } });
   expect(within(listDialog).queryByLabelText('List notes')).not.toBeInTheDocument();
@@ -1908,6 +1906,7 @@ test('excludes undated items from dashboard and calendar while allowing optional
   fireEvent.click(await screen.findByRole('button', { name: 'Calendar' }));
   expect(await screen.findByText('No reminders on this date.')).toBeInTheDocument();
   expect(screen.queryByRole('heading', { name: 'Undated task' })).not.toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button', { name: 'Dashboard' }));
   fireEvent.click(screen.getByRole('button', { name: '+ New Reminder' }));
   const dialog = await screen.findByRole('dialog', { name: 'New reminder' });
   expect(within(dialog).getByLabelText('Due date')).not.toBeRequired();
@@ -1950,4 +1949,36 @@ test('trashes and restores a reminder list and confirms permanent deletion', asy
   fireEvent.click(within(screen.getByRole('navigation', { name: 'Reminders sections' })).getByRole('button', { name: 'Reminders' }));
   fireEvent.click(await screen.findByRole('button', { name: /Family 1 remaining/ }));
   expect(await screen.findByRole('heading', { name: 'Call home' })).toBeInTheDocument();
+});
+
+test('the Reminders tab offers + New List, which opens the new reminder list dialog', async () => {
+  global.fetch = jest.fn(() => Promise.resolve(response([])));
+  render(<NotesReminders />);
+  await screen.findByText('Nothing overdue.');
+  fireEvent.click(within(screen.getByRole('navigation', { name: 'Notes and reminders navigation' }))
+    .getByRole('button', { name: 'Reminders' }));
+  expect(screen.queryByRole('button', { name: '+ New Reminder' })).not.toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button', { name: '+ New List' }));
+  expect(screen.getByRole('dialog', { name: 'New reminder list' })).toBeInTheDocument();
+});
+
+test('the note toolbar has Rename next to Share and opens the rename dialog', async () => {
+  global.fetch = jest.fn((url) => Promise.resolve(response(url === '/api/notes' ? [note] : [])));
+  render(<NotesReminders />);
+  await screen.findByText('Nothing overdue.');
+  fireEvent.click(within(screen.getByRole('navigation', { name: 'Notes and reminders navigation' }))
+    .getByRole('button', { name: 'Notes' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Rename' }));
+  expect(await screen.findByRole('dialog', { name: 'Rename note' })).toBeInTheDocument();
+});
+
+test('the note options menu no longer offers rename', async () => {
+  global.fetch = jest.fn((url) => Promise.resolve(response(url === '/api/notes' ? [note] : [])));
+  render(<NotesReminders />);
+  await screen.findByText('Family recipes');
+  fireEvent.click(screen.getByRole('button', { name: 'Notes', exact: true }));
+  fireEvent.click(screen.getByRole('button', { name: 'Options for Family recipes' }));
+  const menu = screen.getByRole('group', { name: 'Options for Family recipes' });
+  expect(within(menu).queryByRole('button', { name: 'Rename note' })).not.toBeInTheDocument();
+  expect(within(menu).getByRole('button', { name: 'Add or edit tags' })).toBeInTheDocument();
 });

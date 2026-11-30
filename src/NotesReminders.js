@@ -593,8 +593,10 @@ const NotesReminders = forwardRef(function NotesReminders(props, ref) {
               openNoteDialog({});
             }
           }}>+ New Note</button>}
-          {activeMainView !== 'Notes' && !isTrash && <button type="button" className="primary-button" disabled={!hasLoaded || loading}
+          {activeMainView === 'Dashboard' && <button type="button" className="primary-button" disabled={!hasLoaded || loading}
             onClick={() => setReminderEditor({ list_id: selectedListId })}>+ New Reminder</button>}
+          {activeMainView === 'Reminders' && !isTrash && <button type="button" className="primary-button" disabled={!hasLoaded || loading || busy}
+            onClick={() => setListEditor({})}>+ New List</button>}
         </div>
       </div>
     </div>
@@ -680,7 +682,7 @@ const NotesReminders = forwardRef(function NotesReminders(props, ref) {
     <ReminderWorkspace ref={reminderWorkspace}
       hidden={!hasLoaded || loading || Boolean(query) || view !== 'Reminders'}
       lists={reminderLists} reminders={reminders} selectedListId={selectedListId}
-      onSelect={setSelectedListId} busy={busy} onNewList={() => setListEditor({})}
+      onSelect={setSelectedListId} busy={busy}
       onEditList={(list) => setListEditor(list)} onEditItem={(item) => setReminderEditor(item)}
       onUpdateItem={updateReminder} onTrashItem={(item) => moveToTrash('reminder', item)}
       onTrashList={(list) => mutate(`${REMINDER_LISTS_ENDPOINT}/${list.id}`, { method: 'DELETE' }, 'Could not move list to trash')}
@@ -720,7 +722,6 @@ const NotesReminders = forwardRef(function NotesReminders(props, ref) {
                   onClick={() => setNoteMenuId(noteMenuId === note.id ? null : note.id)}>⋯</button>
               </div>
               {noteMenuId === note.id && <div className="nr-note-menu" role="group" aria-label={`Options for ${note.title}`}>
-                <button type="button" onClick={() => editNoteMetadata(note, 'title')}>Rename note</button>
                 <button type="button" onClick={() => editNoteMetadata(note, 'groupName')}>Add or edit group</button>
                 <button type="button" onClick={() => editNoteMetadata(note, 'tags')}>Add or edit tags</button>
               </div>}
@@ -735,6 +736,8 @@ const NotesReminders = forwardRef(function NotesReminders(props, ref) {
             <NoteFormatting editor={activeEditor && activeEditor.key === selection?.key ? activeEditor.editor : null}
               disabled={!selection || switchingNote} />
             {selectedNote?.id && <div className="nr-actions">
+              {selectedNote.access !== 'view' && <button type="button" disabled={busy || switchingNote}
+                onClick={() => editNoteMetadata(selectedNote, 'title')}>Rename</button>}
               {selectedNote.is_owner !== false && <button type="button" disabled={busy}
                 onClick={() => setNoteShare(selectedNote)}>Share</button>}
               <button type="button" disabled={busy} onClick={() => mutate(`${NOTES_ENDPOINT}/${selectedNote.id}`, {
@@ -771,7 +774,7 @@ const NotesReminders = forwardRef(function NotesReminders(props, ref) {
 });
 
 const ReminderWorkspace = forwardRef(function ReminderWorkspace({
-  hidden, lists, reminders, selectedListId, onSelect, busy, onNewList,
+  hidden, lists, reminders, selectedListId, onSelect, busy,
   onEditList, onEditItem, onUpdateItem, onTrashItem, onTrashList, onAddItem,
 }, ref) {
   const [showDetail, setShowDetail] = useState(false);
@@ -791,8 +794,7 @@ const ReminderWorkspace = forwardRef(function ReminderWorkspace({
 
   return <div className={`nr-note-workspace nr-reminder-workspace${showDetail ? ' nr-note-detail-open' : ''}`} hidden={hidden}>
     <aside className="nr-note-sidebar" aria-label="Reminder lists">
-      <div className="nr-note-sidebar-heading"><div><h2>Lists</h2><span>{lists.length} {lists.length === 1 ? 'list' : 'lists'}</span></div>
-        <button type="button" className="nr-link" disabled={busy} onClick={onNewList}>+ New list</button></div>
+      <div className="nr-note-sidebar-heading"><h2>Lists</h2><span>{lists.length} {lists.length === 1 ? 'list' : 'lists'}</span></div>
       {lists.map((list) => <button key={list.id} type="button"
         className={`nr-note-list-item${selectedListId === list.id ? ' nr-note-list-selected' : ''}`}
         aria-current={selectedListId === list.id ? 'true' : undefined}
@@ -811,7 +813,7 @@ const ReminderWorkspace = forwardRef(function ReminderWorkspace({
             {selected.access !== 'view' && <button type="button" disabled={busy} onClick={() => onEditList(selected)}>Rename</button>}
             {selected.is_owner !== false && <button type="button" disabled={busy} onClick={() => setSharingList(true)}>Share</button>}
             {selected.is_owner !== false && !selected.is_default && <button type="button" disabled={busy}
-              onClick={() => onTrashList(selected)}>Trash list</button>}
+              aria-label="Trash list" onClick={() => onTrashList(selected)}>Trash</button>}
           </div>
           {selected.is_owner === false && <p className="nr-help">Shared with you{selected.access === 'view' ? ' (view only)' : ''}.</p>}
           {sharingList && <ShareDialog module="reminder" itemType="list" item={selected}
