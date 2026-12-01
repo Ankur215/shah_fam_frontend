@@ -28,12 +28,15 @@ export function ReminderWorkspace({
   const [showDetail, setShowDetail] = useState(false);
   const [menuId, setMenuId] = useState(null);
   const [showCompleted, setShowCompleted] = useState(true);
+  const [movingItem, setMovingItem] = useState(null);
   const selected = lists.find((list) => list.id === selectedListId);
   const defaultId = lists.find((list) => list.is_default)?.id;
   const listItems = reminders.filter((item) =>
     (item.list_id ?? defaultId) === selectedListId
   ).sort((first, second) => Number(first.is_completed) - Number(second.is_completed));
   const completedCount = listItems.filter((item) => item.is_completed).length;
+  // Lists a reminder in the selected list can be moved into (not view-only ones).
+  const moveTargets = lists.filter((list) => list.id !== selectedListId && list.access !== 'view');
   const items = showCompleted ? listItems : listItems.filter((item) => !item.is_completed);
   const groupNames = [...new Set(lists.map((list) => list.group_name).filter(Boolean))]
     .sort((a, b) => a.localeCompare(b));
@@ -107,7 +110,15 @@ export function ReminderWorkspace({
         </div>
         <ReminderListDetails key={selected.id} list={selected} items={items}
           busy={busy} onAddItem={onAddItem}
-          onEditItem={onEditItem} onUpdateItem={onUpdateItem} onTrashItem={onTrashItem} />
+          onEditItem={onEditItem} onUpdateItem={onUpdateItem} onTrashItem={onTrashItem}
+          onMoveItem={moveTargets.length ? setMovingItem : null} />
+        {movingItem && <MoveReminderDialog item={movingItem} lists={moveTargets} busy={busy}
+          onClose={() => setMovingItem(null)}
+          onSave={async (listId) => {
+            // Close either way: a failed move reports its error on the page.
+            await onUpdateItem(movingItem, { list_id: listId });
+            setMovingItem(null);
+          }} />}
       </> : <p className="nr-note-detail-empty">{lists.length ? 'Choose a list to see its reminders.' : 'No reminder lists yet.'}</p>}
     </section>
   </div>;
@@ -153,7 +164,7 @@ function reminderLineMeta(item) {
 // One reminder as an editable line of text, like a checklist in a note.
 // Enter or leaving the line saves the title (Enter then moves to the new-reminder
 // line); Escape restores it; an empty title is not saved.
-function ReminderLine({ item, disabled, busy, onSave, onToggle, onDetails, onTrash, onEnter }) {
+function ReminderLine({ item, disabled, busy, onSave, onToggle, onDetails, onMove, onTrash, onEnter }) {
   const [draft, setDraft] = useState(item.title);
   const cancelled = useRef(false);
 
@@ -192,12 +203,14 @@ function ReminderLine({ item, disabled, busy, onSave, onToggle, onDetails, onTra
     </div>
     {!disabled && <div className="nr-line-actions">
       <button type="button" aria-label={`Details for ${item.title}`} title="Details" onClick={onDetails}>ⓘ</button>
+      {onMove && <button type="button" aria-label={`Move ${item.title} to another list`} title="Move to another list"
+        disabled={busy} onClick={onMove}>⇄</button>}
       <button type="button" aria-label={`Trash ${item.title}`} title="Move to trash" disabled={busy} onClick={onTrash}>×</button>
     </div>}
   </li>;
 }
 
-function ReminderListDetails({ list, items, busy, onAddItem, onEditItem, onUpdateItem, onTrashItem }) {
+function ReminderListDetails({ list, items, busy, onAddItem, onEditItem, onUpdateItem, onTrashItem, onMoveItem }) {
   const [newItem, setNewItem] = useState('');
   const newItemInput = useRef(null);
   const canAdd = list.access !== 'view';
@@ -217,6 +230,7 @@ function ReminderListDetails({ list, items, busy, onAddItem, onEditItem, onUpdat
       onSave={(title) => onUpdateItem(item, { title })}
       onToggle={() => onUpdateItem(item, { is_completed: !item.is_completed })}
       onDetails={() => onEditItem(item)} onTrash={() => onTrashItem(item)}
+      onMove={onMoveItem ? () => onMoveItem(item) : null}
       onEnter={() => newItemInput.current?.focus()} />)}
     {canAdd && <li className="nr-line nr-line-new">
       <span className="nr-check nr-check-placeholder" aria-hidden="true" />
@@ -233,6 +247,20 @@ function ReminderListDetails({ list, items, busy, onAddItem, onEditItem, onUpdat
     </li>}
     {!items.length && !canAdd && <li className="nr-note-list-empty">No items in this list.</li>}
   </ul>;
+}
+
+function MoveReminderDialog({ item, lists, busy, onSave, onClose }) {
+  const [listId, setListId] = useState(lists[0].id);
+  return <FormDialog title="Move to list" description={`Choose where “${item.title}” should go.`}
+    onClose={onClose} isBusy={busy}>
+    <form className="nr-form" onSubmit={(event) => { event.preventDefault(); onSave(listId); }}>
+      <label>List<select value={listId} onChange={(event) => setListId(Number(event.target.value))}>
+        {lists.map((list) => <option key={list.id} value={list.id}>{list.name}</option>)}
+      </select></label>
+      <div className="nr-form-footer"><button type="button" className="nr-button nr-button-secondary" disabled={busy} onClick={onClose}>Cancel</button>
+        <button type="submit" className="nr-button nr-button-primary" disabled={busy}>Move</button></div>
+    </form>
+  </FormDialog>;
 }
 
 export function ReminderListEditor({ list, busy, error, onSave, onClose }) {

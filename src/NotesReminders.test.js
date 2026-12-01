@@ -2064,3 +2064,61 @@ test('one button hides and shows completed reminders in a list', async () => {
   fireEvent.click(detail.getByRole('button', { name: 'Show completed (1)' }));
   expect(detail.getByRole('textbox', { name: 'Reminder Finished call' })).toBeInTheDocument();
 });
+
+test('completed reminders come last in search results and on calendar days', async () => {
+  const now = new Date();
+  const todayValue = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+  global.fetch = jest.fn((url) => Promise.resolve(response(url === '/api/reminders' ? [
+    { ...reminder, id: 5, title: 'Call bank', is_completed: true, due_date: todayValue, due_time: null },
+    { ...reminder, id: 6, title: 'Call home', due_date: todayValue, due_time: null },
+    { ...reminder, id: 7, title: 'Call school', due_date: todayValue, due_time: null },
+  ] : [])));
+  const completionOrder = () => screen.getAllByRole('button', { name: /^(Complete|Reopen) Call/ })
+    .map((button) => button.getAttribute('aria-label'));
+  const expected = ['Complete Call home', 'Complete Call school', 'Reopen Call bank'];
+  render(<NotesReminders />);
+  await waitForLoad();
+
+  fireEvent.change(screen.getByLabelText('Search notes and reminders'), { target: { value: 'Call' } });
+  expect(completionOrder()).toEqual(expected);
+
+  fireEvent.change(screen.getByLabelText('Search notes and reminders'), { target: { value: '' } });
+  fireEvent.click(mainTab('Reminders'));
+  fireEvent.click(await screen.findByRole('button', { name: 'Calendar' }));
+  await screen.findByRole('button', { name: 'Complete Call home' });
+  expect(completionOrder()).toEqual(expected);
+});
+
+test('moves a reminder to another list', async () => {
+  const lists = [defaultList, { id: 11, name: 'Groceries' }, { id: 12, name: 'Shared view', access: 'view' }];
+  global.fetch = jest.fn((url, options) => {
+    if (url === '/api/reminders/2' && options?.method === 'PUT') return Promise.resolve(response({ id: 2 }));
+    return Promise.resolve(response(
+      url === '/api/reminder-lists' ? lists : url === '/api/reminders' ? [{ ...reminder, list_id: 10 }] : []
+    ));
+  });
+  render(<NotesReminders />);
+  await waitForLoad();
+  fireEvent.click(mainTab('Reminders'));
+  fireEvent.click(await screen.findByRole('button', { name: 'Move Call home to another list' }));
+  const dialog = screen.getByRole('dialog', { name: 'Move to list' });
+  const select = within(dialog).getByLabelText('List');
+  expect(within(select).getAllByRole('option').map((option) => option.textContent)).toEqual(['Groceries']);
+  fireEvent.change(select, { target: { value: '11' } });
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Move' }));
+  await waitFor(() => expect(global.fetch).toHaveBeenCalledWith('/api/reminders/2', expect.objectContaining({
+    method: 'PUT', body: JSON.stringify({ list_id: 11 }),
+  })));
+  await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Move to list' })).not.toBeInTheDocument());
+});
+
+test('hides the move action when there is no other list to move into', async () => {
+  global.fetch = jest.fn((url) => Promise.resolve(response(
+    url === '/api/reminder-lists' ? [defaultList] : url === '/api/reminders' ? [{ ...reminder, list_id: 10 }] : []
+  )));
+  render(<NotesReminders />);
+  await waitForLoad();
+  fireEvent.click(mainTab('Reminders'));
+  expect(await screen.findByRole('textbox', { name: 'Reminder Call home' })).toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: 'Move Call home to another list' })).not.toBeInTheDocument();
+});

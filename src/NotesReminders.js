@@ -353,8 +353,9 @@ const NotesReminders = forwardRef(function NotesReminders(props, ref) {
       </article>
     ))}</div> : <p className="nr-empty">{empty}</p>;
 
+  // Completed reminders always come last; the sort keeps the order within each part.
   const reminderList = (items, empty = 'No reminders here yet.') => items.length
-    ? <div className="nr-list">{items.map((item) => {
+    ? <div className="nr-list">{[...items].sort((a, b) => Number(a.is_completed) - Number(b.is_completed)).map((item) => {
       const effective = reminderDate(item);
       const snoozed = Boolean(item.snoozed_until);
       return <article className="nr-reminder" key={item.id}>

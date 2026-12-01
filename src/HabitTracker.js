@@ -25,6 +25,19 @@ const VACATIONS_ENDPOINT = `${API_URL}/api/habit-vacations`;
 const STATUS_LABELS = { done: 'Done', missed: 'Missed', vacation: 'Vacation', open: 'Open today', off: 'Not due' };
 const FORMAT_RANGE = { month: 'short', day: 'numeric', year: 'numeric' };
 const WEEKDAY_HEADINGS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+// Habits are organized into lists (stored as each habit's group_name). Habits
+// saved without a list go to Personal, which is always offered first.
+const DEFAULT_HABIT_LIST = 'Personal';
+
+function habitListName(habit) {
+  return habit.group_name || DEFAULT_HABIT_LIST;
+}
+
+// Habits already done on `day` go last; the sort keeps the order within each part.
+function completedLast(habits, day) {
+  const done = (habit) => habit.completed_dates.includes(day);
+  return [...habits].sort((first, second) => Number(done(first)) - Number(done(second)));
+}
 
 function streakText(habit, today) {
   const { current, longest } = habitStreaks(habit, today);
@@ -49,10 +62,15 @@ function HabitTracker({ view }) {
   const [selectedGroupKey, setSelectedGroupKey] = useState(null);
   const [showGroupDetail, setShowGroupDetail] = useState(false);
   const [newHabitName, setNewHabitName] = useState('');
+  // Shared by Today and All Habits: hiding completed habits in one hides them in both.
   const [showCompletedHabits, setShowCompletedHabits] = useState(true);
   const [groupSharing, setGroupSharing] = useState(null);
   const newHabitInput = useRef(null);
   const [groupDialog, setGroupDialog] = useState(null);
+  // Lists only exist on the server while they hold a habit, so a newly created
+  // list is kept here until its first habit is added.
+  const [newLists, setNewLists] = useState([]);
+  const [isListDialogOpen, setIsListDialogOpen] = useState(false);
   const [selectedDate, setSelectedDate] = useState(() => localDate());
   const [month, setMonth] = useState(() => {
     const now = new Date();
@@ -69,15 +87,15 @@ function HabitTracker({ view }) {
 
   const today = localDate();
   const activeHabits = habits.filter((habit) => !habit.is_archived);
-  const groupNames = [...new Set(activeHabits.map((habit) => habit.group_name).filter(Boolean))]
-    .sort((a, b) => a.localeCompare(b));
-  const ungroupedHabits = activeHabits.filter((habit) => !habit.group_name);
+  const groupNames = [...new Set([DEFAULT_HABIT_LIST, ...newLists, ...activeHabits.map(habitListName)])]
+    .sort((a, b) => (b === DEFAULT_HABIT_LIST) - (a === DEFAULT_HABIT_LIST) || a.localeCompare(b));
+  const habitsInList = (name) => activeHabits.filter((habit) => habitListName(habit) === name);
   const groupTabs = [
     { key: '__all__', label: 'All', habits: activeHabits },
-    ...groupNames.map((name) => ({ key: name, label: name, habits: activeHabits.filter((habit) => habit.group_name === name) })),
-    ...(ungroupedHabits.length ? [{ key: '__ungrouped__', label: 'Ungrouped', habits: ungroupedHabits }] : []),
+    ...groupNames.map((name) => ({ key: name, label: name, habits: habitsInList(name) }))
+      .filter((tab) => tab.habits.length),
   ];
-  // A group's tab disappears once it has no habits; fall back to All.
+  // A list's tab disappears once it has no habits; fall back to All.
   const activeGroupTab = groupTabs.find((tab) => tab.key === groupTab) || groupTabs[0];
   const groupedHabits = activeGroupTab.habits;
   const archivedHabits = habits.filter((habit) => habit.is_archived);
@@ -171,7 +189,14 @@ function HabitTracker({ view }) {
     }
   }
 
-  // Enter on the "New habit" line: a daily habit in the current group. The full
+  function createList(name) {
+    setNewLists((current) => (current.includes(name) ? current : [...current, name]));
+    setSelectedGroupKey(name);
+    setShowGroupDetail(true);
+    setIsListDialogOpen(false);
+  }
+
+  // Enter on the "New habit" line: a daily habit in the current list. The full
   // editor is still available for schedules and reminders.
   async function quickAddHabit(groupKey) {
     const name = newHabitName.trim();
@@ -182,7 +207,7 @@ function HabitTracker({ view }) {
       await apiJson(HABITS_ENDPOINT, {
         method: 'POST',
         body: JSON.stringify({
-          name, group_name: groupKey === '__ungrouped__' ? null : groupKey,
+          name, group_name: groupKey,
           schedule_type: 'daily', schedule_days: [], start_date: today,
         }),
       });
@@ -254,11 +279,11 @@ function HabitTracker({ view }) {
   }
 
   function renderGroupTabs() {
-    if (!groupNames.length) return null;
-    return <nav className="nr-note-tabs habit-group-tabs" aria-label="Habit groups">
+    if (groupTabs.length <= 2) return null;
+    return <nav className="nr-note-tabs habit-group-tabs" aria-label="Habit lists">
       {groupTabs.map((tab) => <button type="button" key={tab.key} aria-pressed={activeGroupTab.key === tab.key}
         aria-label={`${tab.label}, ${tab.habits.length} ${tab.habits.length === 1 ? 'habit' : 'habits'}`}
-        className={`nr-note-tab${activeGroupTab.key === tab.key ? ' nr-note-tab-active' : ''}${tab.key === '__ungrouped__' ? ' nr-note-tab-ungrouped' : ''}`}
+        className={`nr-note-tab${activeGroupTab.key === tab.key ? ' nr-note-tab-active' : ''}`}
         onClick={() => setGroupTab(tab.key)}>
         <span className="nr-note-tab-name">{tab.label}</span>
         <span className="nr-note-tab-count" aria-hidden="true">{tab.habits.length}</span>
@@ -270,7 +295,7 @@ function HabitTracker({ view }) {
     return <article className="members-panel nr-section habit-item habit-card" key={habit.id}>
       <div className="habit-card-main">
         <h3>{habit.name}</h3>
-        <span className="nr-help">{describeSchedule(habit)}{habit.group_name && ` · ${habit.group_name}`}</span>
+        <span className="nr-help">{describeSchedule(habit)} · {habitListName(habit)}</span>
         <span className="nr-help">{streakText(habit, today)}{habit.reminder_time && ` · Reminder ${formatReminderTime(habit.reminder_time)}`}</span>
       </div>
       {progress}
@@ -286,11 +311,21 @@ function HabitTracker({ view }) {
       onClick={() => toggleCompletion(habit, day)}>{done ? '✓' : ''}</button>;
   }
 
+  function renderCompletedToggle(completedCount) {
+    return <button type="button" aria-pressed={!showCompletedHabits}
+      onClick={() => setShowCompletedHabits(!showCompletedHabits)}>
+      {showCompletedHabits ? 'Hide' : 'Show'} completed ({completedCount})
+    </button>;
+  }
+
   function renderToday() {
     const vacation = vacationOn(vacations, today);
     const due = groupedHabits.filter((habit) => isHabitDue(habit, today));
     const doneCount = due.filter((habit) => habit.completed_dates.includes(today)).length;
     const percent = due.length ? Math.round((doneCount / due.length) * 100) : 0;
+    const shownDue = completedLast(
+      showCompletedHabits ? due : due.filter((habit) => !habit.completed_dates.includes(today)), today
+    );
     return <section className="members-panel nr-section" aria-labelledby="habit-today-heading">
       <div className="panel-heading"><h2 id="habit-today-heading">Today · {formatHabitDay(today)}</h2>
         <span className="member-count">{doneCount} of {due.length}</span></div>
@@ -305,10 +340,13 @@ function HabitTracker({ view }) {
           aria-valuetext={`${doneCount} of ${due.length} habits done`}>
           <span style={{ width: `${percent}%` }} />
         </div>
+        {doneCount > 0 && <div className="nr-actions">{renderCompletedToggle(doneCount)}</div>}
       </div>}
       {due.length === 0
         ? <p className="nr-empty">{groupedHabits.length ? 'No habits are due today.' : 'No habits yet. Add one to start tracking.'}</p>
-        : <div className="nr-list">{due.map((habit) => {
+        : shownDue.length === 0
+          ? <p className="nr-empty">All done for today. Completed habits are hidden.</p>
+          : <div className="nr-list">{shownDue.map((habit) => {
           const done = habit.completed_dates.includes(today);
           return <article className={`members-panel nr-section habit-item habit-row${done ? ' habit-row-done' : ''}${vacation ? ' habit-row-vacation' : ''}`} key={habit.id}>
             <div className="habit-row-main">
@@ -377,23 +415,23 @@ function HabitTracker({ view }) {
     </article>;
   }
 
-  // All Habits works like reminder lists: one row per group on the left, the
-  // selected group's habits as entries on the right.
+  // All Habits works like reminder lists: one row per list on the left, the
+  // selected list's habits as entries on the right. Personal is always listed.
   function renderAll() {
-    const groups = [
-      ...groupNames.map((name) => ({ key: name, label: name, habits: activeHabits.filter((habit) => habit.group_name === name) })),
-      ...(ungroupedHabits.length ? [{ key: '__ungrouped__', label: 'Ungrouped', habits: ungroupedHabits }] : []),
-    ];
-    const selectedGroup = groups.find((group) => group.key === selectedGroupKey) || groups[0] || null;
+    const groups = groupNames.map((name) => ({
+      key: name, label: name, habits: completedLast(habitsInList(name), today),
+    }));
+    // Start on the first list that has habits, so an empty Personal list isn't shown by default.
+    const selectedGroup = groups.find((group) => group.key === selectedGroupKey)
+      || groups.find((group) => group.habits.length) || groups[0];
     const doneToday = (habit) => habit.completed_dates.includes(today);
     const completedCount = selectedGroup ? selectedGroup.habits.filter(doneToday).length : 0;
     const shownHabits = !selectedGroup ? [] : showCompletedHabits
       ? selectedGroup.habits : selectedGroup.habits.filter((habit) => !doneToday(habit));
     return <div className={`nr-note-workspace${showGroupDetail ? ' nr-note-detail-open' : ''}`}>
-      <aside className="nr-note-sidebar" aria-label="Habit groups list">
-        <div className="nr-note-sidebar-heading"><h2>Groups</h2>
-          <span>{groups.length} {groups.length === 1 ? 'group' : 'groups'}</span></div>
-        {!groups.length && <p className="nr-note-list-empty">No habits yet. Create one to get started!</p>}
+      <aside className="nr-note-sidebar" aria-label="Habit lists">
+        <div className="nr-note-sidebar-heading"><h2>Lists</h2>
+          <span>{groups.length} {groups.length === 1 ? 'list' : 'lists'}</span></div>
         <section className="nr-note-list-group">
           {groups.map((group) => {
             const due = group.habits.filter((habit) => isHabitDue(habit, today));
@@ -403,29 +441,22 @@ function HabitTracker({ view }) {
                 className={`nr-note-list-item${selectedGroup?.key === group.key ? ' nr-note-list-selected' : ''}`}
                 aria-current={selectedGroup?.key === group.key ? 'true' : undefined}
                 onClick={() => { setSelectedGroupKey(group.key); setShowGroupDetail(true); }}>
-                <strong className={group.key === '__ungrouped__' ? 'habit-ungrouped-name' : ''}>{group.label}</strong>
+                <strong>{group.label}</strong>
                 <span>{group.habits.length} {group.habits.length === 1 ? 'habit' : 'habits'} · {done} of {due.length} done today</span>
               </button>
             </div>;
           })}
         </section>
       </aside>
-      <section className="nr-note-detail" aria-label="Habit group detail">
+      <section className="nr-note-detail" aria-label="Habit list detail">
         {selectedGroup ? <>
           <div className="nr-note-detail-toolbar">
-            <button type="button" className="nr-note-back" onClick={() => setShowGroupDetail(false)}>‹ Groups</button>
+            <button type="button" className="nr-note-back" onClick={() => setShowGroupDetail(false)}>‹ Lists</button>
             <h2 className="nr-reminder-list-title">{selectedGroup.label}</h2>
             <div className="nr-actions">
-              {selectedGroup.key !== '__ungrouped__' && selectedGroup.habits.some((habit) => habit.is_owner) &&
+              {selectedGroup.habits.some((habit) => habit.is_owner) &&
                 <button type="button" disabled={busy} onClick={() => setGroupSharing(selectedGroup.label)}>Share</button>}
-              {completedCount > 0 && <button type="button" aria-pressed={!showCompletedHabits}
-                onClick={() => setShowCompletedHabits(!showCompletedHabits)}>
-                {showCompletedHabits ? 'Hide' : 'Show'} completed ({completedCount})
-              </button>}
-              <button type="button" disabled={busy} onClick={() => {
-                setFormError('');
-                setEditor({ group_name: selectedGroup.key === '__ungrouped__' ? null : selectedGroup.label });
-              }}>+ Add habit</button>
+              {completedCount > 0 && renderCompletedToggle(completedCount)}
             </div>
           </div>
           <ul className="nr-lines habit-lines" aria-label={`${selectedGroup.label} habits`}>
@@ -440,7 +471,9 @@ function HabitTracker({ view }) {
                 meta={`${describeSchedule(habit)} · ${streakText(habit, today)}${dueToday ? '' : ' · not due today'}`}
                 onRename={(name) => changeHabit(habit, { name })}
                 onDetails={() => setDetailId(habit.id)}
+                busy={busy}
                 onMove={() => setGroupDialog(habit)}
+                onArchive={() => changeHabit(habit, { is_archived: true })}
                 onEnter={() => newHabitInput.current?.focus()} />;
             })}
             <li className="nr-line nr-line-new">
@@ -457,7 +490,7 @@ function HabitTracker({ view }) {
               </div>
             </li>
           </ul>
-        </> : <p className="nr-note-detail-empty">Choose a group to see its habits.</p>}
+        </> : <p className="nr-note-detail-empty">Choose a list to see its habits.</p>}
       </section>
     </div>;
   }
@@ -589,7 +622,8 @@ function HabitTracker({ view }) {
         {notificationPermission === 'default' && <button type="button" className="secondary-button" onClick={enableReminders}>Turn on habit reminders</button>}
         {notificationPermission === 'denied' && <span className="nr-help">Browser notifications are blocked for reminders.</span>}
       </div>
-      <button type="button" className="primary-button" disabled={busy} onClick={() => { setFormError(''); setEditor({}); }}>+ New Habit</button>
+      {view === 'All Habits' && <button type="button" className="primary-button" disabled={busy}
+        onClick={() => setIsListDialogOpen(true)}>+ New List</button>}
     </div>
     {error && <p className="nr-error" role="alert">{error}</p>}
     {content}
@@ -604,6 +638,8 @@ function HabitTracker({ view }) {
       onSave={saveVacation} onClose={() => setVacationEditor(null)} />}
     {editor && <HabitEditor habit={editor} today={today} busy={busy} error={formError} groupNames={groupNames}
       onSave={saveHabit} onClose={() => setEditor(null)} />}
+    {isListDialogOpen && <NewHabitListDialog listNames={groupNames}
+      onSave={createList} onClose={() => setIsListDialogOpen(false)} />}
     {groupDialog && <HabitGroupDialog habit={groupDialog} groupNames={groupNames} busy={busy}
       onClose={() => setGroupDialog(null)}
       onSave={async (groupName) => { await changeHabit(groupDialog, { group_name: groupName }); setGroupDialog(null); }} />}
@@ -651,7 +687,7 @@ function VacationEditor({ vacation, today, busy, error, onSave, onClose }) {
 
 // One habit as an editable line, like a reminder. Enter or leaving the line
 // saves the name (Enter then moves to the new-habit line); Escape restores it.
-function HabitLine({ habit, done, disabled, check, meta, onRename, onDetails, onMove, onEnter }) {
+function HabitLine({ habit, done, disabled, busy, check, meta, onRename, onDetails, onMove, onArchive, onEnter }) {
   const [draft, setDraft] = useState(habit.name);
   const cancelled = useRef(false);
 
@@ -686,8 +722,10 @@ function HabitLine({ habit, done, disabled, check, meta, onRename, onDetails, on
     </div>
     <div className="nr-line-actions">
       <button type="button" aria-label={`Details for ${habit.name}`} title="Details" onClick={onDetails}>ⓘ</button>
-      {!disabled && <button type="button" aria-label={`Move ${habit.name} to another group`}
-        title="Move to another group" onClick={onMove}>⇄</button>}
+      {!disabled && <button type="button" aria-label={`Move ${habit.name} to another list`}
+        title="Move to another list" onClick={onMove}>⇄</button>}
+      {!disabled && <button type="button" aria-label={`Archive ${habit.name}`}
+        title="Archive (restore it from Archived)" disabled={busy} onClick={onArchive}>×</button>}
     </div>
   </li>;
 }
@@ -718,18 +756,42 @@ function HabitHistory({ habit, today, busy, onToggle }) {
   </>;
 }
 
-function HabitGroupDialog({ habit, groupNames, busy, onSave, onClose }) {
-  const [value, setValue] = useState(habit.group_name || '');
-  const listId = useId();
-  return <FormDialog title="Add or edit group" onClose={onClose} isBusy={busy}>
+// "+ New List": just a name. An existing list with the same name is opened instead.
+function NewHabitListDialog({ listNames, onSave, onClose }) {
+  const [name, setName] = useState('');
+  const [error, setError] = useState('');
+  return <FormDialog title="New list" onClose={onClose}>
     <form className="nr-form" onSubmit={(event) => {
       event.preventDefault();
-      onSave(value.trim() || null);
+      const trimmed = name.trim();
+      if (!trimmed) {
+        setError('Enter a list name.');
+        return;
+      }
+      const existing = listNames.find((listName) => listName.toLocaleLowerCase() === trimmed.toLocaleLowerCase());
+      onSave(existing || trimmed);
     }}>
-      <label>Group <span className="nr-help">(type a new name or choose an existing group)</span>
+      <label>List name<input placeholder="e.g. Morning routine" maxLength={100} value={name} autoFocus
+        onChange={(event) => setName(event.target.value)} /></label>
+      {error && <p className="nr-error" role="alert">{error}</p>}
+      <div className="nr-form-footer"><button type="button" className="nr-button nr-button-secondary" onClick={onClose}>Cancel</button>
+        <button type="submit" className="nr-button nr-button-primary">Create list</button></div>
+    </form>
+  </FormDialog>;
+}
+
+function HabitGroupDialog({ habit, groupNames, busy, onSave, onClose }) {
+  const [value, setValue] = useState(habitListName(habit));
+  const listId = useId();
+  return <FormDialog title="Move to list" onClose={onClose} isBusy={busy}>
+    <form className="nr-form" onSubmit={(event) => {
+      event.preventDefault();
+      onSave(value.trim() || DEFAULT_HABIT_LIST);
+    }}>
+      <label>List <span className="nr-help">(type a new name or choose an existing list)</span>
         <input list={listId} maxLength={100} value={value} onChange={(event) => setValue(event.target.value)} />
         <datalist id={listId}>{groupNames.map((name) => <option key={name} value={name} />)}</datalist></label>
-      <p className="nr-help">Leave empty to move the habit to Ungrouped.</p>
+      <p className="nr-help">Leave empty to move the habit to {DEFAULT_HABIT_LIST}.</p>
       <div className="nr-form-footer"><button type="button" className="nr-button nr-button-secondary" disabled={busy} onClick={onClose}>Cancel</button>
         <button type="submit" className="nr-button nr-button-primary" disabled={busy}>Save</button></div>
     </form>
@@ -765,7 +827,7 @@ function HabitEditor({ habit, today, busy, error, groupNames, onSave, onClose })
   const isNew = !habit.id;
   const [name, setName] = useState(habit.name || '');
   const [description, setDescription] = useState(habit.description || '');
-  const [groupName, setGroupName] = useState(habit.group_name || '');
+  const [groupName, setGroupName] = useState(habitListName(habit));
   const groupListId = useId();
   const [scheduleType, setScheduleType] = useState(habit.schedule_type || 'daily');
   const [days, setDays] = useState(habit.schedule_days || []);
@@ -806,7 +868,7 @@ function HabitEditor({ habit, today, busy, error, groupNames, onSave, onClose })
     onSave(habit.id, {
       name: name.trim(),
       description: description.trim(),
-      group_name: groupName.trim() || null,
+      group_name: groupName.trim() || DEFAULT_HABIT_LIST,
       schedule_type: scheduleType,
       schedule_days: scheduleType === 'daily' ? [] : days,
       reminder_time: reminderTime || null,
@@ -819,8 +881,8 @@ function HabitEditor({ habit, today, busy, error, groupNames, onSave, onClose })
     <form className="nr-form habit-form" onSubmit={submit}>
       <label>Name<input placeholder="e.g. Drink water" required maxLength={100} value={name}
         onChange={(event) => setName(event.target.value)} /></label>
-      <label>Group <span className="nr-help">(optional, type a new name or choose one)</span>
-        <input list={groupListId} maxLength={100} placeholder="e.g. Morning routine" value={groupName}
+      <label>List <span className="nr-help">(type a new name or choose one; empty means {DEFAULT_HABIT_LIST})</span>
+        <input list={groupListId} maxLength={100} placeholder={DEFAULT_HABIT_LIST} value={groupName}
           onChange={(event) => setGroupName(event.target.value)} />
         <datalist id={groupListId}>{(groupNames || []).map((name) => <option key={name} value={name} />)}</datalist></label>
       <label>Notes <span className="nr-help">(optional)</span>

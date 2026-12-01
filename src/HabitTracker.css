@@ -115,4 +115,3 @@
 /* All Habits as group lists */
 .habit-lines .nr-line { grid-template-columns: 34px minmax(0, 1fr) auto; align-items: center; }
 .habit-lines .habit-not-due { width: 34px; height: 34px; }
-.habit-ungrouped-name { font-style: italic; }
