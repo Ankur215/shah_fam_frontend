@@ -18,6 +18,7 @@ import {
   weekdayOf,
 } from './habits';
 import ShareDialog, { habitGroupShareApi } from './Sharing';
+import UndoToast from './UndoToast';
 import './HabitTracker.css';
 
 const HABITS_ENDPOINT = `${API_URL}/api/habits`;
@@ -45,7 +46,7 @@ function streakText(habit, today) {
   return `${current} day streak · best ${longest}`;
 }
 
-function HabitTracker({ view }) {
+function HabitTracker({ view, onHabitsChange }) {
   const [habits, setHabits] = useState([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState('');
@@ -71,6 +72,8 @@ function HabitTracker({ view }) {
   // list is kept here until its first habit is added.
   const [newLists, setNewLists] = useState([]);
   const [isListDialogOpen, setIsListDialogOpen] = useState(false);
+  const [undo, setUndo] = useState(null);
+  const undoCounter = useRef(0);
   const [selectedDate, setSelectedDate] = useState(() => localDate());
   const [month, setMonth] = useState(() => {
     const now = new Date();
@@ -121,6 +124,15 @@ function HabitTracker({ view }) {
     loadHabits();
   }, [loadHabits]);
 
+  // Lets the parent keep its "habits left today" tab count in step with changes here.
+  useEffect(() => {
+    if (!loading) onHabitsChange?.(habits);
+  }, [habits, loading, onHabitsChange]);
+
+  function offerUndo(message, action) {
+    setUndo({ id: ++undoCounter.current, message, action });
+  }
+
   // Reminders fire while the app is open. They are skipped on vacation days.
   // The check runs when data changes and every 30 seconds, so every minute is
   // covered at least once.
@@ -169,7 +181,12 @@ function HabitTracker({ view }) {
   }
 
   function toggleCompletion(habit, day) {
-    setCompletion(habit, day, !habit.completed_dates.includes(day));
+    const completed = !habit.completed_dates.includes(day);
+    setCompletion(habit, day, completed);
+    // Checking off today's habit can hide or move it, so offer Undo.
+    if (completed && day === today) {
+      offerUndo(`Marked “${habit.name}” done.`, () => setCompletion(habit, day, false));
+    }
   }
 
   async function saveHabit(id, draft) {
@@ -229,8 +246,16 @@ function HabitTracker({ view }) {
         body: JSON.stringify(changes),
       });
       await loadHabits();
+      return true;
     } catch (err) {
       setError(`Could not update ${habit.name}. ${err.message}`);
+      return false;
+    }
+  }
+
+  async function archiveHabit(habit) {
+    if (await changeHabit(habit, { is_archived: true })) {
+      offerUndo(`Archived “${habit.name}”.`, () => changeHabit(habit, { is_archived: false }));
     }
   }
 
@@ -473,7 +498,7 @@ function HabitTracker({ view }) {
                 onDetails={() => setDetailId(habit.id)}
                 busy={busy}
                 onMove={() => setGroupDialog(habit)}
-                onArchive={() => changeHabit(habit, { is_archived: true })}
+                onArchive={() => archiveHabit(habit)}
                 onEnter={() => newHabitInput.current?.focus()} />;
             })}
             <li className="nr-line nr-line-new">
@@ -630,7 +655,11 @@ function HabitTracker({ view }) {
     {detailHabit && <HabitDetail habit={detailHabit} today={today} busy={busy}
       onToggle={(day) => toggleCompletion(detailHabit, day)}
       onEdit={() => { setDetailId(null); setFormError(''); setEditor(detailHabit); }}
-      onArchive={() => { setDetailId(null); changeHabit(detailHabit, { is_archived: !detailHabit.is_archived }); }}
+      onArchive={() => {
+        setDetailId(null);
+        if (detailHabit.is_archived) changeHabit(detailHabit, { is_archived: false });
+        else archiveHabit(detailHabit);
+      }}
       onDelete={() => deleteHabit(detailHabit)}
       onShare={() => { setDetailId(null); setSharing({ module: 'habit', itemType: 'item', item: detailHabit, title: `Share ${detailHabit.name}` }); }}
       onClose={() => setDetailId(null)} />}
@@ -647,6 +676,7 @@ function HabitTracker({ view }) {
       onClose={() => { setGroupSharing(null); loadHabits(); }} />}
     {sharing && <ShareDialog module={sharing.module} itemType={sharing.itemType} item={sharing.item}
       title={sharing.title} onClose={() => { setSharing(null); loadHabits(); }} />}
+    {undo && <UndoToast key={undo.id} message={undo.message} onUndo={undo.action} onDismiss={() => setUndo(null)} />}
   </div>;
 }
 

@@ -13,6 +13,7 @@ import { formatElapsedYears } from './elapsedYears';
 import MemberFormDialog from './MemberFormDialog';
 import { COUNTRIES, validateMember } from './memberForm';
 import { memberFullName } from './members';
+import useReminderNotifications from './reminderNotifications';
 import { formatDate as formatUtcDate, localDateString as getLocalDateString } from './dates';
 
 const FAMILY_MEMBERS_ENDPOINT = `${API_URL}/api/family-members`;
@@ -191,6 +192,8 @@ function App() {
   const hasCharityPageAccess = accessPages.includes('charity');
   const hasNotesPageAccess = accessPages.includes('notes');
   const hasAnyModuleAccess = accessPages.length > 0;
+  // Reminder notifications work on every page, not only Notes, Reminders, Habits.
+  useReminderNotifications(Boolean(authUser) && hasNotesPageAccess);
   const firstAccessiblePage = hasFamilyPageAccess
     ? 'members'
     : hasMedicalPageAccess

@@ -1,10 +1,14 @@
 import { forwardRef, useCallback, useEffect, useImperativeHandle, useRef, useState } from 'react';
 import HabitTracker from './HabitTracker';
 import { NoteEditor, NoteFormatting } from './NoteEditor';
-import { GroupTagsDialog, ReminderEditor, ReminderListEditor, ReminderWorkspace, formatDay, reminderDate } from './ReminderViews';
+import {
+  GroupTagsDialog, ReminderEditor, ReminderListEditor, ReminderWorkspace, formatDay, isReminderOverdue, reminderDate,
+} from './ReminderViews';
 import ShareDialog from './Sharing';
+import UndoToast from './UndoToast';
 import { API_URL, apiJson } from './api';
 import { localDateString as localDate } from './dates';
+import { isHabitDue } from './habits';
 import { noteListText, notePreview } from './noteDocument';
 import './NotesReminders.css';
 
@@ -13,6 +17,7 @@ const NOTES_ENDPOINT = `${API_URL}/api/notes`;
 const REMINDERS_ENDPOINT = `${API_URL}/api/reminders`;
 
 const REMINDER_LISTS_ENDPOINT = `${API_URL}/api/reminder-lists`;
+const HABITS_ENDPOINT = `${API_URL}/api/habits`;
 
 const MAIN_VIEWS = ['Notes', 'Reminders', 'Habits'];
 
@@ -88,6 +93,15 @@ const NotesReminders = forwardRef(function NotesReminders(props, ref) {
   const [reminderEditor, setReminderEditor] = useState(null);
   const [listMeta, setListMeta] = useState(null);
   const [search, setSearch] = useState('');
+  // Ticks every minute so overdue labels and tab counts stay current.
+  const [now, setNow] = useState(() => new Date());
+  // Habits for the Habits tab count; HabitTracker keeps them current once opened.
+  const [badgeHabits, setBadgeHabits] = useState([]);
+  const [undo, setUndo] = useState(null);
+  const undoCounter = useRef(0);
+  const [notificationPermission, setNotificationPermission] = useState(() =>
+    typeof Notification === 'undefined' ? 'unsupported' : Notification.permission
+  );
   const [selectedDate, setSelectedDate] = useState(localDate());
   const [month, setMonth] = useState(() => {
     const now = new Date();
@@ -147,6 +161,19 @@ const NotesReminders = forwardRef(function NotesReminders(props, ref) {
     });
     return () => { active = false; };
   }, [loadData]);
+
+  useEffect(() => {
+    const timer = setInterval(() => setNow(new Date()), 60000);
+    return () => clearInterval(timer);
+  }, []);
+
+  useEffect(() => {
+    let active = true;
+    apiJson(HABITS_ENDPOINT).then((habits) => {
+      if (active && Array.isArray(habits)) setBadgeHabits(habits);
+    }).catch(() => {});
+    return () => { active = false; };
+  }, []);
 
   useEffect(() => {
     if (noteMenuId === null) return undefined;
@@ -301,14 +328,26 @@ const NotesReminders = forwardRef(function NotesReminders(props, ref) {
     }
   }
 
-  function moveToTrash(type, item) {
+  function offerUndo(message, action) {
+    setUndo({ id: ++undoCounter.current, message, action });
+  }
+
+  async function moveToTrash(type, item) {
     const endpoint = type === 'note' ? NOTES_ENDPOINT : REMINDERS_ENDPOINT;
-    return mutate(`${endpoint}/${item.id}`, { method: 'DELETE' }, 'Could not move to trash');
+    const moved = await mutate(`${endpoint}/${item.id}`, { method: 'DELETE' }, 'Could not move to trash');
+    if (moved) offerUndo(`Moved “${item.title}” to Trash.`, () => restore(type, item));
+    return moved;
+  }
+
+  async function trashList(list) {
+    const moved = await mutate(`${REMINDER_LISTS_ENDPOINT}/${list.id}`, { method: 'DELETE' }, 'Could not move list to trash');
+    if (moved) offerUndo(`Moved “${list.name}” to Trash.`, () => restore('list', list));
+    return moved;
   }
 
   function restore(type, item) {
     const endpoint = type === 'note' ? NOTES_ENDPOINT : type === 'list' ? REMINDER_LISTS_ENDPOINT : REMINDERS_ENDPOINT;
-    mutate(`${endpoint}/${item.id}/restore`, { method: 'POST' }, 'Could not restore item');
+    return mutate(`${endpoint}/${item.id}/restore`, { method: 'POST' }, 'Could not restore item');
   }
 
   function permanentlyDelete(type, item) {
@@ -318,10 +357,31 @@ const NotesReminders = forwardRef(function NotesReminders(props, ref) {
     mutate(`${endpoint}/${item.id}?permanent=true`, { method: 'DELETE' }, 'Could not permanently delete item');
   }
 
-  function updateReminder(item, changes) {
+  function putReminder(item, changes) {
     return mutate(`${REMINDERS_ENDPOINT}/${item.id}`, {
       method: 'PUT', body: JSON.stringify(changes),
     }, 'Could not update reminder');
+  }
+
+  // Completing or moving a reminder can take it out of view, so both offer Undo.
+  async function updateReminder(item, changes) {
+    const updated = await putReminder(item, changes);
+    if (!updated) return false;
+    if (changes.is_completed === true) {
+      offerUndo(`Completed “${item.title}”.`, () => putReminder(item, { is_completed: false }));
+    } else if ('list_id' in changes) {
+      const previousListId = item.list_id ?? reminderLists.find((list) => list.is_default)?.id;
+      const target = reminderLists.find((list) => list.id === changes.list_id);
+      if (previousListId) {
+        offerUndo(`Moved “${item.title}” to ${target?.name || 'another list'}.`,
+          () => putReminder(item, { list_id: previousListId }));
+      }
+    }
+    return true;
+  }
+
+  async function enableNotifications() {
+    setNotificationPermission(await Notification.requestPermission());
   }
 
   const query = search.trim().toLowerCase();
@@ -358,7 +418,9 @@ const NotesReminders = forwardRef(function NotesReminders(props, ref) {
     ? <div className="nr-list">{[...items].sort((a, b) => Number(a.is_completed) - Number(b.is_completed)).map((item) => {
       const effective = reminderDate(item);
       const snoozed = Boolean(item.snoozed_until);
-      return <article className="nr-reminder" key={item.id}>
+      const overdue = isReminderOverdue(item, now);
+      const dueDay = item.due_date === localDate(now) ? 'today' : formatDay(item.due_date);
+      return <article className={`nr-reminder${overdue ? ' nr-reminder-overdue' : ''}`} key={item.id}>
         <div className="nr-reminder-main">
           <button type="button" className="nr-check" disabled={busy} aria-pressed={item.is_completed}
             aria-label={`${item.is_completed ? 'Reopen' : 'Complete'} ${item.title}`}
@@ -367,7 +429,8 @@ const NotesReminders = forwardRef(function NotesReminders(props, ref) {
           </button>
           <div><h3>{item.title}</h3>{item.description && <p>{item.description}</p>}
             <div className="nr-meta">
-              <span>{snoozed ? `Snoozed until ${effective.toLocaleString()}` : item.due_date ? `Due ${formatDay(item.due_date)}${item.due_time ? ` · ${item.due_time.slice(0, 5)}` : ''}` : 'No due date'}</span>
+              {overdue && <span className="nr-overdue">Overdue</span>}
+              <span>{snoozed ? `Snoozed until ${effective.toLocaleString()}` : item.due_date ? `Due ${dueDay}${item.due_time ? ` · ${item.due_time.slice(0, 5)}` : ''}` : 'No due date'}</span>
               <span className={`nr-priority nr-priority-${item.priority.toLowerCase()}`}>{item.priority}</span>
               {item.recurrence && <span>Repeats {item.recurrence}</span>}
             </div>
@@ -442,13 +505,35 @@ const NotesReminders = forwardRef(function NotesReminders(props, ref) {
     : [...trashReminders.map((item) => ({ ...item, type: 'reminder' })),
       ...trashReminderLists.map((item) => ({ ...item, type: 'list', title: item.name }))];
 
+  // Counts on the main tabs: reminders overdue or due today, and habits still to do today.
+  const endOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
+  const today = localDate(now);
+  const tabCounts = {
+    Reminders: reminders.filter((item) => !item.is_completed && reminderDate(item) && reminderDate(item) < endOfToday).length,
+    Habits: badgeHabits.filter((habit) => !habit.is_archived && Array.isArray(habit.completed_dates) && habit.start_date
+      && isHabitDue(habit, today) && !habit.completed_dates.includes(today)).length,
+  };
+  const tabCountText = {
+    Reminders: (count) => `${count} ${count === 1 ? 'reminder' : 'reminders'} overdue or due today`,
+    Habits: (count) => `${count} ${count === 1 ? 'habit' : 'habits'} left to do today`,
+  };
+
   return <div className="page-content notes-reminders-container">
     <h1 className="visually-hidden">Notes, Reminders, Habits</h1>
     <div className="nr-navigation">
       <nav className="section-tabs nr-nav" aria-label="Notes and reminders navigation">
-        {MAIN_VIEWS.map((item) => <button key={item} type="button" aria-current={activeMainView === item ? 'page' : undefined}
-          aria-describedby={activeMainView === item ? 'nr-view-description' : undefined}
-          className={activeMainView === item ? 'active' : ''} onClick={() => switchView(item === 'Habits' ? 'Today' : item)}>{item}</button>)}
+        {MAIN_VIEWS.map((item) => {
+          const count = tabCounts[item] || 0;
+          const describedBy = [activeMainView === item && 'nr-view-description', count > 0 && `nr-tab-count-${item}`]
+            .filter(Boolean).join(' ');
+          return <button key={item} type="button" aria-current={activeMainView === item ? 'page' : undefined}
+            aria-describedby={describedBy || undefined}
+            className={activeMainView === item ? 'active' : ''} onClick={() => switchView(item === 'Habits' ? 'Today' : item)}>
+            {item}{count > 0 && <span className="nr-tab-badge" aria-hidden="true">{count}</span>}
+          </button>;
+        })}
+        {MAIN_VIEWS.filter((item) => tabCounts[item] > 0).map((item) =>
+          <span key={item} id={`nr-tab-count-${item}`} className="visually-hidden">{tabCountText[item](tabCounts[item])}</span>)}
       </nav>
       <p id="nr-view-description" className="nr-help nr-view-description">{MAIN_VIEW_DESCRIPTIONS[activeMainView]}</p>
       {SUB_VIEWS[activeMainView] && <nav className="nr-subnav" aria-label={`${activeMainView} sections`}>
@@ -475,6 +560,10 @@ const NotesReminders = forwardRef(function NotesReminders(props, ref) {
               openNoteDialog({});
             }
           }}>+ New Note</button>}
+          {activeMainView === 'Reminders' && notificationPermission === 'default' && <button type="button" className="secondary-button"
+            onClick={enableNotifications}>Turn on reminder notifications</button>}
+          {activeMainView === 'Reminders' && notificationPermission === 'denied' && <span className="nr-help">
+            Browser notifications are blocked for reminders.</span>}
           {activeMainView === 'Reminders' && !isTrash && <button type="button" className="primary-button" disabled={!hasLoaded || loading || busy}
             onClick={() => setListEditor({})}>+ New List</button>}
         </div>
@@ -487,7 +576,7 @@ const NotesReminders = forwardRef(function NotesReminders(props, ref) {
         {refreshing ? 'Retrying…' : 'Retry loading'}
       </button>
     </div>}
-    {activeMainView === 'Habits' ? <HabitTracker view={view} /> : loading ? <p className="nr-empty">Loading notes and reminders...</p> : !hasLoaded ? null : query ? <>
+    {activeMainView === 'Habits' ? <HabitTracker view={view} onHabitsChange={setBadgeHabits} /> : loading ? <p className="nr-empty">Loading notes and reminders...</p> : !hasLoaded ? null : query ? <>
       {section('Notes', matchingNotes, noteList, 'No matching notes.')}
       {section('Reminders', matchingReminders, reminderList, 'No matching reminders.')}
       {section('Reminder lists', matchingLists, (lists, empty) => lists.length
@@ -532,11 +621,11 @@ const NotesReminders = forwardRef(function NotesReminders(props, ref) {
     <ReminderWorkspace
       hidden={!hasLoaded || loading || Boolean(query) || view !== 'Reminders'}
       lists={reminderLists} reminders={reminders} selectedListId={selectedListId}
-      onSelect={setSelectedListId} busy={busy}
+      onSelect={setSelectedListId} busy={busy} now={now}
       onEditList={(list) => setListEditor(list)} onEditMeta={(list, field) => setListMeta({ list, field })}
       onEditItem={(item) => setReminderEditor(item)}
       onUpdateItem={updateReminder} onTrashItem={(item) => moveToTrash('reminder', item)}
-      onTrashList={(list) => mutate(`${REMINDER_LISTS_ENDPOINT}/${list.id}`, { method: 'DELETE' }, 'Could not move list to trash')}
+      onTrashList={trashList}
       onAddItem={async (title, listId) => mutate(REMINDERS_ENDPOINT, {
         method: 'POST', body: JSON.stringify({ title, list_id: listId }),
       }, 'Could not add reminder')} />
@@ -638,6 +727,7 @@ const NotesReminders = forwardRef(function NotesReminders(props, ref) {
     {noteShare && <ShareDialog module="note" itemType="item" item={noteShare}
       title={`Share ${noteShare.title}`} onClose={() => { setNoteShare(null); refreshAfterChange(); }} />}
     {listEditor && <ReminderListEditor list={listEditor} busy={busy} error={error} onSave={saveReminderList} onClose={() => setListEditor(null)} />}
+    {undo && <UndoToast key={undo.id} message={undo.message} onUndo={undo.action} onDismiss={() => setUndo(null)} />}
   </div>;
 });
 

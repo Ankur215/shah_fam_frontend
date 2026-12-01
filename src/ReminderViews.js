@@ -2,6 +2,7 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import FormDialog from './FormDialog';
 import ShareDialog from './Sharing';
+import { localDateString } from './dates';
 
 export function reminderDate(reminder) {
   if (reminder.snoozed_until) {
@@ -20,7 +21,7 @@ export function formatDay(value) {
 // Reminder lists laid out like notes: group tabs and one row per list on the
 // left, the selected list's reminders on the right.
 export function ReminderWorkspace({
-  hidden, lists, reminders, selectedListId, onSelect, busy,
+  hidden, lists, reminders, selectedListId, onSelect, busy, now,
   onEditList, onEditMeta, onEditItem, onUpdateItem, onTrashItem, onTrashList, onAddItem,
 }) {
   const [sharingList, setSharingList] = useState(false);
@@ -109,7 +110,7 @@ export function ReminderWorkspace({
             title={`Share ${selected.name}`} onClose={() => setSharingList(false)} />}
         </div>
         <ReminderListDetails key={selected.id} list={selected} items={items}
-          busy={busy} onAddItem={onAddItem}
+          busy={busy} now={now} onAddItem={onAddItem}
           onEditItem={onEditItem} onUpdateItem={onUpdateItem} onTrashItem={onTrashItem}
           onMoveItem={moveTargets.length ? setMovingItem : null} />
         {movingItem && <MoveReminderDialog item={movingItem} lists={moveTargets} busy={busy}
@@ -151,10 +152,20 @@ export function GroupTagsDialog({ item, field, groupNames, busy, error, onSave, 
 
 const PRIORITY_NOTE = { High: 'High priority', Low: 'Low priority' };
 
-function reminderLineMeta(item) {
+// True when an open reminder's due moment (or snooze end) has passed.
+export function isReminderOverdue(item, now) {
+  const due = reminderDate(item);
+  return Boolean(!item.is_completed && due && due < now);
+}
+
+function reminderLineMeta(item, now) {
   const parts = [];
+  if (isReminderOverdue(item, now)) parts.push('Overdue');
   if (item.snoozed_until) parts.push(`Snoozed until ${reminderDate(item).toLocaleString()}`);
-  else if (item.due_date) parts.push(`${formatDay(item.due_date)}${item.due_time ? ` · ${item.due_time.slice(0, 5)}` : ''}`);
+  else if (item.due_date) {
+    const day = item.due_date === localDateString(now) ? 'Today' : formatDay(item.due_date);
+    parts.push(`${day}${item.due_time ? ` · ${item.due_time.slice(0, 5)}` : ''}`);
+  }
   if (item.recurrence) parts.push(`Repeats ${item.recurrence}`);
   if (PRIORITY_NOTE[item.priority]) parts.push(PRIORITY_NOTE[item.priority]);
   if (item.description) parts.push(item.description);
@@ -164,7 +175,7 @@ function reminderLineMeta(item) {
 // One reminder as an editable line of text, like a checklist in a note.
 // Enter or leaving the line saves the title (Enter then moves to the new-reminder
 // line); Escape restores it; an empty title is not saved.
-function ReminderLine({ item, disabled, busy, onSave, onToggle, onDetails, onMove, onTrash, onEnter }) {
+function ReminderLine({ item, disabled, busy, now, onSave, onToggle, onDetails, onMove, onTrash, onEnter }) {
   const [draft, setDraft] = useState(item.title);
   const cancelled = useRef(false);
 
@@ -180,8 +191,9 @@ function ReminderLine({ item, disabled, busy, onSave, onToggle, onDetails, onMov
     if (title !== item.title) onSave(title);
   }
 
-  const meta = reminderLineMeta(item);
-  return <li className={`nr-line${item.is_completed ? ' nr-line-done' : ''}`}>
+  const meta = reminderLineMeta(item, now);
+  const overdue = isReminderOverdue(item, now);
+  return <li className={`nr-line${item.is_completed ? ' nr-line-done' : ''}${overdue ? ' nr-line-overdue' : ''}`}>
     <button type="button" className="nr-check" disabled={busy || disabled} aria-pressed={item.is_completed}
       aria-label={`${item.is_completed ? 'Reopen' : 'Complete'} ${item.title}`} onClick={onToggle}>
       {item.is_completed ? '✓' : ''}
@@ -210,7 +222,7 @@ function ReminderLine({ item, disabled, busy, onSave, onToggle, onDetails, onMov
   </li>;
 }
 
-function ReminderListDetails({ list, items, busy, onAddItem, onEditItem, onUpdateItem, onTrashItem, onMoveItem }) {
+function ReminderListDetails({ list, items, busy, now, onAddItem, onEditItem, onUpdateItem, onTrashItem, onMoveItem }) {
   const [newItem, setNewItem] = useState('');
   const newItemInput = useRef(null);
   const canAdd = list.access !== 'view';
@@ -225,7 +237,7 @@ function ReminderListDetails({ list, items, busy, onAddItem, onEditItem, onUpdat
   }
 
   return <ul className="nr-lines" aria-label={`${list.name} reminders`}>
-    {items.map((item) => <ReminderLine key={item.id} item={item} busy={busy}
+    {items.map((item) => <ReminderLine key={item.id} item={item} busy={busy} now={now}
       disabled={item.access === 'view'}
       onSave={(title) => onUpdateItem(item, { title })}
       onToggle={() => onUpdateItem(item, { is_completed: !item.is_completed })}

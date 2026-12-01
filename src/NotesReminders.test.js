@@ -2122,3 +2122,110 @@ test('hides the move action when there is no other list to move into', async () 
   expect(await screen.findByRole('textbox', { name: 'Reminder Call home' })).toBeInTheDocument();
   expect(screen.queryByRole('button', { name: 'Move Call home to another list' })).not.toBeInTheDocument();
 });
+
+function dayOffset(offset) {
+  const date = new Date();
+  date.setDate(date.getDate() + offset);
+  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
+}
+
+test('marks overdue reminders and labels today in reminder lists', async () => {
+  global.fetch = jest.fn((url) => Promise.resolve(response(
+    url === '/api/reminder-lists' ? [defaultList] : url === '/api/reminders' ? [
+      { ...reminder, id: 2, title: 'Pay rent', list_id: 10, due_date: dayOffset(-1), due_time: '09:00:00' },
+      { ...reminder, id: 3, title: 'Water plants', list_id: 10, due_date: dayOffset(0), due_time: '23:59:00' },
+      { ...reminder, id: 4, title: 'Done already', list_id: 10, due_date: dayOffset(-1), is_completed: true },
+    ] : []
+  )));
+  render(<NotesReminders />);
+  await waitForLoad();
+  fireEvent.click(mainTab('Reminders'));
+  const rent = (await screen.findByRole('textbox', { name: 'Reminder Pay rent' })).closest('li');
+  expect(rent).toHaveClass('nr-line-overdue');
+  expect(rent).toHaveTextContent(/^Overdue · /);
+  const plants = screen.getByRole('textbox', { name: 'Reminder Water plants' }).closest('li');
+  expect(plants).not.toHaveClass('nr-line-overdue');
+  expect(plants).toHaveTextContent('Today · 23:59');
+  expect(screen.getByRole('textbox', { name: 'Reminder Done already' }).closest('li')).not.toHaveClass('nr-line-overdue');
+});
+
+test('shows how many reminders and habits need attention on the main tabs', async () => {
+  global.fetch = jest.fn((url) => Promise.resolve(response(
+    url === '/api/reminders' ? [
+      { ...reminder, id: 2, due_date: dayOffset(-2) },
+      { ...reminder, id: 3, due_date: dayOffset(0), due_time: null },
+      { ...reminder, id: 4, due_date: dayOffset(3) },
+      { ...reminder, id: 5, due_date: dayOffset(-1), is_completed: true },
+    ] : url === '/api/habits' ? [
+      { id: 1, name: 'Walk', schedule_type: 'daily', schedule_days: [], start_date: dayOffset(-5), completed_dates: [] },
+      { id: 2, name: 'Read', schedule_type: 'daily', schedule_days: [], start_date: dayOffset(-5), completed_dates: [dayOffset(0)] },
+      { id: 3, name: 'Old', schedule_type: 'daily', schedule_days: [], start_date: dayOffset(-5), completed_dates: [], is_archived: true },
+    ] : []
+  )));
+  render(<NotesReminders />);
+  await waitForLoad();
+  await waitFor(() => expect(mainTab('Habits')).toHaveAccessibleDescription('1 habit left to do today'));
+  expect(mainTab('Reminders')).toHaveAccessibleDescription('2 reminders overdue or due today');
+  expect(mainTab('Reminders')).toHaveTextContent('Reminders2');
+  expect(mainTab('Notes')).not.toHaveTextContent(/\d/);
+});
+
+test('offers Undo after moving a reminder to Trash', async () => {
+  global.fetch = jest.fn((url, options) => {
+    if (options?.method) return Promise.resolve(response({ id: 2 }));
+    return Promise.resolve(response(
+      url === '/api/reminder-lists' ? [defaultList] : url === '/api/reminders' ? [{ ...reminder, list_id: 10 }] : []
+    ));
+  });
+  render(<NotesReminders />);
+  await waitForLoad();
+  fireEvent.click(mainTab('Reminders'));
+  fireEvent.click(await screen.findByRole('button', { name: 'Trash Call home' }));
+  expect(await screen.findByText('Moved “Call home” to Trash.')).toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button', { name: 'Undo' }));
+  await waitFor(() => expect(global.fetch).toHaveBeenCalledWith('/api/reminders/2/restore', expect.objectContaining({ method: 'POST' })));
+  expect(screen.queryByText('Moved “Call home” to Trash.')).not.toBeInTheDocument();
+});
+
+test('offers Undo after completing a reminder and after moving it to another list', async () => {
+  global.fetch = jest.fn((url, options) => {
+    if (options?.method) return Promise.resolve(response({ id: 2 }));
+    return Promise.resolve(response(
+      url === '/api/reminder-lists' ? [defaultList, { id: 11, name: 'Groceries' }]
+        : url === '/api/reminders' ? [{ ...reminder, list_id: 10 }] : []
+    ));
+  });
+  const puts = () => global.fetch.mock.calls
+    .filter(([url, options]) => url === '/api/reminders/2' && options?.method === 'PUT')
+    .map(([, options]) => options.body);
+  render(<NotesReminders />);
+  await waitForLoad();
+  fireEvent.click(mainTab('Reminders'));
+  fireEvent.click(await screen.findByRole('button', { name: 'Complete Call home' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Undo' }));
+  await waitFor(() => expect(puts()).toEqual(['{"is_completed":true}', '{"is_completed":false}']));
+
+  const moveButton = screen.getByRole('button', { name: 'Move Call home to another list' });
+  await waitFor(() => expect(moveButton).toBeEnabled());
+  fireEvent.click(moveButton);
+  fireEvent.click(within(screen.getByRole('dialog', { name: 'Move to list' })).getByRole('button', { name: 'Move' }));
+  expect(await screen.findByText('Moved “Call home” to Groceries.')).toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button', { name: 'Undo' }));
+  await waitFor(() => expect(puts().slice(2)).toEqual(['{"list_id":11}', '{"list_id":10}']));
+});
+
+test('offers to turn on reminder notifications on the Reminders tab', async () => {
+  global.Notification = { permission: 'default', requestPermission: jest.fn(() => Promise.resolve('granted')) };
+  global.fetch = jest.fn(() => Promise.resolve(response([])));
+  try {
+    render(<NotesReminders />);
+    await waitForLoad();
+    expect(screen.queryByRole('button', { name: 'Turn on reminder notifications' })).not.toBeInTheDocument();
+    fireEvent.click(mainTab('Reminders'));
+    fireEvent.click(await screen.findByRole('button', { name: 'Turn on reminder notifications' }));
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Turn on reminder notifications' })).not.toBeInTheDocument());
+    expect(global.Notification.requestPermission).toHaveBeenCalled();
+  } finally {
+    delete global.Notification;
+  }
+});

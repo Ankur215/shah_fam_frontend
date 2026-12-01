@@ -2,7 +2,7 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/rea
 import HabitTracker from './HabitTracker';
 import NotesReminders from './NotesReminders';
 import { localDateString } from './dates';
-import { addDays } from './habits';
+import { addDays, formatHabitDay } from './habits';
 
 function response(data, status = 200) {
   return { ok: status < 400, status, text: async () => JSON.stringify(data) };
@@ -473,4 +473,25 @@ test('the cross on a habit entry archives it, except for view-only habits', asyn
     method: 'PUT', body: JSON.stringify({ is_archived: true }),
   })));
   expect(screen.queryByRole('button', { name: 'Archive Shared run' })).not.toBeInTheDocument();
+});
+
+test('offers Undo after archiving a habit and after checking one off today', async () => {
+  global.fetch = jest.fn((url, options) => {
+    if (options?.method) return Promise.resolve(response({ id: 1 }));
+    return Promise.resolve(response(url === '/api/habits' ? [habitFixture({ id: 1, name: 'Walk', completed_dates: [], is_owner: true })] : []));
+  });
+  render(<HabitTracker view="All Habits" />);
+  fireEvent.click(await screen.findByRole('button', { name: `Complete Walk for ${formatHabitDay(today, { weekday: 'long', month: 'short', day: 'numeric' })}` }));
+  expect(screen.getByText('Marked “Walk” done.')).toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button', { name: 'Undo' }));
+  await waitFor(() => expect(global.fetch).toHaveBeenLastCalledWith(`/api/habits/1/completions/${today}`, expect.objectContaining({
+    method: 'PUT', body: JSON.stringify({ completed: false }),
+  })));
+
+  fireEvent.click(screen.getByRole('button', { name: 'Archive Walk' }));
+  expect(await screen.findByText('Archived “Walk”.')).toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button', { name: 'Undo' }));
+  await waitFor(() => expect(global.fetch).toHaveBeenCalledWith('/api/habits/1', expect.objectContaining({
+    method: 'PUT', body: JSON.stringify({ is_archived: false }),
+  })));
 });

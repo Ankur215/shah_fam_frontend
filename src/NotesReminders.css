@@ -310,6 +310,10 @@
 .nr-line-text::placeholder { color: #a3aea6; }
 .nr-line-meta { padding: 0 4px; color: #77857b; font-size: 12px; overflow-wrap: anywhere; }
 .nr-line-meta.nr-priority-high { color: #a74d48; }
+.nr-line-overdue .nr-line-meta, .nr-overdue { color: #b42318; font-weight: 600; }
+.nr-tab-badge { display: inline-block; min-width: 20px; margin-left: 6px; padding: 1px 6px; border-radius: 10px; background: #b42318; color: #fff; font-size: 11px; font-weight: 700; line-height: 18px; text-align: center; vertical-align: middle; }
+.undo-toast { position: fixed; left: 50%; bottom: 24px; z-index: 50; display: flex; align-items: center; gap: 16px; max-width: calc(100vw - 32px); padding: 12px 16px; border-radius: 10px; background: #26322b; color: #fff; box-shadow: 0 8px 24px rgba(0, 0, 0, 0.2); transform: translateX(-50%); font-size: 14px; }
+.undo-toast button { border: 0; background: transparent; color: #9fd8b0; font-weight: 700; cursor: pointer; }
 .nr-line-done .nr-line-text { color: #89968c; text-decoration: line-through; }
 .nr-line-actions { display: flex; gap: 2px; opacity: 0; transition: opacity .12s ease; }
 .nr-line:hover .nr-line-actions, .nr-line:focus-within .nr-line-actions { opacity: 1; }
