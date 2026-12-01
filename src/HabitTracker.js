@@ -13,22 +13,38 @@ import {
   formatReminderTime,
   habitStreaks,
   isHabitDue,
+  parseLocalDate,
   recentCompletionRate,
   vacationOn,
   weekdayOf,
 } from './habits';
 import ShareDialog, { habitGroupShareApi } from './Sharing';
 import UndoToast from './UndoToast';
+import usePersistentState from './persistentState';
+import { describeHabitQuickAdd, parseHabitText } from './quickAdd';
 import './HabitTracker.css';
 
 const HABITS_ENDPOINT = `${API_URL}/api/habits`;
 const VACATIONS_ENDPOINT = `${API_URL}/api/habit-vacations`;
+const HABIT_LISTS_ENDPOINT = `${API_URL}/api/habit-lists`;
 const STATUS_LABELS = { done: 'Done', missed: 'Missed', vacation: 'Vacation', open: 'Open today', off: 'Not due' };
 const FORMAT_RANGE = { month: 'short', day: 'numeric', year: 'numeric' };
 const WEEKDAY_HEADINGS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 // Habits are organized into lists (stored as each habit's group_name). Habits
 // saved without a list go to Personal, which is always offered first.
 const DEFAULT_HABIT_LIST = 'Personal';
+
+// Schedules offered next to the "New habit" line. A schedule typed into the text
+// ("every Mon Wed") takes precedence over the one chosen here.
+const NEW_HABIT_SCHEDULES = {
+  daily: { label: 'Daily', schedule: () => ({ schedule_type: 'daily', schedule_days: [] }) },
+  weekdays: { label: 'Weekdays', schedule: () => ({ schedule_type: 'custom', schedule_days: [0, 1, 2, 3, 4] }) },
+  weekends: { label: 'Weekends', schedule: () => ({ schedule_type: 'custom', schedule_days: [5, 6] }) },
+  weekly: {
+    label: (today) => `Weekly on ${parseLocalDate(today).toLocaleDateString(undefined, { weekday: 'long' })}`,
+    schedule: (today) => ({ schedule_type: 'weekly', schedule_days: [weekdayOf(today)] }),
+  },
+};
 
 function habitListName(habit) {
   return habit.group_name || DEFAULT_HABIT_LIST;
@@ -59,19 +75,23 @@ function HabitTracker({ view, onHabitsChange }) {
   const [sharing, setSharing] = useState(null);
   const [vacationEditor, setVacationEditor] = useState(null); // {} for new, or the vacation being edited
   const [calendarHabitId, setCalendarHabitId] = useState(null);
-  const [groupTab, setGroupTab] = useState('__all__');
-  const [selectedGroupKey, setSelectedGroupKey] = useState(null);
+  const isListKey = (value) => typeof value === 'string';
+  const [groupTab, setGroupTab] = usePersistentState('habits.todayList', '__all__', isListKey);
+  const [selectedGroupKey, setSelectedGroupKey] = usePersistentState('habits.selectedList', null,
+    (value) => value === null || isListKey(value));
   const [showGroupDetail, setShowGroupDetail] = useState(false);
   const [newHabitName, setNewHabitName] = useState('');
+  const [newHabitSchedule, setNewHabitSchedule] = useState('daily');
   // Shared by Today and All Habits: hiding completed habits in one hides them in both.
-  const [showCompletedHabits, setShowCompletedHabits] = useState(true);
+  const [showCompletedHabits, setShowCompletedHabits] = usePersistentState('habits.showCompleted', true,
+    (value) => typeof value === 'boolean');
   const [groupSharing, setGroupSharing] = useState(null);
   const newHabitInput = useRef(null);
   const [groupDialog, setGroupDialog] = useState(null);
-  // Lists only exist on the server while they hold a habit, so a newly created
-  // list is kept here until its first habit is added.
-  const [newLists, setNewLists] = useState([]);
-  const [isListDialogOpen, setIsListDialogOpen] = useState(false);
+  // Your saved habit lists ([{ id, name }]); Personal is built in and not listed.
+  const [ownLists, setOwnLists] = useState([]);
+  const [listDialog, setListDialog] = useState(null); // {} for a new list, or the list being renamed
+  const [listError, setListError] = useState('');
   const [undo, setUndo] = useState(null);
   const undoCounter = useRef(0);
   const [selectedDate, setSelectedDate] = useState(() => localDate());
@@ -89,8 +109,10 @@ function HabitTracker({ view, onHabitsChange }) {
   vacationsRef.current = vacations;
 
   const today = localDate();
-  const activeHabits = habits.filter((habit) => !habit.is_archived);
-  const groupNames = [...new Set([DEFAULT_HABIT_LIST, ...newLists, ...activeHabits.map(habitListName)])]
+  // Manual order (sort_order); new habits get the lowest value, so they start at the top.
+  const activeHabits = habits.filter((habit) => !habit.is_archived)
+    .sort((first, second) => (first.sort_order ?? 0) - (second.sort_order ?? 0));
+  const groupNames = [...new Set([DEFAULT_HABIT_LIST, ...ownLists.map((list) => list.name), ...activeHabits.map(habitListName)])]
     .sort((a, b) => (b === DEFAULT_HABIT_LIST) - (a === DEFAULT_HABIT_LIST) || a.localeCompare(b));
   const habitsInList = (name) => activeHabits.filter((habit) => habitListName(habit) === name);
   const groupTabs = [
@@ -110,6 +132,9 @@ function HabitTracker({ view, onHabitsChange }) {
         apiJson(HABITS_ENDPOINT),
         apiJson(VACATIONS_ENDPOINT),
       ]);
+      // Saved lists are extra: if they cannot load, habits still show in their lists.
+      const nextLists = await apiJson(HABIT_LISTS_ENDPOINT).catch(() => null);
+      if (Array.isArray(nextLists)) setOwnLists(nextLists);
       setHabits(nextHabits);
       setVacations(nextVacations);
       setLoadError('');
@@ -206,17 +231,53 @@ function HabitTracker({ view, onHabitsChange }) {
     }
   }
 
-  function createList(name) {
-    setNewLists((current) => (current.includes(name) ? current : [...current, name]));
+  function openList(name) {
     setSelectedGroupKey(name);
     setShowGroupDetail(true);
-    setIsListDialogOpen(false);
+  }
+
+  // Creates a list, or renames the one in `listDialog`, then opens it.
+  async function saveList(name) {
+    const renaming = listDialog?.id;
+    setBusy(true);
+    setListError('');
+    try {
+      const saved = await apiJson(renaming ? `${HABIT_LISTS_ENDPOINT}/${listDialog.id}` : HABIT_LISTS_ENDPOINT, {
+        method: renaming ? 'PUT' : 'POST', body: JSON.stringify({ name }),
+      });
+      setListDialog(null);
+      await loadHabits();
+      openList(saved.name);
+    } catch (err) {
+      setListError(err.message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function deleteList(list) {
+    if (!window.confirm(`Delete the list “${list.name}”? Its habits move to ${DEFAULT_HABIT_LIST}.`)) return;
+    setBusy(true);
+    setError('');
+    try {
+      await apiJson(`${HABIT_LISTS_ENDPOINT}/${list.id}`, { method: 'DELETE' });
+      await loadHabits();
+      openList(DEFAULT_HABIT_LIST);
+    } catch (err) {
+      setError(`Could not delete the list. ${err.message}`);
+    } finally {
+      setBusy(false);
+    }
   }
 
   // Enter on the "New habit" line: a daily habit in the current list. The full
   // editor is still available for schedules and reminders.
+  // "Walk every Mon Wed at 7am" adds "Walk" on Mondays and Wednesdays with a 07:00 reminder.
+  const quickAdd = parseHabitText(newHabitName);
+  const quickAddPreview = newHabitName.trim() ? describeHabitQuickAdd(quickAdd) : '';
+
   async function quickAddHabit(groupKey) {
-    const name = newHabitName.trim();
+    const { name, ...schedule } = quickAdd;
     if (!name || busy) return;
     setBusy(true);
     setError('');
@@ -225,7 +286,7 @@ function HabitTracker({ view, onHabitsChange }) {
         method: 'POST',
         body: JSON.stringify({
           name, group_name: groupKey,
-          schedule_type: 'daily', schedule_days: [], start_date: today,
+          ...NEW_HABIT_SCHEDULES[newHabitSchedule].schedule(today), start_date: today, ...schedule,
         }),
       });
       setNewHabitName('');
@@ -250,6 +311,19 @@ function HabitTracker({ view, onHabitsChange }) {
     } catch (err) {
       setError(`Could not update ${habit.name}. ${err.message}`);
       return false;
+    }
+  }
+
+  async function reorderHabits(ids) {
+    setBusy(true);
+    setError('');
+    try {
+      await apiJson(`${HABITS_ENDPOINT}/order`, { method: 'PUT', body: JSON.stringify({ ids }) });
+      await loadHabits();
+    } catch (err) {
+      setError(`Could not reorder habits. ${err.message}`);
+    } finally {
+      setBusy(false);
     }
   }
 
@@ -449,6 +523,8 @@ function HabitTracker({ view, onHabitsChange }) {
     // Start on the first list that has habits, so an empty Personal list isn't shown by default.
     const selectedGroup = groups.find((group) => group.key === selectedGroupKey)
       || groups.find((group) => group.habits.length) || groups[0];
+    // Rename and Delete are offered for your own saved lists (not Personal or lists shared with you).
+    const selectedOwnList = ownLists.find((list) => list.name === selectedGroup.label) || null;
     const doneToday = (habit) => habit.completed_dates.includes(today);
     const completedCount = selectedGroup ? selectedGroup.habits.filter(doneToday).length : 0;
     const shownHabits = !selectedGroup ? [] : showCompletedHabits
@@ -479,15 +555,28 @@ function HabitTracker({ view, onHabitsChange }) {
             <button type="button" className="nr-note-back" onClick={() => setShowGroupDetail(false)}>‹ Lists</button>
             <h2 className="nr-reminder-list-title">{selectedGroup.label}</h2>
             <div className="nr-actions">
+              {selectedOwnList && <button type="button" disabled={busy}
+                onClick={() => { setListError(''); setListDialog(selectedOwnList); }}>Rename</button>}
               {selectedGroup.habits.some((habit) => habit.is_owner) &&
                 <button type="button" disabled={busy} onClick={() => setGroupSharing(selectedGroup.label)}>Share</button>}
+              {selectedOwnList && <button type="button" disabled={busy}
+                aria-label={`Delete list ${selectedOwnList.name}`} onClick={() => deleteList(selectedOwnList)}>Delete</button>}
               {completedCount > 0 && renderCompletedToggle(completedCount)}
             </div>
           </div>
           <ul className="nr-lines habit-lines" aria-label={`${selectedGroup.label} habits`}>
-            {shownHabits.map((habit) => {
+            {shownHabits.map((habit, index) => {
               const dueToday = isHabitDue(habit, today);
               const done = habit.completed_dates.includes(today);
+              // ↑/↓ swap with the visible neighbour when both can be edited and both
+              // are done (or not done) today, since done habits stay last.
+              const neighbour = (offset) => {
+                const other = shownHabits[index + offset];
+                return other && other.access !== 'view' && habit.access !== 'view'
+                  && other.completed_dates.includes(today) === done ? other : null;
+              };
+              const above = neighbour(-1);
+              const below = neighbour(1);
               return <HabitLine key={habit.id} habit={habit} done={done}
                 disabled={habit.access === 'view'}
                 check={dueToday
@@ -498,13 +587,17 @@ function HabitTracker({ view, onHabitsChange }) {
                 onDetails={() => setDetailId(habit.id)}
                 busy={busy}
                 onMove={() => setGroupDialog(habit)}
+                onMoveUp={above ? () => reorderHabits([habit.id, above.id]) : null}
+                onMoveDown={below ? () => reorderHabits([below.id, habit.id]) : null}
                 onArchive={() => archiveHabit(habit)}
                 onEnter={() => newHabitInput.current?.focus()} />;
             })}
             <li className="nr-line nr-line-new">
               <span className="nr-check nr-check-placeholder habit-not-due" aria-hidden="true" />
               <div className="nr-line-body">
-                <input ref={newHabitInput} className="nr-line-text" aria-label="New habit" placeholder="New habit"
+                <input ref={newHabitInput} className="nr-line-text" aria-label="New habit"
+                  placeholder="New habit (try “every Mon Wed at 7am”)"
+                  aria-describedby={quickAddPreview ? 'habit-quick-add' : undefined}
                   maxLength={100} value={newHabitName} onChange={(event) => setNewHabitName(event.target.value)}
                   onKeyDown={(event) => {
                     if (event.key === 'Enter') {
@@ -512,7 +605,14 @@ function HabitTracker({ view, onHabitsChange }) {
                       quickAddHabit(selectedGroup.key);
                     }
                   }} />
+                {quickAddPreview && <small id="habit-quick-add" className="nr-line-meta">{quickAddPreview}</small>}
               </div>
+              <select className="habit-new-schedule" aria-label="Repeats for new habit" value={newHabitSchedule}
+                onChange={(event) => setNewHabitSchedule(event.target.value)}>
+                {Object.entries(NEW_HABIT_SCHEDULES).map(([value, option]) => <option key={value} value={value}>
+                  {typeof option.label === 'function' ? option.label(today) : option.label}
+                </option>)}
+              </select>
             </li>
           </ul>
         </> : <p className="nr-note-detail-empty">Choose a list to see its habits.</p>}
@@ -648,7 +748,7 @@ function HabitTracker({ view, onHabitsChange }) {
         {notificationPermission === 'denied' && <span className="nr-help">Browser notifications are blocked for reminders.</span>}
       </div>
       {view === 'All Habits' && <button type="button" className="primary-button" disabled={busy}
-        onClick={() => setIsListDialogOpen(true)}>+ New List</button>}
+        onClick={() => { setListError(''); setListDialog({}); }}>+ New List</button>}
     </div>
     {error && <p className="nr-error" role="alert">{error}</p>}
     {content}
@@ -667,8 +767,9 @@ function HabitTracker({ view, onHabitsChange }) {
       onSave={saveVacation} onClose={() => setVacationEditor(null)} />}
     {editor && <HabitEditor habit={editor} today={today} busy={busy} error={formError} groupNames={groupNames}
       onSave={saveHabit} onClose={() => setEditor(null)} />}
-    {isListDialogOpen && <NewHabitListDialog listNames={groupNames}
-      onSave={createList} onClose={() => setIsListDialogOpen(false)} />}
+    {listDialog && <HabitListDialog list={listDialog} listNames={groupNames} busy={busy} error={listError}
+      onSave={saveList} onOpenExisting={(name) => { setListDialog(null); openList(name); }}
+      onClose={() => setListDialog(null)} />}
     {groupDialog && <HabitGroupDialog habit={groupDialog} groupNames={groupNames} busy={busy}
       onClose={() => setGroupDialog(null)}
       onSave={async (groupName) => { await changeHabit(groupDialog, { group_name: groupName }); setGroupDialog(null); }} />}
@@ -717,7 +818,9 @@ function VacationEditor({ vacation, today, busy, error, onSave, onClose }) {
 
 // One habit as an editable line, like a reminder. Enter or leaving the line
 // saves the name (Enter then moves to the new-habit line); Escape restores it.
-function HabitLine({ habit, done, disabled, busy, check, meta, onRename, onDetails, onMove, onArchive, onEnter }) {
+function HabitLine({
+  habit, done, disabled, busy, check, meta, onRename, onDetails, onMove, onMoveUp, onMoveDown, onArchive, onEnter,
+}) {
   const [draft, setDraft] = useState(habit.name);
   const cancelled = useRef(false);
 
@@ -751,6 +854,10 @@ function HabitLine({ habit, done, disabled, busy, check, meta, onRename, onDetai
       <small className="nr-line-meta">{meta}</small>
     </div>
     <div className="nr-line-actions">
+      {!disabled && <>
+        <button type="button" aria-label={`Move ${habit.name} up`} title="Move up" disabled={busy || !onMoveUp} onClick={onMoveUp}>↑</button>
+        <button type="button" aria-label={`Move ${habit.name} down`} title="Move down" disabled={busy || !onMoveDown} onClick={onMoveDown}>↓</button>
+      </>}
       <button type="button" aria-label={`Details for ${habit.name}`} title="Details" onClick={onDetails}>ⓘ</button>
       {!disabled && <button type="button" aria-label={`Move ${habit.name} to another list`}
         title="Move to another list" onClick={onMove}>⇄</button>}
@@ -786,26 +893,29 @@ function HabitHistory({ habit, today, busy, onToggle }) {
   </>;
 }
 
-// "+ New List": just a name. An existing list with the same name is opened instead.
-function NewHabitListDialog({ listNames, onSave, onClose }) {
-  const [name, setName] = useState('');
-  const [error, setError] = useState('');
-  return <FormDialog title="New list" onClose={onClose}>
+// Name a new list, or rename one. Naming a new list after an existing one opens that list instead.
+function HabitListDialog({ list, listNames, busy, error, onSave, onOpenExisting, onClose }) {
+  const renaming = Boolean(list.id);
+  const [name, setName] = useState(list.name || '');
+  const [localError, setLocalError] = useState('');
+  return <FormDialog title={renaming ? 'Rename list' : 'New list'} onClose={onClose} isBusy={busy}>
     <form className="nr-form" onSubmit={(event) => {
       event.preventDefault();
       const trimmed = name.trim();
       if (!trimmed) {
-        setError('Enter a list name.');
+        setLocalError('Enter a list name.');
         return;
       }
+      setLocalError('');
       const existing = listNames.find((listName) => listName.toLocaleLowerCase() === trimmed.toLocaleLowerCase());
-      onSave(existing || trimmed);
+      if (!renaming && existing) onOpenExisting(existing);
+      else onSave(trimmed);
     }}>
       <label>List name<input placeholder="e.g. Morning routine" maxLength={100} value={name} autoFocus
         onChange={(event) => setName(event.target.value)} /></label>
-      {error && <p className="nr-error" role="alert">{error}</p>}
-      <div className="nr-form-footer"><button type="button" className="nr-button nr-button-secondary" onClick={onClose}>Cancel</button>
-        <button type="submit" className="nr-button nr-button-primary">Create list</button></div>
+      {(localError || error) && <p className="nr-error" role="alert">{localError || error}</p>}
+      <div className="nr-form-footer"><button type="button" className="nr-button nr-button-secondary" disabled={busy} onClick={onClose}>Cancel</button>
+        <button type="submit" className="nr-button nr-button-primary" disabled={busy}>{renaming ? 'Save' : 'Create list'}</button></div>
     </form>
   </FormDialog>;
 }

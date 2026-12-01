@@ -343,17 +343,22 @@ test('a habit list can be shared like a reminder list', async () => {
   })));
 });
 
-test('+ New List asks only for a name and opens the empty list to add habits', async () => {
+test('+ New List saves an empty list, which stays after reloading', async () => {
+  let lists = [];
   let habits = [habitFixture({ id: 1, name: 'Walk', group_name: 'Personal', is_owner: true })];
   global.fetch = jest.fn((url, options) => {
+    if (url === '/api/habit-lists' && options?.method === 'POST') {
+      lists = [...lists, { id: 5, ...JSON.parse(options.body) }];
+      return Promise.resolve(response(lists[lists.length - 1], 201));
+    }
     if (url === '/api/habits' && options?.method === 'POST') {
       const body = JSON.parse(options.body);
       habits = [...habits, habitFixture({ id: 2, ...body, completed_dates: [] })];
       return Promise.resolve(response({ id: 2 }, 201));
     }
-    return Promise.resolve(response(url === '/api/habits' ? habits : []));
+    return Promise.resolve(response(url === '/api/habits' ? habits : url === '/api/habit-lists' ? lists : []));
   });
-  render(<HabitTracker view="All Habits" />);
+  const { unmount } = render(<HabitTracker view="All Habits" />);
   await screen.findByRole('textbox', { name: 'Habit Walk' });
   expect(screen.queryByRole('button', { name: '+ New Habit' })).not.toBeInTheDocument();
 
@@ -365,15 +370,67 @@ test('+ New List asks only for a name and opens the empty list to add habits', a
   fireEvent.change(within(dialog).getByLabelText('List name'), { target: { value: ' Mindfulness ' } });
   fireEvent.click(within(dialog).getByRole('button', { name: 'Create list' }));
 
-  expect(screen.queryByRole('dialog', { name: 'New list' })).not.toBeInTheDocument();
-  expect(screen.getByRole('button', { name: /^Mindfulness 0 habits/ })).toHaveAttribute('aria-current', 'true');
-  expect(global.fetch).not.toHaveBeenCalledWith('/api/habits', expect.objectContaining({ method: 'POST' }));
+  expect(await screen.findByRole('button', { name: /^Mindfulness 0 habits/ })).toHaveAttribute('aria-current', 'true');
+  expect(global.fetch).toHaveBeenCalledWith('/api/habit-lists', expect.objectContaining({
+    method: 'POST', body: JSON.stringify({ name: 'Mindfulness' }),
+  }));
+  unmount();
+
+  render(<HabitTracker view="All Habits" />);
+  expect(await screen.findByRole('button', { name: /^Mindfulness 0 habits/ })).toBeInTheDocument();
   const newLine = within(screen.getByRole('list', { name: 'Mindfulness habits' })).getByRole('textbox', { name: 'New habit' });
   fireEvent.change(newLine, { target: { value: 'Meditate' } });
   fireEvent.keyDown(newLine, { key: 'Enter' });
   expect(await screen.findByRole('textbox', { name: 'Habit Meditate' })).toBeInTheDocument();
   const post = global.fetch.mock.calls.find(([url, options]) => url === '/api/habits' && options?.method === 'POST');
   expect(JSON.parse(post[1].body)).toEqual(expect.objectContaining({ name: 'Meditate', group_name: 'Mindfulness' }));
+});
+
+test('renames and deletes your own habit lists', async () => {
+  let lists = [{ id: 5, name: 'Health' }];
+  let habits = [habitFixture({ id: 1, name: 'Run', group_name: 'Health', is_owner: true })];
+  global.fetch = jest.fn((url, options) => {
+    if (url === '/api/habit-lists/5' && options?.method === 'PUT') {
+      const { name } = JSON.parse(options.body);
+      lists = [{ id: 5, name }];
+      habits = habits.map((habit) => ({ ...habit, group_name: name }));
+      return Promise.resolve(response(lists[0]));
+    }
+    if (url === '/api/habit-lists/5' && options?.method === 'DELETE') {
+      lists = [];
+      habits = habits.map((habit) => ({ ...habit, group_name: 'Personal' }));
+      return Promise.resolve(response({ id: 5 }));
+    }
+    return Promise.resolve(response(url === '/api/habits' ? habits : url === '/api/habit-lists' ? lists : []));
+  });
+  const confirm = jest.spyOn(window, 'confirm').mockReturnValue(true);
+  render(<HabitTracker view="All Habits" />);
+  fireEvent.click(await screen.findByRole('button', { name: /^Health 1 habit/ }));
+  const detail = within(screen.getByLabelText('Habit list detail'));
+
+  fireEvent.click(detail.getByRole('button', { name: 'Rename' }));
+  const dialog = screen.getByRole('dialog', { name: 'Rename list' });
+  expect(within(dialog).getByLabelText('List name')).toHaveValue('Health');
+  fireEvent.change(within(dialog).getByLabelText('List name'), { target: { value: 'Fitness' } });
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
+  expect(await screen.findByRole('button', { name: /^Fitness 1 habit/ })).toHaveAttribute('aria-current', 'true');
+
+  fireEvent.click(within(screen.getByLabelText('Habit list detail')).getByRole('button', { name: 'Delete list Fitness' }));
+  expect(confirm).toHaveBeenCalledWith('Delete the list “Fitness”? Its habits move to Personal.');
+  expect(await screen.findByRole('button', { name: /^Personal 1 habit/ })).toHaveAttribute('aria-current', 'true');
+  expect(screen.queryByRole('button', { name: /^Fitness/ })).not.toBeInTheDocument();
+  confirm.mockRestore();
+});
+
+test('Personal and lists shared with you cannot be renamed or deleted', async () => {
+  global.fetch = jest.fn((url) => Promise.resolve(response(url === '/api/habits' ? [
+    habitFixture({ id: 1, name: 'Walk', group_name: 'Personal', is_owner: true }),
+  ] : [])));
+  render(<HabitTracker view="All Habits" />);
+  await screen.findByRole('textbox', { name: 'Habit Walk' });
+  const detail = within(screen.getByLabelText('Habit list detail'));
+  expect(detail.queryByRole('button', { name: 'Rename' })).not.toBeInTheDocument();
+  expect(detail.queryByRole('button', { name: /^Delete list/ })).not.toBeInTheDocument();
 });
 
 test('+ New List opens an existing list instead of duplicating it', async () => {
@@ -494,4 +551,91 @@ test('offers Undo after archiving a habit and after checking one off today', asy
   await waitFor(() => expect(global.fetch).toHaveBeenCalledWith('/api/habits/1', expect.objectContaining({
     method: 'PUT', body: JSON.stringify({ is_archived: false }),
   })));
+});
+
+test('reads a schedule and reminder time typed into the new habit line', async () => {
+  global.fetch = jest.fn((url, options) => {
+    if (options?.method === 'POST') return Promise.resolve(response({ id: 4 }, 201));
+    return Promise.resolve(response([]));
+  });
+  render(<HabitTracker view="All Habits" />);
+  const line = within(await screen.findByRole('list', { name: 'Personal habits' })).getByRole('textbox', { name: 'New habit' });
+  fireEvent.change(line, { target: { value: 'Walk every Mon Wed at 7am' } });
+  expect(line).toHaveAccessibleDescription('Every Mon, Wed · Reminder 07:00');
+  fireEvent.keyDown(line, { key: 'Enter' });
+  await waitFor(() => expect(global.fetch).toHaveBeenCalledWith('/api/habits', expect.objectContaining({ method: 'POST' })));
+  const post = global.fetch.mock.calls.find(([url, options]) => url === '/api/habits' && options?.method === 'POST');
+  expect(JSON.parse(post[1].body)).toEqual(expect.objectContaining({
+    name: 'Walk', group_name: 'Personal', schedule_type: 'custom', schedule_days: [0, 2], reminder_time: '07:00',
+  }));
+});
+
+test('remembers the selected habit list and hide completed between visits', async () => {
+  global.fetch = jest.fn((url) => Promise.resolve(response(url === '/api/habits' ? [
+    habitFixture({ id: 1, name: 'Walk', group_name: 'Personal', completed_dates: [] }),
+    habitFixture({ id: 2, name: 'Run', group_name: 'Health', completed_dates: [today] }),
+  ] : [])));
+  const { unmount } = render(<HabitTracker view="All Habits" />);
+  fireEvent.click(await screen.findByRole('button', { name: /^Health 1 habit/ }));
+  fireEvent.click(screen.getByRole('button', { name: 'Hide completed (1)' }));
+  unmount();
+
+  render(<HabitTracker view="All Habits" />);
+  expect(await screen.findByRole('button', { name: /^Health 1 habit/ })).toHaveAttribute('aria-current', 'true');
+  expect(screen.getByRole('button', { name: 'Show completed (1)' })).toBeInTheDocument();
+});
+
+test('reorders habits in a list with up and down buttons', async () => {
+  global.fetch = jest.fn((url, options) => {
+    if (options?.method === 'PUT') return Promise.resolve(response({ ids: [] }));
+    return Promise.resolve(response(url === '/api/habits' ? [
+      habitFixture({ id: 1, name: 'Walk', completed_dates: [], sort_order: 5 }),
+      habitFixture({ id: 2, name: 'Read', completed_dates: [], sort_order: 3 }),
+      habitFixture({ id: 3, name: 'Shared run', completed_dates: [], sort_order: 4, access: 'view' }),
+      habitFixture({ id: 4, name: 'Stretch', completed_dates: [], sort_order: 6 }),
+    ] : []));
+  });
+  render(<HabitTracker view="All Habits" />);
+  const entries = within(await screen.findByRole('list', { name: 'Personal habits' }));
+  expect(entries.getAllByRole('textbox', { name: /^Habit / }).map((input) => input.value))
+    .toEqual(['Read', 'Shared run', 'Walk', 'Stretch']);
+  expect(screen.getByRole('button', { name: 'Move Read up' })).toBeDisabled();
+  // A view-only habit has no arrows, and others cannot swap past it.
+  expect(screen.getByRole('button', { name: 'Move Read down' })).toBeDisabled();
+  expect(screen.queryByRole('button', { name: 'Move Shared run up' })).not.toBeInTheDocument();
+  expect(screen.getByRole('button', { name: 'Move Walk up' })).toBeDisabled();
+
+  fireEvent.click(screen.getByRole('button', { name: 'Move Stretch up' }));
+  await waitFor(() => expect(global.fetch).toHaveBeenCalledWith('/api/habits/order', expect.objectContaining({
+    method: 'PUT', body: JSON.stringify({ ids: [4, 1] }),
+  })));
+});
+
+test('the new habit line has a schedule choice that typed schedules override', async () => {
+  global.fetch = jest.fn((url, options) => {
+    if (options?.method === 'POST') return Promise.resolve(response({ id: 4 }, 201));
+    return Promise.resolve(response([]));
+  });
+  render(<HabitTracker view="All Habits" />);
+  const list = within(await screen.findByRole('list', { name: 'Personal habits' }));
+  const schedule = list.getByRole('combobox', { name: 'Repeats for new habit' });
+  expect(schedule).toHaveValue('daily');
+  expect(within(schedule).getAllByRole('option').map((option) => option.textContent))
+    .toEqual(['Daily', 'Weekdays', 'Weekends', `Weekly on ${new Date().toLocaleDateString(undefined, { weekday: 'long' })}`]);
+  fireEvent.change(schedule, { target: { value: 'weekdays' } });
+
+  const posts = () => global.fetch.mock.calls
+    .filter(([url, options]) => url === '/api/habits' && options?.method === 'POST')
+    .map(([, options]) => JSON.parse(options.body));
+  const line = list.getByRole('textbox', { name: 'New habit' });
+  fireEvent.change(line, { target: { value: 'Stretch' } });
+  fireEvent.keyDown(line, { key: 'Enter' });
+  await waitFor(() => expect(posts()).toHaveLength(1));
+  expect(posts()[0]).toEqual(expect.objectContaining({ name: 'Stretch', schedule_type: 'custom', schedule_days: [0, 1, 2, 3, 4] }));
+
+  await waitFor(() => expect(line).toHaveValue(''));
+  fireEvent.change(line, { target: { value: 'Gym every Friday' } });
+  fireEvent.keyDown(line, { key: 'Enter' });
+  await waitFor(() => expect(posts()).toHaveLength(2));
+  expect(posts()[1]).toEqual(expect.objectContaining({ name: 'Gym', schedule_type: 'weekly', schedule_days: [4] }));
 });

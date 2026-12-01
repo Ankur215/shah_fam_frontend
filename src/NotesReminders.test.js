@@ -2229,3 +2229,77 @@ test('offers to turn on reminder notifications on the Reminders tab', async () =
     delete global.Notification;
   }
 });
+
+test('reads a date and time typed into the new reminder line', async () => {
+  global.fetch = jest.fn((url, options) => {
+    if (options?.method === 'POST') return Promise.resolve(response({ id: 9 }, 201));
+    return Promise.resolve(response(url === '/api/reminder-lists' ? [defaultList] : []));
+  });
+  render(<NotesReminders />);
+  await waitForLoad();
+  fireEvent.click(mainTab('Reminders'));
+  const line = await screen.findByRole('textbox', { name: 'New reminder' });
+  fireEvent.change(line, { target: { value: 'Call mom tomorrow 6pm' } });
+  expect(line).toHaveAccessibleDescription('Due Tomorrow · 18:00');
+  fireEvent.keyDown(line, { key: 'Enter' });
+  await waitFor(() => expect(global.fetch).toHaveBeenCalledWith('/api/reminders', expect.objectContaining({ method: 'POST' })));
+  const post = global.fetch.mock.calls.find(([url, options]) => url === '/api/reminders' && options?.method === 'POST');
+  expect(JSON.parse(post[1].body)).toEqual({ title: 'Call mom', due_date: dayOffset(1), due_time: '18:00', list_id: 10 });
+});
+
+test('remembers the open tab, selected list, and hide completed between visits', async () => {
+  global.fetch = jest.fn((url) => Promise.resolve(response(
+    url === '/api/reminder-lists' ? [defaultList, { id: 11, name: 'Groceries' }]
+      : url === '/api/reminders' ? [{ ...reminder, list_id: 11, is_completed: true }] : []
+  )));
+  const { unmount } = render(<NotesReminders />);
+  await waitForLoad();
+  fireEvent.click(mainTab('Reminders'));
+  fireEvent.click(await screen.findByRole('button', { name: /^Groceries/ }));
+  fireEvent.click(await screen.findByRole('button', { name: /Hide completed/ }));
+  unmount();
+
+  render(<NotesReminders />);
+  await waitForLoad();
+  expect(mainTab('Reminders')).toHaveAttribute('aria-current', 'page');
+  expect(await screen.findByRole('heading', { name: 'Groceries' })).toBeInTheDocument();
+  expect(screen.getByRole('button', { name: /Show completed/ })).toBeInTheDocument();
+});
+
+test('ignores remembered values that are no longer valid', async () => {
+  window.localStorage.setItem('shahFamily.notes.view', JSON.stringify('Dashboard'));
+  window.localStorage.setItem('shahFamily.reminders.selectedListId', JSON.stringify(999));
+  global.fetch = jest.fn((url) => Promise.resolve(response(url === '/api/reminder-lists' ? [defaultList] : [])));
+  render(<NotesReminders />);
+  await waitForLoad();
+  expect(mainTab('Notes')).toHaveAttribute('aria-current', 'page');
+  fireEvent.click(mainTab('Reminders'));
+  expect(await screen.findByRole('list', { name: 'Reminders reminders' })).toBeInTheDocument();
+  await waitFor(() => expect(window.localStorage.getItem('shahFamily.reminders.selectedListId')).toBe('10'));
+});
+
+test('reorders reminders in a list with up and down buttons', async () => {
+  global.fetch = jest.fn((url, options) => {
+    if (options?.method === 'PUT') return Promise.resolve(response({ ids: [] }));
+    return Promise.resolve(response(
+      url === '/api/reminder-lists' ? [defaultList] : url === '/api/reminders' ? [
+        { ...reminder, id: 2, title: 'Second', list_id: 10, sort_order: 2 },
+        { ...reminder, id: 3, title: 'First', list_id: 10, sort_order: 1 },
+        { ...reminder, id: 4, title: 'Done', list_id: 10, sort_order: 0, is_completed: true },
+      ] : []
+    ));
+  });
+  render(<NotesReminders />);
+  await waitForLoad();
+  fireEvent.click(mainTab('Reminders'));
+  const lines = within(await screen.findByRole('list', { name: 'Reminders reminders' }));
+  expect(lines.getAllByRole('textbox', { name: /^Reminder / }).map((input) => input.value)).toEqual(['First', 'Second', 'Done']);
+  expect(screen.getByRole('button', { name: 'Move First up' })).toBeDisabled();
+  expect(screen.getByRole('button', { name: 'Move Second down' })).toBeDisabled();
+  expect(screen.getByRole('button', { name: 'Move Done up' })).toBeDisabled();
+
+  fireEvent.click(screen.getByRole('button', { name: 'Move Second up' }));
+  await waitFor(() => expect(global.fetch).toHaveBeenCalledWith('/api/reminders/order', expect.objectContaining({
+    method: 'PUT', body: JSON.stringify({ ids: [2, 3] }),
+  })));
+});

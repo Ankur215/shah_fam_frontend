@@ -6,6 +6,7 @@ import {
 } from './ReminderViews';
 import ShareDialog from './Sharing';
 import UndoToast from './UndoToast';
+import usePersistentState from './persistentState';
 import { API_URL, apiJson } from './api';
 import { localDateString as localDate } from './dates';
 import { isHabitDue } from './habits';
@@ -60,12 +61,14 @@ function FormattedText({ text, onChecklistToggle }) {
 }
 
 const NotesReminders = forwardRef(function NotesReminders(props, ref) {
-  const [view, setView] = useState('Notes');
+  const [view, setView] = usePersistentState('notes.view', 'Notes',
+    (value) => MAIN_VIEWS.includes(value) || Object.values(SUB_VIEWS).some((views) => views.includes(value)));
   const [notes, setNotes] = useState([]);
   const [reminders, setReminders] = useState([]);
   const [reminderLists, setReminderLists] = useState([]);
   const [trashReminderLists, setTrashReminderLists] = useState([]);
-  const [selectedListId, setSelectedListId] = useState(null);
+  const [selectedListId, setSelectedListId] = usePersistentState('reminders.selectedListId', null,
+    (value) => value === null || Number.isInteger(value));
   const [listEditor, setListEditor] = useState(null);
   const [noteShare, setNoteShare] = useState(null);
   const [noteGroupTab, setNoteGroupTab] = useState('__all__');
@@ -476,11 +479,12 @@ const NotesReminders = forwardRef(function NotesReminders(props, ref) {
   const activeNoteTab = noteTabs.find((tab) => tab.key === noteGroupTab) || noteTabs[0];
   const selectedNote = notes.find((note) => note.id === selection?.note.id) || selection?.note;
 
+  // Wait for the lists to load, so a remembered list is not dropped before it appears.
   useEffect(() => {
-    if (!reminderLists.some((list) => list.id === selectedListId)) {
+    if (hasLoaded && !reminderLists.some((list) => list.id === selectedListId)) {
       setSelectedListId(reminderLists[0]?.id ?? null);
     }
-  }, [reminderLists, selectedListId]);
+  }, [hasLoaded, reminderLists, selectedListId, setSelectedListId]);
 
   useEffect(() => {
     const candidates = view === 'Pinned' ? notes.filter((note) => note.is_pinned) : notes;
@@ -626,8 +630,11 @@ const NotesReminders = forwardRef(function NotesReminders(props, ref) {
       onEditItem={(item) => setReminderEditor(item)}
       onUpdateItem={updateReminder} onTrashItem={(item) => moveToTrash('reminder', item)}
       onTrashList={trashList}
-      onAddItem={async (title, listId) => mutate(REMINDERS_ENDPOINT, {
-        method: 'POST', body: JSON.stringify({ title, list_id: listId }),
+      onReorderItems={(ids) => mutate(`${REMINDERS_ENDPOINT}/order`, {
+        method: 'PUT', body: JSON.stringify({ ids }),
+      }, 'Could not reorder reminders')}
+      onAddItem={async (fields, listId) => mutate(REMINDERS_ENDPOINT, {
+        method: 'POST', body: JSON.stringify({ ...fields, list_id: listId }),
       }, 'Could not add reminder')} />
     <div className={`nr-note-workspace${showNoteDetail ? ' nr-note-detail-open' : ''}`}
       hidden={!hasLoaded || loading || Boolean(query) || (view !== 'Notes' && view !== 'Pinned')}>

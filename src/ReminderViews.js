@@ -3,6 +3,8 @@ import { useEffect, useId, useRef, useState } from 'react';
 import FormDialog from './FormDialog';
 import ShareDialog from './Sharing';
 import { localDateString } from './dates';
+import usePersistentState from './persistentState';
+import { describeReminderQuickAdd, parseReminderText } from './quickAdd';
 
 export function reminderDate(reminder) {
   if (reminder.snoozed_until) {
@@ -22,19 +24,22 @@ export function formatDay(value) {
 // left, the selected list's reminders on the right.
 export function ReminderWorkspace({
   hidden, lists, reminders, selectedListId, onSelect, busy, now,
-  onEditList, onEditMeta, onEditItem, onUpdateItem, onTrashItem, onTrashList, onAddItem,
+  onEditList, onEditMeta, onEditItem, onUpdateItem, onTrashItem, onTrashList, onAddItem, onReorderItems,
 }) {
   const [sharingList, setSharingList] = useState(false);
   const [tabKey, setTabKey] = useState('__all__');
   const [showDetail, setShowDetail] = useState(false);
   const [menuId, setMenuId] = useState(null);
-  const [showCompleted, setShowCompleted] = useState(true);
+  const [showCompleted, setShowCompleted] = usePersistentState('reminders.showCompleted', true,
+    (value) => typeof value === 'boolean');
   const [movingItem, setMovingItem] = useState(null);
   const selected = lists.find((list) => list.id === selectedListId);
   const defaultId = lists.find((list) => list.is_default)?.id;
   const listItems = reminders.filter((item) =>
     (item.list_id ?? defaultId) === selectedListId
-  ).sort((first, second) => Number(first.is_completed) - Number(second.is_completed));
+  // Manual order (sort_order) within each part; completed reminders always last.
+  ).sort((first, second) => Number(first.is_completed) - Number(second.is_completed)
+    || (first.sort_order ?? 0) - (second.sort_order ?? 0));
   const completedCount = listItems.filter((item) => item.is_completed).length;
   // Lists a reminder in the selected list can be moved into (not view-only ones).
   const moveTargets = lists.filter((list) => list.id !== selectedListId && list.access !== 'view');
@@ -112,7 +117,7 @@ export function ReminderWorkspace({
         <ReminderListDetails key={selected.id} list={selected} items={items}
           busy={busy} now={now} onAddItem={onAddItem}
           onEditItem={onEditItem} onUpdateItem={onUpdateItem} onTrashItem={onTrashItem}
-          onMoveItem={moveTargets.length ? setMovingItem : null} />
+          onMoveItem={moveTargets.length ? setMovingItem : null} onReorderItems={onReorderItems} />
         {movingItem && <MoveReminderDialog item={movingItem} lists={moveTargets} busy={busy}
           onClose={() => setMovingItem(null)}
           onSave={async (listId) => {
@@ -175,7 +180,9 @@ function reminderLineMeta(item, now) {
 // One reminder as an editable line of text, like a checklist in a note.
 // Enter or leaving the line saves the title (Enter then moves to the new-reminder
 // line); Escape restores it; an empty title is not saved.
-function ReminderLine({ item, disabled, busy, now, onSave, onToggle, onDetails, onMove, onTrash, onEnter }) {
+function ReminderLine({
+  item, disabled, busy, now, onSave, onToggle, onDetails, onMove, onMoveUp, onMoveDown, onTrash, onEnter,
+}) {
   const [draft, setDraft] = useState(item.title);
   const cancelled = useRef(false);
 
@@ -214,6 +221,8 @@ function ReminderLine({ item, disabled, busy, now, onSave, onToggle, onDetails, 
       {meta && <small className={`nr-line-meta${item.priority === 'High' ? ' nr-priority-high' : ''}`}>{meta}</small>}
     </div>
     {!disabled && <div className="nr-line-actions">
+      <button type="button" aria-label={`Move ${item.title} up`} title="Move up" disabled={busy || !onMoveUp} onClick={onMoveUp}>↑</button>
+      <button type="button" aria-label={`Move ${item.title} down`} title="Move down" disabled={busy || !onMoveDown} onClick={onMoveDown}>↓</button>
       <button type="button" aria-label={`Details for ${item.title}`} title="Details" onClick={onDetails}>ⓘ</button>
       {onMove && <button type="button" aria-label={`Move ${item.title} to another list`} title="Move to another list"
         disabled={busy} onClick={onMove}>⇄</button>}
@@ -222,23 +231,39 @@ function ReminderLine({ item, disabled, busy, now, onSave, onToggle, onDetails, 
   </li>;
 }
 
-function ReminderListDetails({ list, items, busy, now, onAddItem, onEditItem, onUpdateItem, onTrashItem, onMoveItem }) {
+function ReminderListDetails({
+  list, items, busy, now = new Date(), onAddItem, onEditItem, onUpdateItem, onTrashItem, onMoveItem, onReorderItems,
+}) {
+  // ↑/↓ swap a reminder with its visible neighbour when both can be edited and
+  // both are open (or both completed), since completed reminders stay last.
+  function neighbour(index, offset) {
+    const item = items[index];
+    const other = items[index + offset];
+    return onReorderItems && other && other.access !== 'view' && item.access !== 'view'
+      && other.is_completed === item.is_completed ? other : null;
+  }
+
   const [newItem, setNewItem] = useState('');
   const newItemInput = useRef(null);
   const canAdd = list.access !== 'view';
 
+  // "Call mom tomorrow 6pm" adds "Call mom" due tomorrow at 18:00.
+  const quickAdd = parseReminderText(newItem, now);
+  const quickAddPreview = newItem.trim() ? describeReminderQuickAdd(quickAdd, now) : '';
+
   async function addItem() {
-    const title = newItem.trim();
     // The line stays enabled while a save runs (disabling it would drop the
     // cursor after Enter); just wait for that save before adding.
-    if (!title || busy) return;
-    if (await onAddItem(title, list.id)) setNewItem('');
+    if (!quickAdd.title || busy) return;
+    if (await onAddItem(quickAdd, list.id)) setNewItem('');
     newItemInput.current?.focus();
   }
 
   return <ul className="nr-lines" aria-label={`${list.name} reminders`}>
-    {items.map((item) => <ReminderLine key={item.id} item={item} busy={busy} now={now}
+    {items.map((item, index) => <ReminderLine key={item.id} item={item} busy={busy} now={now}
       disabled={item.access === 'view'}
+      onMoveUp={neighbour(index, -1) ? () => onReorderItems([item.id, neighbour(index, -1).id]) : null}
+      onMoveDown={neighbour(index, 1) ? () => onReorderItems([neighbour(index, 1).id, item.id]) : null}
       onSave={(title) => onUpdateItem(item, { title })}
       onToggle={() => onUpdateItem(item, { is_completed: !item.is_completed })}
       onDetails={() => onEditItem(item)} onTrash={() => onTrashItem(item)}
@@ -247,7 +272,8 @@ function ReminderListDetails({ list, items, busy, now, onAddItem, onEditItem, on
     {canAdd && <li className="nr-line nr-line-new">
       <span className="nr-check nr-check-placeholder" aria-hidden="true" />
       <div className="nr-line-body">
-        <input ref={newItemInput} className="nr-line-text" aria-label="New reminder" placeholder="New reminder"
+        <input ref={newItemInput} className="nr-line-text" aria-label="New reminder"
+          placeholder="New reminder (try “tomorrow 6pm”)" aria-describedby={quickAddPreview ? `${list.id}-quick-add` : undefined}
           maxLength={255} value={newItem} onChange={(event) => setNewItem(event.target.value)}
           onKeyDown={(event) => {
             if (event.key === 'Enter') {
@@ -255,6 +281,7 @@ function ReminderListDetails({ list, items, busy, now, onAddItem, onEditItem, on
               addItem();
             }
           }} />
+        {quickAddPreview && <small id={`${list.id}-quick-add`} className="nr-line-meta">Due {quickAddPreview}</small>}
       </div>
     </li>}
     {!items.length && !canAdd && <li className="nr-note-list-empty">No items in this list.</li>}
