@@ -14,7 +14,7 @@ const REMINDERS_ENDPOINT = `${API_URL}/api/reminders`;
 
 const REMINDER_LISTS_ENDPOINT = `${API_URL}/api/reminder-lists`;
 
-const MAIN_VIEWS = ['Dashboard', 'Notes', 'Reminders', 'Habits'];
+const MAIN_VIEWS = ['Notes', 'Reminders', 'Habits'];
 
 const SUB_VIEWS = {
   Notes: ['Notes', 'Pinned', 'Notes Trash'],
@@ -48,7 +48,7 @@ function FormattedText({ text, onChecklistToggle }) {
 }
 
 const NotesReminders = forwardRef(function NotesReminders(props, ref) {
-  const [view, setView] = useState('Dashboard');
+  const [view, setView] = useState('Notes');
   const [notes, setNotes] = useState([]);
   const [reminders, setReminders] = useState([]);
   const [reminderLists, setReminderLists] = useState([]);
@@ -81,16 +81,14 @@ const NotesReminders = forwardRef(function NotesReminders(props, ref) {
   const [reminderEditor, setReminderEditor] = useState(null);
   const [listMeta, setListMeta] = useState(null);
   const [search, setSearch] = useState('');
-  const [dashboardCategory, setDashboardCategory] = useState('Overdue');
   const [selectedDate, setSelectedDate] = useState(localDate());
   const [month, setMonth] = useState(() => {
     const now = new Date();
     return new Date(now.getFullYear(), now.getMonth(), 1);
   });
-  const [now, setNow] = useState(() => new Date());
 
   useImperativeHandle(ref, () => ({
-    openFirstTab: () => switchView('Dashboard'),
+    openFirstTab: () => switchView('Notes'),
     async flush() {
       if (switching.current) return false;
       switching.current = true;
@@ -140,8 +138,7 @@ const NotesReminders = forwardRef(function NotesReminders(props, ref) {
     }).finally(() => {
       if (active) setLoading(false);
     });
-    const timer = setInterval(() => setNow(new Date()), 60000);
-    return () => { active = false; clearInterval(timer); };
+    return () => { active = false; };
   }, [loadData]);
 
   useEffect(() => {
@@ -328,16 +325,6 @@ const NotesReminders = forwardRef(function NotesReminders(props, ref) {
     matchesSearch([reminder.title, reminder.description, reminder.priority, reminder.recurrence], query));
   const matchingLists = reminderLists.filter((list) =>
     matchesSearch([list.name, list.group_name, ...(list.tags || [])], query));
-  const pending = reminders.filter((item) => !item.is_completed && reminderDate(item))
-    .sort((a, b) => reminderDate(a) - reminderDate(b));
-  const overdue = pending.filter((item) => reminderDate(item) < now);
-  const today = pending.filter((item) => reminderDate(item) >= now && localDate(reminderDate(item)) === localDate(now));
-  const upcoming = pending.filter((item) => reminderDate(item) >= now && localDate(reminderDate(item)) > localDate(now));
-  const dashboardCategories = [
-    { name: 'Overdue', items: overdue, description: 'Needs attention', empty: 'Nothing overdue.' },
-    { name: 'Today', items: today, description: 'Coming up today', empty: 'Nothing due today.' },
-    { name: 'Upcoming', items: upcoming, description: 'For another day', empty: 'No upcoming reminders.' },
-  ];
 
   const noteList = (items, empty = 'No notes yet. Create one to get started!') => items.length
     ? <div className="nr-note-grid">{items.map((note) => (
@@ -448,7 +435,7 @@ const NotesReminders = forwardRef(function NotesReminders(props, ref) {
       ...trashReminderLists.map((item) => ({ ...item, type: 'list', title: item.name }))];
 
   return <div className="page-content notes-reminders-container">
-    <h1 className="visually-hidden">Notes &amp; Reminders</h1>
+    <h1 className="visually-hidden">Notes, Reminders, Habits</h1>
     <div className="nr-navigation">
       <nav className="section-tabs nr-nav" aria-label="Notes and reminders navigation">
         {MAIN_VIEWS.map((item) => <button key={item} type="button" aria-current={activeMainView === item ? 'page' : undefined}
@@ -478,7 +465,7 @@ const NotesReminders = forwardRef(function NotesReminders(props, ref) {
               openNoteDialog({});
             }
           }}>+ New Note</button>}
-          {activeMainView === 'Dashboard' && <button type="button" className="primary-button" disabled={!hasLoaded || loading}
+          {activeMainView === 'Reminders' && !isTrash && <button type="button" className="primary-button" disabled={!hasLoaded || loading}
             onClick={() => setReminderEditor({ list_id: selectedListId })}>+ New Reminder</button>}
           {activeMainView === 'Reminders' && !isTrash && <button type="button" className="primary-button" disabled={!hasLoaded || loading || busy}
             onClick={() => setListEditor({})}>+ New List</button>}
@@ -504,35 +491,6 @@ const NotesReminders = forwardRef(function NotesReminders(props, ref) {
             setSearch('');
           }}><strong>{list.name}</strong></button>)}</div>
         : <p className="nr-empty">{empty}</p>, 'No matching reminder lists.')}
-    </> : view === 'Dashboard' ? <>
-      <div className="nr-dashboard-columns">
-        <div className="nr-dashboard-column" aria-label="Pinned notes">
-          {section('Pinned notes', pinnedNotes, noteList, 'Pin a note to keep it close.')}
-        </div>
-        <div className="nr-dashboard-column" aria-label="Reminders overview">
-          <section className="members-panel nr-dashboard-reminders">
-            <div className="panel-heading"><h2>Reminders</h2></div>
-            <div className="nr-dashboard-categories">
-              {dashboardCategories.map(({ name, items, description, empty }) => {
-                const expanded = dashboardCategory === name;
-                const panelId = `nr-dashboard-${name.toLowerCase()}`;
-                return <div className="nr-dashboard-category" key={name}>
-                  <button type="button" className="nr-dashboard-category-toggle"
-                    aria-expanded={expanded} aria-controls={expanded ? panelId : undefined}
-                    onClick={() => setDashboardCategory(expanded ? null : name)}>
-                    <span><strong>{name}</strong><small>{description}</small></span>
-                    <span className="nr-dashboard-category-count">{items.length}</span>
-                    <span className="nr-dashboard-category-chevron" aria-hidden="true">{expanded ? '−' : '+'}</span>
-                  </button>
-                  {expanded && <div id={panelId} className="nr-dashboard-category-list">
-                    {reminderList(items, empty)}
-                  </div>}
-                </div>;
-              })}
-            </div>
-          </section>
-        </div>
-      </div>
     </> : view === 'Notes' || view === 'Pinned' || view === 'Reminders' ? null
       : view === 'Completed' ? section('Completed reminders', reminders.filter((item) => item.is_completed), reminderList, 'Completed reminders will appear here.')
       : view === 'Calendar' ? <div className="nr-calendar-layout">

@@ -25,7 +25,7 @@ const MODULES = [
   },
   {
     id: 'notes',
-    name: 'Notes & Reminders',
+    name: 'Notes, Reminders, Habits',
     description: 'Create notes, set reminders, and organize your tasks.',
     icon: '📝',
   },
@@ -616,7 +616,7 @@ function App() {
               }}
             >
               <span className="nav-icon" aria-hidden="true">📝</span>
-              Notes &amp; Reminders
+              Notes, Reminders, Habits
             </button>
           )}
           {(hasGiftsPageAccess || hasCharityPageAccess) && (
@@ -664,7 +664,7 @@ function App() {
                   : activePage === 'charity'
                     ? 'Charity'
                     : activePage === 'notes'
-                      ? 'Notes & Reminders'
+                      ? 'Notes, Reminders, Habits'
                     : activePage === 'accounts'
                       ? 'User accounts'
                       : 'Medical reports'}

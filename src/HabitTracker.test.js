@@ -82,7 +82,7 @@ test('archived habits appear in Archived and can be restored', async () => {
   ));
 });
 
-test('Habits is the fourth tab under Notes & Reminders and shows its sub-tabs', async () => {
+test('Habits is the fourth tab under Notes, Reminders, Habits and shows its sub-tabs', async () => {
   global.fetch = jest.fn((url) => Promise.resolve(response(
     url === '/api/habits' ? [habitFixture()] : []
   )));
@@ -90,7 +90,7 @@ test('Habits is the fourth tab under Notes & Reminders and shows its sub-tabs', 
 
   const nav = within(screen.getByRole('navigation', { name: 'Notes and reminders navigation' }));
   const tabs = nav.getAllByRole('button').map((button) => button.textContent);
-  expect(tabs).toEqual(['Dashboard', 'Notes', 'Reminders', 'Habits']);
+  expect(tabs).toEqual(['Notes', 'Reminders', 'Habits']);
 
   fireEvent.click(nav.getByRole('button', { name: 'Habits' }));
   const sub = within(screen.getByRole('navigation', { name: 'Habits sections' }));

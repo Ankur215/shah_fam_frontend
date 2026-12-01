@@ -2,6 +2,18 @@ import { act, fireEvent, render, screen, waitFor, within } from '@testing-librar
 import userEvent from '@testing-library/user-event';
 import NotesReminders from './NotesReminders';
 
+// Main Notes / Reminders / Habits tab. Matching by role alone is ambiguous
+// because the Notes section also has a "Notes" sub-tab.
+function mainTab(name) {
+  return within(screen.getByRole('navigation', { name: 'Notes and reminders navigation' }))
+    .getByRole('button', { name });
+}
+
+// Data has loaded once the search box is enabled; it stays disabled until then.
+async function waitForLoad() {
+  await waitFor(() => expect(screen.getByLabelText('Search notes and reminders')).toBeEnabled());
+}
+
 function response(data, status = 200) {
   return { ok: status < 400, status, text: async () => JSON.stringify(data) };
 }
@@ -29,11 +41,11 @@ test('offers retry instead of showing empty data when initial loading fails', as
   ));
   render(<NotesReminders />);
   expect(await screen.findByRole('alert')).toHaveTextContent('Could not load notes and reminders: Offline');
-  expect(screen.queryByText('Nothing overdue.')).not.toBeInTheDocument();
+  expect(screen.getByLabelText('Search notes and reminders')).toBeDisabled();
   expect(screen.getByRole('button', { name: '+ New Note' })).toBeDisabled();
   fail = false;
   fireEvent.click(screen.getByRole('button', { name: 'Retry loading' }));
-  expect(await screen.findByText('Nothing overdue.')).toBeInTheDocument();
+  await waitFor(() => expect(screen.getByText('No notes yet. Create one to get started!')).toBeVisible());
   expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   expect(screen.getByRole('button', { name: '+ New Note' })).toBeEnabled();
 });
@@ -49,8 +61,9 @@ test('reports a successful reminder save separately from a failed refresh', asyn
       ? response({ error: 'Offline' }, 503) : response([]));
   });
   render(<NotesReminders />);
-  await screen.findByText('Nothing overdue.');
-  fireEvent.click(screen.getByRole('button', { name: '+ New Reminder' }));
+  await waitForLoad();
+  fireEvent.click(mainTab('Reminders'));
+  fireEvent.click(await screen.findByRole('button', { name: '+ New Reminder' }));
   const dialog = screen.getByRole('dialog', { name: 'New reminder' });
   fireEvent.change(within(dialog).getByLabelText('Title'), { target: { value: 'Call home' } });
   fireEvent.click(within(dialog).getByRole('button', { name: 'Save Reminder' }));
@@ -74,9 +87,9 @@ test('keeps a saved note and offers a list refresh when the follow-up request fa
       ? response({ error: 'Offline' }, 503) : response([]));
   });
   render(<NotesReminders />);
-  await screen.findByText('Nothing overdue.');
+  await waitForLoad();
   fireEvent.click(screen.getByRole('button', { name: '+ New Note' }));
-  fireEvent.change(screen.getByPlaceholderText('Note title'), { target: { value: 'Plans' } });
+  fireEvent.change(await screen.findByPlaceholderText('Note title'), { target: { value: 'Plans' } });
   expect(await screen.findByRole('alert', {}, { timeout: 3000 }))
     .toHaveTextContent('Note saved, but the list could not be refreshed: Offline');
   expect(screen.queryByText(/Failed to save note/)).not.toBeInTheDocument();
@@ -90,25 +103,26 @@ test('keeps a saved note and offers a list refresh when the follow-up request fa
 test('keeps new note and reminder actions below the tabs across views', async () => {
   global.fetch = jest.fn(() => Promise.resolve(response([])));
   const { container } = render(<NotesReminders />);
-  await screen.findByText('Nothing overdue.');
+  await waitForLoad();
   const toolbar = container.querySelector('.nr-search-toolbar');
-  expect(screen.getByRole('heading', { name: 'Notes & Reminders', level: 1 }))
+  expect(screen.getByRole('heading', { name: 'Notes, Reminders, Habits', level: 1 }))
     .toHaveClass('visually-hidden');
-  fireEvent.click(within(toolbar).getByRole('button', { name: '+ New Reminder' }));
+  fireEvent.click(mainTab('Reminders'));
+  fireEvent.click(await within(toolbar).findByRole('button', { name: '+ New Reminder' }));
   expect(screen.getByRole('dialog', { name: 'New reminder' })).toBeInTheDocument();
   fireEvent.click(screen.getByRole('button', { name: 'Close form' }));
-  fireEvent.click(screen.getByRole('button', { name: 'Notes', exact: true }));
-  fireEvent.click(within(toolbar).getByRole('button', { name: '+ New Note' }));
+  fireEvent.click(mainTab('Notes'));
+  fireEvent.click(await within(toolbar).findByRole('button', { name: '+ New Note' }));
   expect(await screen.findByRole('dialog', { name: 'Rename note' })).toBeInTheDocument();
 });
 
 test('shows only the relevant creation action in notes and reminder sections', async () => {
   global.fetch = jest.fn(() => Promise.resolve(response([])));
   render(<NotesReminders />);
-  await screen.findByText('Nothing overdue.');
+  await waitForLoad();
   const nav = within(screen.getByRole('navigation', { name: 'Notes and reminders navigation' }));
   expect(screen.getByRole('button', { name: '+ New Note' })).toBeInTheDocument();
-  expect(screen.getByRole('button', { name: '+ New Reminder' })).toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: '+ New Reminder' })).not.toBeInTheDocument();
 
   fireEvent.click(nav.getByRole('button', { name: 'Notes' }));
   fireEvent.click(screen.getByRole('button', { name: 'Pinned' }));
@@ -118,7 +132,7 @@ test('shows only the relevant creation action in notes and reminder sections', a
   fireEvent.click(nav.getByRole('button', { name: 'Reminders' }));
   fireEvent.click(screen.getByRole('button', { name: 'Calendar' }));
   expect(screen.getByRole('button', { name: '+ New List' })).toBeInTheDocument();
-  expect(screen.queryByRole('button', { name: '+ New Reminder' })).not.toBeInTheDocument();
+  expect(screen.getByRole('button', { name: '+ New Reminder' })).toBeInTheDocument();
   expect(screen.queryByRole('button', { name: '+ New Note' })).not.toBeInTheDocument();
   fireEvent.click(screen.getByRole('button', { name: 'Completed' }));
   expect(screen.getByRole('button', { name: '+ New List' })).toBeInTheDocument();
@@ -135,10 +149,6 @@ test('shows only the relevant creation action in notes and reminder sections', a
   expect(screen.queryByRole('button', { name: '+ New Note' })).not.toBeInTheDocument();
   expect(screen.queryByRole('button', { name: '+ New Reminder' })).not.toBeInTheDocument();
   expect(screen.getByText('Trash is empty.')).toBeInTheDocument();
-
-  fireEvent.click(nav.getByRole('button', { name: 'Dashboard' }));
-  expect(screen.getByRole('button', { name: '+ New Note' })).toBeInTheDocument();
-  expect(screen.getByRole('button', { name: '+ New Reminder' })).toBeInTheDocument();
 });
 
 test('searches both notes and reminders including tags and descriptions', async () => {
@@ -168,7 +178,7 @@ test('searches both notes and reminders including tags and descriptions', async 
 test('selects a calendar date and pre-fills a new reminder', async () => {
   global.fetch = jest.fn(() => Promise.resolve(response([])));
   render(<NotesReminders />);
-  await screen.findByText('Nothing overdue.');
+  await waitForLoad();
   fireEvent.click(screen.getByRole('button', { name: 'Reminders' }));
   fireEvent.click(screen.getByRole('button', { name: 'Calendar' }));
   const dateButton = screen.getAllByRole('button', { pressed: false }).find(
@@ -187,9 +197,9 @@ test('auto-saves a new note and uses its id for subsequent edits', async () => {
     return Promise.resolve(response([]));
   });
   render(<NotesReminders />);
-  await screen.findByText('Nothing overdue.');
+  await waitForLoad();
   fireEvent.click(screen.getByRole('button', { name: '+ New Note' }));
-  fireEvent.change(screen.getByPlaceholderText('Note title'), { target: { value: 'Plans' } });
+  fireEvent.change(await screen.findByPlaceholderText('Note title'), { target: { value: 'Plans' } });
   await waitFor(() => expect(global.fetch).toHaveBeenCalledWith('/api/notes', expect.objectContaining({
     method: 'POST', body: JSON.stringify({ title: 'Plans', content: '', tags: [], group_name: null }),
   })), { timeout: 3000 });
@@ -214,7 +224,7 @@ test('displays grouped notes and lets users assign an existing or new group', as
   });
   render(<NotesReminders />);
   await screen.findByText('Family recipes');
-  fireEvent.click(screen.getByRole('button', { name: 'Notes', exact: true }));
+  fireEvent.click(mainTab('Notes'));
   const tabs = within(screen.getByRole('navigation', { name: 'Note groups' }));
   expect(tabs.getByRole('button', { name: 'All, 2 notes' })).toHaveAttribute('aria-pressed', 'true');
   expect(tabs.getByRole('button', { name: 'Ungrouped, 1 note' })).toBeInTheDocument();
@@ -243,7 +253,7 @@ test('edits tags through a note menu and preserves changes if saving fails', asy
   });
   render(<NotesReminders />);
   await screen.findByText('Family recipes');
-  fireEvent.click(screen.getByRole('button', { name: 'Notes', exact: true }));
+  fireEvent.click(mainTab('Notes'));
   fireEvent.contextMenu(screen.getByRole('button', { name: /^Packing list/ }));
   fireEvent.click(screen.getByRole('button', { name: 'Add or edit tags' }));
   const dialog = await screen.findByRole('dialog', { name: 'Add or edit tags' });
@@ -267,7 +277,7 @@ test('auto-saves tags from the note options without pressing Done', async () => 
   )));
   render(<NotesReminders />);
   await screen.findByText('Family recipes');
-  fireEvent.click(screen.getByRole('button', { name: 'Notes', exact: true }));
+  fireEvent.click(mainTab('Notes'));
   fireEvent.click(screen.getByRole('button', { name: 'Options for Family recipes' }));
   fireEvent.click(screen.getByRole('button', { name: 'Add or edit tags' }));
   const dialog = await screen.findByRole('dialog', { name: 'Add or edit tags' });
@@ -282,7 +292,7 @@ test('dismisses note options with Escape', async () => {
   global.fetch = jest.fn((url) => Promise.resolve(response(url === '/api/notes' ? [note] : [])));
   render(<NotesReminders />);
   await screen.findByText('Family recipes');
-  fireEvent.click(screen.getByRole('button', { name: 'Notes', exact: true }));
+  fireEvent.click(mainTab('Notes'));
   const trigger = screen.getByRole('button', { name: 'Options for Family recipes' });
   fireEvent.click(trigger);
   expect(trigger).toHaveAttribute('aria-expanded', 'true');
@@ -302,7 +312,7 @@ test('renames a note from its options and updates the note list', async () => {
   });
   render(<NotesReminders />);
   await screen.findByText('Family recipes');
-  fireEvent.click(screen.getByRole('button', { name: 'Notes', exact: true }));
+  fireEvent.click(mainTab('Notes'));
   expect(screen.queryByPlaceholderText('Note title')).not.toBeInTheDocument();
   fireEvent.click(await screen.findByRole('button', { name: 'Rename' }));
   const dialog = await screen.findByRole('dialog', { name: 'Rename note' });
@@ -325,7 +335,7 @@ test('keeps the rename dialog open when the title is empty', async () => {
   global.fetch = jest.fn((url) => Promise.resolve(response(url === '/api/notes' ? [note] : [])));
   render(<NotesReminders />);
   await screen.findByText('Family recipes');
-  fireEvent.click(screen.getByRole('button', { name: 'Notes', exact: true }));
+  fireEvent.click(mainTab('Notes'));
   fireEvent.click(await screen.findByRole('button', { name: 'Rename' }));
   const dialog = await screen.findByRole('dialog', { name: 'Rename note' });
   fireEvent.change(within(dialog).getByLabelText('Title'), { target: { value: ' ' } });
@@ -340,8 +350,8 @@ test('asks for a title when creating a note in the notes workspace', async () =>
     options?.method === 'POST' ? { id: 11 } : []
   )));
   render(<NotesReminders />);
-  await screen.findByText('Nothing overdue.');
-  fireEvent.click(screen.getByRole('button', { name: 'Notes', exact: true }));
+  await waitForLoad();
+  fireEvent.click(mainTab('Notes'));
   fireEvent.click(screen.getByRole('button', { name: '+ New Note' }));
   const dialog = await screen.findByRole('dialog', { name: 'Rename note' });
   fireEvent.change(within(dialog).getByLabelText('Title'), { target: { value: 'New plans' } });
@@ -356,113 +366,14 @@ test('asks for a title when creating a note in the notes workspace', async () =>
 test('allows an untitled draft to reopen the title editor', async () => {
   global.fetch = jest.fn(() => Promise.resolve(response([])));
   render(<NotesReminders />);
-  await screen.findByText('Nothing overdue.');
-  fireEvent.click(screen.getByRole('button', { name: 'Notes', exact: true }));
+  await waitForLoad();
+  fireEvent.click(mainTab('Notes'));
   fireEvent.click(screen.getByRole('button', { name: '+ New Note' }));
   const dialog = await screen.findByRole('dialog', { name: 'Rename note' });
   fireEvent.click(within(dialog).getByRole('button', { name: 'Done' }));
   await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Rename note' })).not.toBeInTheDocument());
   fireEvent.click(screen.getByRole('button', { name: 'Add title' }));
   expect(await screen.findByRole('dialog', { name: 'Rename note' })).toBeInTheDocument();
-});
-
-test('dashboard renders pinned notes and reminders in separate columns', async () => {
-  const unpinned = { ...note, id: 8, title: 'Recent unpinned note', is_pinned: false };
-  const pinned = Array.from({ length: 7 }, (_, index) => ({
-    ...note, id: index + 10, title: `Pinned note ${index + 1}`,
-  }));
-  global.fetch = jest.fn((url) => Promise.resolve(response(
-    url === '/api/notes' ? [unpinned, ...pinned] : url === '/api/reminders' ? [reminder] : []
-  )));
-  render(<NotesReminders />);
-  const notesColumn = await screen.findByLabelText('Pinned notes');
-  const remindersColumn = screen.getByLabelText('Reminders overview');
-  expect(notesColumn.parentElement).toHaveClass('nr-dashboard-columns');
-  expect(remindersColumn.parentElement).toBe(notesColumn.parentElement);
-  expect(within(notesColumn).getByText('Pinned note 7')).toBeInTheDocument();
-  expect(within(notesColumn).queryByText('Recent unpinned note')).not.toBeInTheDocument();
-  expect(screen.queryByRole('heading', { name: 'Recent notes' })).not.toBeInTheDocument();
-  fireEvent.click(within(notesColumn).getAllByRole('button', { name: 'Edit' })[0]);
-  expect(await screen.findByRole('dialog', { name: 'Edit note' })).toBeInTheDocument();
-  fireEvent.click(screen.getByRole('button', { name: 'Close form' }));
-  await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
-  fireEvent.click(within(remindersColumn).getByRole('button', { name: /Upcoming/ }));
-  expect(within(remindersColumn).getByText('Call home')).toBeInTheDocument();
-});
-
-test('dashboard updates pinned notes after unpinning and shows an empty state', async () => {
-  let isPinned = true;
-  global.fetch = jest.fn((url, options) => {
-    if (url === '/api/notes/1' && options?.method === 'PUT') {
-      isPinned = false;
-      return Promise.resolve(response({ id: 1 }));
-    }
-    return Promise.resolve(response(url === '/api/notes' ? [{ ...note, is_pinned: isPinned }] : []));
-  });
-  render(<NotesReminders />);
-  const notesColumn = await screen.findByLabelText('Pinned notes');
-  fireEvent.click(within(notesColumn).getByRole('button', { name: 'Unpin' }));
-  expect(await within(notesColumn).findByText('Pin a note to keep it close.')).toBeInTheDocument();
-  expect(within(notesColumn).queryByText('Family recipes')).not.toBeInTheDocument();
-  expect(global.fetch).toHaveBeenCalledWith('/api/notes/1', expect.objectContaining({
-    method: 'PUT', body: JSON.stringify({ is_pinned: false }),
-  }));
-});
-
-test('opens the full reminder list for each dashboard category', async () => {
-  const dateAtOffset = (offset) => {
-    const date = new Date();
-    date.setDate(date.getDate() + offset);
-    return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
-  };
-  const snoozedUntil = new Date();
-  snoozedUntil.setDate(snoozedUntil.getDate() + 1);
-  const reminders = [
-    { ...reminder, id: 10, title: 'Late reminder', due_date: dateAtOffset(-1) },
-    { ...reminder, id: 11, title: 'Today reminder', due_date: dateAtOffset(0), due_time: null },
-    ...Array.from({ length: 6 }, (_, index) => ({
-      ...reminder, id: 20 + index, title: `Future reminder ${index + 1}`, due_date: dateAtOffset(2),
-    })),
-    { ...reminder, id: 30, title: 'Snoozed reminder', due_date: dateAtOffset(-1), snoozed_until: snoozedUntil.toISOString() },
-    { ...reminder, id: 31, title: 'Completed reminder', due_date: dateAtOffset(-1), is_completed: true },
-  ];
-  global.fetch = jest.fn((url, options) => Promise.resolve(response(
-    options?.method === 'PUT' ? { id: 10 } : url === '/api/reminders' ? reminders : []
-  )));
-  render(<NotesReminders />);
-  const overview = await screen.findByLabelText('Reminders overview');
-  const overdueButton = within(overview).getByRole('button', { name: /Overdue.*1/ });
-  const todayButton = within(overview).getByRole('button', { name: /Today.*1/ });
-  const upcomingButton = within(overview).getByRole('button', { name: /Upcoming.*7/ });
-  expect(overdueButton).toHaveAttribute('aria-expanded', 'true');
-  expect(within(overview).getByText('Late reminder')).toBeInTheDocument();
-  expect(within(overview).queryByText('Completed reminder')).not.toBeInTheDocument();
-  fireEvent.click(within(overview).getByRole('button', { name: 'Complete Late reminder' }));
-  await waitFor(() => expect(global.fetch).toHaveBeenCalledWith('/api/reminders/10', expect.objectContaining({
-    method: 'PUT', body: expect.stringContaining('"is_completed":true'),
-  })));
-  fireEvent.click(todayButton);
-  expect(todayButton).toHaveAttribute('aria-expanded', 'true');
-  expect(overdueButton).toHaveAttribute('aria-expanded', 'false');
-  expect(within(overview).getByText('Today reminder')).toBeInTheDocument();
-  expect(within(overview).queryByText('Late reminder')).not.toBeInTheDocument();
-  fireEvent.click(upcomingButton);
-  expect(within(overview).getByText('Future reminder 6')).toBeInTheDocument();
-  expect(within(overview).getByText('Snoozed reminder')).toBeInTheDocument();
-  expect(within(overview).queryByText('Today reminder')).not.toBeInTheDocument();
-  fireEvent.click(upcomingButton);
-  expect(upcomingButton).toHaveAttribute('aria-expanded', 'false');
-  expect(within(overview).queryByText('Future reminder 6')).not.toBeInTheDocument();
-});
-
-test('shows an empty state for the selected reminder category', async () => {
-  global.fetch = jest.fn(() => Promise.resolve(response([])));
-  render(<NotesReminders />);
-  const overview = await screen.findByLabelText('Reminders overview');
-  fireEvent.click(within(overview).getByRole('button', { name: /Today/ }));
-  expect(within(overview).getByText('Nothing due today.')).toBeInTheDocument();
-  fireEvent.click(within(overview).getByRole('button', { name: /Upcoming/ }));
-  expect(within(overview).getByText('No upcoming reminders.')).toBeInTheDocument();
 });
 
 test('saves edits before switching notes and keeps the editor open on failure', async () => {
@@ -476,7 +387,7 @@ test('saves edits before switching notes and keeps the editor open on failure', 
   });
   render(<NotesReminders />);
   await screen.findByText('Family recipes');
-  fireEvent.click(screen.getByRole('button', { name: 'Notes', exact: true }));
+  fireEvent.click(mainTab('Notes'));
   const content = await screen.findByRole('textbox', { name: 'Note content' });
   fireEvent.click(content);
   fireEvent.click(screen.getByText('Headings'));
@@ -497,7 +408,7 @@ test('renders existing formatting and saves checklist changes directly in the ed
   )));
   render(<NotesReminders />);
   await screen.findByText('Family recipes');
-  fireEvent.click(screen.getByRole('button', { name: 'Notes', exact: true }));
+  fireEvent.click(mainTab('Notes'));
   const content = await screen.findByRole('textbox', { name: 'Note content' });
   expect(within(content).getByRole('heading', { name: 'Heading' })).toBeInTheDocument();
   const checkbox = within(content).getByRole('checkbox', { name: /Milk/ });
@@ -513,7 +424,7 @@ test('applies formatting in place and automatically saves it', async () => {
   )));
   render(<NotesReminders />);
   await screen.findByText('Family recipes');
-  fireEvent.click(screen.getByRole('button', { name: 'Notes', exact: true }));
+  fireEvent.click(mainTab('Notes'));
   const content = await screen.findByRole('textbox', { name: 'Note content' });
   fireEvent.click(content);
   fireEvent.click(screen.getByText('Headings'));
@@ -528,8 +439,8 @@ test('applies formatting in place and automatically saves it', async () => {
 test('groups headings, lists, and text styles into separate menus', async () => {
   global.fetch = jest.fn((url) => Promise.resolve(response(url === '/api/notes' ? [note] : [])));
   render(<NotesReminders />);
-  await screen.findByText('Nothing overdue.');
-  fireEvent.click(screen.getByRole('button', { name: 'Notes', exact: true }));
+  await waitForLoad();
+  fireEvent.click(mainTab('Notes'));
   const toolbar = await screen.findByRole('toolbar', { name: 'Note formatting' });
   const headingMenu = within(toolbar).getByText('Headings').closest('details');
   const listMenu = within(toolbar).getByText('Lists').closest('details');
@@ -552,8 +463,8 @@ test('highlights formatting at the current text selection', async () => {
   const formatted = { ...note, content: '## Heading\n\nPlain and **bold**\n\n- List item' };
   global.fetch = jest.fn((url) => Promise.resolve(response(url === '/api/notes' ? [formatted] : [])));
   render(<NotesReminders />);
-  await screen.findByText('Nothing overdue.');
-  fireEvent.click(screen.getByRole('button', { name: 'Notes', exact: true }));
+  await waitForLoad();
+  fireEvent.click(mainTab('Notes'));
   const content = await screen.findByRole('textbox', { name: 'Note content' });
   const toolbar = screen.getByRole('toolbar', { name: 'Note formatting' });
   async function selectText(element) {
@@ -590,8 +501,8 @@ test('highlights formatting at the current text selection', async () => {
 test('dismisses formatting menus on outside pointer press or Escape', async () => {
   global.fetch = jest.fn((url) => Promise.resolve(response(url === '/api/notes' ? [note] : [])));
   render(<NotesReminders />);
-  await screen.findByText('Nothing overdue.');
-  fireEvent.click(screen.getByRole('button', { name: 'Notes', exact: true }));
+  await waitForLoad();
+  fireEvent.click(mainTab('Notes'));
   const toolbar = await screen.findByRole('toolbar', { name: 'Note formatting' });
   const summary = within(toolbar).getByText('Headings');
   const menu = summary.closest('details');
@@ -615,7 +526,7 @@ test.each([
     global.fetch = jest.fn((url) => Promise.resolve(response(url === '/api/notes' ? [note] : [])));
     render(<NotesReminders />);
     await screen.findByText('Family recipes');
-    fireEvent.click(screen.getByRole('button', { name: 'Notes', exact: true }));
+    fireEvent.click(mainTab('Notes'));
     const toolbar = await screen.findByRole('toolbar', { name: 'Note formatting' });
     const content = await screen.findByRole('textbox', { name: 'Note content' });
     fireEvent.click(content);
@@ -643,8 +554,8 @@ test.each([
     return Promise.resolve(response(url === '/api/notes' ? [{ ...note, content: savedContent }] : []));
   });
   const { unmount } = render(<NotesReminders />);
-  await screen.findByText('Nothing overdue.');
-  fireEvent.click(screen.getByRole('button', { name: 'Notes', exact: true }));
+  await waitForLoad();
+  fireEvent.click(mainTab('Notes'));
   const content = await screen.findByRole('textbox', { name: 'Note content' });
   fireEvent.click(content);
   fireEvent.click(within(screen.getByRole('toolbar', { name: 'Note formatting' })).getByText('Lists'));
@@ -652,8 +563,8 @@ test.each([
   await waitFor(() => expect(savedContent).not.toBe('**Soup** <literal>'), { timeout: 3000 });
   unmount();
   render(<NotesReminders />);
-  await screen.findByText('Nothing overdue.');
-  fireEvent.click(screen.getByRole('button', { name: 'Notes', exact: true }));
+  await waitForLoad();
+  fireEvent.click(mainTab('Notes'));
   const reopened = await screen.findByRole('textbox', { name: 'Note content' });
   const list = reopened.querySelector(tag);
   expect(list).toHaveTextContent('Soup <literal>');
@@ -667,8 +578,8 @@ test('switches an existing list type without removing its items', async () => {
   const formatted = { ...note, content: '- First\n- Second' };
   global.fetch = jest.fn((url) => Promise.resolve(response(url === '/api/notes' ? [formatted] : [])));
   render(<NotesReminders />);
-  await screen.findByText('Nothing overdue.');
-  fireEvent.click(screen.getByRole('button', { name: 'Notes', exact: true }));
+  await waitForLoad();
+  fireEvent.click(mainTab('Notes'));
   const content = await screen.findByRole('textbox', { name: 'Note content' });
   await selectHierarchyText(content, 'First');
   fireEvent.click(within(screen.getByRole('toolbar', { name: 'Note formatting' })).getByText('Lists'));
@@ -682,8 +593,8 @@ test('switches the list type when all text in a list is selected', async () => {
   const formatted = { ...note, content: '- First\n- Second' };
   global.fetch = jest.fn((url) => Promise.resolve(response(url === '/api/notes' ? [formatted] : [])));
   render(<NotesReminders />);
-  await screen.findByText('Nothing overdue.');
-  fireEvent.click(screen.getByRole('button', { name: 'Notes', exact: true }));
+  await waitForLoad();
+  fireEvent.click(mainTab('Notes'));
   const content = await screen.findByRole('textbox', { name: 'Note content' });
   await act(async () => {
     content.focus();
@@ -716,8 +627,8 @@ test.each([
   const formatted = { ...note, content: '<!-- shah-family-note-format:2 -->\n' + JSON.stringify({ document, markdown: 'Item' }) };
   global.fetch = jest.fn((url) => Promise.resolve(response(url === '/api/notes' ? [formatted] : [])));
   render(<NotesReminders />);
-  await screen.findByText('Nothing overdue.');
-  fireEvent.click(screen.getByRole('button', { name: 'Notes', exact: true }));
+  await waitForLoad();
+  fireEvent.click(mainTab('Notes'));
   const content = await screen.findByRole('textbox', { name: 'Note content' });
   await selectHierarchyText(content, 'Item');
   const toolbar = screen.getByRole('toolbar', { name: 'Note formatting' });
@@ -771,8 +682,8 @@ test.each(hierarchyListTypes)('indents and outdents whole %s items and preserves
     return Promise.resolve(response(url === '/api/notes' ? [{ ...note, content: savedContent }] : []));
   });
   const { unmount } = render(<NotesReminders />);
-  await screen.findByText('Nothing overdue.');
-  fireEvent.click(screen.getByRole('button', { name: 'Notes', exact: true }));
+  await waitForLoad();
+  fireEvent.click(mainTab('Notes'));
   const content = await screen.findByRole('textbox', { name: 'Note content' });
   const toolbar = screen.getByRole('toolbar', { name: 'Note formatting' });
   await selectHierarchyText(content, 'Child');
@@ -792,8 +703,8 @@ test.each(hierarchyListTypes)('indents and outdents whole %s items and preserves
   expect(savedContent).toContain('"Grandchild"');
   unmount();
   render(<NotesReminders />);
-  await screen.findByText('Nothing overdue.');
-  fireEvent.click(screen.getByRole('button', { name: 'Notes', exact: true }));
+  await waitForLoad();
+  fireEvent.click(mainTab('Notes'));
   const reopened = await screen.findByRole('textbox', { name: 'Note content' });
   expect(reopened.querySelectorAll(selector)).toHaveLength(3);
   expect(reopened).toHaveTextContent('Grandchild');
@@ -817,8 +728,8 @@ test.each([
   const formatted = { ...note, content: '<!-- shah-family-note-format:2 -->\n' + JSON.stringify({ document, markdown: 'Parent Child' }) };
   global.fetch = jest.fn((url) => Promise.resolve(response(url === '/api/notes' ? [formatted] : [])));
   render(<NotesReminders />);
-  await screen.findByText('Nothing overdue.');
-  fireEvent.click(screen.getByRole('button', { name: 'Notes', exact: true }));
+  await waitForLoad();
+  fireEvent.click(mainTab('Notes'));
   const content = await screen.findByRole('textbox', { name: 'Note content' });
   await selectHierarchyText(content, 'Child');
   fireEvent.keyDown(content, { key: 'Tab' });
@@ -844,8 +755,8 @@ test('advances bullet styles across levels and preserves them after reopening', 
     return Promise.resolve(response(url === '/api/notes' ? [{ ...note, content: savedContent }] : []));
   });
   const { unmount } = render(<NotesReminders />);
-  await screen.findByText('Nothing overdue.');
-  fireEvent.click(screen.getByRole('button', { name: 'Notes', exact: true }));
+  await waitForLoad();
+  fireEvent.click(mainTab('Notes'));
   const content = await screen.findByRole('textbox', { name: 'Note content' });
   const toolbar = screen.getByRole('toolbar', { name: 'Note formatting' });
   for (const [text, levels] of [['Child', 1], ['Grandchild', 2], ['Great-grandchild', 3]]) {
@@ -863,8 +774,8 @@ test('advances bullet styles across levels and preserves them after reopening', 
   await waitFor(() => expect(saved).toBe(true), { timeout: 3000 });
   unmount();
   render(<NotesReminders />);
-  await screen.findByText('Nothing overdue.');
-  fireEvent.click(screen.getByRole('button', { name: 'Notes', exact: true }));
+  await waitForLoad();
+  fireEvent.click(mainTab('Notes'));
   const reopened = await screen.findByRole('textbox', { name: 'Note content' });
   expect(Array.from(reopened.querySelectorAll('ul')).map((list) => list.style.listStyleType || 'disc'))
     .toEqual(['disc', 'circle', 'square', 'disc']);
@@ -878,8 +789,8 @@ test('preserves a saved nested bullet style when outdenting', async () => {
   const formatted = { ...note, content: '<!-- shah-family-note-format:2 -->\n' + JSON.stringify({ document, markdown: 'Parent Child' }) };
   global.fetch = jest.fn((url) => Promise.resolve(response(url === '/api/notes' ? [formatted] : [])));
   render(<NotesReminders />);
-  await screen.findByText('Nothing overdue.');
-  fireEvent.click(screen.getByRole('button', { name: 'Notes', exact: true }));
+  await waitForLoad();
+  fireEvent.click(mainTab('Notes'));
   const content = await screen.findByRole('textbox', { name: 'Note content' });
   await selectHierarchyText(content, 'Child');
   fireEvent.keyDown(content, { key: 'Tab', shiftKey: true });
@@ -904,8 +815,8 @@ test('advances numbering across levels and preserves it after reopening', async 
     return Promise.resolve(response(url === '/api/notes' ? [{ ...note, content: savedContent }] : []));
   });
   const { unmount } = render(<NotesReminders />);
-  await screen.findByText('Nothing overdue.');
-  fireEvent.click(screen.getByRole('button', { name: 'Notes', exact: true }));
+  await waitForLoad();
+  fireEvent.click(mainTab('Notes'));
   const content = await screen.findByRole('textbox', { name: 'Note content' });
   const toolbar = screen.getByRole('toolbar', { name: 'Note formatting' });
   for (let index = 1; index < labels.length; index += 1) {
@@ -925,8 +836,8 @@ test('advances numbering across levels and preserves it after reopening', async 
   await waitFor(() => expect(saved).toBe(true), { timeout: 3000 });
   unmount();
   render(<NotesReminders />);
-  await screen.findByText('Nothing overdue.');
-  fireEvent.click(screen.getByRole('button', { name: 'Notes', exact: true }));
+  await waitForLoad();
+  fireEvent.click(mainTab('Notes'));
   const reopened = await screen.findByRole('textbox', { name: 'Note content' });
   expect(Array.from(reopened.querySelectorAll('ol')).map((list) => list.getAttribute('type')))
     .toEqual([null, 'a', 'A', 'i', 'I', null]);
@@ -941,8 +852,8 @@ test('preserves a saved nested numbering style when outdenting', async () => {
   const formatted = { ...note, content: '<!-- shah-family-note-format:2 -->\n' + JSON.stringify({ document, markdown: 'Parent Child' }) };
   global.fetch = jest.fn((url) => Promise.resolve(response(url === '/api/notes' ? [formatted] : [])));
   render(<NotesReminders />);
-  await screen.findByText('Nothing overdue.');
-  fireEvent.click(screen.getByRole('button', { name: 'Notes', exact: true }));
+  await waitForLoad();
+  fireEvent.click(mainTab('Notes'));
   const content = await screen.findByRole('textbox', { name: 'Note content' });
   await selectHierarchyText(content, 'Child');
   fireEvent.keyDown(content, { key: 'Tab', shiftKey: true });
@@ -957,8 +868,8 @@ test.each(hierarchyListTypes)('creates a sibling and exits an empty %s list item
   const formatted = { ...note, content: '<!-- shah-family-note-format:2 -->\n' + JSON.stringify({ document, markdown: 'Parent\nChild' }) };
   global.fetch = jest.fn((url) => Promise.resolve(response(url === '/api/notes' ? [formatted] : [])));
   render(<NotesReminders />);
-  await screen.findByText('Nothing overdue.');
-  fireEvent.click(screen.getByRole('button', { name: 'Notes', exact: true }));
+  await waitForLoad();
+  fireEvent.click(mainTab('Notes'));
   const content = await screen.findByRole('textbox', { name: 'Note content' });
   await selectHierarchyText(content, 'Child');
   fireEvent.keyDown(content, { key: 'Enter' });
@@ -980,8 +891,8 @@ test.each([
   const formatted = { ...note, content: '<!-- shah-family-note-format:2 -->\n' + JSON.stringify({ document, markdown: 'Parent Child' }) };
   global.fetch = jest.fn((url) => Promise.resolve(response(url === '/api/notes' ? [formatted] : [])));
   render(<NotesReminders />);
-  await screen.findByText('Nothing overdue.');
-  fireEvent.click(screen.getByRole('button', { name: 'Notes', exact: true }));
+  await waitForLoad();
+  fireEvent.click(mainTab('Notes'));
   const content = await screen.findByRole('textbox', { name: 'Note content' });
   await selectHierarchyText(content, 'Child');
   fireEvent.keyDown(content, { key: 'Enter' });
@@ -1000,8 +911,8 @@ test('Enter on an empty parent retains its nested items', async () => {
   const formatted = { ...note, content: '<!-- shah-family-note-format:2 -->\n' + JSON.stringify({ document: savedDocument, markdown: 'Child' }) };
   global.fetch = jest.fn((url) => Promise.resolve(response(url === '/api/notes' ? [formatted] : [])));
   render(<NotesReminders />);
-  await screen.findByText('Nothing overdue.');
-  fireEvent.click(screen.getByRole('button', { name: 'Notes', exact: true }));
+  await waitForLoad();
+  fireEvent.click(mainTab('Notes'));
   const content = await screen.findByRole('textbox', { name: 'Note content' });
   await act(async () => {
     content.focus();
@@ -1027,8 +938,8 @@ test.each([
   const formatted = { ...note, content: '<!-- shah-family-note-format:2 -->\n' + JSON.stringify({ document, markdown: 'Parent\nChild' }) };
   global.fetch = jest.fn((url) => Promise.resolve(response(url === '/api/notes' ? [formatted] : [])));
   render(<NotesReminders />);
-  await screen.findByText('Nothing overdue.');
-  fireEvent.click(screen.getByRole('button', { name: 'Notes', exact: true }));
+  await waitForLoad();
+  fireEvent.click(mainTab('Notes'));
   const content = await screen.findByRole('textbox', { name: 'Note content' });
   await selectHierarchyText(content, 'Parent', true);
   fireEvent.keyDown(content, { key: 'Backspace' });
@@ -1046,8 +957,8 @@ test('Delete at a parent boundary keeps nested checklist items', async () => {
   const formatted = { ...note, content: '<!-- shah-family-note-format:2 -->\n' + JSON.stringify({ document, markdown: 'Parent Child Second' }) };
   global.fetch = jest.fn((url) => Promise.resolve(response(url === '/api/notes' ? [formatted] : [])));
   render(<NotesReminders />);
-  await screen.findByText('Nothing overdue.');
-  fireEvent.click(screen.getByRole('button', { name: 'Notes', exact: true }));
+  await waitForLoad();
+  fireEvent.click(mainTab('Notes'));
   const content = await screen.findByRole('textbox', { name: 'Note content' });
   await selectHierarchyText(content, 'Parent');
   fireEvent.keyDown(content, { key: 'Delete' });
@@ -1062,8 +973,8 @@ test('Backspace at the start of a nested checklist keeps its checkbox', async ()
   const formatted = { ...note, content: '<!-- shah-family-note-format:2 -->\n' + JSON.stringify({ document, markdown: 'Parent Child' }) };
   global.fetch = jest.fn((url) => Promise.resolve(response(url === '/api/notes' ? [formatted] : [])));
   render(<NotesReminders />);
-  await screen.findByText('Nothing overdue.');
-  fireEvent.click(screen.getByRole('button', { name: 'Notes', exact: true }));
+  await waitForLoad();
+  fireEvent.click(mainTab('Notes'));
   const content = await screen.findByRole('textbox', { name: 'Note content' });
   await selectHierarchyText(content, 'Child', false, true);
   fireEvent.keyDown(content, { key: 'Backspace' });
@@ -1080,8 +991,8 @@ test.each([
   const formatted = { ...note, content: '<!-- shah-family-note-format:2 -->\n' + JSON.stringify({ document, markdown: 'Parent\nChild\nGrandchild' }) };
   global.fetch = jest.fn((url) => Promise.resolve(response(url === '/api/notes' ? [formatted] : [])));
   render(<NotesReminders />);
-  await screen.findByText('Nothing overdue.');
-  fireEvent.click(screen.getByRole('button', { name: 'Notes', exact: true }));
+  await waitForLoad();
+  fireEvent.click(mainTab('Notes'));
   const content = await screen.findByRole('textbox', { name: 'Note content' });
   await selectHierarchyText(content, 'Child');
   fireEvent.keyDown(content, { key: 'Tab', shiftKey: true });
@@ -1111,8 +1022,8 @@ test('outdenting a mixed list item preserves preceding, following, and child ite
   const formatted = { ...note, content: '<!-- shah-family-note-format:2 -->\n' + JSON.stringify({ document, markdown: 'Parent Before Child Grandchild After Sibling' }) };
   global.fetch = jest.fn((url) => Promise.resolve(response(url === '/api/notes' ? [formatted] : [])));
   render(<NotesReminders />);
-  await screen.findByText('Nothing overdue.');
-  fireEvent.click(screen.getByRole('button', { name: 'Notes', exact: true }));
+  await waitForLoad();
+  fireEvent.click(mainTab('Notes'));
   const content = await screen.findByRole('textbox', { name: 'Note content' });
   await selectHierarchyText(content, 'Child');
   fireEvent.click(within(screen.getByRole('toolbar', { name: 'Note formatting' })).getByRole('button', { name: 'Outdent' }));
@@ -1139,8 +1050,8 @@ test('preserves a separated mixed checklist after saving and reopening', async (
     return Promise.resolve(response(url === '/api/notes' ? [{ ...note, content: savedContent }] : []));
   });
   const { unmount } = render(<NotesReminders />);
-  await screen.findByText('Nothing overdue.');
-  fireEvent.click(screen.getByRole('button', { name: 'Notes', exact: true }));
+  await waitForLoad();
+  fireEvent.click(mainTab('Notes'));
   const content = await screen.findByRole('textbox', { name: 'Note content' });
   await selectHierarchyText(content, 'Child');
   fireEvent.keyDown(content, { key: 'Tab', shiftKey: true });
@@ -1148,8 +1059,8 @@ test('preserves a separated mixed checklist after saving and reopening', async (
   expect(savedContent).toMatch(/^<!-- shah-family-note-format:2 -->/);
   unmount();
   render(<NotesReminders />);
-  await screen.findByText('Nothing overdue.');
-  fireEvent.click(screen.getByRole('button', { name: 'Notes', exact: true }));
+  await waitForLoad();
+  fireEvent.click(mainTab('Notes'));
   const reopened = await screen.findByRole('textbox', { name: 'Note content' });
   expect(reopened.querySelector('ul:not([data-type])')).toHaveTextContent('Parent');
   expect(within(reopened).getByRole('checkbox', { name: /^Task item checkbox for Child/ })).toBeChecked();
@@ -1162,8 +1073,8 @@ test('outdents a mixed item by only one level in a deeper hierarchy', async () =
   const formatted = { ...note, content: '<!-- shah-family-note-format:2 -->\n' + JSON.stringify({ document, markdown: 'Parent Middle Child' }) };
   global.fetch = jest.fn((url) => Promise.resolve(response(url === '/api/notes' ? [formatted] : [])));
   render(<NotesReminders />);
-  await screen.findByText('Nothing overdue.');
-  fireEvent.click(screen.getByRole('button', { name: 'Notes', exact: true }));
+  await waitForLoad();
+  fireEvent.click(mainTab('Notes'));
   const content = await screen.findByRole('textbox', { name: 'Note content' });
   await selectHierarchyText(content, 'Child');
   fireEvent.keyDown(content, { key: 'Tab', shiftKey: true });
@@ -1197,7 +1108,7 @@ test('preserves nested list styles and text formatting while editing a saved sty
   });
   const { unmount } = render(<NotesReminders />);
   await screen.findByText('Family recipes');
-  fireEvent.click(screen.getByRole('button', { name: 'Notes', exact: true }));
+  fireEvent.click(mainTab('Notes'));
   const content = await screen.findByRole('textbox', { name: 'Note content' });
   expect(within(screen.getByRole('complementary', { name: 'Note list' }))
     .getByRole('button', { name: /^Family recipes/ })).toHaveTextContent('Nested <text>');
@@ -1217,8 +1128,8 @@ test('preserves nested list styles and text formatting while editing a saved sty
   await waitFor(() => expect(savedContent).toContain('"type":"bold"'), { timeout: 3000 });
   unmount();
   render(<NotesReminders />);
-  await screen.findByText('Nothing overdue.');
-  fireEvent.click(screen.getByRole('button', { name: 'Notes', exact: true }));
+  await waitForLoad();
+  fireEvent.click(mainTab('Notes'));
   const reopened = await screen.findByRole('textbox', { name: 'Note content' });
   expect(reopened.querySelector('ul').style.listStyleType).toBe('square');
   expect(reopened.querySelector('ul ol')).toHaveAttribute('type', 'i');
@@ -1248,7 +1159,7 @@ test.each([
   global.fetch = jest.fn((url) => Promise.resolve(response(url === '/api/notes' ? [broken] : [])));
   render(<NotesReminders />);
   await screen.findByText('Family recipes');
-  fireEvent.click(screen.getByRole('button', { name: 'Notes', exact: true }));
+  fireEvent.click(mainTab('Notes'));
   expect(await screen.findByRole('alert')).toHaveTextContent('invalid saved format');
   expect(screen.getByRole('textbox', { name: 'Note content' })).toHaveAttribute('contenteditable', 'false');
   expect(within(screen.getByRole('toolbar', { name: 'Note formatting' })).getByText('Lists'))
@@ -1266,8 +1177,8 @@ test.each([1, 2, 3])('saves and reopens H%i headings', async (level) => {
     return Promise.resolve(response(url === '/api/notes' ? [{ ...note, content: savedContent }] : []));
   });
   const { unmount } = render(<NotesReminders />);
-  await screen.findByText('Nothing overdue.');
-  fireEvent.click(screen.getByRole('button', { name: 'Notes', exact: true }));
+  await waitForLoad();
+  fireEvent.click(mainTab('Notes'));
   const content = await screen.findByRole('textbox', { name: 'Note content' });
   fireEvent.click(content);
   fireEvent.click(screen.getByText('Headings'));
@@ -1275,8 +1186,8 @@ test.each([1, 2, 3])('saves and reopens H%i headings', async (level) => {
   await waitFor(() => expect(savedContent.trimEnd()).toBe(`${'#'.repeat(level)} Soup for everyone`), { timeout: 3000 });
   unmount();
   render(<NotesReminders />);
-  await screen.findByText('Nothing overdue.');
-  fireEvent.click(screen.getByRole('button', { name: 'Notes', exact: true }));
+  await waitForLoad();
+  fireEvent.click(mainTab('Notes'));
   const reopened = await screen.findByRole('textbox', { name: 'Note content' });
   expect(within(reopened).getByRole('heading', { name: 'Soup for everyone', level })).toBeInTheDocument();
   const sectionToggle = within(reopened).queryByRole('button', { name: 'Collapse section Soup for everyone' });
@@ -1293,8 +1204,8 @@ test.each([4, 5, 6])('preserves existing H%i headings after editing and reopenin
     return Promise.resolve(response(url === '/api/notes' ? [{ ...note, content: savedContent }] : []));
   });
   const { unmount } = render(<NotesReminders />);
-  await screen.findByText('Nothing overdue.');
-  fireEvent.click(screen.getByRole('button', { name: 'Notes', exact: true }));
+  await waitForLoad();
+  fireEvent.click(mainTab('Notes'));
   const content = await screen.findByRole('textbox', { name: 'Note content' });
   expect(within(content).getByRole('heading', { name: 'Legacy', level })).toBeInTheDocument();
   await selectHierarchyText(content, 'Body');
@@ -1302,8 +1213,8 @@ test.each([4, 5, 6])('preserves existing H%i headings after editing and reopenin
   await waitFor(() => expect(savedContent).toContain('Body edited'), { timeout: 3000 });
   unmount();
   render(<NotesReminders />);
-  await screen.findByText('Nothing overdue.');
-  fireEvent.click(screen.getByRole('button', { name: 'Notes', exact: true }));
+  await waitForLoad();
+  fireEvent.click(mainTab('Notes'));
   const reopened = await screen.findByRole('textbox', { name: 'Note content' });
   expect(within(reopened).getByRole('heading', { name: 'Legacy', level })).toBeInTheDocument();
   fireEvent.click(within(reopened).getByRole('button', { name: 'Collapse section Legacy' }));
@@ -1316,8 +1227,8 @@ test.each([1, 2, 3, 4, 5, 6])('H%i collapses up to the next same-level heading',
   const formatted = { ...note, content: `${marks} Parent\n\nParent body${lower}\n\n${marks} Next\n\nNext body` };
   global.fetch = jest.fn((url) => Promise.resolve(response(url === '/api/notes' ? [formatted] : [])));
   render(<NotesReminders />);
-  await screen.findByText('Nothing overdue.');
-  fireEvent.click(screen.getByRole('button', { name: 'Notes', exact: true }));
+  await waitForLoad();
+  fireEvent.click(mainTab('Notes'));
   const content = await screen.findByRole('textbox', { name: 'Note content' });
   fireEvent.click(within(content).getByRole('button', { name: 'Collapse section Parent' }));
   expect(within(content).getByText('Parent body')).toHaveClass('nr-folded-content');
@@ -1337,8 +1248,8 @@ test('preserves a nested section collapse when its parent is collapsed and expan
   const formatted = { ...note, content: '# Parent\n\nIntro\n\n### Child\n\nChild body\n\n## Sibling\n\nSibling body\n\n# Next\n\nOutside' };
   global.fetch = jest.fn((url) => Promise.resolve(response(url === '/api/notes' ? [formatted] : [])));
   render(<NotesReminders />);
-  await screen.findByText('Nothing overdue.');
-  fireEvent.click(screen.getByRole('button', { name: 'Notes', exact: true }));
+  await waitForLoad();
+  fireEvent.click(mainTab('Notes'));
   const content = await screen.findByRole('textbox', { name: 'Note content' });
   fireEvent.click(within(content).getByRole('button', { name: 'Collapse section Child' }));
   expect(within(content).getByText('Child body')).toHaveClass('nr-folded-content');
@@ -1359,8 +1270,8 @@ test('only shows a chevron when a heading has content and places new lines in it
   const formatted = { ...note, content: '## Empty\n\n## Next\n\nOutside' };
   global.fetch = jest.fn((url) => Promise.resolve(response(url === '/api/notes' ? [formatted] : [])));
   render(<NotesReminders />);
-  await screen.findByText('Nothing overdue.');
-  fireEvent.click(screen.getByRole('button', { name: 'Notes', exact: true }));
+  await waitForLoad();
+  fireEvent.click(mainTab('Notes'));
   const content = await screen.findByRole('textbox', { name: 'Note content' });
   const heading = within(content).getByRole('heading', { name: 'Empty' });
   expect(within(content).queryByRole('button', { name: 'Collapse section Empty' })).not.toBeInTheDocument();
@@ -1388,8 +1299,8 @@ test('updates the section chevron when a heading changes level', async () => {
   const formatted = { ...note, content: '# Parent\n\nText\n\n## Topic\n\nBody' };
   global.fetch = jest.fn((url) => Promise.resolve(response(url === '/api/notes' ? [formatted] : [])));
   render(<NotesReminders />);
-  await screen.findByText('Nothing overdue.');
-  fireEvent.click(screen.getByRole('button', { name: 'Notes', exact: true }));
+  await waitForLoad();
+  fireEvent.click(mainTab('Notes'));
   const content = await screen.findByRole('textbox', { name: 'Note content' });
   expect(within(content).getByRole('button', { name: 'Collapse section Topic' }))
     .toHaveClass('nr-section-level-2', 'nr-section-depth-1');
@@ -1411,8 +1322,8 @@ test('keeps collapsed state while editing heading text and content outside the s
     options?.method === 'PUT' ? { id: 1 } : url === '/api/notes' ? [formatted] : []
   )));
   render(<NotesReminders />);
-  await screen.findByText('Nothing overdue.');
-  fireEvent.click(screen.getByRole('button', { name: 'Notes', exact: true }));
+  await waitForLoad();
+  fireEvent.click(mainTab('Notes'));
   const content = await screen.findByRole('textbox', { name: 'Note content' });
   expect(within(content).getByRole('heading', { name: 'Child' })).toHaveClass('nr-section-depth-1');
   expect(within(content).getByText('Child body')).toHaveClass('nr-section-depth-2');
@@ -1446,8 +1357,8 @@ test('preserves section content and recalculates hierarchy when a collapsed head
     options?.method === 'PUT' ? { id: 1 } : url === '/api/notes' ? [formatted] : []
   )));
   render(<NotesReminders />);
-  await screen.findByText('Nothing overdue.');
-  fireEvent.click(screen.getByRole('button', { name: 'Notes', exact: true }));
+  await waitForLoad();
+  fireEvent.click(mainTab('Notes'));
   const content = await screen.findByRole('textbox', { name: 'Note content' });
   fireEvent.click(within(content).getByRole('button', { name: 'Collapse section Child' }));
   let child;
@@ -1467,7 +1378,7 @@ test('collapses heading sections without changing saved content and expands them
   const formatted = { ...note, content: '## First\n\nAlpha\n\n### Detail\n\nMore details\n\n## Second\n\nBeta\n\n# Title\n\nOutside' };
   global.fetch = jest.fn((url) => Promise.resolve(response(url === '/api/notes' ? [formatted] : [])));
   render(<NotesReminders />);
-  await screen.findByText('Nothing overdue.');
+  await waitForLoad();
   const main = within(screen.getByRole('navigation', { name: 'Notes and reminders navigation' }));
   fireEvent.click(main.getByRole('button', { name: 'Notes' }));
   const content = await screen.findByRole('textbox', { name: 'Note content' });
@@ -1484,8 +1395,8 @@ test('collapses heading sections without changing saved content and expands them
   fireEvent.click(within(content).getByRole('button', { name: 'Expand section First' }));
   expect(within(content).getByText('Alpha')).not.toHaveClass('nr-folded-content');
   fireEvent.click(within(content).getByRole('button', { name: 'Collapse section First' }));
-  fireEvent.click(main.getByRole('button', { name: 'Dashboard' }));
-  await screen.findByText('Nothing overdue.');
+  fireEvent.click(main.getByRole('button', { name: 'Reminders' }));
+  await screen.findByRole('button', { name: '+ New List' });
   fireEvent.click(main.getByRole('button', { name: 'Notes' }));
   await screen.findByRole('textbox', { name: 'Note content' });
   expect(within(content).getByText('Alpha')).not.toHaveClass('nr-folded-content');
@@ -1496,8 +1407,8 @@ test('allows existing literal underline tags without treating them as formatting
   const legacy = { ...note, content: '<u>literal</u>' };
   global.fetch = jest.fn((url) => Promise.resolve(response(url === '/api/notes' ? [legacy] : [])));
   render(<NotesReminders />);
-  await screen.findByText('Nothing overdue.');
-  fireEvent.click(screen.getByRole('button', { name: 'Notes', exact: true }));
+  await waitForLoad();
+  fireEvent.click(mainTab('Notes'));
   const content = await screen.findByRole('textbox', { name: 'Note content' });
   expect(content).toHaveTextContent('<u>literal</u>');
   expect(content.querySelector('u')).not.toBeInTheDocument();
@@ -1513,8 +1424,8 @@ test('saves underlining and preserves literal HTML when reopening a note', async
     return Promise.resolve(response(url === '/api/notes' ? [{ ...note, content: savedContent }] : []));
   });
   const { unmount } = render(<NotesReminders />);
-  await screen.findByText('Nothing overdue.');
-  fireEvent.click(screen.getByRole('button', { name: 'Notes', exact: true }));
+  await waitForLoad();
+  fireEvent.click(mainTab('Notes'));
   const content = await screen.findByRole('textbox', { name: 'Note content' });
   act(() => content.focus());
   const text = within(content).getByText('Underline this');
@@ -1532,8 +1443,8 @@ test('saves underlining and preserves literal HTML when reopening a note', async
   await waitFor(() => expect(savedContent).toContain('<u>Underline this</u>'), { timeout: 3000 });
   unmount();
   render(<NotesReminders />);
-  await screen.findByText('Nothing overdue.');
-  fireEvent.click(screen.getByRole('button', { name: 'Notes', exact: true }));
+  await waitForLoad();
+  fireEvent.click(mainTab('Notes'));
   const reopened = await screen.findByRole('textbox', { name: 'Note content' });
   expect(reopened.querySelector('u')).toHaveTextContent('Underline this');
   expect(reopened).toHaveTextContent('<b>literal</b>');
@@ -1555,8 +1466,8 @@ test.each([
     return Promise.resolve(response(url === '/api/notes' ? [{ ...note, content: savedContent }] : []));
   });
   const { unmount } = render(<NotesReminders />);
-  await screen.findByText('Nothing overdue.');
-  fireEvent.click(screen.getByRole('button', { name: 'Notes', exact: true }));
+  await waitForLoad();
+  fireEvent.click(mainTab('Notes'));
   const content = await screen.findByRole('textbox', { name: 'Note content' });
   act(() => content.focus());
   const range = document.createRange();
@@ -1572,8 +1483,8 @@ test.each([
   await waitFor(() => expect(savedContent).toContain(markdown), { timeout: 3000 });
   unmount();
   render(<NotesReminders />);
-  await screen.findByText('Nothing overdue.');
-  fireEvent.click(screen.getByRole('button', { name: 'Notes', exact: true }));
+  await waitForLoad();
+  fireEvent.click(mainTab('Notes'));
   expect((await screen.findByRole('textbox', { name: 'Note content' })).querySelector(tag))
     .toHaveTextContent('Underline this');
 });
@@ -1592,8 +1503,8 @@ test.each([
     return Promise.resolve(response(url === '/api/notes' ? [{ ...note, content: savedContent }] : []));
   });
   const { unmount } = render(<NotesReminders />);
-  await screen.findByText('Nothing overdue.');
-  fireEvent.click(screen.getByRole('button', { name: 'Notes', exact: true }));
+  await waitForLoad();
+  fireEvent.click(mainTab('Notes'));
   const content = await screen.findByRole('textbox', { name: 'Note content' });
   fireEvent.click(content);
   fireEvent.click(screen.getByText('Headings'));
@@ -1601,8 +1512,8 @@ test.each([
   await waitFor(() => expect(savedContent).toContain(markdown), { timeout: 3000 });
   unmount();
   render(<NotesReminders />);
-  await screen.findByText('Nothing overdue.');
-  fireEvent.click(screen.getByRole('button', { name: 'Notes', exact: true }));
+  await waitForLoad();
+  fireEvent.click(mainTab('Notes'));
   expect((await screen.findByRole('textbox', { name: 'Note content' })).querySelector(tag))
     .toBeInTheDocument();
 });
@@ -1613,7 +1524,7 @@ test('hides the saved label in the note editor without disabling autosave', asyn
   )));
   render(<NotesReminders />);
   await screen.findByText('Family recipes');
-  fireEvent.click(screen.getByRole('button', { name: 'Notes', exact: true }));
+  fireEvent.click(mainTab('Notes'));
   const editor = screen.getByLabelText('Note editor');
   const content = await within(editor).findByRole('textbox', { name: 'Note content' });
   expect(within(editor).queryByText('Saved')).not.toBeInTheDocument();
@@ -1634,7 +1545,7 @@ test('shares the top formatting toolbar across selected notes', async () => {
   )));
   render(<NotesReminders />);
   await screen.findByText('Family recipes');
-  fireEvent.click(screen.getByRole('button', { name: 'Notes', exact: true }));
+  fireEvent.click(mainTab('Notes'));
   const toolbar = await screen.findByRole('toolbar', { name: 'Note formatting' });
   let content = await screen.findByRole('textbox', { name: 'Note content' });
   fireEvent.click(content);
@@ -1658,8 +1569,8 @@ test('shares the top formatting toolbar across selected notes', async () => {
 test('disables the shared formatting toolbar when no note is selected', async () => {
   global.fetch = jest.fn(() => Promise.resolve(response([])));
   render(<NotesReminders />);
-  await screen.findByText('Nothing overdue.');
-  fireEvent.click(screen.getByRole('button', { name: 'Notes', exact: true }));
+  await waitForLoad();
+  fireEvent.click(mainTab('Notes'));
   const toolbar = screen.getByRole('toolbar', { name: 'Note formatting' });
   ['Headings', 'Lists', 'Text styles'].forEach((group) =>
     expect(within(toolbar).getByText(group)).toHaveAttribute('aria-disabled', 'true'));
@@ -1672,7 +1583,7 @@ test('preserves legacy lines and literal angle brackets while editing another fi
   )));
   render(<NotesReminders />);
   await screen.findByText('Family recipes');
-  fireEvent.click(screen.getByRole('button', { name: 'Notes', exact: true }));
+  fireEvent.click(mainTab('Notes'));
   const content = await screen.findByRole('textbox', { name: 'Note content' });
   expect(content).toHaveTextContent('First lineSecond line');
   expect(content.querySelector('br')).toBeInTheDocument();
@@ -1697,7 +1608,7 @@ test('preserves literal HTML as text when formatting and reopening a note', asyn
   });
   const { unmount } = render(<NotesReminders />);
   await screen.findByText('Family recipes');
-  fireEvent.click(screen.getByRole('button', { name: 'Notes', exact: true }));
+  fireEvent.click(mainTab('Notes'));
   const content = await screen.findByRole('textbox', { name: 'Note content' });
   fireEvent.click(content);
   fireEvent.click(screen.getByText('Headings'));
@@ -1706,14 +1617,16 @@ test('preserves literal HTML as text when formatting and reopening a note', asyn
   unmount();
   render(<NotesReminders />);
   await screen.findByText('Family recipes');
-  fireEvent.click(screen.getByRole('button', { name: 'Notes', exact: true }));
+  fireEvent.click(mainTab('Notes'));
   expect(await screen.findByRole('textbox', { name: 'Note content' })).toHaveTextContent('<b>literal</b> & eggs');
 });
 
 test('requires a title before automatically saving content', async () => {
   global.fetch = jest.fn(() => Promise.resolve(response([])));
   render(<NotesReminders />);
-  await screen.findByText('Nothing overdue.');
+  await waitForLoad();
+  // While searching, + New Note opens the full note dialog instead of an inline draft.
+  fireEvent.change(screen.getByLabelText('Search notes and reminders'), { target: { value: 'draft' } });
   fireEvent.click(screen.getByRole('button', { name: '+ New Note' }));
   const content = await screen.findByRole('textbox', { name: 'Note content' });
   content.focus();
@@ -1731,8 +1644,8 @@ test('restores trashed items and confirms permanent deletion', async () => {
   )));
   const confirm = jest.spyOn(window, 'confirm').mockReturnValue(false);
   render(<NotesReminders />);
-  await screen.findByText('Nothing overdue.');
-  fireEvent.click(screen.getByRole('button', { name: 'Notes', exact: true }));
+  await waitForLoad();
+  fireEvent.click(mainTab('Notes'));
   fireEvent.click(within(screen.getByRole('navigation', { name: 'Notes sections' })).getByRole('button', { name: 'Trash' }));
   fireEvent.click(screen.getByRole('button', { name: 'Delete permanently' }));
   expect(confirm).toHaveBeenCalled();
@@ -1752,10 +1665,10 @@ test('shows pinned and completed views and sends reminder actions', async () => 
   });
   render(<NotesReminders />);
   await screen.findByText('Family recipes');
-  fireEvent.click(screen.getByRole('button', { name: 'Notes', exact: true }));
+  fireEvent.click(mainTab('Notes'));
   fireEvent.click(screen.getByRole('button', { name: 'Pinned' }));
   expect(await within(screen.getByLabelText('Note list')).findByText('Family recipes')).toBeInTheDocument();
-  fireEvent.click(screen.getByRole('button', { name: 'Reminders', exact: true }));
+  fireEvent.click(mainTab('Reminders'));
   fireEvent.click(await screen.findByRole('button', { name: 'Completed' }));
   await screen.findByRole('heading', { name: 'Completed reminders' });
   expect(screen.getByText('Finished call')).toBeInTheDocument();
@@ -1773,11 +1686,11 @@ test('organizes notes and reminders under their main tabs with separate trash vi
       : url === '/api/reminder-lists?trash=true' ? [{ id: 11, name: 'Old list' }] : []
   )));
   render(<NotesReminders />);
-  await screen.findByText('Nothing overdue.');
+  await waitForLoad();
   const main = within(screen.getByRole('navigation', { name: 'Notes and reminders navigation' }));
   expect(main.getAllByRole('button').map((button) => button.textContent))
-    .toEqual(['Dashboard', 'Notes', 'Reminders', 'Habits']);
-  expect(screen.queryByRole('navigation', { name: 'Notes sections' })).not.toBeInTheDocument();
+    .toEqual(['Notes', 'Reminders', 'Habits']);
+  expect(main.getByRole('button', { name: 'Notes' })).toHaveAttribute('aria-current', 'page');
 
   fireEvent.click(main.getByRole('button', { name: 'Notes' }));
   const notesNav = within(screen.getByRole('navigation', { name: 'Notes sections' }));
@@ -1832,8 +1745,8 @@ test('creates a list with multiple undated items, edits item notes, and keeps co
     return Promise.resolve(response(url === '/api/reminder-lists' ? lists : url === '/api/reminders' ? items : []));
   });
   render(<NotesReminders />);
-  await screen.findByText('Nothing overdue.');
-  fireEvent.click(screen.getByRole('button', { name: 'Reminders', exact: true }));
+  await waitForLoad();
+  fireEvent.click(mainTab('Reminders'));
   fireEvent.click(await screen.findByRole('button', { name: '+ New List' }));
   const listDialog = await screen.findByRole('dialog', { name: 'New reminder list' });
   fireEvent.change(within(listDialog).getByLabelText('List name'), { target: { value: 'Groceries' } });
@@ -1876,8 +1789,8 @@ test('hides list notes and priority filter without changing existing list data o
     return Promise.resolve(response(url === '/api/reminder-lists' ? lists : url === '/api/reminders' ? items : []));
   });
   render(<NotesReminders />);
-  await screen.findByText('Nothing overdue.');
-  fireEvent.click(screen.getByRole('button', { name: 'Reminders', exact: true }));
+  await waitForLoad();
+  fireEvent.click(mainTab('Reminders'));
   await screen.findByLabelText('Reminder lists');
   const detail = await screen.findByLabelText('Reminder list detail');
   expect(within(detail).queryByLabelText('List notes')).not.toBeInTheDocument();
@@ -1898,19 +1811,17 @@ test('hides list notes and priority filter without changing existing list data o
     .getByLabelText('Priority')).toHaveValue('Low');
 });
 
-test('excludes undated items from dashboard and calendar while allowing optional scheduling', async () => {
+test('excludes undated items from the calendar while allowing optional scheduling', async () => {
   const undated = { ...reminder, title: 'Undated task', due_date: null, due_time: null, list_id: 10 };
   global.fetch = jest.fn((url) => Promise.resolve(response(
     url === '/api/reminder-lists' ? [defaultList] : url === '/api/reminders' ? [undated] : []
   )));
   render(<NotesReminders />);
-  await screen.findByText('Nothing overdue.');
-  expect(screen.queryByText('Undated task')).not.toBeInTheDocument();
-  fireEvent.click(screen.getByRole('button', { name: 'Reminders', exact: true }));
+  await waitForLoad();
+  fireEvent.click(mainTab('Reminders'));
   fireEvent.click(await screen.findByRole('button', { name: 'Calendar' }));
   expect(await screen.findByText('No reminders on this date.')).toBeInTheDocument();
   expect(screen.queryByRole('heading', { name: 'Undated task' })).not.toBeInTheDocument();
-  fireEvent.click(screen.getByRole('button', { name: 'Dashboard' }));
   fireEvent.click(screen.getByRole('button', { name: '+ New Reminder' }));
   const dialog = await screen.findByRole('dialog', { name: 'New reminder' });
   expect(within(dialog).getByLabelText('Due date')).not.toBeRequired();
@@ -1938,8 +1849,8 @@ test('trashes and restores a reminder list and confirms permanent deletion', asy
   });
   const confirm = jest.spyOn(window, 'confirm').mockReturnValue(false);
   render(<NotesReminders />);
-  await screen.findByText('Nothing overdue.');
-  fireEvent.click(screen.getByRole('button', { name: 'Reminders', exact: true }));
+  await waitForLoad();
+  fireEvent.click(mainTab('Reminders'));
   await screen.findByLabelText('Reminder lists');
   fireEvent.click(await screen.findByRole('button', { name: /Family 1 remaining/ }));
   fireEvent.click(await screen.findByRole('button', { name: 'Trash list' }));
@@ -1956,13 +1867,13 @@ test('trashes and restores a reminder list and confirms permanent deletion', asy
   expect(await screen.findByRole('textbox', { name: 'Reminder Call home' })).toBeInTheDocument();
 });
 
-test('the Reminders tab offers + New List, which opens the new reminder list dialog', async () => {
+test('the Reminders tab offers + New Reminder and + New List', async () => {
   global.fetch = jest.fn(() => Promise.resolve(response([])));
   render(<NotesReminders />);
-  await screen.findByText('Nothing overdue.');
+  await waitForLoad();
   fireEvent.click(within(screen.getByRole('navigation', { name: 'Notes and reminders navigation' }))
     .getByRole('button', { name: 'Reminders' }));
-  expect(screen.queryByRole('button', { name: '+ New Reminder' })).not.toBeInTheDocument();
+  expect(screen.getByRole('button', { name: '+ New Reminder' })).toBeInTheDocument();
   fireEvent.click(screen.getByRole('button', { name: '+ New List' }));
   expect(screen.getByRole('dialog', { name: 'New reminder list' })).toBeInTheDocument();
 });
@@ -1970,7 +1881,7 @@ test('the Reminders tab offers + New List, which opens the new reminder list dia
 test('the note toolbar has Rename next to Share and opens the rename dialog', async () => {
   global.fetch = jest.fn((url) => Promise.resolve(response(url === '/api/notes' ? [note] : [])));
   render(<NotesReminders />);
-  await screen.findByText('Nothing overdue.');
+  await waitForLoad();
   fireEvent.click(within(screen.getByRole('navigation', { name: 'Notes and reminders navigation' }))
     .getByRole('button', { name: 'Notes' }));
   fireEvent.click(await screen.findByRole('button', { name: 'Rename' }));
@@ -1981,7 +1892,7 @@ test('the note options menu no longer offers rename', async () => {
   global.fetch = jest.fn((url) => Promise.resolve(response(url === '/api/notes' ? [note] : [])));
   render(<NotesReminders />);
   await screen.findByText('Family recipes');
-  fireEvent.click(screen.getByRole('button', { name: 'Notes', exact: true }));
+  fireEvent.click(mainTab('Notes'));
   fireEvent.click(screen.getByRole('button', { name: 'Options for Family recipes' }));
   const menu = screen.getByRole('group', { name: 'Options for Family recipes' });
   expect(within(menu).queryByRole('button', { name: 'Rename note' })).not.toBeInTheDocument();
@@ -1995,7 +1906,7 @@ test('note group tabs filter the list and the list shows plain-text previews', a
   global.fetch = jest.fn((url) => Promise.resolve(response(url === '/api/notes' ? [note, formatted, loose] : [])));
   render(<NotesReminders />);
   await screen.findByText('Family recipes');
-  fireEvent.click(screen.getByRole('button', { name: 'Notes', exact: true }));
+  fireEvent.click(mainTab('Notes'));
   const sidebar = within(screen.getByLabelText('Note list'));
   expect(sidebar.getByText('Packing Shoes Passport')).toBeInTheDocument();
   expect(sidebar.getByText('Loose ideas')).toBeInTheDocument();
@@ -2018,7 +1929,7 @@ test('each reminder list is one row and selecting it shows its reminders', async
     url === '/api/reminder-lists' ? [defaultList, trip] : url === '/api/reminders' ? [reminder, packing] : []
   )));
   render(<NotesReminders />);
-  await screen.findByText('Nothing overdue.');
+  await waitForLoad();
   fireEvent.click(within(screen.getByRole('navigation', { name: 'Notes and reminders navigation' }))
     .getByRole('button', { name: 'Reminders' }));
   const sidebar = within(await screen.findByLabelText('Reminder lists'));
@@ -2036,8 +1947,8 @@ test('reminder lists have group tabs and a menu to edit their group and tags', a
     return Promise.resolve(response(url === '/api/reminder-lists' ? [defaultList, trip] : []));
   });
   render(<NotesReminders />);
-  await screen.findByText('Nothing overdue.');
-  fireEvent.click(screen.getByRole('button', { name: 'Reminders', exact: true }));
+  await waitForLoad();
+  fireEvent.click(mainTab('Reminders'));
   const sidebar = within(await screen.findByLabelText('Reminder lists'));
   const tabs = within(sidebar.getByRole('navigation', { name: 'List groups' }));
   fireEvent.click(tabs.getByRole('button', { name: 'Family, 1 list' }));
@@ -2063,8 +1974,8 @@ test('reminders are editable lines and Enter saves then moves to the new reminde
     ));
   });
   render(<NotesReminders />);
-  await screen.findByText('Nothing overdue.');
-  fireEvent.click(screen.getByRole('button', { name: 'Reminders', exact: true }));
+  await waitForLoad();
+  fireEvent.click(mainTab('Reminders'));
   const detail = within(await screen.findByLabelText('Reminder list detail'));
   const input = await detail.findByRole('textbox', { name: 'Reminder Call home' });
   input.focus();
@@ -2085,8 +1996,8 @@ test('the new reminder line stays usable while the previous reminder saves', asy
     ));
   });
   render(<NotesReminders />);
-  await screen.findByText('Nothing overdue.');
-  fireEvent.click(screen.getByRole('button', { name: 'Reminders', exact: true }));
+  await waitForLoad();
+  fireEvent.click(mainTab('Reminders'));
   const input = await screen.findByRole('textbox', { name: 'Reminder Call home' });
   input.focus();
   fireEvent.change(input, { target: { value: 'Call grandma' } });
@@ -2104,8 +2015,8 @@ test('Escape cancels an in-place reminder title edit', async () => {
     url === '/api/reminder-lists' ? [defaultList] : url === '/api/reminders' ? [reminder] : []
   )));
   render(<NotesReminders />);
-  await screen.findByText('Nothing overdue.');
-  fireEvent.click(screen.getByRole('button', { name: 'Reminders', exact: true }));
+  await waitForLoad();
+  fireEvent.click(mainTab('Reminders'));
   const detail = within(await screen.findByLabelText('Reminder list detail'));
   const input = await detail.findByRole('textbox', { name: 'Reminder Call home' });
   input.focus();
@@ -2121,8 +2032,8 @@ test('one button hides and shows completed reminders in a list', async () => {
     url === '/api/reminder-lists' ? [defaultList] : url === '/api/reminders' ? [{ ...reminder, list_id: 10 }, done] : []
   )));
   render(<NotesReminders />);
-  await screen.findByText('Nothing overdue.');
-  fireEvent.click(screen.getByRole('button', { name: 'Reminders', exact: true }));
+  await waitForLoad();
+  fireEvent.click(mainTab('Reminders'));
   const detail = within(await screen.findByLabelText('Reminder list detail'));
   expect(await detail.findByRole('textbox', { name: 'Reminder Finished call' })).toBeInTheDocument();
   fireEvent.click(detail.getByRole('button', { name: 'Hide completed (1)' }));

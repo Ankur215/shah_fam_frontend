@@ -61,21 +61,7 @@
 }
 .nr-search-list { display: grid; gap: 5px; width: 100%; padding: 17px; border: 1px solid var(--family-border); border-radius: 10px; background: #fff; color: var(--family-heading); text-align: left; }
 .notes-reminders-container :focus-visible { outline: 2px solid var(--family-focus); outline-offset: 2px; }
-.nr-dashboard-columns { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; align-items: start; }
-.nr-dashboard-column, .nr-note-groups { display: grid; gap: 18px; min-width: 0; }
-.nr-dashboard-column .nr-note-grid { grid-template-columns: 1fr; }
-.nr-dashboard-categories { display: grid; }
-.nr-dashboard-category { min-width: 0; border-top: 1px solid var(--family-border); }
-.nr-dashboard-category-toggle { display: flex; width: 100%; align-items: center; gap: 12px; padding: 16px 0; border: 0; background: transparent; text-align: left; cursor: pointer; }
-.nr-dashboard-category-toggle::before { content: ''; width: 10px; height: 10px; flex: 0 0 10px; border-radius: 50%; background: var(--family-primary); box-shadow: 0 0 0 5px var(--family-tint); margin: 0 4px 0 5px; }
-.nr-dashboard-category-toggle:hover, .nr-dashboard-category-toggle[aria-expanded='true'] { background: var(--family-tint); }
-.nr-dashboard-category-toggle > span:first-child { display: grid; flex: 1; gap: 4px; min-width: 0; }
-.nr-dashboard-category-toggle strong { color: var(--family-heading); font-size: 14px; }
-.nr-dashboard-category-toggle small { color: #65756a; font-size: 12px; }
-.nr-dashboard-category-count { min-width: 32px; padding: 5px 8px; border-radius: 9px; background: var(--family-tint); color: var(--family-primary-strong); font-size: 13px; font-weight: 700; text-align: center; }
-.nr-dashboard-category-chevron { color: var(--family-primary-strong); font-size: 18px; }
-.nr-dashboard-category-list { padding: 0 0 16px; }
-.nr-section, .nr-dashboard-reminders, .nr-calendar { min-width: 0; padding-bottom: 22px; }
+.nr-section, .nr-calendar { min-width: 0; padding-bottom: 22px; }
 .nr-calendar h2 { margin: 0; color: var(--family-heading); font: 500 19px Georgia, serif; }
 .nr-note-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr)); gap: 13px; }
 .nr-card {
@@ -294,7 +280,6 @@
   .notes-reminders-container { gap: 18px; }
   .nr-search-actions { width: 100%; }
   .nr-calendar-layout { grid-template-columns: 1fr; }
-  .nr-dashboard-columns { grid-template-columns: 1fr; }
   .nr-note-workspace { grid-template-columns: 1fr; min-height: 420px; }
   .nr-note-sidebar { border-right: 0; }
   .nr-note-detail { display: none; padding: 16px; }

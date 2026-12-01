@@ -9,7 +9,7 @@ const ACCESS_MODULES = {
   medical: 'Medical reports',
   gifts: 'Gift',
   charity: 'Charity',
-  notes: 'Notes & Reminders',
+  notes: 'Notes, Reminders, Habits',
 };
 const DEFAULT_ACCESS_PAGES = ['family', 'medical'];
 

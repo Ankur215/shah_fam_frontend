@@ -202,7 +202,7 @@ test('lists accounts and lets an administrator create a normal user', async () =
   ).toBeTruthy();
 
   fireEvent.click(screen.getByRole('button', { name: /create an account/i }));
-  expect(screen.getByLabelText('Notes & Reminders')).not.toBeChecked();
+  expect(screen.getByLabelText('Notes, Reminders, Habits')).not.toBeChecked();
   fireEvent.change(screen.getByLabelText('Email address'), {
     target: { value: 'family@example.com' },
   });
