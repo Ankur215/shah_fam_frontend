@@ -58,18 +58,15 @@ test('reports a successful reminder save separately from a failed refresh', asyn
       return Promise.resolve(response({ id: 8 }, 201));
     }
     return Promise.resolve(failRefresh && url === '/api/notes'
-      ? response({ error: 'Offline' }, 503) : response([]));
+      ? response({ error: 'Offline' }, 503) : response(url === '/api/reminder-lists' ? [defaultList] : []));
   });
   render(<NotesReminders />);
   await waitForLoad();
   fireEvent.click(mainTab('Reminders'));
-  fireEvent.click(await screen.findByRole('button', { name: 'Calendar' }));
-  fireEvent.click(await screen.findByRole('button', { name: '+ Add reminder' }));
-  const dialog = screen.getByRole('dialog', { name: 'New reminder' });
-  fireEvent.change(within(dialog).getByLabelText('Title'), { target: { value: 'Call home' } });
-  fireEvent.click(within(dialog).getByRole('button', { name: 'Save Reminder' }));
+  const line = await screen.findByRole('textbox', { name: 'New reminder' });
+  fireEvent.change(line, { target: { value: 'Call home' } });
+  fireEvent.keyDown(line, { key: 'Enter' });
   expect(await screen.findByRole('alert')).toHaveTextContent('Change saved, but the lists could not be refreshed: Offline');
-  expect(screen.queryByRole('dialog', { name: 'New reminder' })).not.toBeInTheDocument();
   failRefresh = false;
   fireEvent.click(screen.getByRole('button', { name: 'Retry loading' }));
   await waitFor(() => expect(screen.queryByRole('alert')).not.toBeInTheDocument());
@@ -132,12 +129,9 @@ test('shows only the relevant creation action in notes and reminder sections', a
   expect(screen.queryByRole('button', { name: '+ New Reminder' })).not.toBeInTheDocument();
 
   fireEvent.click(nav.getByRole('button', { name: 'Reminders' }));
-  fireEvent.click(screen.getByRole('button', { name: 'Calendar' }));
-  expect(screen.getByRole('button', { name: '+ New List' })).toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button', { name: 'Reminder Calendar' }));
+  expect(screen.queryByRole('button', { name: '+ New List' })).not.toBeInTheDocument();
   expect(screen.queryByRole('button', { name: '+ New Reminder' })).not.toBeInTheDocument();
-  expect(screen.queryByRole('button', { name: '+ New Note' })).not.toBeInTheDocument();
-  fireEvent.click(screen.getByRole('button', { name: 'Completed' }));
-  expect(screen.getByRole('button', { name: '+ New List' })).toBeInTheDocument();
   expect(screen.queryByRole('button', { name: '+ New Note' })).not.toBeInTheDocument();
 
   fireEvent.click(within(screen.getByRole('navigation', { name: 'Reminders sections' })).getByRole('button', { name: 'Trash' }));
@@ -177,19 +171,25 @@ test('searches both notes and reminders including tags and descriptions', async 
   expect(screen.getByText('0 results')).toBeInTheDocument();
 });
 
-test('selects a calendar date and pre-fills a new reminder', async () => {
-  global.fetch = jest.fn(() => Promise.resolve(response([])));
+test('the Reminder Calendar shows a selected day\'s reminders without editing actions', async () => {
+  const now = new Date();
+  const day15 = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-15`;
+  global.fetch = jest.fn((url) => Promise.resolve(response(url === '/api/reminders' ? [
+    { ...reminder, id: 2, title: 'Call home', due_date: day15 },
+    { ...reminder, id: 3, title: 'Paid bills', due_date: day15, is_completed: true },
+  ] : [])));
   render(<NotesReminders />);
   await waitForLoad();
-  fireEvent.click(screen.getByRole('button', { name: 'Reminders' }));
-  fireEvent.click(screen.getByRole('button', { name: 'Calendar' }));
-  const dateButton = screen.getAllByRole('button', { pressed: false }).find(
-    (button) => /\b15, /.test(button.getAttribute('aria-label') || '')
-  );
-  fireEvent.click(dateButton);
-  fireEvent.click(screen.getByRole('button', { name: '+ Add reminder' }));
-  const dialog = screen.getByRole('dialog', { name: 'New reminder' });
-  expect(within(dialog).getByLabelText('Due date').value).toMatch(/-15$/);
+  fireEvent.click(mainTab('Reminders'));
+  fireEvent.click(screen.getByRole('button', { name: 'Reminder Calendar' }));
+  fireEvent.click(screen.getByRole('button', { name: /\b15, .*2 reminders$/ }));
+  expect(screen.getByRole('heading', { name: 'Call home' })).toBeInTheDocument();
+  expect(screen.getByRole('heading', { name: 'Paid bills' }).closest('article')).toHaveTextContent('Completed');
+  const day = within(screen.getByRole('heading', { name: 'Call home' }).closest('section'));
+  expect(day.queryAllByRole('button')).toEqual([]);
+  for (const name of ['+ Add reminder', '+ New List']) {
+    expect(screen.queryByRole('button', { name })).not.toBeInTheDocument();
+  }
 });
 
 test('auto-saves a new note and uses its id for subsequent edits', async () => {
@@ -1656,7 +1656,7 @@ test('restores trashed items and confirms permanent deletion', async () => {
   await waitFor(() => expect(global.fetch).toHaveBeenCalledWith('/api/notes/1/restore', { method: 'POST' }));
 });
 
-test('shows pinned and completed views and sends reminder actions', async () => {
+test('shows pinned notes, completed reminders at the end of their list, and sends reminder actions', async () => {
   const completed = { ...reminder, id: 3, title: 'Finished call', is_completed: true };
   global.fetch = jest.fn((url, options) => {
     if (options?.method) return Promise.resolve(response({ id: 2 }));
@@ -1671,11 +1671,10 @@ test('shows pinned and completed views and sends reminder actions', async () => 
   fireEvent.click(screen.getByRole('button', { name: 'Pinned' }));
   expect(await within(screen.getByLabelText('Note list')).findByText('Family recipes')).toBeInTheDocument();
   fireEvent.click(mainTab('Reminders'));
-  fireEvent.click(await screen.findByRole('button', { name: 'Completed' }));
-  await screen.findByRole('heading', { name: 'Completed reminders' });
-  expect(screen.getByText('Finished call')).toBeInTheDocument();
-  fireEvent.click(within(screen.getByRole('navigation', { name: 'Reminders sections' })).getByRole('button', { name: 'Reminders' }));
-  fireEvent.click(await screen.findByRole('button', { name: 'Complete Call home' }));
+  const lines = within(await screen.findByRole('list', { name: 'Reminders reminders' }));
+  expect(lines.getAllByRole('textbox', { name: /^Reminder / }).map((input) => input.value)).toEqual(['Call home', 'Finished call']);
+  expect(lines.getByRole('button', { name: 'Reopen Finished call' })).toHaveAttribute('aria-pressed', 'true');
+  fireEvent.click(lines.getByRole('button', { name: 'Complete Call home' }));
   await waitFor(() => expect(global.fetch).toHaveBeenCalledWith('/api/reminders/2', expect.objectContaining({
     method: 'PUT',
     body: JSON.stringify({ is_completed: true }),
@@ -1709,10 +1708,7 @@ test('organizes notes and reminders under their main tabs with separate trash vi
   fireEvent.click(main.getByRole('button', { name: 'Reminders' }));
   const remindersNav = within(screen.getByRole('navigation', { name: 'Reminders sections' }));
   expect(remindersNav.getAllByRole('button').map((button) => button.textContent))
-    .toEqual(['Reminders', 'Calendar', 'Completed', 'Trash']);
-  fireEvent.click(remindersNav.getByRole('button', { name: 'Completed' }));
-  expect(main.getByRole('button', { name: 'Reminders' })).toHaveAttribute('aria-current', 'page');
-  expect(screen.getByText('Completed reminders will appear here.')).toBeInTheDocument();
+    .toEqual(['Reminders', 'Reminder Calendar', 'Trash']);
 
   fireEvent.click(remindersNav.getByRole('button', { name: 'Trash' }));
   expect(remindersNav.getByRole('button', { name: 'Trash' })).toHaveAttribute('aria-current', 'page');
@@ -1813,7 +1809,7 @@ test('hides list notes and priority filter without changing existing list data o
     .getByLabelText('Priority')).toHaveValue('Low');
 });
 
-test('excludes undated items from the calendar while allowing optional scheduling', async () => {
+test('excludes undated items from the calendar while scheduling stays optional', async () => {
   const undated = { ...reminder, title: 'Undated task', due_date: null, due_time: null, list_id: 10 };
   global.fetch = jest.fn((url) => Promise.resolve(response(
     url === '/api/reminder-lists' ? [defaultList] : url === '/api/reminders' ? [undated] : []
@@ -1821,11 +1817,12 @@ test('excludes undated items from the calendar while allowing optional schedulin
   render(<NotesReminders />);
   await waitForLoad();
   fireEvent.click(mainTab('Reminders'));
-  fireEvent.click(await screen.findByRole('button', { name: 'Calendar' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Reminder Calendar' }));
   expect(await screen.findByText('No reminders on this date.')).toBeInTheDocument();
   expect(screen.queryByRole('heading', { name: 'Undated task' })).not.toBeInTheDocument();
-  fireEvent.click(screen.getByRole('button', { name: '+ Add reminder' }));
-  const dialog = await screen.findByRole('dialog', { name: 'New reminder' });
+  fireEvent.click(within(screen.getByRole('navigation', { name: 'Reminders sections' })).getByRole('button', { name: 'Reminders' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Details for Undated task' }));
+  const dialog = await screen.findByRole('dialog', { name: 'Edit reminder' });
   expect(within(dialog).getByLabelText('Due date')).not.toBeRequired();
   fireEvent.change(within(dialog).getByLabelText(/Time/), { target: { value: '10:00' } });
   expect(within(dialog).getByLabelText('Due date')).toBeRequired();
@@ -2084,9 +2081,10 @@ test('completed reminders come last in search results and on calendar days', asy
 
   fireEvent.change(screen.getByLabelText('Search notes and reminders'), { target: { value: '' } });
   fireEvent.click(mainTab('Reminders'));
-  fireEvent.click(await screen.findByRole('button', { name: 'Calendar' }));
-  await screen.findByRole('button', { name: 'Complete Call home' });
-  expect(completionOrder()).toEqual(expected);
+  fireEvent.click(await screen.findByRole('button', { name: 'Reminder Calendar' }));
+  await screen.findByRole('heading', { name: 'Call home' });
+  expect(screen.getAllByRole('heading', { level: 3, name: /^Call/ }).map((heading) => heading.textContent))
+    .toEqual(['Call home', 'Call school', 'Call bank']);
 });
 
 test('moves a reminder to another list', async () => {

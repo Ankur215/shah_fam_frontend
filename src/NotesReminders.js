@@ -31,8 +31,8 @@ const MAIN_VIEW_DESCRIPTIONS = {
 
 const SUB_VIEWS = {
   Notes: ['Notes', 'Pinned', 'Notes Trash'],
-  Reminders: ['Reminders', 'Calendar', 'Completed', 'Reminders Trash'],
-  Habits: ['Today', 'All Habits', 'Habit Calendar', 'Archived'],
+  Reminders: ['Reminders', 'Reminder Calendar', 'Reminders Trash'],
+  Habits: ['All Habits', 'Habit Calendar', 'Archived'],
 };
 
 function matchesSearch(values, search) {
@@ -417,7 +417,8 @@ const NotesReminders = forwardRef(function NotesReminders(props, ref) {
     ))}</div> : <p className="nr-empty">{empty}</p>;
 
   // Completed reminders always come last; the sort keeps the order within each part.
-  const reminderList = (items, empty = 'No reminders here yet.') => items.length
+  // `readOnly` (the Reminder Calendar) shows reminders without any actions.
+  const reminderList = (items, empty = 'No reminders here yet.', readOnly = false) => items.length
     ? <div className="nr-list">{[...items].sort((a, b) => Number(a.is_completed) - Number(b.is_completed)).map((item) => {
       const effective = reminderDate(item);
       const snoozed = Boolean(item.snoozed_until);
@@ -425,13 +426,16 @@ const NotesReminders = forwardRef(function NotesReminders(props, ref) {
       const dueDay = item.due_date === localDate(now) ? 'today' : formatDay(item.due_date);
       return <article className={`nr-reminder${overdue ? ' nr-reminder-overdue' : ''}`} key={item.id}>
         <div className="nr-reminder-main">
-          <button type="button" className="nr-check" disabled={busy} aria-pressed={item.is_completed}
-            aria-label={`${item.is_completed ? 'Reopen' : 'Complete'} ${item.title}`}
-            onClick={() => updateReminder(item, { is_completed: !item.is_completed })}>
-            {item.is_completed ? '✓' : ''}
-          </button>
+          {readOnly
+            ? <span className="nr-check nr-check-placeholder" aria-hidden="true">{item.is_completed ? '✓' : ''}</span>
+            : <button type="button" className="nr-check" disabled={busy} aria-pressed={item.is_completed}
+              aria-label={`${item.is_completed ? 'Reopen' : 'Complete'} ${item.title}`}
+              onClick={() => updateReminder(item, { is_completed: !item.is_completed })}>
+              {item.is_completed ? '✓' : ''}
+            </button>}
           <div><h3>{item.title}</h3>{item.description && <p>{item.description}</p>}
             <div className="nr-meta">
+              {readOnly && item.is_completed && <span>Completed</span>}
               {overdue && <span className="nr-overdue">Overdue</span>}
               <span>{snoozed ? `Snoozed until ${effective.toLocaleString()}` : item.due_date ? `Due ${dueDay}${item.due_time ? ` · ${item.due_time.slice(0, 5)}` : ''}` : 'No due date'}</span>
               <span className={`nr-priority nr-priority-${item.priority.toLowerCase()}`}>{item.priority}</span>
@@ -439,14 +443,14 @@ const NotesReminders = forwardRef(function NotesReminders(props, ref) {
             </div>
           </div>
         </div>
-        <div className="nr-actions">
+        {!readOnly && <div className="nr-actions">
           {!item.is_completed && <>
             <button type="button" disabled={busy} onClick={() => updateReminder(item, { snoozed_until: new Date(Date.now() + 3600000).toISOString() })}>Snooze 1h</button>
             <button type="button" disabled={busy} onClick={() => updateReminder(item, { snoozed_until: new Date(Date.now() + 86400000).toISOString() })}>Snooze 1d</button>
           </>}
           <button type="button" onClick={() => setReminderEditor({ ...item })}>Edit</button>
           <button type="button" disabled={busy} onClick={() => moveToTrash('reminder', item)}>Trash</button>
-        </div>
+        </div>}
       </article>;
     })}</div> : <p className="nr-empty">{empty}</p>;
 
@@ -532,7 +536,7 @@ const NotesReminders = forwardRef(function NotesReminders(props, ref) {
             .filter(Boolean).join(' ');
           return <button key={item} type="button" aria-current={activeMainView === item ? 'page' : undefined}
             aria-describedby={describedBy || undefined}
-            className={activeMainView === item ? 'active' : ''} onClick={() => switchView(item === 'Habits' ? 'Today' : item)}>
+            className={activeMainView === item ? 'active' : ''} onClick={() => switchView(item === 'Habits' ? SUB_VIEWS.Habits[0] : item)}>
             {item}{count > 0 && <span className="nr-tab-badge" aria-hidden="true">{count}</span>}
           </button>;
         })}
@@ -568,7 +572,7 @@ const NotesReminders = forwardRef(function NotesReminders(props, ref) {
             onClick={enableNotifications}>Turn on reminder notifications</button>}
           {activeMainView === 'Reminders' && notificationPermission === 'denied' && <span className="nr-help">
             Browser notifications are blocked for reminders.</span>}
-          {activeMainView === 'Reminders' && !isTrash && <button type="button" className="primary-button" disabled={!hasLoaded || loading || busy}
+          {activeMainView === 'Reminders' && !isTrash && view !== 'Reminder Calendar' && <button type="button" className="primary-button" disabled={!hasLoaded || loading || busy}
             onClick={() => setListEditor({})}>+ New List</button>}
         </div>
       </div>
@@ -593,8 +597,7 @@ const NotesReminders = forwardRef(function NotesReminders(props, ref) {
           }}><strong>{list.name}</strong></button>)}</div>
         : <p className="nr-empty">{empty}</p>, 'No matching reminder lists.')}
     </> : view === 'Notes' || view === 'Pinned' || view === 'Reminders' ? null
-      : view === 'Completed' ? section('Completed reminders', reminders.filter((item) => item.is_completed), reminderList, 'Completed reminders will appear here.')
-      : view === 'Calendar' ? <div className="nr-calendar-layout">
+      : view === 'Reminder Calendar' ? <div className="nr-calendar-layout">
         <section className="members-panel nr-calendar">
           <div className="nr-calendar-header"><button type="button" aria-label="Previous month" onClick={() => changeMonth(-1)}>‹</button>
             <h2>{month.toLocaleDateString(undefined, { month: 'long', year: 'numeric' })}</h2>
@@ -611,9 +614,8 @@ const NotesReminders = forwardRef(function NotesReminders(props, ref) {
             })}
           </div>
         </section>
-        <section className="members-panel nr-section"><div className="panel-heading"><h2>{formatDay(selectedDate)}</h2>
-          <button type="button" className="nr-link" onClick={() => setReminderEditor({ due_date: selectedDate })}>+ Add reminder</button></div>
-          {reminderList(selectedReminders, 'No reminders on this date.')}</section>
+        <section className="members-panel nr-section"><div className="panel-heading"><h2>{formatDay(selectedDate)}</h2></div>
+          {reminderList(selectedReminders, 'No reminders on this date.', true)}</section>
       </div> : <section className="members-panel nr-section"><div className="panel-heading"><h2>Trash</h2></div>
         <p className="nr-help">Restore an item or permanently delete it.</p>
         {!trashItems.length ? <p className="nr-empty">Trash is empty.</p> :

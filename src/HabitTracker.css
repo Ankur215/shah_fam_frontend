@@ -1,10 +1,6 @@
 .habit-tracker { display: grid; gap: 14px; min-width: 0; }
 .habit-toolbar { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px; }
 .habit-toolbar-reminders { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; }
-.habit-progress { display: grid; gap: 8px; margin-bottom: 14px; }
-.habit-progress p { margin: 0; }
-.habit-progress-bar { height: 8px; overflow: hidden; border-radius: 999px; background: var(--family-tint); }
-.habit-progress-bar span { display: block; height: 100%; border-radius: inherit; background: var(--family-primary); transition: width .2s ease; }
 .habit-tracker .habit-item {
   min-width: 0;
   margin: 0;
@@ -110,7 +106,6 @@
   .habit-ring { width: 72px; height: 72px; }
   .habit-stat-grid { grid-template-columns: 1fr; }
 }
-.habit-group-tabs { margin: 0 0 14px; }
 
 /* All Habits as group lists */
 .habit-lines .nr-line { grid-template-columns: 34px minmax(0, 1fr) auto; align-items: center; }

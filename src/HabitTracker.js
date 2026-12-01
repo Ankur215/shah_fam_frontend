@@ -76,13 +76,11 @@ function HabitTracker({ view, onHabitsChange }) {
   const [vacationEditor, setVacationEditor] = useState(null); // {} for new, or the vacation being edited
   const [calendarHabitId, setCalendarHabitId] = useState(null);
   const isListKey = (value) => typeof value === 'string';
-  const [groupTab, setGroupTab] = usePersistentState('habits.todayList', '__all__', isListKey);
   const [selectedGroupKey, setSelectedGroupKey] = usePersistentState('habits.selectedList', null,
     (value) => value === null || isListKey(value));
   const [showGroupDetail, setShowGroupDetail] = useState(false);
   const [newHabitName, setNewHabitName] = useState('');
   const [newHabitSchedule, setNewHabitSchedule] = useState('daily');
-  // Shared by Today and All Habits: hiding completed habits in one hides them in both.
   const [showCompletedHabits, setShowCompletedHabits] = usePersistentState('habits.showCompleted', true,
     (value) => typeof value === 'boolean');
   const [groupSharing, setGroupSharing] = useState(null);
@@ -115,14 +113,6 @@ function HabitTracker({ view, onHabitsChange }) {
   const groupNames = [...new Set([DEFAULT_HABIT_LIST, ...ownLists.map((list) => list.name), ...activeHabits.map(habitListName)])]
     .sort((a, b) => (b === DEFAULT_HABIT_LIST) - (a === DEFAULT_HABIT_LIST) || a.localeCompare(b));
   const habitsInList = (name) => activeHabits.filter((habit) => habitListName(habit) === name);
-  const groupTabs = [
-    { key: '__all__', label: 'All', habits: activeHabits },
-    ...groupNames.map((name) => ({ key: name, label: name, habits: habitsInList(name) }))
-      .filter((tab) => tab.habits.length),
-  ];
-  // A list's tab disappears once it has no habits; fall back to All.
-  const activeGroupTab = groupTabs.find((tab) => tab.key === groupTab) || groupTabs[0];
-  const groupedHabits = activeGroupTab.habits;
   const archivedHabits = habits.filter((habit) => habit.is_archived);
   const detailHabit = habits.find((habit) => habit.id === detailId) || null;
 
@@ -377,19 +367,6 @@ function HabitTracker({ view, onHabitsChange }) {
     setNotificationPermission(await Notification.requestPermission());
   }
 
-  function renderGroupTabs() {
-    if (groupTabs.length <= 2) return null;
-    return <nav className="nr-note-tabs habit-group-tabs" aria-label="Habit lists">
-      {groupTabs.map((tab) => <button type="button" key={tab.key} aria-pressed={activeGroupTab.key === tab.key}
-        aria-label={`${tab.label}, ${tab.habits.length} ${tab.habits.length === 1 ? 'habit' : 'habits'}`}
-        className={`nr-note-tab${activeGroupTab.key === tab.key ? ' nr-note-tab-active' : ''}`}
-        onClick={() => setGroupTab(tab.key)}>
-        <span className="nr-note-tab-name">{tab.label}</span>
-        <span className="nr-note-tab-count" aria-hidden="true">{tab.habits.length}</span>
-      </button>)}
-    </nav>;
-  }
-
   function renderHabitCard(habit, actions, progress = null) {
     return <article className="members-panel nr-section habit-item habit-card" key={habit.id}>
       <div className="habit-card-main">
@@ -415,54 +392,6 @@ function HabitTracker({ view, onHabitsChange }) {
       onClick={() => setShowCompletedHabits(!showCompletedHabits)}>
       {showCompletedHabits ? 'Hide' : 'Show'} completed ({completedCount})
     </button>;
-  }
-
-  function renderToday() {
-    const vacation = vacationOn(vacations, today);
-    const due = groupedHabits.filter((habit) => isHabitDue(habit, today));
-    const doneCount = due.filter((habit) => habit.completed_dates.includes(today)).length;
-    const percent = due.length ? Math.round((doneCount / due.length) * 100) : 0;
-    const shownDue = completedLast(
-      showCompletedHabits ? due : due.filter((habit) => !habit.completed_dates.includes(today)), today
-    );
-    return <section className="members-panel nr-section" aria-labelledby="habit-today-heading">
-      <div className="panel-heading"><h2 id="habit-today-heading">Today · {formatHabitDay(today)}</h2>
-        <span className="member-count">{doneCount} of {due.length}</span></div>
-      {renderGroupTabs()}
-      {vacation && <p className="habit-vacation-note" role="status">
-        You are on vacation, enjoy! Habit notifications are paused until {formatHabitDay(vacation.end_date, FORMAT_RANGE)}.
-      </p>}
-      {due.length > 0 && <div className="habit-progress">
-        <p className="nr-help">{doneCount === due.length ? 'All habits done for today.' : `${due.length - doneCount} left to do today.`}</p>
-        <div className="habit-progress-bar" role="progressbar" aria-label="Today's habit progress"
-          aria-valuemin={0} aria-valuemax={due.length} aria-valuenow={doneCount}
-          aria-valuetext={`${doneCount} of ${due.length} habits done`}>
-          <span style={{ width: `${percent}%` }} />
-        </div>
-        {doneCount > 0 && <div className="nr-actions">{renderCompletedToggle(doneCount)}</div>}
-      </div>}
-      {due.length === 0
-        ? <p className="nr-empty">{groupedHabits.length ? 'No habits are due today.' : 'No habits yet. Add one to start tracking.'}</p>
-        : shownDue.length === 0
-          ? <p className="nr-empty">All done for today. Completed habits are hidden.</p>
-          : <div className="nr-list">{shownDue.map((habit) => {
-          const done = habit.completed_dates.includes(today);
-          return <article className={`members-panel nr-section habit-item habit-row${done ? ' habit-row-done' : ''}${vacation ? ' habit-row-vacation' : ''}`} key={habit.id}>
-            <div className="habit-row-main">
-              {renderHabitCheck(habit, today)}
-              <div>
-                <h3>{habit.name}</h3>
-                {vacation && <span className="habit-vacation-tag">Vacation, enjoy!</span>}
-                <span className="nr-help">{streakText(habit, today)}{habit.reminder_time && ` · Reminder ${formatReminderTime(habit.reminder_time)}`}</span>
-              </div>
-            </div>
-            <div className="nr-actions"><button type="button" onClick={() => setDetailId(habit.id)}>Details</button></div>
-          </article>;
-        })}</div>}
-      {due.length > 0 && groupedHabits.length > due.length && <p className="nr-help">
-        {groupedHabits.length - due.length} more not due today.
-      </p>}
-    </section>;
   }
 
   function renderHabitFocus(habit) {
@@ -529,7 +458,11 @@ function HabitTracker({ view, onHabitsChange }) {
     const completedCount = selectedGroup ? selectedGroup.habits.filter(doneToday).length : 0;
     const shownHabits = !selectedGroup ? [] : showCompletedHabits
       ? selectedGroup.habits : selectedGroup.habits.filter((habit) => !doneToday(habit));
-    return <div className={`nr-note-workspace${showGroupDetail ? ' nr-note-detail-open' : ''}`}>
+    const vacation = vacationOn(vacations, today);
+    return <>{vacation && <p className="habit-vacation-note" role="status">
+      You are on vacation, enjoy! Habit notifications are paused until {formatHabitDay(vacation.end_date, FORMAT_RANGE)}.
+    </p>}
+    <div className={`nr-note-workspace${showGroupDetail ? ' nr-note-detail-open' : ''}`}>
       <aside className="nr-note-sidebar" aria-label="Habit lists">
         <div className="nr-note-sidebar-heading"><h2>Lists</h2>
           <span>{groups.length} {groups.length === 1 ? 'list' : 'lists'}</span></div>
@@ -617,7 +550,7 @@ function HabitTracker({ view, onHabitsChange }) {
           </ul>
         </> : <p className="nr-note-detail-empty">Choose a list to see its habits.</p>}
       </section>
-    </div>;
+    </div></>;
   }
 
   function renderArchived() {
@@ -730,8 +663,7 @@ function HabitTracker({ view, onHabitsChange }) {
   }
 
   let content;
-  if (view === 'Today') content = renderToday();
-  else if (view === 'Habit Calendar') content = renderCalendar();
+  if (view === 'Habit Calendar') content = renderCalendar();
   else if (view === 'Archived') content = renderArchived();
   else content = renderAll();
 
