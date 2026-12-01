@@ -26,7 +26,7 @@ const MODULES = [
   {
     id: 'notes',
     name: 'Notes, Reminders, Habits',
-    description: 'Create notes, set reminders, and organize your tasks.',
+    description: 'Write notes, keep reminder lists, and track daily habits.',
     icon: '📝',
   },
   {

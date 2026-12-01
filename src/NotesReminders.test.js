@@ -63,7 +63,8 @@ test('reports a successful reminder save separately from a failed refresh', asyn
   render(<NotesReminders />);
   await waitForLoad();
   fireEvent.click(mainTab('Reminders'));
-  fireEvent.click(await screen.findByRole('button', { name: '+ New Reminder' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Calendar' }));
+  fireEvent.click(await screen.findByRole('button', { name: '+ Add reminder' }));
   const dialog = screen.getByRole('dialog', { name: 'New reminder' });
   fireEvent.change(within(dialog).getByLabelText('Title'), { target: { value: 'Call home' } });
   fireEvent.click(within(dialog).getByRole('button', { name: 'Save Reminder' }));
@@ -108,9 +109,10 @@ test('keeps new note and reminder actions below the tabs across views', async ()
   expect(screen.getByRole('heading', { name: 'Notes, Reminders, Habits', level: 1 }))
     .toHaveClass('visually-hidden');
   fireEvent.click(mainTab('Reminders'));
-  fireEvent.click(await within(toolbar).findByRole('button', { name: '+ New Reminder' }));
-  expect(screen.getByRole('dialog', { name: 'New reminder' })).toBeInTheDocument();
+  fireEvent.click(await within(toolbar).findByRole('button', { name: '+ New List' }));
+  expect(screen.getByRole('dialog', { name: 'New reminder list' })).toBeInTheDocument();
   fireEvent.click(screen.getByRole('button', { name: 'Close form' }));
+  expect(within(toolbar).queryByRole('button', { name: '+ New Reminder' })).not.toBeInTheDocument();
   fireEvent.click(mainTab('Notes'));
   fireEvent.click(await within(toolbar).findByRole('button', { name: '+ New Note' }));
   expect(await screen.findByRole('dialog', { name: 'Rename note' })).toBeInTheDocument();
@@ -132,7 +134,7 @@ test('shows only the relevant creation action in notes and reminder sections', a
   fireEvent.click(nav.getByRole('button', { name: 'Reminders' }));
   fireEvent.click(screen.getByRole('button', { name: 'Calendar' }));
   expect(screen.getByRole('button', { name: '+ New List' })).toBeInTheDocument();
-  expect(screen.getByRole('button', { name: '+ New Reminder' })).toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: '+ New Reminder' })).not.toBeInTheDocument();
   expect(screen.queryByRole('button', { name: '+ New Note' })).not.toBeInTheDocument();
   fireEvent.click(screen.getByRole('button', { name: 'Completed' }));
   expect(screen.getByRole('button', { name: '+ New List' })).toBeInTheDocument();
@@ -1822,7 +1824,7 @@ test('excludes undated items from the calendar while allowing optional schedulin
   fireEvent.click(await screen.findByRole('button', { name: 'Calendar' }));
   expect(await screen.findByText('No reminders on this date.')).toBeInTheDocument();
   expect(screen.queryByRole('heading', { name: 'Undated task' })).not.toBeInTheDocument();
-  fireEvent.click(screen.getByRole('button', { name: '+ New Reminder' }));
+  fireEvent.click(screen.getByRole('button', { name: '+ Add reminder' }));
   const dialog = await screen.findByRole('dialog', { name: 'New reminder' });
   expect(within(dialog).getByLabelText('Due date')).not.toBeRequired();
   fireEvent.change(within(dialog).getByLabelText(/Time/), { target: { value: '10:00' } });
@@ -1867,13 +1869,33 @@ test('trashes and restores a reminder list and confirms permanent deletion', asy
   expect(await screen.findByRole('textbox', { name: 'Reminder Call home' })).toBeInTheDocument();
 });
 
-test('the Reminders tab offers + New Reminder and + New List', async () => {
+test('describes each main tab and counts reminders in the reminders sidebar', async () => {
+  global.fetch = jest.fn((url) => Promise.resolve(response(
+    url === '/api/reminder-lists' ? [defaultList, { id: 11, name: 'Groceries' }]
+      : url === '/api/reminders' ? [reminder, { ...reminder, id: 3, title: 'Buy milk', list_id: 11 }] : []
+  )));
+  render(<NotesReminders />);
+  await waitForLoad();
+  expect(mainTab('Notes')).toHaveAccessibleDescription(/^Notes are for writing things down/);
+  fireEvent.click(mainTab('Reminders'));
+  await waitFor(() => expect(mainTab('Reminders'))
+    .toHaveAccessibleDescription(/^Reminders are tasks to get done, organized into lists/));
+  const sidebar = screen.getByRole('complementary', { name: 'Reminder lists' });
+  expect(within(sidebar).getByRole('heading', { name: 'Reminders' })).toBeInTheDocument();
+  expect(within(sidebar).getByText('2 reminders')).toBeInTheDocument();
+  fireEvent.click(mainTab('Habits'));
+  await waitFor(() => expect(mainTab('Habits'))
+    .toHaveAccessibleDescription(/^Habits are routines you want to keep up/));
+  expect(mainTab('Notes')).not.toHaveAccessibleDescription();
+});
+
+test('the Reminders tab offers + New List but no separate + New Reminder', async () => {
   global.fetch = jest.fn(() => Promise.resolve(response([])));
   render(<NotesReminders />);
   await waitForLoad();
   fireEvent.click(within(screen.getByRole('navigation', { name: 'Notes and reminders navigation' }))
     .getByRole('button', { name: 'Reminders' }));
-  expect(screen.getByRole('button', { name: '+ New Reminder' })).toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: '+ New Reminder' })).not.toBeInTheDocument();
   fireEvent.click(screen.getByRole('button', { name: '+ New List' }));
   expect(screen.getByRole('dialog', { name: 'New reminder list' })).toBeInTheDocument();
 });

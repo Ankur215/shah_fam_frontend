@@ -49,7 +49,7 @@ export function ReminderWorkspace({
   if (hidden) return null;
   return <div className={`nr-note-workspace${showDetail ? ' nr-note-detail-open' : ''}`}>
     <aside className="nr-note-sidebar" aria-label="Reminder lists">
-      <div className="nr-note-sidebar-heading"><h2>Reminders</h2><span>{lists.length} {lists.length === 1 ? 'list' : 'lists'}</span></div>
+      <div className="nr-note-sidebar-heading"><h2>Reminders</h2><span>{reminders.length} {reminders.length === 1 ? 'reminder' : 'reminders'}</span></div>
       {lists.length > 0 && <nav className="nr-note-tabs" aria-label="List groups">
         {tabs.map((tab) => <button type="button" key={tab.key} aria-pressed={activeTab.key === tab.key}
           aria-label={`${tab.label}, ${tab.lists.length} ${tab.lists.length === 1 ? 'list' : 'lists'}`}

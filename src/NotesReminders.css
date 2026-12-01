@@ -30,6 +30,7 @@
 .nr-button:disabled, .nr-actions button:disabled, .nr-check:disabled { opacity: .5; cursor: not-allowed; }
 .nr-navigation { display: grid; gap: 4px; }
 .nr-navigation .nr-nav { margin-bottom: 0; }
+.nr-view-description { padding: 2px 2px 6px; }
 .nr-subnav { display: flex; gap: 4px; overflow-x: auto; border-bottom: 1px solid var(--family-border); }
 .nr-subnav button {
   flex: 0 0 auto;

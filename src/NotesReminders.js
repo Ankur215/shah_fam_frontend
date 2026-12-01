@@ -16,6 +16,13 @@ const REMINDER_LISTS_ENDPOINT = `${API_URL}/api/reminder-lists`;
 
 const MAIN_VIEWS = ['Notes', 'Reminders', 'Habits'];
 
+// One-line definition shown under the tabs so the three sections are easy to tell apart.
+const MAIN_VIEW_DESCRIPTIONS = {
+  Notes: 'Notes are for writing things down to keep: ideas, recipes, plans, and family information.',
+  Reminders: 'Reminders are tasks to get done, organized into lists, with optional due dates and repeats.',
+  Habits: 'Habits are routines you want to keep up, checked off day by day to build streaks.',
+};
+
 const SUB_VIEWS = {
   Notes: ['Notes', 'Pinned', 'Notes Trash'],
   Reminders: ['Reminders', 'Calendar', 'Completed', 'Reminders Trash'],
@@ -439,8 +446,10 @@ const NotesReminders = forwardRef(function NotesReminders(props, ref) {
     <div className="nr-navigation">
       <nav className="section-tabs nr-nav" aria-label="Notes and reminders navigation">
         {MAIN_VIEWS.map((item) => <button key={item} type="button" aria-current={activeMainView === item ? 'page' : undefined}
+          aria-describedby={activeMainView === item ? 'nr-view-description' : undefined}
           className={activeMainView === item ? 'active' : ''} onClick={() => switchView(item === 'Habits' ? 'Today' : item)}>{item}</button>)}
       </nav>
+      <p id="nr-view-description" className="nr-help nr-view-description">{MAIN_VIEW_DESCRIPTIONS[activeMainView]}</p>
       {SUB_VIEWS[activeMainView] && <nav className="nr-subnav" aria-label={`${activeMainView} sections`}>
         {SUB_VIEWS[activeMainView].map((item) => <button key={item} type="button" aria-current={view === item ? 'page' : undefined}
           className={view === item ? 'nr-subnav-active' : ''} onClick={() => switchView(item)}>{item.endsWith(' Trash') ? 'Trash' : item}</button>)}
@@ -465,8 +474,6 @@ const NotesReminders = forwardRef(function NotesReminders(props, ref) {
               openNoteDialog({});
             }
           }}>+ New Note</button>}
-          {activeMainView === 'Reminders' && !isTrash && <button type="button" className="primary-button" disabled={!hasLoaded || loading}
-            onClick={() => setReminderEditor({ list_id: selectedListId })}>+ New Reminder</button>}
           {activeMainView === 'Reminders' && !isTrash && <button type="button" className="primary-button" disabled={!hasLoaded || loading || busy}
             onClick={() => setListEditor({})}>+ New List</button>}
         </div>
