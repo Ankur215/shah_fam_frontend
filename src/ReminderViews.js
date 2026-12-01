@@ -68,7 +68,7 @@ export function ReminderWorkspace({
           <span className="nr-note-tab-count" aria-hidden="true">{tab.lists.length}</span>
         </button>)}
       </nav>}
-      {!lists.length && <p className="nr-note-list-empty">No reminder lists yet. Use + New List to create one.</p>}
+      {!lists.length && <p className="nr-note-list-empty">No reminder lists yet. Use + New Reminder List to create one.</p>}
       <section className="nr-note-list-group" aria-label={`${activeTab.label} lists`}>
         {activeTab.lists.map((list) => {
           const remaining = reminders.filter((item) =>

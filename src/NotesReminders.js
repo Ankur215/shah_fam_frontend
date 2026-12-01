@@ -573,7 +573,7 @@ const NotesReminders = forwardRef(function NotesReminders(props, ref) {
           {activeMainView === 'Reminders' && notificationPermission === 'denied' && <span className="nr-help">
             Browser notifications are blocked for reminders.</span>}
           {activeMainView === 'Reminders' && !isTrash && view !== 'Reminder Calendar' && <button type="button" className="primary-button" disabled={!hasLoaded || loading || busy}
-            onClick={() => setListEditor({})}>+ New List</button>}
+            onClick={() => setListEditor({})}>+ New Reminder List</button>}
         </div>
       </div>
     </div>

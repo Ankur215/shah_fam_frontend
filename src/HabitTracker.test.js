@@ -139,7 +139,7 @@ test('skips habit reminders on vacation days', async () => {
 test('vacations are managed in the Habit Calendar tab, not All Habits', async () => {
   mockReminderApi([]);
   const { unmount } = render(<HabitTracker view="All Habits" />);
-  await screen.findByRole('button', { name: '+ New List' });
+  await screen.findByRole('button', { name: '+ New Habit List' });
   expect(screen.queryByRole('heading', { name: 'Vacations' })).not.toBeInTheDocument();
   unmount();
 
@@ -159,7 +159,8 @@ test('All Habits shows one row per list and the list habits as entries', async (
   render(<HabitTracker view="All Habits" />);
 
   const groups = within(await screen.findByRole('complementary', { name: 'Habit lists' }));
-  expect(groups.getByRole('heading', { name: 'Lists' })).toBeInTheDocument();
+  expect(groups.getByRole('heading', { name: 'Habits' })).toBeInTheDocument();
+  expect(groups.getByText('3 habits')).toBeInTheDocument();
   expect(groups.getAllByRole('button').map((button) => button.querySelector('strong').textContent))
     .toEqual(['Personal', 'Health']);
   expect(groups.getByRole('button', { name: /^Personal 1 habit/ })).toHaveAttribute('aria-current', 'true');
@@ -335,7 +336,7 @@ test('a habit list can be shared like a reminder list', async () => {
   })));
 });
 
-test('+ New List saves an empty list, which stays after reloading', async () => {
+test('+ New Habit List saves an empty list, which stays after reloading', async () => {
   let lists = [];
   let habits = [habitFixture({ id: 1, name: 'Walk', group_name: 'Personal', is_owner: true })];
   global.fetch = jest.fn((url, options) => {
@@ -354,7 +355,7 @@ test('+ New List saves an empty list, which stays after reloading', async () => 
   await screen.findByRole('textbox', { name: 'Habit Walk' });
   expect(screen.queryByRole('button', { name: '+ New Habit' })).not.toBeInTheDocument();
 
-  fireEvent.click(screen.getByRole('button', { name: '+ New List' }));
+  fireEvent.click(screen.getByRole('button', { name: '+ New Habit List' }));
   const dialog = screen.getByRole('dialog', { name: 'New list' });
   expect(within(dialog).getAllByRole('textbox')).toHaveLength(1);
   fireEvent.click(within(dialog).getByRole('button', { name: 'Create list' }));
@@ -425,14 +426,14 @@ test('Personal and lists shared with you cannot be renamed or deleted', async ()
   expect(detail.queryByRole('button', { name: /^Delete list/ })).not.toBeInTheDocument();
 });
 
-test('+ New List opens an existing list instead of duplicating it', async () => {
+test('+ New Habit List opens an existing list instead of duplicating it', async () => {
   global.fetch = jest.fn((url) => Promise.resolve(response(url === '/api/habits' ? [
     habitFixture({ id: 1, name: 'Walk', group_name: 'Health' }),
     habitFixture({ id: 2, name: 'Read', group_name: 'Personal' }),
   ] : [])));
   render(<HabitTracker view="All Habits" />);
   await screen.findByRole('textbox', { name: 'Habit Read' });
-  fireEvent.click(screen.getByRole('button', { name: '+ New List' }));
+  fireEvent.click(screen.getByRole('button', { name: '+ New Habit List' }));
   fireEvent.change(screen.getByLabelText('List name'), { target: { value: 'health' } });
   fireEvent.click(screen.getByRole('button', { name: 'Create list' }));
   const lists = within(screen.getByRole('complementary', { name: 'Habit lists' }));
@@ -440,11 +441,11 @@ test('+ New List opens an existing list instead of duplicating it', async () => 
   expect(lists.getByRole('button', { name: /^Health 1 habit/ })).toHaveAttribute('aria-current', 'true');
 });
 
-test('only All Habits offers + New List', async () => {
+test('only All Habits offers + New Habit List', async () => {
   global.fetch = jest.fn(() => Promise.resolve(response([])));
   render(<HabitTracker view="Habit Calendar" />);
   await screen.findByRole('heading', { name: 'Vacations' });
-  expect(screen.queryByRole('button', { name: '+ New List' })).not.toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: '+ New Habit List' })).not.toBeInTheDocument();
   expect(screen.queryByRole('button', { name: '+ New Habit' })).not.toBeInTheDocument();
 });
 

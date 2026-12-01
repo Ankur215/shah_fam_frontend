@@ -106,7 +106,7 @@ test('keeps new note and reminder actions below the tabs across views', async ()
   expect(screen.getByRole('heading', { name: 'Notes, Reminders, Habits', level: 1 }))
     .toHaveClass('visually-hidden');
   fireEvent.click(mainTab('Reminders'));
-  fireEvent.click(await within(toolbar).findByRole('button', { name: '+ New List' }));
+  fireEvent.click(await within(toolbar).findByRole('button', { name: '+ New Reminder List' }));
   expect(screen.getByRole('dialog', { name: 'New reminder list' })).toBeInTheDocument();
   fireEvent.click(screen.getByRole('button', { name: 'Close form' }));
   expect(within(toolbar).queryByRole('button', { name: '+ New Reminder' })).not.toBeInTheDocument();
@@ -130,7 +130,7 @@ test('shows only the relevant creation action in notes and reminder sections', a
 
   fireEvent.click(nav.getByRole('button', { name: 'Reminders' }));
   fireEvent.click(screen.getByRole('button', { name: 'Reminder Calendar' }));
-  expect(screen.queryByRole('button', { name: '+ New List' })).not.toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: '+ New Reminder List' })).not.toBeInTheDocument();
   expect(screen.queryByRole('button', { name: '+ New Reminder' })).not.toBeInTheDocument();
   expect(screen.queryByRole('button', { name: '+ New Note' })).not.toBeInTheDocument();
 
@@ -187,7 +187,7 @@ test('the Reminder Calendar shows a selected day\'s reminders without editing ac
   expect(screen.getByRole('heading', { name: 'Paid bills' }).closest('article')).toHaveTextContent('Completed');
   const day = within(screen.getByRole('heading', { name: 'Call home' }).closest('section'));
   expect(day.queryAllByRole('button')).toEqual([]);
-  for (const name of ['+ Add reminder', '+ New List']) {
+  for (const name of ['+ Add reminder', '+ New Reminder List']) {
     expect(screen.queryByRole('button', { name })).not.toBeInTheDocument();
   }
 });
@@ -1398,7 +1398,7 @@ test('collapses heading sections without changing saved content and expands them
   expect(within(content).getByText('Alpha')).not.toHaveClass('nr-folded-content');
   fireEvent.click(within(content).getByRole('button', { name: 'Collapse section First' }));
   fireEvent.click(main.getByRole('button', { name: 'Reminders' }));
-  await screen.findByRole('button', { name: '+ New List' });
+  await screen.findByRole('button', { name: '+ New Reminder List' });
   fireEvent.click(main.getByRole('button', { name: 'Notes' }));
   await screen.findByRole('textbox', { name: 'Note content' });
   expect(within(content).getByText('Alpha')).not.toHaveClass('nr-folded-content');
@@ -1745,7 +1745,7 @@ test('creates a list with multiple undated items, edits item notes, and keeps co
   render(<NotesReminders />);
   await waitForLoad();
   fireEvent.click(mainTab('Reminders'));
-  fireEvent.click(await screen.findByRole('button', { name: '+ New List' }));
+  fireEvent.click(await screen.findByRole('button', { name: '+ New Reminder List' }));
   const listDialog = await screen.findByRole('dialog', { name: 'New reminder list' });
   fireEvent.change(within(listDialog).getByLabelText('List name'), { target: { value: 'Groceries' } });
   expect(within(listDialog).queryByLabelText('List notes')).not.toBeInTheDocument();
@@ -1886,14 +1886,14 @@ test('describes each main tab and counts reminders in the reminders sidebar', as
   expect(mainTab('Notes')).not.toHaveAccessibleDescription();
 });
 
-test('the Reminders tab offers + New List but no separate + New Reminder', async () => {
+test('the Reminders tab offers + New Reminder List but no separate + New Reminder', async () => {
   global.fetch = jest.fn(() => Promise.resolve(response([])));
   render(<NotesReminders />);
   await waitForLoad();
   fireEvent.click(within(screen.getByRole('navigation', { name: 'Notes and reminders navigation' }))
     .getByRole('button', { name: 'Reminders' }));
   expect(screen.queryByRole('button', { name: '+ New Reminder' })).not.toBeInTheDocument();
-  fireEvent.click(screen.getByRole('button', { name: '+ New List' }));
+  fireEvent.click(screen.getByRole('button', { name: '+ New Reminder List' }));
   expect(screen.getByRole('dialog', { name: 'New reminder list' })).toBeInTheDocument();
 });
 

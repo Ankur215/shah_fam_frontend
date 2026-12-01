@@ -464,8 +464,8 @@ function HabitTracker({ view, onHabitsChange }) {
     </p>}
     <div className={`nr-note-workspace${showGroupDetail ? ' nr-note-detail-open' : ''}`}>
       <aside className="nr-note-sidebar" aria-label="Habit lists">
-        <div className="nr-note-sidebar-heading"><h2>Lists</h2>
-          <span>{groups.length} {groups.length === 1 ? 'list' : 'lists'}</span></div>
+        <div className="nr-note-sidebar-heading"><h2>Habits</h2>
+          <span>{activeHabits.length} {activeHabits.length === 1 ? 'habit' : 'habits'}</span></div>
         <section className="nr-note-list-group">
           {groups.map((group) => {
             const due = group.habits.filter((habit) => isHabitDue(habit, today));
@@ -680,7 +680,7 @@ function HabitTracker({ view, onHabitsChange }) {
         {notificationPermission === 'denied' && <span className="nr-help">Browser notifications are blocked for reminders.</span>}
       </div>
       {view === 'All Habits' && <button type="button" className="primary-button" disabled={busy}
-        onClick={() => { setListError(''); setListDialog({}); }}>+ New List</button>}
+        onClick={() => { setListError(''); setListDialog({}); }}>+ New Habit List</button>}
     </div>
     {error && <p className="nr-error" role="alert">{error}</p>}
     {content}
