@@ -11,7 +11,7 @@ export const SECTIONS = [
     id: 'family',
     label: 'Family',
     title: 'Family members & tree',
-    description: 'View family profiles, important dates, and family relationships.',
+    description: 'View family profiles, family relationships, and milestones.',
     icon: '⌂',
     color: 'teal',
     accessPages: ['family'],

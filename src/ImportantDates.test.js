@@ -29,7 +29,7 @@ test('shows completed years since saved dates, updating on the anniversary', asy
   ])));
   try {
     render(<ImportantDates members={[{ ...members[0], dateOfBirth: '1990-01-02' }]} />);
-    const list = screen.getByRole('region', { name: 'Important dates' });
+    const list = screen.getByRole('region', { name: 'Milestones' });
     const familyDay = (await within(list).findByText('Family day')).closest('article');
     const lastYear = within(list).getByText('Last year').closest('article');
     const future = within(list).getByText('Future event').closest('article');
@@ -81,7 +81,7 @@ test('counts down to the next saved date regardless of manual order and skips pa
       jest.setSystemTime(new Date(2026, 0, 4, 0, 0, 0));
       jest.advanceTimersByTime(1000);
     });
-    expect(upcoming).toHaveTextContent('No upcoming important dates');
+    expect(upcoming).toHaveTextContent('No upcoming milestones');
   } finally {
     jest.useRealTimers();
   }
@@ -110,13 +110,13 @@ test('searches dates by title, linked member, or date without changing the upcom
     { id: 2, title: 'Graduation', date: '2099-02-01', repeatYearly: false, familyMemberId: null },
   ])));
   render(<ImportantDates members={members} canEdit />);
-  const list = screen.getByRole('region', { name: 'Important dates' });
+  const list = screen.getByRole('region', { name: 'Milestones' });
   await within(list).findByText('Family reunion');
-  const search = within(list).getByRole('searchbox', { name: 'Search important dates' });
-  expect(within(list).getByText('2 dates')).toBeInTheDocument();
+  const search = within(list).getByRole('searchbox', { name: 'Search milestones' });
+  expect(within(list).getByText('2 milestones')).toBeInTheDocument();
 
   fireEvent.change(search, { target: { value: '  REUNION  ' } });
-  expect(within(list).getByText('1 date')).toBeInTheDocument();
+  expect(within(list).getByText('1 milestone')).toBeInTheDocument();
   expect(within(list).queryByText('Graduation')).not.toBeInTheDocument();
   expect(within(list).getByRole('button', { name: 'Move Family reunion down' })).toBeDisabled();
   expect(screen.getByRole('region', { name: 'Upcoming event' })).toHaveTextContent('Family reunion');
@@ -126,10 +126,10 @@ test('searches dates by title, linked member, or date without changing the upcom
   fireEvent.change(search, { target: { value: 'Feb 1, 2099' } });
   expect(within(list).getByText('Graduation')).toBeInTheDocument();
   fireEvent.change(search, { target: { value: 'unmatched' } });
-  expect(within(list).getByText('No important dates found')).toBeInTheDocument();
-  expect(within(list).getByText('0 dates')).toBeInTheDocument();
+  expect(within(list).getByText('No milestones found')).toBeInTheDocument();
+  expect(within(list).getByText('0 milestones')).toBeInTheDocument();
   fireEvent.change(search, { target: { value: '' } });
-  expect(within(list).getByText('2 dates')).toBeInTheDocument();
+  expect(within(list).getByText('2 milestones')).toBeInTheDocument();
   expect(within(list).getByRole('button', { name: 'Move Family reunion down' })).toBeEnabled();
   expect(global.fetch).toHaveBeenCalledTimes(1);
 });
@@ -149,7 +149,7 @@ test('saves manual ordering of entered dates', async () => {
     return Promise.resolve(response(dates));
   });
   const { unmount } = render(<ImportantDates members={[]} canEdit />);
-  const list = screen.getByRole('region', { name: 'Important dates' });
+  const list = screen.getByRole('region', { name: 'Milestones' });
   const rowTitles = () => [...list.querySelectorAll('.important-date-title')].map((node) => node.textContent);
   await within(list).findByText('First');
   expect(rowTitles()).toEqual(['First', 'Second']);
@@ -166,7 +166,7 @@ test('saves manual ordering of entered dates', async () => {
   expect(screen.getByRole('region', { name: 'Upcoming event' })).toHaveTextContent('First');
   unmount();
   render(<ImportantDates members={[]} canEdit />);
-  const reloaded = screen.getByRole('region', { name: 'Important dates' });
+  const reloaded = screen.getByRole('region', { name: 'Milestones' });
   await within(reloaded).findByText('First');
   expect([...reloaded.querySelectorAll('.important-date-title')].map((node) => node.textContent))
     .toEqual(['Second', 'First']);
@@ -182,8 +182,8 @@ test('restores the original order and reports a failed reorder', async () => {
   )));
   render(<ImportantDates members={[]} canEdit />);
   fireEvent.click(await screen.findByRole('button', { name: 'Move Second up' }));
-  expect(await screen.findByRole('alert')).toHaveTextContent('Could not reorder important dates. Unavailable');
-  const titles = [...screen.getByRole('region', { name: 'Important dates' })
+  expect(await screen.findByRole('alert')).toHaveTextContent('Could not reorder milestones. Unavailable');
+  const titles = [...screen.getByRole('region', { name: 'Milestones' })
     .querySelectorAll('.important-date-title')].map((node) => node.textContent);
   expect(titles).toEqual(['First', 'Second']);
 });
@@ -194,7 +194,7 @@ test('shows saved order without move controls to read-only users', async () => {
     { id: 2, title: 'Later', date: '2099-01-02', repeatYearly: false, sortOrder: 0 },
   ])));
   render(<ImportantDates members={[]} canEdit={false} />);
-  const list = screen.getByRole('region', { name: 'Important dates' });
+  const list = screen.getByRole('region', { name: 'Milestones' });
   await within(list).findByText('Earlier');
   expect([...list.querySelectorAll('.important-date-title')].map((node) => node.textContent))
     .toEqual(['Later', 'Earlier']);
@@ -216,22 +216,22 @@ test('does not copy family birthdays and creates, edits, and deletes dates', asy
   });
   jest.spyOn(window, 'confirm').mockReturnValue(true);
   render(<ImportantDates members={members} canEdit />);
-  const dateList = screen.getByRole('region', { name: 'Important dates' });
-  expect(await within(dateList).findByText('No important dates yet')).toBeInTheDocument();
+  const dateList = screen.getByRole('region', { name: 'Milestones' });
+  expect(await within(dateList).findByText('No milestones yet')).toBeInTheDocument();
   expect(screen.queryByText("Asha Shah's birthday")).not.toBeInTheDocument();
   expect(screen.queryByText(/anniversary/i)).not.toBeInTheDocument();
-  fireEvent.click(screen.getByRole('button', { name: /add important date/i }));
+  fireEvent.click(screen.getByRole('button', { name: /add milestone/i }));
   const dialog = screen.getByRole('dialog');
   fireEvent.change(within(dialog).getByLabelText('Title'), { target: { value: 'Family day' } });
   fireEvent.change(within(dialog).getByLabelText('Date'), { target: { value: '2025-06-01' } });
   fireEvent.change(within(dialog).getByLabelText('Repeats'), { target: { value: 'yearly' } });
   fireEvent.change(within(dialog).getByLabelText(/family member/i), { target: { value: '1' } });
-  fireEvent.click(within(dialog).getByRole('button', { name: 'Save date' }));
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Save milestone' }));
   expect(await within(dateList).findByText('Family day')).toBeInTheDocument();
   expect(date).toEqual({ id: 2, title: 'Family day', date: '2025-06-01', repeatYearly: true, familyMemberId: 1 });
   fireEvent.click(screen.getByRole('button', { name: 'Edit Family day' }));
   fireEvent.change(screen.getByLabelText('Title'), { target: { value: 'Reunion' } });
-  fireEvent.click(screen.getByRole('button', { name: 'Save date' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Save milestone' }));
   expect(await within(dateList).findByText('Reunion')).toBeInTheDocument();
   fireEvent.click(screen.getByRole('button', { name: 'Delete Reunion' }));
   await waitFor(() => expect(screen.queryByText('Reunion')).not.toBeInTheDocument());
@@ -245,11 +245,11 @@ test('shows load and save errors and prevents editing for read-only accounts', a
   expect(await screen.findByRole('alert')).toHaveTextContent('Unavailable');
   expect(screen.getByRole('region', { name: 'Upcoming event' }))
     .toHaveTextContent('Upcoming events are unavailable.');
-  expect(screen.queryByRole('button', { name: /add important date/i })).not.toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: /add milestone/i })).not.toBeInTheDocument();
   rerender(<ImportantDates members={[]} canEdit />);
-  fireEvent.click(screen.getByRole('button', { name: /add important date/i }));
+  fireEvent.click(screen.getByRole('button', { name: /add milestone/i }));
   fireEvent.change(screen.getByLabelText('Title'), { target: { value: 'Test' } });
   fireEvent.change(screen.getByLabelText('Date'), { target: { value: '2025-06-01' } });
-  fireEvent.click(screen.getByRole('button', { name: 'Save date' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Save milestone' }));
   expect(await within(screen.getByRole('dialog')).findByRole('alert')).toHaveTextContent('Unavailable');
 });

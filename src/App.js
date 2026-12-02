@@ -699,7 +699,7 @@ function App() {
             {activePage === 'intro'
               ? 'Introduction'
               : activePage === 'members'
-              ? familyTab === 'graph' ? 'Family graph' : familyTab === 'dates' ? 'Important dates' : 'Family members'
+              ? familyTab === 'graph' ? 'Family graph' : familyTab === 'dates' ? 'Milestones' : 'Family members'
                 : activePage === 'gifts'
                   ? 'Gift'
                   : activePage === 'charity'
@@ -849,7 +849,7 @@ function App() {
           <nav className="section-tabs" aria-label="Family sections">
             <button type="button" className={familyTab === 'members' ? 'active' : ''} aria-pressed={familyTab === 'members'} onClick={() => setFamilyTab('members')}>Family members</button>
             <button type="button" className={familyTab === 'graph' ? 'active' : ''} aria-pressed={familyTab === 'graph'} onClick={() => setFamilyTab('graph')}>Family graph</button>
-            <button type="button" className={familyTab === 'dates' ? 'active' : ''} aria-pressed={familyTab === 'dates'} onClick={() => setFamilyTab('dates')}>Important dates</button>
+            <button type="button" className={familyTab === 'dates' ? 'active' : ''} aria-pressed={familyTab === 'dates'} onClick={() => setFamilyTab('dates')}>Milestones</button>
           </nav>
           {familyTab === 'dates' ? (
             <ImportantDates

@@ -46,7 +46,7 @@ function ImportantDates({ members, membersLoading, membersError, onRetryMembers,
       } catch (loadError) {
         if (current) {
           setLoadError(true);
-          setError(`Could not load important dates. ${loadError.message}`);
+          setError(`Could not load milestones. ${loadError.message}`);
         }
       } finally {
         if (current) setLoading(false);
@@ -84,7 +84,7 @@ function ImportantDates({ members, membersLoading, membersError, onRetryMembers,
         : [...previous, saved]);
       setEditing(null);
     } catch (saveError) {
-      setFormError(`Could not save important date. ${saveError.message}`);
+      setFormError(`Could not save milestone. ${saveError.message}`);
     } finally {
       setBusy(false);
     }
@@ -98,7 +98,7 @@ function ImportantDates({ members, membersLoading, membersError, onRetryMembers,
       await apiJson(`${endpoint}/${item.id}`, { method: 'DELETE' });
       setDates((previous) => previous.filter((date) => date.id !== item.id));
     } catch (deleteError) {
-      setError(`Could not delete important date. ${deleteError.message}`);
+      setError(`Could not delete milestone. ${deleteError.message}`);
     } finally {
       setBusy(false);
     }
@@ -122,7 +122,7 @@ function ImportantDates({ members, membersLoading, membersError, onRetryMembers,
       setDates(saved);
     } catch (reorderError) {
       setDates(previousDates);
-      setError(`Could not reorder important dates. ${reorderError.message}`);
+      setError(`Could not reorder milestones. ${reorderError.message}`);
     } finally {
       setBusy(false);
     }
@@ -163,25 +163,25 @@ function ImportantDates({ members, membersLoading, membersError, onRetryMembers,
         now={now}
         emptyMessage={loading ? 'Loading upcoming events…'
           : loadError ? 'Upcoming events are unavailable.'
-            : 'No upcoming important dates'}
+            : 'No upcoming milestones'}
       />
     </div>
     <section className="members-panel important-dates" aria-labelledby="important-dates-heading">
       <div className="panel-heading">
         <div>
-          <h2 id="important-dates-heading">Important dates</h2>
-          <p>Keep meaningful dates together in one place.</p>
+          <h2 id="important-dates-heading">Milestones</h2>
+          <p>Remember the moments that shaped your family, like buying your first home or car.</p>
         </div>
-        {canEdit && <button aria-label="Add important date" className="primary-button" type="button" disabled={busy || membersLoading || membersError} onClick={() => {
+        {canEdit && <button aria-label="Add milestone" className="primary-button" type="button" disabled={busy || membersLoading || membersError} onClick={() => {
           setFormError('');
           setEditing({});
-        }}><AddIcon />Important date</button>}
+        }}><AddIcon />Milestone</button>}
       </div>
       {!canEdit && <p className="family-readonly-note">Only a super administrator can change family information.</p>}
       <div className="member-toolbar">
         <label className="search-box">
           <span className="search-icon" aria-hidden="true">⌕</span>
-          <span className="visually-hidden">Search important dates</span>
+          <span className="visually-hidden">Search milestones</span>
           <input
             type="search"
             placeholder="Search by title, member, or date..."
@@ -190,7 +190,7 @@ function ImportantDates({ members, membersLoading, membersError, onRetryMembers,
           />
         </label>
         <span className="member-count">
-          {filteredEvents.length} {filteredEvents.length === 1 ? 'date' : 'dates'}
+          {filteredEvents.length} {filteredEvents.length === 1 ? 'milestone' : 'milestones'}
         </span>
       </div>
       {error && <div className="error-message" role="alert">
@@ -201,13 +201,13 @@ function ImportantDates({ members, membersLoading, membersError, onRetryMembers,
         <span>Could not load family member choices.</span>
         <button className="retry-button" type="button" onClick={onRetryMembers}>Retry</button>
       </div>}
-      {loading || membersLoading ? <div className="empty-state" role="status">Loading important dates…</div>
+      {loading || membersLoading ? <div className="empty-state" role="status">Loading milestones…</div>
         : filteredEvents.length ? <div className="important-date-list">
           {filteredEvents.map((item, index) => {
             const member = members.find((person) => person.id === item.familyMemberId);
             const elapsed = formatElapsedYears(item.date, 'ago', new Date(now));
             return <article className="important-date-row" key={item.id}>
-              <span className="important-date-icon icon-badge icon-badge-purple" aria-hidden="true">◇</span>
+              <span className="important-date-icon icon-badge icon-badge-purple" aria-hidden="true">⚑</span>
               <div className="important-date-details">
                 <div className="important-date-label">
                   <strong className="important-date-title">{item.title}</strong>
@@ -229,14 +229,14 @@ function ImportantDates({ members, membersLoading, membersError, onRetryMembers,
             </article>;
           })}
         </div> : !error && !membersError && <div className="empty-state">
-          <h3>{query ? 'No important dates found' : 'No important dates yet'}</h3>
-          <p>{query ? 'Try another title, member, or date.' : 'Add a meaningful date to see it here.'}</p>
+          <h3>{query ? 'No milestones found' : 'No milestones yet'}</h3>
+          <p>{query ? 'Try another title, member, or date.' : 'Add a moment like moving into your home or buying your first car.'}</p>
         </div>}
-      <p className="storage-note">Yearly dates on February 29 are observed on February 28 in non-leap years.</p>
-      {editing && <FormDialog title={editing.id ? 'Edit important date' : 'Add important date'} onClose={() => setEditing(null)} isBusy={busy}>
+      <p className="storage-note">Yearly milestones on February 29 are observed on February 28 in non-leap years.</p>
+      {editing && <FormDialog title={editing.id ? 'Edit milestone' : 'Add milestone'} onClose={() => setEditing(null)} isBusy={busy}>
         <form onSubmit={save}>
           <div className="form-grid">
-            <label>Title<input name="title" defaultValue={editing.title || ''} maxLength={255} required /></label>
+            <label>Title<input name="title" defaultValue={editing.title || ''} maxLength={255} required placeholder="e.g. Bought our first home" /></label>
             <label>Date<input name="date" type="date" defaultValue={editing.date || ''} required /></label>
             <label>Repeats<select name="repeatYearly" defaultValue={editing.repeatYearly ? 'yearly' : 'once'}>
               <option value="once">One-time</option><option value="yearly">Yearly</option>
@@ -249,7 +249,7 @@ function ImportantDates({ members, membersLoading, membersError, onRetryMembers,
           {formError && <p className="error-message" role="alert">{formError}</p>}
           <div className="form-actions">
             <button type="button" className="secondary-button" disabled={busy} onClick={() => setEditing(null)}>Cancel</button>
-            <button type="submit" className="primary-button" disabled={busy}>{busy ? 'Saving…' : 'Save date'}</button>
+            <button type="submit" className="primary-button" disabled={busy}>{busy ? 'Saving…' : 'Save milestone'}</button>
           </div>
         </form>
       </FormDialog>}
