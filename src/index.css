@@ -38,3 +38,28 @@ body {
   background: var(--family-primary);
   color: #fff;
 }
+
+/* Round colored icon badge with a white glyph, shared across the app (the same
+   look as the Reminders smart-list tiles). Size with --icon-badge-size. */
+span.icon-badge, i.icon-badge {
+  display: grid;
+  width: var(--icon-badge-size, 26px);
+  height: var(--icon-badge-size, 26px);
+  flex: 0 0 auto;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--icon-badge-color, var(--family-primary));
+  color: #fff;
+  font-size: calc(var(--icon-badge-size, 26px) * 0.5);
+  font-weight: 700;
+  line-height: 1;
+  font-style: normal;
+  text-align: center;
+}
+.icon-badge-brand { --icon-badge-color: var(--family-primary); }
+.icon-badge-blue { --icon-badge-color: #2f6fd6; }
+.icon-badge-red { --icon-badge-color: #c2412d; }
+.icon-badge-orange { --icon-badge-color: #d97706; }
+.icon-badge-rose { --icon-badge-color: #c2416b; }
+.icon-badge-purple { --icon-badge-color: #7c4dcc; }
+.icon-badge-gray { --icon-badge-color: #6b7570; }

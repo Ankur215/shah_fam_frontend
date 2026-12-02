@@ -24,30 +24,35 @@ const MODULES = [
     name: 'Family members & tree',
     description: 'View family profiles, important dates, and family relationships.',
     icon: '⌂',
+    color: 'brand',
   },
   {
     id: 'notes',
     name: 'Notes, Reminders, Habits',
     description: 'Write notes, keep reminder lists, and track daily habits.',
-    icon: '📝',
+    icon: '✎',
+    color: 'blue',
   },
   {
     id: 'gifts',
     name: 'Gift',
     description: 'Record gifts given to or received from family and friends.',
     icon: '▤',
+    color: 'orange',
   },
   {
     id: 'charity',
     name: 'Charity',
     description: 'Keep a record of charitable activities and contributions.',
     icon: '♡',
+    color: 'rose',
   },
   {
     id: 'medical',
     name: 'Medical reports',
     description: 'Keep track of family health information and medical reports.',
     icon: '✚',
+    color: 'red',
   },
 ];
 function getInitials(firstName, lastName) {
@@ -594,7 +599,7 @@ function App() {
                 else navigateTo('accounts');
               }}
             >
-              <span className="nav-icon" aria-hidden="true">♙</span>
+              <span className="nav-icon icon-badge icon-badge-gray" aria-hidden="true">♙</span>
               User accounts
             </button>
           )}
@@ -608,7 +613,7 @@ function App() {
               aria-current={activePage === 'members' ? 'page' : undefined}
               onClick={() => navigateTo('members', { resetFamily: true })}
             >
-              <span className="nav-icon" aria-hidden="true">⌂</span>
+              <span className="nav-icon icon-badge icon-badge-brand" aria-hidden="true">⌂</span>
               Family
             </button>
           )}
@@ -622,7 +627,7 @@ function App() {
                 else navigateTo('notes');
               }}
             >
-              <span className="nav-icon" aria-hidden="true">📝</span>
+              <span className="nav-icon icon-badge icon-badge-blue" aria-hidden="true">✎</span>
               Notes, Reminders, Habits
             </button>
           )}
@@ -635,7 +640,7 @@ function App() {
               aria-current={activePage === 'gifts' || activePage === 'charity' ? 'page' : undefined}
               onClick={() => navigateTo(hasGiftsPageAccess ? 'gifts' : 'charity')}
             >
-              <span className="nav-icon" aria-hidden="true">▤</span>
+              <span className="nav-icon icon-badge icon-badge-orange" aria-hidden="true">▤</span>
               Gifts & Giving
             </button>
           )}
@@ -645,13 +650,13 @@ function App() {
             aria-current={activePage === 'medical' ? 'page' : undefined}
             onClick={() => navigateTo('medical')}
           >
-            <span className="nav-icon" aria-hidden="true">✚</span>
+            <span className="nav-icon icon-badge icon-badge-red" aria-hidden="true">✚</span>
             Medical reports
           </button>}
         </nav>
 
         <div className="sidebar-note">
-          <span className="sidebar-note-icon" aria-hidden="true">✳</span>
+          <span className="sidebar-note-icon icon-badge icon-badge-brand" aria-hidden="true">✳</span>
           <strong>Made for your family</strong>
           <p>A special place to keep the people and moments you cherish.</p>
         </div>
@@ -756,7 +761,7 @@ function App() {
                           }`}
                           key={module.id}
                         >
-                          <span className="introduction-module-icon" aria-hidden="true">
+                          <span className={`introduction-module-icon icon-badge icon-badge-${hasAccess ? module.color : 'gray'}`} aria-hidden="true">
                             {module.icon}
                           </span>
                           <div>
@@ -780,7 +785,7 @@ function App() {
             </section>
 
             <aside className="introduction-permission-note">
-              <span className="introduction-permission-icon" aria-hidden="true">i</span>
+              <span className="introduction-permission-icon icon-badge icon-badge-brand" aria-hidden="true">i</span>
               <div>
                 <h2>Need another section?</h2>
                 <p>
@@ -1076,7 +1081,7 @@ function App() {
             )}
 
             <p className="storage-note">
-              <span aria-hidden="true">ⓘ</span>
+              <span className="storage-note-icon icon-badge icon-badge-brand" aria-hidden="true">i</span>
               Family information is saved to your connected database.
             </p>
           </section>

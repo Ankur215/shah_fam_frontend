@@ -1753,3 +1753,18 @@ button {
     font-size: 10px;
   }
 }
+
+/* Icon badge sizes for each place they appear. */
+.nav-icon { --icon-badge-size: 24px; }
+.sidebar-note-icon { --icon-badge-size: 26px; }
+.introduction-module-icon { --icon-badge-size: 36px; }
+.introduction-module-locked .introduction-module-icon { opacity: .55; }
+.introduction-permission-icon { --icon-badge-size: 23px; font-family: Georgia, serif; }
+.important-date-icon { --icon-badge-size: 38px; }
+.summary-icon { --icon-badge-size: 39px; }
+@media (max-width: 740px) {
+  .nav-icon { --icon-badge-size: 20px; }
+  .summary-icon { --icon-badge-size: 32px; }
+}
+.empty-state-icon { --icon-badge-size: 40px; margin-bottom: 10px; }
+.storage-note span.storage-note-icon { --icon-badge-size: 16px; color: #fff; font-family: Georgia, serif; font-size: 10px; }

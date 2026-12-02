@@ -414,9 +414,9 @@ function HabitTracker({ view, onHabitsChange }) {
         </div>
       </header>
       <div className="habit-stat-grid">
-        <div className="habit-stat"><span>Current streak</span><strong>{current}</strong><small>{current === 1 ? 'day' : 'days'}</small></div>
-        <div className="habit-stat"><span>Best streak</span><strong>{longest}</strong><small>{longest === 1 ? 'day' : 'days'}</small></div>
-        <div className="habit-stat"><span>Last 30 days</span><strong>{rate.done}/{rate.due}</strong><small>due days done</small></div>
+        <div className="habit-stat"><i className="habit-stat-icon icon-badge icon-badge-orange" aria-hidden="true">↑</i><span>Current streak</span><strong>{current}</strong><small>{current === 1 ? 'day' : 'days'}</small></div>
+        <div className="habit-stat"><i className="habit-stat-icon icon-badge icon-badge-purple" aria-hidden="true">★</i><span>Best streak</span><strong>{longest}</strong><small>{longest === 1 ? 'day' : 'days'}</small></div>
+        <div className="habit-stat"><i className="habit-stat-icon icon-badge icon-badge-brand" aria-hidden="true">✓</i><span>Last 30 days</span><strong>{rate.done}/{rate.due}</strong><small>due days done</small></div>
       </div>
       <div className="habit-heatmap-wrap">
         <div className="habit-heatmap-head">

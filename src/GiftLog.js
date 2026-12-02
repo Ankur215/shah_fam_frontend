@@ -310,7 +310,7 @@ function GiftLog({
     <section className="gift-page" aria-label="Gift" hidden={hidden}>
       <div className="gift-stats">
         <div className="gift-stat-card">
-          <span className="gift-stat-icon" aria-hidden="true">✦</span>
+          <span className="gift-stat-icon icon-badge icon-badge-orange" aria-hidden="true">✦</span>
           <div>
             <span className="summary-label">ALL GIFTS</span>
             <strong>{gifts.length}</strong>
@@ -318,7 +318,7 @@ function GiftLog({
           </div>
         </div>
         <div className="gift-stat-card">
-          <span className="gift-stat-icon">♧</span>
+          <span className="gift-stat-icon icon-badge icon-badge-brand" aria-hidden="true">♧</span>
           <div>
             <span className="summary-label">FAMILY</span>
             <strong>{familyGiftCount}</strong>
@@ -326,7 +326,7 @@ function GiftLog({
           </div>
         </div>
         <div className="gift-stat-card gift-stat-friends">
-          <span className="gift-stat-icon">♡</span>
+          <span className="gift-stat-icon icon-badge icon-badge-rose" aria-hidden="true">♡</span>
           <div>
             <span className="summary-label">FRIENDS</span>
             <strong>{friendGiftCount}</strong>
@@ -749,7 +749,7 @@ function GiftLog({
             </>
           ) : (
             <div className="gift-empty-state">
-              <span className="gift-empty-icon" aria-hidden="true">✦</span>
+              <span className="gift-empty-icon icon-badge icon-badge-orange" aria-hidden="true">✦</span>
               <h3>No gifts logged yet</h3>
               <p>Your thoughtful moments will be kept here.</p>
             </div>

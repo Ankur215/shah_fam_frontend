@@ -206,7 +206,7 @@ function ImportantDates({ members, membersLoading, membersError, onRetryMembers,
             const member = members.find((person) => person.id === item.familyMemberId);
             const elapsed = formatElapsedYears(item.date, 'ago', new Date(now));
             return <article className="important-date-row" key={item.id}>
-              <span className="important-date-icon" aria-hidden="true">◇</span>
+              <span className="important-date-icon icon-badge icon-badge-purple" aria-hidden="true">◇</span>
               <div className="important-date-details">
                 <div className="important-date-label">
                   <strong className="important-date-title">{item.title}</strong>

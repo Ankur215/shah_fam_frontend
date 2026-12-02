@@ -743,7 +743,8 @@ const AccountManagement = forwardRef(function AccountManagement({
           </ul>
         ) : (
           <div className="empty-state">
-            {searchTerm && users.length ? 'No accounts match your search.' : 'No accounts found.'}
+            <span className="empty-state-icon icon-badge icon-badge-gray" aria-hidden="true">{searchTerm && users.length ? '⌕' : '♙'}</span>
+            <span>{searchTerm && users.length ? 'No accounts match your search.' : 'No accounts found.'}</span>
           </div>
         )}
         </section>

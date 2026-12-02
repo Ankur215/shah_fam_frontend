@@ -599,3 +599,10 @@
     font-size: 10px;
   }
 }
+
+/* Icon badge sizes (see .icon-badge in index.css). */
+.gift-stat-icon { --icon-badge-size: 36px; }
+.gift-empty-icon { --icon-badge-size: 40px; }
+@media (max-width: 480px) {
+  .gift-stat-card span.gift-stat-icon { display: none; }
+}

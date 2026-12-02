@@ -111,3 +111,6 @@
 .habit-lines .nr-line { grid-template-columns: 34px minmax(0, 1fr) auto; align-items: center; }
 .habit-lines .habit-not-due { width: 34px; height: 34px; }
 .habit-new-schedule { flex: 0 0 auto; align-self: center; max-width: 45%; padding: 4px 6px; border: 1px solid var(--family-border); border-radius: 8px; background: transparent; font-size: 12px; }
+
+/* Icon badges on the streak stats (see .icon-badge in index.css). */
+.habit-stat-icon { --icon-badge-size: 26px; margin-bottom: 6px; }

@@ -394,3 +394,9 @@
     font-size: 10px;
   }
 }
+
+/* Icon badges (see .icon-badge in index.css). */
+.charity-summary > div { display: flex; align-items: center; gap: 12px; }
+.charity-summary > div > div { display: grid; min-width: 0; gap: 5px; }
+.charity-summary-icon { --icon-badge-size: 36px; }
+.charity-empty-icon { --icon-badge-size: 40px; margin-bottom: 6px; }

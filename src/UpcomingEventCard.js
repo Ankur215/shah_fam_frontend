@@ -26,7 +26,7 @@ function formatCountdown(date, now) {
 export default function UpcomingEventCard({ date, description, now, emptyMessage }) {
   return (
     <section className="summary-card summary-card-warm" aria-label="Upcoming event">
-      <span className="summary-icon summary-icon-warm" aria-hidden="true">♡</span>
+      <span className="summary-icon summary-icon-warm icon-badge icon-badge-rose" aria-hidden="true">♡</span>
       <div>
         <span className="summary-label">UPCOMING EVENT</span>
         {date ? (

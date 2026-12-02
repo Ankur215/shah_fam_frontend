@@ -346,16 +346,25 @@ function CharityLog({
     <section className="charity-page" aria-label="Charity" hidden={hidden}>
       <div className="charity-summary">
         <div>
-          <span className="summary-label">RECORDS SAVED</span>
-          <strong>{records.length}</strong>
+          <span className="charity-summary-icon icon-badge icon-badge-rose" aria-hidden="true">♡</span>
+          <div>
+            <span className="summary-label">RECORDS SAVED</span>
+            <strong>{records.length}</strong>
+          </div>
         </div>
         <div>
-          <span className="summary-label">FINANCIAL SUPPORT</span>
-          <strong>{summarizeAmounts(records)}</strong>
+          <span className="charity-summary-icon icon-badge icon-badge-brand" aria-hidden="true">✦</span>
+          <div>
+            <span className="summary-label">FINANCIAL SUPPORT</span>
+            <strong>{summarizeAmounts(records)}</strong>
+          </div>
         </div>
         <div>
-          <span className="summary-label">VOLUNTEER HOURS</span>
-          <strong>{totalVolunteerHours.toLocaleString(undefined, { maximumFractionDigits: 2 })}</strong>
+          <span className="charity-summary-icon icon-badge icon-badge-blue" aria-hidden="true">◷</span>
+          <div>
+            <span className="summary-label">VOLUNTEER HOURS</span>
+            <strong>{totalVolunteerHours.toLocaleString(undefined, { maximumFractionDigits: 2 })}</strong>
+          </div>
         </div>
       </div>
 
@@ -584,6 +593,7 @@ function CharityLog({
             <div className="charity-empty-state">Charity records are unavailable right now.</div>
           ) : records.length === 0 ? (
             <div className="charity-empty-state">
+              <span className="charity-empty-icon icon-badge icon-badge-rose" aria-hidden="true">♡</span>
               <h3>No charity recorded yet</h3>
               <p>Your family’s contributions will be saved here.</p>
             </div>
@@ -613,6 +623,7 @@ function CharityLog({
                   ))
                 ) : (
                   <div className="charity-empty-state">
+                    <span className="charity-empty-icon icon-badge icon-badge-gray" aria-hidden="true">⌕</span>
                     <h3>No matching records</h3>
                     <p>Try a different organization or activity.</p>
                   </div>
