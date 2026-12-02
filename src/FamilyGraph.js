@@ -441,16 +441,54 @@ function memberIdAt(x, y) {
   return node ? Number(node.dataset.memberId) : null;
 }
 
+function isConnected(index, id) {
+  return (index.parents.get(id) || []).length > 0
+    || (index.children.get(id) || []).length > 0
+    || (index.spouses.get(id) || new Set()).size > 0;
+}
+
+// One person's box, in the tree or in the "Not connected yet" tray.
+function MemberCard({ member, label, className, style, today, pressed, extraLabel, onPointerDown, onClick }) {
+  const years = memberYears(member);
+  const birthdayDays = daysUntilBirthday(member, today);
+  const birthdaySoon = birthdayDays !== null && birthdayDays <= BIRTHDAY_SOON_DAYS;
+  const deceased = member.isDeceased || Boolean(member.dateOfDeath);
+  return (
+    <button
+      type="button"
+      className={`family-graph-member-node${deceased ? ' family-graph-member-memory' : ''}${className ? ` ${className}` : ''}`}
+      data-member-id={member.id}
+      aria-pressed={pressed}
+      aria-label={`${memberFullName(member)}, ${label}${deceased ? ', in memory' : ''}${extraLabel || ''}`}
+      style={style}
+      onPointerDown={onPointerDown}
+      onClick={onClick}
+    >
+      <span className="family-graph-node-top">
+        <span className={`family-avatar family-avatar-small${deceased ? ' family-avatar-memory' : ''}`}
+          aria-hidden="true">{memberInitials(member)}</span>
+        {birthdaySoon && <span className="family-graph-birthday" title={birthdayText(birthdayDays)}
+          aria-hidden="true">🎂</span>}
+      </span>
+      <strong>{memberFullName(member)}</strong>
+      <span className="family-graph-node-label" title={label}>{label}</span>
+      {years && <span className="family-graph-node-years">{years}</span>}
+    </button>
+  );
+}
+
 function FamilyGraph({
   members, isLoading, isLoadError, onRetry, onManageMembers, labels, meId, onChangeMe,
-  canEdit = false, onLink, onUnlink, onEditMember, onAddRelative,
+  canEdit = false, onLink, onUnlink, onEditMember, onAddRelative, focus,
 }) {
-  const graph = useMemo(() => createFamilyGraph(members), [members]);
   const index = useMemo(() => buildFamilyIndex(members), [members]);
+  const treeMembers = useMemo(() => members.filter((member) => isConnected(index, member.id)), [members, index]);
+  const unconnected = useMemo(() => members.filter((member) => !isConnected(index, member.id)), [members, index]);
+  const graph = useMemo(() => createFamilyGraph(treeMembers), [treeMembers]);
   const [selectedId, setSelectedId] = useState(null);
   const [connectFromId, setConnectFromId] = useState(null);
   const [pending, setPending] = useState(null); // { memberId, relatedId } awaiting a relation choice
-  const [drag, setDrag] = useState(null); // { fromId, x, y, overId }
+  const [drag, setDrag] = useState(null); // { fromId, overId, x, y (graph), clientX, clientY }
   const [zoom, setZoom] = useState(1);
   const [query, setQuery] = useState('');
   const [busy, setBusy] = useState(false);
@@ -483,21 +521,26 @@ function FamilyGraph({
   }, [connectFromId, selectedId, pending]);
 
   function scrollToMember(id) {
-    const position = graph.memberPositions.get(id);
-    const scroller = scrollRef.current;
-    if (!position || !scroller) return;
-    scroller.scrollTo?.({
-      left: Math.max(0, (position.left + NODE_WIDTH / 2) * zoom - scroller.clientWidth / 2),
-      top: Math.max(0, (position.top + NODE_HEIGHT / 2) * zoom - scroller.clientHeight / 2),
-      behavior: 'smooth',
+    // After the panel opens the layout shifts, so wait a frame.
+    requestAnimationFrame(() => {
+      document.querySelector(`.family-graph-page [data-member-id="${id}"]`)
+        ?.scrollIntoView?.({ block: 'center', inline: 'center', behavior: 'smooth' });
     });
   }
 
   function selectMember(id) {
     setSelectedId(id);
+    setConnectFromId(null);
     setError('');
     scrollToMember(id);
   }
+
+  // "Show in tree" from the members list.
+  useEffect(() => {
+    if (focus && index.byId.has(focus.id)) selectMember(focus.id);
+    // Only when a new request arrives; `focus` changes identity per request.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [focus]);
 
   function activateMember(id) {
     if (connectFromId !== null) {
@@ -521,11 +564,11 @@ function FamilyGraph({
     }
   }
 
-  // Dragging a box onto another (mouse or pen). Touch keeps scrolling the
-  // graph; on touch screens people use "Connect to…" instead.
-  function contentPoint(event) {
-    const rect = contentRef.current.getBoundingClientRect();
-    return { x: (event.clientX - rect.left) / zoom, y: (event.clientY - rect.top) / zoom };
+  // Dragging a box onto another (mouse or pen), within the tree or from the
+  // tray. Touch keeps scrolling; on touch screens people use "Connect to…".
+  function graphPoint(event) {
+    const rect = contentRef.current?.getBoundingClientRect();
+    return rect ? { x: (event.clientX - rect.left) / zoom, y: (event.clientY - rect.top) / zoom } : { x: 0, y: 0 };
   }
 
   function onNodePointerDown(event, id) {
@@ -536,9 +579,10 @@ function FamilyGraph({
   function onPointerMove(event) {
     const state = pointer.current;
     if (!state) return;
+    const scroller = scrollRef.current;
     if (state.pan) {
-      scrollRef.current.scrollLeft = state.scrollLeft - (event.clientX - state.startX);
-      scrollRef.current.scrollTop = state.scrollTop - (event.clientY - state.startY);
+      scroller.scrollLeft = state.scrollLeft - (event.clientX - state.startX);
+      scroller.scrollTop = state.scrollTop - (event.clientY - state.startY);
       return;
     }
     if (!state.dragging) {
@@ -546,14 +590,18 @@ function FamilyGraph({
       state.dragging = true;
       event.currentTarget.setPointerCapture?.(event.pointerId);
     }
-    const scroller = scrollRef.current;
-    const box = scroller.getBoundingClientRect();
-    if (event.clientX > box.right - EDGE_SCROLL_ZONE) scroller.scrollLeft += 12;
-    if (event.clientX < box.left + EDGE_SCROLL_ZONE) scroller.scrollLeft -= 12;
-    if (event.clientY > box.bottom - EDGE_SCROLL_ZONE) scroller.scrollTop += 12;
-    if (event.clientY < box.top + EDGE_SCROLL_ZONE) scroller.scrollTop -= 12;
+    const box = scroller?.getBoundingClientRect();
+    if (box && event.clientY > box.top && event.clientY < box.bottom) {
+      if (event.clientX > box.right - EDGE_SCROLL_ZONE) scroller.scrollLeft += 12;
+      if (event.clientX < box.left + EDGE_SCROLL_ZONE) scroller.scrollLeft -= 12;
+      if (event.clientY > box.bottom - EDGE_SCROLL_ZONE) scroller.scrollTop += 12;
+      if (event.clientY < box.top + EDGE_SCROLL_ZONE) scroller.scrollTop -= 12;
+    }
     const overId = memberIdAt(event.clientX, event.clientY);
-    setDrag({ fromId: state.id, ...contentPoint(event), overId: overId === state.id ? null : overId });
+    setDrag({
+      fromId: state.id, overId: overId === state.id ? null : overId,
+      ...graphPoint(event), clientX: event.clientX, clientY: event.clientY,
+    });
   }
 
   function onPointerUp(event) {
@@ -571,7 +619,7 @@ function FamilyGraph({
     setDrag(null);
   }
 
-  // Click-and-drag on empty space pans the graph with a mouse.
+  // Click-and-drag on empty space pans the tree with a mouse.
   function onBackgroundPointerDown(event) {
     if (event.pointerType !== 'mouse' || event.button !== 0 || event.target.closest('[data-member-id]')) return;
     pointer.current = {
@@ -592,8 +640,36 @@ function FamilyGraph({
     setZoom(Math.max(0.4, Math.min(1, Math.floor((width / graph.width) * 100) / 100)));
   }
 
-  const dragFrom = drag ? graph.memberPositions.get(drag.fromId) : null;
   const today = new Date();
+  function cardProps(member) {
+    const isTarget = connectFromId !== null && member.id !== connectFromId;
+    return {
+      member,
+      today,
+      label: relationshipText(member, labels),
+      pressed: member.id === selectedId,
+      extraLabel: isTarget ? '. Connect with this person' : '',
+      className: [
+        member.id === meId && 'family-graph-member-me',
+        member.id === selectedId && 'family-graph-member-selected',
+        lineage && connectFromId === null && !lineage.has(member.id) && 'family-graph-member-dimmed',
+        trimmedQuery && matches.includes(member) && 'family-graph-member-match',
+        drag?.overId === member.id && 'family-graph-member-drop',
+        drag?.fromId === member.id && 'family-graph-member-dragged',
+        isTarget && 'family-graph-member-target',
+      ].filter(Boolean).join(' '),
+      onPointerDown: (event) => onNodePointerDown(event, member.id),
+      onClick: () => {
+        if (suppressClick.current) {
+          suppressClick.current = false;
+          return;
+        }
+        activateMember(member.id);
+      },
+    };
+  }
+
+  const dragFrom = drag ? graph.memberPositions.get(drag.fromId) : null;
   const header = (
     <header className="family-graph-header">
       <div>
@@ -653,27 +729,14 @@ function FamilyGraph({
               {matches.length ? `${matches.length} found` : 'No one found'}
             </span>}
           </form>
-          <div className="family-graph-zoom" role="group" aria-label="Zoom">
+          {treeMembers.length > 0 && <div className="family-graph-zoom" role="group" aria-label="Zoom">
             <button type="button" aria-label="Zoom out" disabled={zoom <= ZOOM_STEPS[0]} onClick={() => zoomBy(-1)}>−</button>
             <button type="button" className="family-graph-zoom-level" aria-label="Reset zoom to 100%"
               onClick={() => setZoom(1)}>{Math.round(zoom * 100)}%</button>
             <button type="button" aria-label="Zoom in" disabled={zoom >= ZOOM_STEPS[ZOOM_STEPS.length - 1]} onClick={() => zoomBy(1)}>+</button>
             <button type="button" onClick={fitToScreen}>Fit</button>
-          </div>
+          </div>}
         </div>
-        <div className="family-graph-legend">
-          <span className="family-graph-legend-parent" aria-hidden="true" />
-          <span>Parent to child</span>
-          <span className="family-graph-legend-spouse" aria-hidden="true" />
-          <span>Spouse</span>
-        </div>
-        {!graph.hasConnections && (
-          <p className="family-graph-hint">
-            No one is connected yet. {canEdit
-              ? 'Drag a person onto another, or select a person and use Connect.'
-              : 'A super admin can connect people.'}
-          </p>
-        )}
         {connectFrom && (
           <div className="family-graph-connect-banner" role="status">
             <span>Choose who to connect with <strong>{memberFullName(connectFrom)}</strong>.</span>
@@ -683,110 +746,99 @@ function FamilyGraph({
         {error && <p className="family-graph-error" role="alert">{error}</p>}
         <div className={`family-graph-body${selected ? ' family-graph-body-with-side' : ''}`}>
           <div
-            className={`family-graph-scroll${drag ? ' family-graph-dragging' : ''}`}
-            ref={scrollRef}
-            role="group"
-            aria-label="Family members arranged by generation"
-            onPointerDown={onBackgroundPointerDown}
+            className={`family-graph-main${drag ? ' family-graph-dragging' : ''}`}
             onPointerMove={onPointerMove}
             onPointerUp={onPointerUp}
             onPointerCancel={() => { pointer.current = null; setDrag(null); }}
           >
-            <div className="family-graph-canvas">
+            {unconnected.length > 0 && (
+              <section className="family-graph-tray" aria-labelledby="family-graph-tray-title">
+                <div className="family-graph-tray-heading">
+                  <h3 id="family-graph-tray-title">Not connected yet</h3>
+                  <span>{canEdit
+                    ? (treeMembers.length ? 'Drag someone into the tree, or select them and use Connect.'
+                      : 'Drag one person onto another to start your tree.')
+                    : `${unconnected.length} ${unconnected.length === 1 ? 'person has' : 'people have'} no family links yet.`}
+                  </span>
+                </div>
+                <div className="family-graph-tray-list">
+                  {unconnected.map((member) => <MemberCard key={member.id} {...cardProps(member)} />)}
+                </div>
+              </section>
+            )}
+            {treeMembers.length > 0 && <>
+              <div className="family-graph-legend">
+                <span className="family-graph-legend-parent" aria-hidden="true" />
+                <span>Parent to child</span>
+                <span className="family-graph-legend-spouse" aria-hidden="true" />
+                <span>Spouse</span>
+              </div>
               <div
-                className="family-graph-sizer"
-                style={{ width: `${graph.width * zoom}px`, height: `${graph.height * zoom}px` }}
+                className="family-graph-scroll"
+                ref={scrollRef}
+                role="group"
+                aria-label="Family members arranged by generation"
+                onPointerDown={onBackgroundPointerDown}
               >
-              <div
-                className="family-graph-content"
-                ref={contentRef}
-                style={{
-                  width: `${graph.width}px`,
-                  height: `${graph.height}px`,
-                  transform: zoom === 1 ? undefined : `scale(${zoom})`,
-                }}
-              >
-                <svg
-                  className="family-graph-edges"
-                  width={graph.width}
-                  height={graph.height}
-                  viewBox={`0 0 ${graph.width} ${graph.height}`}
-                  role="img"
-                  aria-label="Parent, child, and spouse connections"
-                >
-                  {graph.edges.map((edge) => (
-                    <path className="family-graph-parent-edge" key={`parent-${edge.id}`} d={edge.path} />
-                  ))}
-                  {graph.spouseEdges.map((edge) => (
-                    <path className="family-graph-spouse-edge" key={`spouse-${edge.id}`} d={edge.path} />
-                  ))}
-                  {drag && dragFrom && (
-                    <path className="family-graph-drag-line"
-                      d={`M ${dragFrom.centerX} ${dragFrom.top + NODE_HEIGHT / 2} L ${drag.x} ${drag.y}`} />
-                  )}
-                </svg>
-                {graph.rows.map((row) => (
-                  <section
-                    className="family-graph-generation"
-                    key={row.generation}
-                    aria-labelledby={`generation-${row.generation}`}
-                    style={{ top: `${row.top}px` }}
+                <div className="family-graph-canvas">
+                  <div
+                    className="family-graph-sizer"
+                    style={{ width: `${graph.width * zoom}px`, height: `${graph.height * zoom}px` }}
                   >
-                    <h2 id={`generation-${row.generation}`}>Generation {row.generation + 1}</h2>
-                    {row.members.map((member) => {
-                      const position = graph.memberPositions.get(member.id);
-                      const label = relationshipText(member, labels);
-                      const years = memberYears(member);
-                      const birthdayDays = daysUntilBirthday(member, today);
-                      const birthdaySoon = birthdayDays !== null && birthdayDays <= BIRTHDAY_SOON_DAYS;
-                      const deceased = member.isDeceased || Boolean(member.dateOfDeath);
-                      const classes = [
-                        'family-graph-member-node',
-                        member.id === meId && 'family-graph-member-me',
-                        member.id === selectedId && 'family-graph-member-selected',
-                        deceased && 'family-graph-member-memory',
-                        lineage && connectFromId === null && !lineage.has(member.id) && 'family-graph-member-dimmed',
-                        trimmedQuery && matches.includes(member) && 'family-graph-member-match',
-                        drag?.overId === member.id && 'family-graph-member-drop',
-                        drag?.fromId === member.id && 'family-graph-member-dragged',
-                        connectFromId !== null && member.id !== connectFromId && 'family-graph-member-target',
-                      ].filter(Boolean).join(' ');
-                      return (
-                        <button
-                          type="button"
-                          className={classes}
-                          key={member.id}
-                          data-member-id={member.id}
-                          aria-pressed={member.id === selectedId}
-                          aria-label={`${memberFullName(member)}, ${label}${deceased ? ', in memory' : ''}${
-                            connectFromId !== null && member.id !== connectFromId ? '. Connect with this person' : ''}`}
-                          style={{ left: `${position.left}px`, height: `${position.cardHeight}px` }}
-                          onPointerDown={(event) => onNodePointerDown(event, member.id)}
-                          onClick={() => {
-                            if (suppressClick.current) {
-                              suppressClick.current = false;
-                              return;
-                            }
-                            activateMember(member.id);
-                          }}
+                    <div
+                      className="family-graph-content"
+                      ref={contentRef}
+                      style={{
+                        width: `${graph.width}px`,
+                        height: `${graph.height}px`,
+                        transform: zoom === 1 ? undefined : `scale(${zoom})`,
+                      }}
+                    >
+                      <svg
+                        className="family-graph-edges"
+                        width={graph.width}
+                        height={graph.height}
+                        viewBox={`0 0 ${graph.width} ${graph.height}`}
+                        role="img"
+                        aria-label="Parent, child, and spouse connections"
+                      >
+                        {graph.edges.map((edge) => (
+                          <path className="family-graph-parent-edge" key={`parent-${edge.id}`} d={edge.path} />
+                        ))}
+                        {graph.spouseEdges.map((edge) => (
+                          <path className="family-graph-spouse-edge" key={`spouse-${edge.id}`} d={edge.path} />
+                        ))}
+                        {drag && dragFrom && (
+                          <path className="family-graph-drag-line"
+                            d={`M ${dragFrom.centerX} ${dragFrom.top + NODE_HEIGHT / 2} L ${drag.x} ${drag.y}`} />
+                        )}
+                      </svg>
+                      {graph.rows.map((row) => (
+                        <section
+                          className="family-graph-generation"
+                          key={row.generation}
+                          aria-labelledby={`generation-${row.generation}`}
+                          style={{ top: `${row.top}px` }}
                         >
-                          <span className="family-graph-node-top">
-                            <span className={`family-avatar family-avatar-small${deceased ? ' family-avatar-memory' : ''}`}
-                              aria-hidden="true">{memberInitials(member)}</span>
-                            {birthdaySoon && <span className="family-graph-birthday" title={birthdayText(birthdayDays)}
-                              aria-hidden="true">🎂</span>}
-                          </span>
-                          <strong>{memberFullName(member)}</strong>
-                          <span className="family-graph-node-label" title={label}>{label}</span>
-                          {years && <span className="family-graph-node-years">{years}</span>}
-                        </button>
-                      );
-                    })}
-                  </section>
-                ))}
+                          <h2 id={`generation-${row.generation}`}>Generation {row.generation + 1}</h2>
+                          {row.members.map((member) => {
+                            const position = graph.memberPositions.get(member.id);
+                            return <MemberCard key={member.id} {...cardProps(member)}
+                              style={{ left: `${position.left}px`, height: `${position.cardHeight}px` }} />;
+                          })}
+                        </section>
+                      ))}
+                    </div>
+                  </div>
+                </div>
               </div>
+            </>}
+            {drag && !dragFrom && (
+              <div className="family-graph-drag-ghost" aria-hidden="true"
+                style={{ left: `${drag.clientX}px`, top: `${drag.clientY}px` }}>
+                {memberFullName(index.byId.get(drag.fromId))}
               </div>
-            </div>
+            )}
           </div>
           {selected && (
             <FamilyGraphPanel

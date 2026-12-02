@@ -162,6 +162,8 @@ function App() {
   // Pre-filled links for a new member added from the graph, e.g. "+ Child".
   const [newMemberDraft, setNewMemberDraft] = useState(null);
   const [familyNotice, setFamilyNotice] = useState(null);
+  // "Show in tree" from the members list: { id } (a new object per request).
+  const [graphFocus, setGraphFocus] = useState(null);
   const accessPages = authUser?.role === 'super_admin'
     ? ['family', 'medical', 'gifts', 'charity', 'notes']
     : authUser?.accessPages || ['family', 'medical'];
@@ -411,18 +413,18 @@ function App() {
       spouseIds: formData.getAll('spouseIds').map(Number),
       gender: formData.get('gender'),
       dateOfBirth: formData.get('dateOfBirth'),
-      gujaratiBirthdayMonth: formData.get('gujaratiBirthdayMonth'),
-      gujaratiBirthdayPaksha: formData.get('gujaratiBirthdayPaksha'),
-      gujaratiBirthdayTithi: formData.get('gujaratiBirthdayTithi'),
+      gujaratiBirthdayMonth: formData.get('gujaratiBirthdayMonth') || '',
+      gujaratiBirthdayPaksha: formData.get('gujaratiBirthdayPaksha') || '',
+      gujaratiBirthdayTithi: formData.get('gujaratiBirthdayTithi') || '',
       isDeceased,
       dateOfDeath: isDeceased ? formData.get('dateOfDeath') : '',
-      gujaratiDeathMonth: isDeceased ? formData.get('gujaratiDeathMonth') : '',
-      gujaratiDeathPaksha: isDeceased ? formData.get('gujaratiDeathPaksha') : '',
-      gujaratiDeathTithi: isDeceased ? formData.get('gujaratiDeathTithi') : '',
+      gujaratiDeathMonth: (isDeceased && formData.get('gujaratiDeathMonth')) || '',
+      gujaratiDeathPaksha: (isDeceased && formData.get('gujaratiDeathPaksha')) || '',
+      gujaratiDeathTithi: (isDeceased && formData.get('gujaratiDeathTithi')) || '',
       anniversaryDate: formData.get('anniversaryDate'),
-      gujaratiAnniversaryMonth: formData.get('gujaratiAnniversaryMonth'),
-      gujaratiAnniversaryPaksha: formData.get('gujaratiAnniversaryPaksha'),
-      gujaratiAnniversaryTithi: formData.get('gujaratiAnniversaryTithi'),
+      gujaratiAnniversaryMonth: formData.get('gujaratiAnniversaryMonth') || '',
+      gujaratiAnniversaryPaksha: formData.get('gujaratiAnniversaryPaksha') || '',
+      gujaratiAnniversaryTithi: formData.get('gujaratiAnniversaryTithi') || '',
       phone: phoneNumber ? [countryCode, phoneNumber].join(' ') : '',
       email: String(formData.get('email') || '').trim(),
       address: String(formData.get('address') || '').trim(),
@@ -848,7 +850,7 @@ function App() {
           <h1 className="visually-hidden">Family</h1>
           <nav className="section-tabs" aria-label="Family sections">
             <button type="button" className={familyTab === 'members' ? 'active' : ''} aria-pressed={familyTab === 'members'} onClick={() => setFamilyTab('members')}>Family members</button>
-            <button type="button" className={familyTab === 'graph' ? 'active' : ''} aria-pressed={familyTab === 'graph'} onClick={() => setFamilyTab('graph')}>Family graph</button>
+            <button type="button" className={familyTab === 'graph' ? 'active' : ''} aria-pressed={familyTab === 'graph'} onClick={() => { setGraphFocus(null); setFamilyTab('graph'); }}>Family graph</button>
             <button type="button" className={familyTab === 'dates' ? 'active' : ''} aria-pressed={familyTab === 'dates'} onClick={() => setFamilyTab('dates')}>Milestones</button>
           </nav>
           {familyTab === 'dates' ? (
@@ -875,6 +877,7 @@ function App() {
               onUnlink={unlinkFamilyMembers}
               onEditMember={(member) => openMemberForm(member)}
               onAddRelative={addRelative}
+              focus={graphFocus}
             />
           ) : <>
           <div className="summary-row">
@@ -956,6 +959,12 @@ function App() {
                     <div className="member-name">
                       <strong>{member.firstName} {member.lastName}</strong>
                       <span>{relationshipText(member, relationshipLabels)}</span>
+                      <button type="button" className="member-tree-link"
+                        aria-label={`Show ${memberFullName(member)} in the tree`}
+                        onClick={() => {
+                          setGraphFocus({ id: member.id });
+                          setFamilyTab('graph');
+                        }}>Show in tree</button>
                     </div>
                     <div className="member-detail">
                       {(member.dateOfBirth ||

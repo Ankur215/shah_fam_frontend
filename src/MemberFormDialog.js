@@ -14,6 +14,50 @@ function tithisForPaksha(paksha) {
   return paksha ? [...GUJARATI_TITHI_NAMES, paksha === 'Sud' ? 'Poonam' : 'Amas'] : [];
 }
 
+export const MAX_PARENTS = 2;
+
+// Chosen people as removable chips plus an "Add…" menu. Each choice is sent
+// as a hidden `name` field, so the form reads it like the old checkboxes.
+function MemberLinkPicker({ name, legend, help, addLabel, candidates, initialIds, max }) {
+  const [selectedIds, setSelectedIds] = useState(
+    () => initialIds.filter((id) => candidates.some((member) => member.id === id))
+  );
+  const byId = new Map(candidates.map((member) => [member.id, member]));
+  const available = candidates.filter((member) => !selectedIds.includes(member.id));
+  const full = max !== undefined && selectedIds.length >= max;
+  return (
+    <fieldset className="member-link-picker form-full-width">
+      <legend>{legend}</legend>
+      <p>{help}</p>
+      <div className="member-link-chosen">
+        {selectedIds.map((id) => (
+          <span className="member-link-chip" key={id}>
+            <input type="hidden" name={name} value={id} />
+            {memberFullName(byId.get(id))}
+            <button type="button" aria-label={`Remove ${memberFullName(byId.get(id))} from ${legend.toLowerCase()}`}
+              onClick={() => setSelectedIds((current) => current.filter((item) => item !== id))}>×</button>
+          </span>
+        ))}
+        {!selectedIds.length && <span className="member-link-none">None chosen</span>}
+        <select
+          aria-label={addLabel}
+          value=""
+          disabled={full || !available.length}
+          onChange={(event) => {
+            const id = Number(event.target.value);
+            if (id) setSelectedIds((current) => [...current, id]);
+          }}
+        >
+          <option value="">{full ? `Up to ${max} chosen` : `${addLabel}…`}</option>
+          {available.map((member) => (
+            <option key={member.id} value={member.id}>{memberFullName(member)}</option>
+          ))}
+        </select>
+      </div>
+    </fieldset>
+  );
+}
+
 // Add/edit dialog for a family member. Render it with a `key` per member so the
 // selections below reset whenever a different member is opened.
 function MemberFormDialog({
@@ -34,6 +78,13 @@ function MemberFormDialog({
   );
   const [selectedAnniversaryTithi, setSelectedAnniversaryTithi] = useState(
     editingMember?.gujaratiAnniversaryTithi || ''
+  );
+  // Gujarati calendar (tithi) dates are optional and stay hidden until asked for.
+  const [showGujarati, setShowGujarati] = useState(() => Boolean(
+    editingMember?.gujaratiBirthdayMonth || editingMember?.gujaratiAnniversaryMonth || editingMember?.gujaratiDeathMonth
+  ));
+  const hadGujarati = Boolean(
+    editingMember?.gujaratiBirthdayMonth || editingMember?.gujaratiAnniversaryMonth || editingMember?.gujaratiDeathMonth
   );
   const editingPhone = getPhoneParts(editingMember?.phone);
   const availableTithis = tithisForPaksha(selectedPaksha);
@@ -119,6 +170,14 @@ function MemberFormDialog({
                 </span>
               )}
             </label>
+            {computedRelationship ? (
+              <div className="computed-relationship">
+                <span>Relationship</span>
+                <strong>{computedRelationship}</strong>
+                <span className="field-hint">Worked out from the family tree</span>
+                <input type="hidden" name="relationship" value={editingMember?.relationship || ''} />
+              </div>
+            ) : (
             <label>
               Relationship
               <select
@@ -159,15 +218,13 @@ function MemberFormDialog({
                 <option>Cousin</option>
                 <option>Other</option>
               </select>
-              {computedRelationship && (
-                <span className="field-hint">From the family tree: {computedRelationship}</span>
-              )}
               {validationErrors.relationship && (
                 <span className="field-error" id="relationship-error">
                   {validationErrors.relationship}
                 </span>
               )}
             </label>
+            )}
             <label>
               Gender
               <select
@@ -190,46 +247,35 @@ function MemberFormDialog({
             </label>
             {relationshipCandidates.length > 0 && (
               <>
-                <fieldset className="member-link-picker form-full-width">
-                  <legend>Parents</legend>
-                  <p>Select the family members who are this person’s parents.</p>
-                  <div className="member-link-options">
-                    {relationshipCandidates.map((member) => (
-                      <label key={member.id}>
-                        <input
-                          type="checkbox"
-                          name="parentIds"
-                          value={member.id}
-                          defaultChecked={((editingMember || draft)?.parentIds || []).includes(
-                            member.id
-                          )}
-                        />
-                        {memberFullName(member)}
-                      </label>
-                    ))}
-                  </div>
-                </fieldset>
-                <fieldset className="member-link-picker form-full-width">
-                  <legend>Spouse(s)</legend>
-                  <p>Select this person’s spouse or spouses, if applicable.</p>
-                  <div className="member-link-options">
-                    {relationshipCandidates.map((member) => (
-                      <label key={member.id}>
-                        <input
-                          type="checkbox"
-                          name="spouseIds"
-                          value={member.id}
-                          defaultChecked={((editingMember || draft)?.spouseIds || []).includes(
-                            member.id
-                          )}
-                        />
-                        {memberFullName(member)}
-                      </label>
-                    ))}
-                  </div>
-                </fieldset>
+                <MemberLinkPicker
+                  name="parentIds"
+                  legend="Parents"
+                  help="This person’s parents. You can also connect people in the Family graph."
+                  addLabel="Add a parent"
+                  candidates={relationshipCandidates}
+                  initialIds={(editingMember || draft)?.parentIds || []}
+                  max={MAX_PARENTS}
+                />
+                <MemberLinkPicker
+                  name="spouseIds"
+                  legend="Spouses"
+                  help="This person’s husband, wife, or partner."
+                  addLabel="Add a spouse"
+                  candidates={relationshipCandidates}
+                  initialIds={(editingMember || draft)?.spouseIds || []}
+                />
               </>
             )}
+            <div className="gujarati-toggle form-full-width">
+              <label>
+                <input type="checkbox" checked={showGujarati}
+                  onChange={(event) => setShowGujarati(event.target.checked)} />
+                Add Gujarati calendar (tithi) dates
+              </label>
+              {hadGujarati && !showGujarati && (
+                <span className="field-hint">This person’s Gujarati dates will be removed when you save.</span>
+              )}
+            </div>
             <label>
               Birthday
               <input
@@ -246,6 +292,7 @@ function MemberFormDialog({
                 </span>
               )}
             </label>
+            {showGujarati && <>
             <label>
               Gujarati birthday month
               <select
@@ -325,6 +372,7 @@ function MemberFormDialog({
                 </span>
               )}
             </label>
+            </>}
             <label>
               Wedding Anniversary
               <input
@@ -340,6 +388,7 @@ function MemberFormDialog({
                 </span>
               )}
             </label>
+            {showGujarati && <>
             <label>
               Gujarati wedding anniversary month
               <select
@@ -430,6 +479,7 @@ function MemberFormDialog({
                 </span>
               )}
             </label>
+            </>}
             <label className="deceased-toggle form-full-width">
               <input
                 name="isDeceased"
@@ -463,6 +513,7 @@ function MemberFormDialog({
                       </span>
                     )}
                   </label>
+                  {showGujarati && <>
                   <label>
                     Gujarati death month
                     <select
@@ -548,6 +599,7 @@ function MemberFormDialog({
                       </span>
                     )}
                   </label>
+                  </>}
                 </div>
             </fieldset>
             <label>

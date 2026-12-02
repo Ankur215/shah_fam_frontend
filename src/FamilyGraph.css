@@ -708,3 +708,81 @@
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+/* ---- "Not connected yet" tray ---- */
+.family-graph-main {
+  display: grid;
+  min-width: 0;
+  gap: 12px;
+}
+
+.family-graph-main .family-graph-legend {
+  margin-bottom: 0;
+}
+
+.family-graph-tray {
+  padding: 12px;
+  border: 1px dashed var(--family-border);
+  border-radius: 9px;
+  background: #fbfbf9;
+}
+
+.family-graph-tray-heading {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  margin-bottom: 10px;
+}
+
+.family-graph-tray-heading h3 {
+  margin: 0;
+  color: var(--family-muted-accent);
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 1px;
+  text-transform: uppercase;
+}
+
+.family-graph-tray-heading span {
+  color: #8d968f;
+  font-size: 10px;
+}
+
+.family-graph-tray-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.family-graph-tray .family-graph-member-node {
+  position: relative;
+  min-height: 80px;
+}
+
+.family-graph-drag-ghost {
+  position: fixed;
+  z-index: 60;
+  padding: 6px 10px;
+  border-radius: 999px;
+  background: var(--family-primary);
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.18);
+  color: #fff;
+  font-size: 11px;
+  font-weight: 600;
+  pointer-events: none;
+  transform: translate(12px, 12px);
+  white-space: nowrap;
+}
+
+@media (max-width: 480px) {
+  .family-graph-tray-list {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    padding-bottom: 4px;
+  }
+
+  .family-graph-tray .family-graph-member-node {
+    flex: 0 0 auto;
+  }
+}

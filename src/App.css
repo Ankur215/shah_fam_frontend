@@ -1437,27 +1437,112 @@ button {
   font-weight: 400;
 }
 
-.member-link-options {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 7px 12px;
-}
-
-.member-link-options label {
+.member-link-chosen {
   display: flex;
   align-items: center;
-  gap: 5px;
-  color: #5e6a61;
+  flex-wrap: wrap;
+  gap: 7px;
+}
+
+.member-link-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 3px 3px 3px 10px;
+  border: 1px solid var(--family-border);
+  border-radius: 999px;
+  background: var(--family-soft);
+  color: var(--family-text);
+  font-size: 10px;
+  font-weight: 500;
+}
+
+.member-link-chip button {
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: #a34f3f;
+  font-size: 14px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.member-link-chip button:hover {
+  background: var(--family-tint);
+}
+
+.member-link-none {
+  color: #a0a8a2;
   font-size: 10px;
   font-weight: 400;
 }
 
-.member-link-options input[type='checkbox'] {
+.form-grid .member-link-chosen select {
+  width: auto;
+  min-width: 150px;
+  max-width: 100%;
+}
+
+/* Relationship worked out from the tree, shown instead of the dropdown. */
+.computed-relationship {
+  display: grid;
+  align-content: start;
+  gap: 6px;
+  color: var(--family-text);
+  font-size: 10px;
+  font-weight: 600;
+}
+
+.computed-relationship strong {
+  display: flex;
+  min-height: 34px;
+  align-items: center;
+  padding: 0 10px;
+  border: 1px dashed var(--family-border);
+  border-radius: 6px;
+  background: var(--family-soft);
+  color: var(--family-primary-strong);
+  font-size: 11px;
+}
+
+.gujarati-toggle {
+  display: grid;
+  gap: 4px;
+}
+
+.gujarati-toggle label {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  color: #536457;
+  font-size: 10px;
+  font-weight: 600;
+}
+
+.gujarati-toggle input {
   width: 14px;
   height: 14px;
   margin: 0;
   accent-color: var(--family-primary);
-  box-shadow: none;
+}
+
+.member-tree-link {
+  justify-self: start;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--family-primary);
+  font: inherit;
+  font-size: 9px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.member-tree-link:hover {
+  text-decoration: underline;
 }
 
 .form-actions {

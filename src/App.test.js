@@ -879,10 +879,11 @@ describe('interactive family graph', () => {
   async function openGraph() {
     await renderOnFamilyMembers();
     fireEvent.click(await screen.findByRole('button', { name: /family graph/i }));
-    return screen.findByRole('group', { name: 'Family members arranged by generation' });
+    return screen.findByRole('region', { name: 'Family relationships' });
   }
 
-  const card = (graph, name) => within(graph).getByText(name).closest('[data-member-id]');
+  const card = (graph, name) => [...graph.querySelectorAll('[data-member-id]')]
+    .find((node) => node.querySelector('strong').textContent === name);
 
   test('connects two people with Connect to… and undoes it', async () => {
     mockApi({
@@ -891,7 +892,10 @@ describe('interactive family graph', () => {
       'DELETE /api/family-members/links': apiResponse({ members: [asha, rohan, mira], links: [spouseLink] }),
     });
     const graph = await openGraph();
-    expect(screen.getByText(/No one is connected yet/)).toBeInTheDocument();
+    // Nobody is linked yet, so everyone waits in the tray and there is no tree.
+    const tray = screen.getByRole('region', { name: 'Not connected yet' });
+    expect(within(tray).getAllByRole('button')).toHaveLength(3);
+    expect(screen.queryByRole('group', { name: 'Family members arranged by generation' })).not.toBeInTheDocument();
 
     fireEvent.click(card(graph, 'Asha Shah'));
     const panel = screen.getByRole('complementary', { name: 'Asha Shah details' });
@@ -908,6 +912,10 @@ describe('interactive family graph', () => {
     expect(screen.queryByRole('dialog', { name: 'How are they related?' })).not.toBeInTheDocument();
     expect(within(panel).getByRole('button', { name: 'Rohan Shah' })).toBeInTheDocument();
     expect(card(graph, 'Rohan Shah').querySelector('.family-graph-node-label')).toHaveTextContent('Husband');
+    // Linked people move from the tray into the tree.
+    const tree = screen.getByRole('group', { name: 'Family members arranged by generation' });
+    expect(within(tree).getByText('Asha Shah')).toBeInTheDocument();
+    expect(within(screen.getByRole('region', { name: 'Not connected yet' })).getAllByRole('button')).toHaveLength(1);
 
     fireEvent.click(screen.getByRole('button', { name: 'Undo' }));
     await waitFor(() => expect(linkCalls('DELETE')).toEqual([spouseLink]));
@@ -920,15 +928,15 @@ describe('interactive family graph', () => {
       'POST /api/family-members/links': apiResponse({ error: 'A person can have at most 2 parents.' }, 400),
     });
     const graph = await openGraph();
-    const scroller = graph;
+    const source = card(graph, 'Asha Shah');
     const target = card(graph, 'Mira Shah');
     const original = document.elementFromPoint;
     document.elementFromPoint = () => target;
     try {
-      fireEvent.pointerDown(card(graph, 'Asha Shah'), { clientX: 10, clientY: 10, button: 0 });
-      fireEvent.pointerMove(scroller, { clientX: 80, clientY: 90 });
+      fireEvent.pointerDown(source, { clientX: 10, clientY: 10, button: 0 });
+      fireEvent.pointerMove(source, { clientX: 80, clientY: 90 });
       expect(target).toHaveClass('family-graph-member-drop');
-      fireEvent.pointerUp(scroller, { clientX: 80, clientY: 90 });
+      fireEvent.pointerUp(source, { clientX: 80, clientY: 90 });
     } finally {
       document.elementFromPoint = original;
     }
@@ -962,9 +970,67 @@ describe('interactive family graph', () => {
     const form = screen.getByRole('dialog', { name: 'Add a family member' });
     expect(within(form).getByText(/Adding a child of Asha Shah/)).toBeInTheDocument();
     const parents = within(form).getByRole('group', { name: 'Parents' });
-    expect(within(parents).getByLabelText('Asha Shah')).toBeChecked();
-    expect(within(parents).getByLabelText('Rohan Shah')).toBeChecked();
-    expect(within(parents).getByLabelText('Mira Shah')).not.toBeChecked();
+    expect(within(parents).getByRole('button', { name: 'Remove Asha Shah from parents' })).toBeInTheDocument();
+    expect(within(parents).getByRole('button', { name: 'Remove Rohan Shah from parents' })).toBeInTheDocument();
+    expect(within(parents).queryByRole('button', { name: 'Remove Mira Shah from parents' })).not.toBeInTheDocument();
+    // Two parents is the limit, so the add menu is disabled.
+    expect(within(parents).getByRole('combobox', { name: 'Add a parent' })).toBeDisabled();
+  });
+
+  test('opens a member in the graph from the members list', async () => {
+    mockApi({ 'GET /api/family-members': apiResponse(married) });
+    await renderOnFamilyMembers();
+    fireEvent.click(await screen.findByRole('button', { name: 'Show Rohan Shah in the tree' }));
+    expect(await screen.findByRole('complementary', { name: 'Rohan Shah details' })).toBeInTheDocument();
+    // Opening the graph tab by hand later does not reselect him.
+    fireEvent.click(screen.getByRole('button', { name: 'Family members' }));
+    fireEvent.click(screen.getByRole('button', { name: /family graph/i }));
+    expect(screen.queryByRole('complementary', { name: 'Rohan Shah details' })).not.toBeInTheDocument();
+  });
+
+  test('shows the tree relationship in the edit form and keeps Gujarati dates optional', async () => {
+    mockApi({
+      'GET /api/family-members': apiResponse([
+        married[0],
+        { ...married[1], gujaratiBirthdayMonth: 'Kartak', gujaratiBirthdayPaksha: 'Sud', gujaratiBirthdayTithi: 'Poonam' },
+        mira,
+      ]),
+      'PUT /api/family-members/2': (options) => apiResponse({ ...rohan, ...JSON.parse(options.body), id: 2, spouseIds: [1] }),
+    });
+    await renderOnFamilyMembers();
+    fireEvent.click(await screen.findByRole('button', { name: 'Edit Rohan Shah' }));
+    const form = screen.getByRole('dialog', { name: 'Edit family member' });
+    expect(within(form).getByText('Husband')).toBeInTheDocument();
+    expect(within(form).getByText('Worked out from the family tree')).toBeInTheDocument();
+    expect(within(form).queryByRole('combobox', { name: /relationship/i })).not.toBeInTheDocument();
+
+    const toggle = within(form).getByLabelText('Add Gujarati calendar (tithi) dates');
+    expect(toggle).toBeChecked();
+    expect(within(form).getByLabelText('Gujarati birthday month')).toHaveValue('Kartak');
+    fireEvent.click(toggle);
+    expect(within(form).queryByLabelText('Gujarati birthday month')).not.toBeInTheDocument();
+    expect(within(form).getByText(/Gujarati dates will be removed/)).toBeInTheDocument();
+    fireEvent.click(within(form).getByRole('button', { name: 'Save changes' }));
+    await waitFor(() => expect(global.fetch.mock.calls.some(([url, options]) =>
+      url.endsWith('/api/family-members/2') && options?.method === 'PUT')).toBe(true));
+    const [, options] = global.fetch.mock.calls.find(([url, request]) =>
+      url.endsWith('/api/family-members/2') && request?.method === 'PUT');
+    const body = JSON.parse(options.body);
+    expect(body.gujaratiBirthdayMonth).toBe('');
+    expect(body.gujaratiBirthdayTithi).toBe('');
+    expect(body.spouseIds).toEqual([1]);
+  });
+
+  test('lists people with no links in the tray, apart from the tree', async () => {
+    mockApi({ 'GET /api/family-members': apiResponse([...married, { ...savedMember, id: 5, firstName: 'Neel', relationship: '' }]) });
+    const graph = await openGraph();
+    const tray = screen.getByRole('region', { name: 'Not connected yet' });
+    expect(within(tray).getAllByRole('button').map((node) => node.querySelector('strong').textContent))
+      .toEqual(['Mira Shah', 'Neel Shah']);
+    const tree = screen.getByRole('group', { name: 'Family members arranged by generation' });
+    expect(within(tree).queryByText('Neel Shah')).not.toBeInTheDocument();
+    fireEvent.click(card(graph, 'Neel Shah'));
+    expect(screen.getByRole('complementary', { name: 'Neel Shah details' })).toHaveTextContent('Not connected to anyone yet');
   });
 
   test('finds a person, highlights their line, and zooms', async () => {
@@ -1202,12 +1268,14 @@ test('saves selected parents and spouses as member connections', async () => {
   fireEvent.change(screen.getByLabelText(/relationship/i), {
     target: { value: 'Daughter' },
   });
-  fireEvent.click(
-    within(screen.getByRole('group', { name: 'Parents' })).getByLabelText('Asha Shah')
-  );
-  fireEvent.click(
-    within(screen.getByRole('group', { name: 'Spouse(s)' })).getByLabelText('Rohan Patel')
-  );
+  const parents = screen.getByRole('group', { name: 'Parents' });
+  expect(within(parents).getByText('None chosen')).toBeInTheDocument();
+  fireEvent.change(within(parents).getByRole('combobox', { name: 'Add a parent' }), { target: { value: '1' } });
+  expect(within(parents).getByRole('button', { name: 'Remove Asha Shah from parents' })).toBeInTheDocument();
+  // A person already chosen is not offered again.
+  expect(within(parents).queryByRole('option', { name: 'Asha Shah' })).not.toBeInTheDocument();
+  const spouses = screen.getByRole('group', { name: 'Spouses' });
+  fireEvent.change(within(spouses).getByRole('combobox', { name: 'Add a spouse' }), { target: { value: '2' } });
   fireEvent.click(screen.getByRole('button', { name: /save family member/i }));
 
   await waitFor(() => expect(global.fetch).toHaveBeenCalledTimes(3));
@@ -1281,6 +1349,8 @@ test('posts a family member to the API and displays the saved record', async () 
   fireEvent.change(screen.getByLabelText('Birthday', { exact: true }), {
     target: { value: '1980-04-23' },
   });
+  expect(screen.queryByLabelText('Gujarati birthday month')).not.toBeInTheDocument();
+  fireEvent.click(screen.getByLabelText('Add Gujarati calendar (tithi) dates'));
   fireEvent.change(screen.getByLabelText('Gujarati birthday month'), {
     target: { value: 'Kartak' },
   });
