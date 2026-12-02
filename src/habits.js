@@ -429,6 +429,7 @@ export function sortVacations(vacations, today) {
 export function matchesVacationSearch(vacation, query, today) {
   if (!query) return true;
   const { status, days, range } = vacationSummary(vacation, today);
-  return [range, status, `${days} ${days === 1 ? 'day' : 'days'}`, vacation.start_date, vacation.end_date]
+  return [range, status, `${days} ${days === 1 ? 'day' : 'days'}`, vacation.start_date, vacation.end_date,
+    vacation.description || '']
     .some((value) => value.toLowerCase().includes(query));
 }

@@ -292,6 +292,34 @@ test('Vacations can be searched by date, status, and length', async () => {
   expect(within(toolbar).getByRole('button', { name: 'Vacation' })).toBeInTheDocument();
 });
 
+test('vacations can have a description to tell them apart', async () => {
+  fakeServer([habit()], [
+    { id: 1, start_date: addDays(today, -1), end_date: addDays(today, 2), description: 'Mountain trip' },
+    { id: 2, start_date: addDays(today, 30), end_date: addDays(today, 31), description: '' },
+  ]);
+  const { unmount } = render(<HabitTracker view="Vacations" />);
+  const search = await screen.findByLabelText('Search vacations');
+  // The description is the card title; a vacation without one shows its dates.
+  expect(screen.getByRole('heading', { level: 3, name: 'Mountain trip' })).toBeInTheDocument();
+  fireEvent.change(search, { target: { value: 'mountain' } });
+  expect(screen.getAllByRole('heading', { level: 3 }).map((heading) => heading.textContent)).toEqual(['Mountain trip']);
+  fireEvent.change(search, { target: { value: '' } });
+
+  fireEvent.click(screen.getByRole('button', { name: 'Vacation' }));
+  const dialog = within(screen.getByRole('dialog', { name: 'Add vacation' }));
+  fireEvent.change(dialog.getByLabelText(/Description/), { target: { value: '  Beach week  ' } });
+  fireEvent.click(dialog.getByRole('button', { name: 'Save Vacation' }));
+  await waitFor(() => {
+    const call = global.fetch.mock.calls.find(([url, options]) => url === '/api/habit-vacations' && options?.method === 'POST');
+    expect(JSON.parse(call[1].body)).toEqual(expect.objectContaining({ description: 'Beach week' }));
+  });
+  unmount();
+
+  // Today mentions which vacation is on.
+  render(<HabitTracker view="Today" />);
+  expect(await screen.findByText(/^Mountain trip: vacation until/)).toBeInTheDocument();
+});
+
 test('a habit without a chosen color uses the theme color, and can be set back to it', async () => {
   fakeServer([habit({ id: 1, name: 'Read' }), habit({ id: 2, name: 'Water', color: 'blue' })]);
   render(<HabitTracker view="Today" />);

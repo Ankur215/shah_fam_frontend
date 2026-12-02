@@ -396,7 +396,7 @@ function HabitTracker({ view, onHabitsChange }) {
       ? selectedGroup.habits : selectedGroup.habits.filter((habit) => !doneToday(habit));
     const vacation = vacationOn(vacations, today);
     return <>{vacation && <p className="habit-vacation-note" role="status">
-      You are on vacation, enjoy! Habit notifications are paused until {formatHabitDay(vacation.end_date, FORMAT_RANGE)}.
+      You are on vacation{vacation.description ? ` (${vacation.description})` : ''}, enjoy! Habit notifications are paused until {formatHabitDay(vacation.end_date, FORMAT_RANGE)}.
     </p>}
     <div className={`nr-note-workspace${showGroupDetail ? ' nr-note-detail-open' : ''}`}>
       <aside className="nr-note-sidebar" aria-label="Habit lists">
@@ -513,8 +513,8 @@ function HabitTracker({ view, onHabitsChange }) {
           return <article className={`members-panel nr-section habit-item habit-vacation-card habit-vacation-${status.toLowerCase()}`} key={vacation.id}>
           <span className={`habit-icon icon-badge icon-badge-${status === 'Past' ? 'gray' : 'blue'}`} aria-hidden="true">✈</span>
           <div className="habit-card-main">
-            <h3>{range}</h3>
-            <span className="nr-help"><span className="habit-tag">{status}</span> {days} {days === 1 ? 'day' : 'days'}</span>
+            <h3>{vacation.description || range}</h3>
+            <span className="nr-help"><span className="habit-tag">{status}</span>{vacation.description ? ` ${range} ·` : ''} {days} {days === 1 ? 'day' : 'days'}</span>
           </div>
           <div className="nr-actions">
             <button type="button" disabled={busy} onClick={() => { setFormError(''); setVacationEditor(vacation); }}>Edit</button>
@@ -552,7 +552,7 @@ function HabitTracker({ view, onHabitsChange }) {
       <button type="button" className="secondary-button" onClick={() => { setLoading(true); loadHabits(); }}>Retry loading</button>
     </div>}
     <SearchToolbar label={view === 'Vacations' ? 'Search vacations' : 'Search habits'}
-      placeholder={view === 'Vacations' ? 'Search vacations (month, year, upcoming…)' : 'Search habits...'} value={search} onChange={setSearch}
+      placeholder={view === 'Vacations' ? 'Search vacations (trip, month, upcoming…)' : 'Search habits...'} value={search} onChange={setSearch}
       showSearch={searchable} resultCount={searchable && query ? resultCount : null}>
       <NotificationButtons turnOnLabel="Turn on habit reminders" />
       {view === 'Today' && <button type="button" className="primary-button" disabled={busy}
@@ -600,6 +600,7 @@ function VacationEditor({ vacation, today, busy, error, onSave, onClose }) {
   const isNew = !vacation.id;
   const [startDate, setStartDate] = useState(vacation.start_date || today);
   const [endDate, setEndDate] = useState(vacation.end_date || addDays(today, 6));
+  const [description, setDescription] = useState(vacation.description || '');
   const [localError, setLocalError] = useState('');
 
   function submit(event) {
@@ -609,7 +610,7 @@ function VacationEditor({ vacation, today, busy, error, onSave, onClose }) {
       return;
     }
     setLocalError('');
-    onSave(vacation.id, { start_date: startDate, end_date: endDate });
+    onSave(vacation.id, { start_date: startDate, end_date: endDate, description: description.trim() });
   }
 
   return <FormDialog title={isNew ? 'Add vacation' : 'Edit vacation'} description="Habit notifications are skipped for these dates."
@@ -622,6 +623,9 @@ function VacationEditor({ vacation, today, busy, error, onSave, onClose }) {
           onChange={(event) => setEndDate(event.target.value)} /></label>
       </div>
       <p className="nr-help">Both dates are included in the vacation.</p>
+      <label>Description <span className="nr-help">(optional)</span>
+        <input maxLength={200} value={description} placeholder="e.g. Family trip to the mountains"
+          onChange={(event) => setDescription(event.target.value)} /></label>
       {(localError || error) && <p className="nr-error" role="alert">{localError || error}</p>}
       <div className="nr-form-footer">
         <button type="button" className="nr-button nr-button-secondary" disabled={busy} onClick={onClose}>Cancel</button>
