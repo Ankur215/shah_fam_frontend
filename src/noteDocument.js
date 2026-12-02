@@ -43,14 +43,46 @@ const ListStyles = Extension.create({
   },
 });
 
+// Cmd/Ctrl+Enter checks or unchecks the checklist item at the cursor. Elsewhere
+// it falls through to the usual line break.
+const ChecklistShortcuts = Extension.create({
+  name: 'checklistShortcuts',
+  priority: 120,
+  addKeyboardShortcuts() {
+    return {
+      'Mod-Enter': () => {
+        const { state, view } = this.editor;
+        const { $from } = state.selection;
+        for (let depth = $from.depth; depth > 0; depth -= 1) {
+          const node = $from.node(depth);
+          if (node.type.name !== 'taskItem') continue;
+          view.dispatch(state.tr.setNodeMarkup($from.before(depth), undefined, { ...node.attrs, checked: !node.attrs.checked }));
+          return true;
+        }
+        return false;
+      },
+    };
+  },
+});
+
 export const NOTE_EXTENSIONS = [
-  StarterKit.configure({ link: false }),
+  StarterKit.configure({
+    // Links open from the link editor, so clicking inside a note still places the cursor.
+    link: {
+      openOnClick: false,
+      autolink: true,
+      linkOnPaste: true,
+      defaultProtocol: 'https',
+      HTMLAttributes: { rel: 'noopener noreferrer nofollow', target: '_blank' },
+    },
+  }),
   Markdown.configure({ markedOptions: { breaks: true } }),
   TaskList,
   TaskItem.configure({ nested: true }),
   ListStyles,
   NoteListHierarchy,
   NoteSections,
+  ChecklistShortcuts,
 ];
 
 const NOTE_SCHEMA = getSchema(NOTE_EXTENSIONS);

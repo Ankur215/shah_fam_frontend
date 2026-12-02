@@ -277,8 +277,43 @@
 .nr-form-footer { justify-content: flex-end; }
 .nr-form-footer [role='status'] { margin-right: auto; color: #7d8c81; font-size: 11px; }
 
+/* Note list tools: templates, sort, select, tag filter */
+.nr-note-sidebar-tools { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; padding: 0 6px 12px; }
+.nr-note-sidebar-tools .nr-link { margin-left: auto; }
+.nr-template-menu summary { font-size: 12px; }
+.nr-note-sort select { padding: 5px 8px; border: 1px solid var(--family-border); border-radius: 6px; background: #fff; color: var(--family-text); font-size: 12px; }
+.nr-tag-filter { display: flex; flex-wrap: wrap; gap: 5px; margin: 0 4px 10px; }
+.nr-tag-filter button { padding: 3px 9px; border: 1px solid var(--family-border); border-radius: 999px; background: #fff; color: var(--family-muted-accent); font-size: 11px; font-weight: 600; cursor: pointer; }
+.nr-tag-filter button[aria-pressed='true'] { border-color: var(--family-primary); background: var(--family-primary); color: #fff; }
+.nr-note-selection-bar { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin: 0 4px 8px; padding: 8px 10px; border-radius: 8px; background: var(--family-tint); color: var(--family-heading); font-size: 12px; }
+.nr-note-selection-bar span { margin-right: auto; font-weight: 600; }
+.nr-link-danger { color: #a5433f; }
+.nr-note-check { flex: 0 0 auto; width: 18px; height: 18px; margin: 0 4px 0 8px; accent-color: var(--family-primary); }
+.nr-note-list-item small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.nr-note-reminder-mark { color: var(--family-muted-accent); font-weight: 600; }
+.nr-note-tag-mark { color: var(--family-muted-accent); }
+.nr-note-list-entry { animation: nr-fade-in .18s ease both; }
+@keyframes nr-fade-in { from { opacity: 0; transform: translateY(2px); } to { opacity: 1; transform: none; } }
+
+/* Open note: details line, link editor, More menu */
+.nr-note-info { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 14px; margin: -6px 0 14px; color: #7d8c81; font-size: 11px; }
+.nr-note-info-tags { display: inline-flex; flex-wrap: wrap; gap: 4px; padding: 0; border: 0; background: transparent; cursor: pointer; }
+.nr-note-info-tags span { padding: 2px 7px; border-radius: 999px; background: var(--family-tint); color: var(--family-primary-strong); font-size: 11px; font-weight: 600; }
+.nr-note-info-tags:disabled { cursor: default; }
+.nr-note-reminder { padding: 3px 9px; border: 1px solid var(--family-border); border-radius: 999px; background: #fff; color: var(--family-primary-strong); font-size: 11px; font-weight: 600; cursor: pointer; }
+.nr-note-reminder-overdue { border-color: #e8c1be; background: #fff0ef; color: #b42318; }
+.nr-note-more summary { padding: 5px 7px; font-size: 11px; }
+.nr-note-more-options { right: 0; left: auto; min-width: 190px; }
+.nr-link-editor { display: flex; flex-basis: 100%; align-items: center; flex-wrap: wrap; gap: 6px; padding: 8px; border: 1px solid var(--family-border); border-radius: 8px; background: var(--family-canvas); }
+.nr-link-editor input { flex: 1 1 180px; min-width: 0; padding: 6px 9px; border: 1px solid var(--family-border); border-radius: 6px; background: #fff; color: var(--family-text); font: inherit; font-size: 13px; }
+.nr-link-editor a { color: var(--family-primary-strong); font-size: 11px; font-weight: 600; }
+.nr-link-editor .nr-error { flex-basis: 100%; }
+.nr-rich-editor .tiptap a { color: var(--family-primary-strong); text-decoration: underline; text-underline-offset: 2px; }
+
 @media (max-width: 700px) {
   .notes-reminders-container { gap: 18px; }
+  .nr-note-sidebar-tools button, .nr-note-sidebar-tools summary, .nr-note-sort select, .nr-tag-filter button { min-height: 40px; }
+  .nr-note-more-options { right: auto; left: 0; }
   .nr-search-actions { width: 100%; }
   .nr-calendar-layout { grid-template-columns: 1fr; }
   .nr-note-workspace { grid-template-columns: 1fr; min-height: 420px; }
@@ -297,7 +332,7 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .notes-reminders-container *, .notes-reminders-container *::before { transition: none; }
+  .notes-reminders-container *, .notes-reminders-container *::before { transition: none; animation: none; }
 }
 
 /* Reminder list as editable lines of text, like a checklist note */

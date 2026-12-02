@@ -1,6 +1,8 @@
 import { forwardRef, useCallback, useEffect, useImperativeHandle, useRef, useState } from 'react';
 import HabitTracker from './HabitTracker';
 import { NoteEditor, NoteFormatting } from './NoteEditor';
+import { NoteInfoBar, NoteMoreMenu } from './NoteDetailBar';
+import NoteSidebar from './NoteSidebar';
 import {
   GroupTagsDialog, ReminderEditor, ReminderListEditor, ReminderWorkspace, formatDay, isReminderOverdue, reminderDate,
 } from './ReminderViews';
@@ -10,7 +12,10 @@ import usePersistentState from './persistentState';
 import { API_URL, apiJson } from './api';
 import { localDateString as localDate } from './dates';
 import { isHabitDue } from './habits';
-import { noteListText, notePreview } from './noteDocument';
+import { notePreview } from './noteDocument';
+import {
+  NOTE_SORTS, duplicateTitle, exportFileName, noteExportText, sortNotes,
+} from './noteActions';
 import './NotesReminders.css';
 
 const NOTES_ENDPOINT = `${API_URL}/api/notes`;
@@ -33,6 +38,14 @@ const SUB_VIEWS = {
   Notes: ['Notes', 'Pinned', 'Notes Trash'],
   Reminders: ['Reminders', 'Reminder Calendar', 'Reminders Trash'],
   Habits: ['All Habits', 'Habit Calendar', 'Archived'],
+};
+
+// Sub-views that show the note list beside the editor.
+const NOTE_LIST_VIEWS = ['Notes', 'Pinned'];
+const NOTE_LIST_HEADINGS = { Notes: 'Notes', Pinned: 'Pinned notes' };
+const NOTE_LIST_EMPTY = {
+  Notes: 'No notes yet. Create one to get started!',
+  Pinned: 'Pin a note to keep it close.',
 };
 
 function matchesSearch(values, search) {
@@ -72,6 +85,9 @@ const NotesReminders = forwardRef(function NotesReminders(props, ref) {
   const [listEditor, setListEditor] = useState(null);
   const [noteShare, setNoteShare] = useState(null);
   const [noteGroupTab, setNoteGroupTab] = useState('__all__');
+  const [noteTagFilter, setNoteTagFilter] = useState(null);
+  const [noteSort, setNoteSort] = usePersistentState('notes.sort', 'edited',
+    (value) => NOTE_SORTS.some(([key]) => key === value));
   const [trashNotes, setTrashNotes] = useState([]);
   const [trashReminders, setTrashReminders] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -85,12 +101,9 @@ const NotesReminders = forwardRef(function NotesReminders(props, ref) {
   const [showNoteDetail, setShowNoteDetail] = useState(false);
   const [switchingNote, setSwitchingNote] = useState(false);
   const [activeEditor, setActiveEditor] = useState(null);
-  const [noteMenuId, setNoteMenuId] = useState(null);
   const [metadataEdit, setMetadataEdit] = useState(null);
   const inlineEditor = useRef(null);
   const dialogEditor = useRef(null);
-  const noteMenu = useRef(null);
-  const noteMenuButton = useRef(null);
   const selectionCounter = useRef(0);
   const switching = useRef(false);
   const [reminderEditor, setReminderEditor] = useState(null);
@@ -178,25 +191,6 @@ const NotesReminders = forwardRef(function NotesReminders(props, ref) {
     return () => { active = false; };
   }, []);
 
-  useEffect(() => {
-    if (noteMenuId === null) return undefined;
-    function dismiss(event) {
-      if (!noteMenu.current?.contains(event.target)) setNoteMenuId(null);
-    }
-    function keyDown(event) {
-      if (event.key === 'Escape') {
-        setNoteMenuId(null);
-        noteMenuButton.current?.focus();
-      }
-    }
-    document.addEventListener('pointerdown', dismiss);
-    document.addEventListener('keydown', keyDown);
-    return () => {
-      document.removeEventListener('pointerdown', dismiss);
-      document.removeEventListener('keydown', keyDown);
-    };
-  }, [noteMenuId]);
-
   async function retryLoading() {
     setRefreshing(true);
     try {
@@ -267,7 +261,6 @@ const NotesReminders = forwardRef(function NotesReminders(props, ref) {
   }
 
   async function editNoteMetadata(note, field) {
-    setNoteMenuId(null);
     if (await changeSelection({ ...note })) setMetadataEdit(field);
   }
 
@@ -335,6 +328,145 @@ const NotesReminders = forwardRef(function NotesReminders(props, ref) {
     setUndo({ id: ++undoCounter.current, message, action });
   }
 
+  function showNotice(message) {
+    setUndo({ id: ++undoCounter.current, message, action: null });
+  }
+
+  // The note as it is being edited, including changes not saved yet.
+  function liveNote(note) {
+    const draft = note.id && note.id === selection?.note.id ? inlineEditor.current?.draft() : null;
+    return draft ? { ...note, title: draft.title.trim() || note.title, content: draft.content } : note;
+  }
+
+  async function createNote(fields) {
+    setBusy(true);
+    setError('');
+    let created;
+    try {
+      created = await apiJson(NOTES_ENDPOINT, { method: 'POST', body: JSON.stringify(fields) });
+    } catch (err) {
+      setError(`Could not create note: ${err.message}`);
+      return false;
+    } finally {
+      setBusy(false);
+    }
+    await refreshAfterChange();
+    setNoteTagFilter(null);
+    const stamp = new Date().toISOString();
+    if (view !== 'Notes') await switchView('Notes');
+    return changeSelection({
+      is_pinned: false, created_at: stamp, updated_at: stamp, tags: [], group_name: null, ...fields, id: created.id,
+    });
+  }
+
+  function createFromTemplate(template) {
+    const group = noteGroupTab.startsWith('__') ? null : noteGroupTab;
+    return createNote({ title: template.title(new Date()), content: template.content, tags: [], group_name: group });
+  }
+
+  function duplicateNote(note) {
+    const source = liveNote(note);
+    return createNote({
+      title: duplicateTitle(source.title, notes.map((item) => item.title)),
+      content: source.content || '',
+      tags: note.tags || [],
+      group_name: note.group_name || null,
+    });
+  }
+
+  function togglePin(note) {
+    return mutate(`${NOTES_ENDPOINT}/${note.id}`, {
+      method: 'PUT', body: JSON.stringify({ is_pinned: !note.is_pinned }),
+    }, 'Could not update note');
+  }
+
+  async function trashNote(note) {
+    const open = note.id === selection?.note.id;
+    if (open && inlineEditor.current && !(await inlineEditor.current.flush())) return false;
+    const moved = await moveToTrash('note', note);
+    if (moved && open) {
+      setSelection(null);
+      setShowNoteDetail(false);
+    }
+    return moved;
+  }
+
+  async function restoreNotes(items) {
+    const results = await Promise.allSettled(items.map((item) =>
+      apiJson(`${NOTES_ENDPOINT}/${item.id}/restore`, { method: 'POST' })));
+    const failed = results.find((result) => result.status === 'rejected');
+    if (failed) setError(`Could not restore every note: ${failed.reason.message}`);
+    await refreshAfterChange();
+  }
+
+  async function trashSelectedNotes(items) {
+    const includesOpen = items.some((item) => item.id === selection?.note.id);
+    if (includesOpen && inlineEditor.current && !(await inlineEditor.current.flush())) return false;
+    setBusy(true);
+    setError('');
+    try {
+      const results = await Promise.allSettled(items.map((item) =>
+        apiJson(`${NOTES_ENDPOINT}/${item.id}`, { method: 'DELETE' })));
+      const moved = items.filter((_, index) => results[index].status === 'fulfilled');
+      const failed = results.find((result) => result.status === 'rejected');
+      if (failed) {
+        const count = items.length - moved.length;
+        setError(`Could not move ${count} ${count === 1 ? 'note' : 'notes'} to Trash: ${failed.reason.message}`);
+      }
+      await refreshAfterChange();
+      if (moved.some((item) => item.id === selection?.note.id)) {
+        setSelection(null);
+        setShowNoteDetail(false);
+      }
+      if (moved.length) {
+        offerUndo(`Moved ${moved.length} ${moved.length === 1 ? 'note' : 'notes'} to Trash.`, () => restoreNotes(moved));
+      }
+      return !failed;
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function copyNote(note) {
+    try {
+      await navigator.clipboard.writeText(noteExportText(liveNote(note)));
+      showNotice('Copied the note text.');
+    } catch {
+      setError('Could not copy the note: this browser did not allow access to the clipboard.');
+    }
+  }
+
+  function exportNote(note) {
+    const source = liveNote(note);
+    if (typeof URL.createObjectURL !== 'function') {
+      setError('Could not export the note: this browser cannot save files.');
+      return;
+    }
+    const url = URL.createObjectURL(new Blob([noteExportText(source)], { type: 'text/plain;charset=utf-8' }));
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = exportFileName(source.title);
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    // Some browsers read the file after click() returns, so release it on the next task.
+    setTimeout(() => URL.revokeObjectURL(url), 0);
+  }
+
+  async function sendNote(note) {
+    const source = liveNote(note);
+    try {
+      await navigator.share({ title: source.title, text: noteExportText(source) });
+    } catch (err) {
+      if (err?.name !== 'AbortError') setError(`Could not share the note: ${err.message}`);
+    }
+  }
+
+  function openNoteReminder(note) {
+    const existing = noteReminders.get(note.id);
+    setReminderEditor(existing ? { ...existing } : { title: note.title, note_id: note.id });
+  }
+
   async function moveToTrash(type, item) {
     const endpoint = type === 'note' ? NOTES_ENDPOINT : REMINDERS_ENDPOINT;
     const moved = await mutate(`${endpoint}/${item.id}`, { method: 'DELETE' }, 'Could not move to trash');
@@ -388,8 +520,10 @@ const NotesReminders = forwardRef(function NotesReminders(props, ref) {
   }
 
   const query = search.trim().toLowerCase();
-  const matchingNotes = notes.filter((note) =>
-    matchesSearch([note.title, notePreview(note.content), note.group_name, ...(note.tags || [])], query));
+  const matchingNotes = notes.filter((note) => matchesSearch([
+    note.title, notePreview(note.content), note.group_name,
+    ...(note.tags || []), ...(note.tags || []).map((tag) => `#${tag}`),
+  ], query));
   const pinnedNotes = notes.filter((note) => note.is_pinned);
   const matchingReminders = reminders.filter((reminder) =>
     matchesSearch([reminder.title, reminder.description, reminder.priority, reminder.recurrence], query));
@@ -459,29 +593,35 @@ const NotesReminders = forwardRef(function NotesReminders(props, ref) {
     {render(items, empty)}
   </section>;
 
-  const groupedNotes = new Map();
-  notes.forEach((note) => {
-    const group = note.group_name || null;
-    if (!groupedNotes.has(group)) groupedNotes.set(group, []);
-    groupedNotes.get(group).push(note);
+  const groupNames = [...new Set(notes.map((note) => note.group_name).filter(Boolean))].sort((a, b) => a.localeCompare(b));
+  const isNoteListView = NOTE_LIST_VIEWS.includes(view);
+  const notesById = new Map(notes.map((note) => [note.id, note]));
+  const listedNotes = sortNotes(view === 'Pinned' ? pinnedNotes : notes, noteSort, view !== 'Pinned');
+  // Searching from a note list narrows the list in place instead of opening a results page.
+  const searchingNoteList = Boolean(query) && isNoteListView;
+  const matchingNoteIds = new Set(matchingNotes.map((note) => note.id));
+  const visibleNotes = searchingNoteList ? listedNotes.filter((note) => matchingNoteIds.has(note.id)) : listedNotes;
+  const firstVisibleNote = visibleNotes[0];
+  const selectedNote = notesById.get(selection?.note.id) || selection?.note;
+  const selectedEditor = activeEditor && activeEditor.key === selection?.key ? activeEditor.editor : null;
+
+  // The soonest open reminder set from each note.
+  const noteReminders = new Map();
+  reminders.forEach((item) => {
+    if (!item.note_id || item.is_completed) return;
+    const current = noteReminders.get(item.note_id);
+    const due = reminderDate(item);
+    if (!current || (due && (!reminderDate(current) || due < reminderDate(current)))) noteReminders.set(item.note_id, item);
   });
-  const groupNames = [...groupedNotes.keys()].filter(Boolean).sort((a, b) => a.localeCompare(b));
-  const visibleNotes = view === 'Pinned' ? pinnedNotes : notes;
-  const visibleGroups = new Map();
-  visibleNotes.forEach((note) => {
-    const group = note.group_name || null;
-    if (!visibleGroups.has(group)) visibleGroups.set(group, []);
-    visibleGroups.get(group).push(note);
-  });
-  const visibleGroupNames = [...visibleGroups.keys()].filter(Boolean).sort((a, b) => a.localeCompare(b));
-  const noteTabs = [
-    { key: '__all__', label: 'All', notes: visibleNotes },
-    ...visibleGroupNames.map((name) => ({ key: name, label: name, notes: visibleGroups.get(name) })),
-    ...(visibleGroups.has(null) ? [{ key: '__ungrouped__', label: 'Ungrouped', notes: visibleGroups.get(null) }] : []),
-  ];
-  // A group's tab disappears once it has no notes; fall back to All.
-  const activeNoteTab = noteTabs.find((tab) => tab.key === noteGroupTab) || noteTabs[0];
-  const selectedNote = notes.find((note) => note.id === selection?.note.id) || selection?.note;
+  function noteReminderSummary(noteId) {
+    const item = noteReminders.get(noteId);
+    if (!item) return null;
+    const due = reminderDate(item);
+    const hasTime = Boolean(item.due_time || item.snoozed_until);
+    const label = !due ? 'no date' : `${formatDay(localDate(due))}${hasTime
+      ? `, ${due.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })}` : ''}`;
+    return { item, label, overdue: isReminderOverdue(item, now) };
+  }
 
   // Wait for the lists to load, so a remembered list is not dropped before it appears.
   useEffect(() => {
@@ -491,11 +631,10 @@ const NotesReminders = forwardRef(function NotesReminders(props, ref) {
   }, [hasLoaded, reminderLists, selectedListId, setSelectedListId]);
 
   useEffect(() => {
-    const candidates = view === 'Pinned' ? notes.filter((note) => note.is_pinned) : notes;
-    if ((view === 'Notes' || view === 'Pinned') && !selection && candidates.length) {
-      setSelection({ note: candidates[0], key: ++selectionCounter.current });
+    if (isNoteListView && !selection && firstVisibleNote) {
+      setSelection({ note: firstVisibleNote, key: ++selectionCounter.current });
     }
-  }, [view, selection, notes]);
+  }, [isNoteListView, selection, firstVisibleNote]);
 
   const firstDay = new Date(month.getFullYear(), month.getMonth(), 1).getDay();
   const daysInMonth = new Date(month.getFullYear(), month.getMonth() + 1, 0).getDate();
@@ -553,16 +692,16 @@ const NotesReminders = forwardRef(function NotesReminders(props, ref) {
       <div className="member-toolbar nr-search-toolbar">
         <label className="search-box">
           <span className="search-icon" aria-hidden="true">⌕</span>
-          <input type="search" aria-label="Search notes and reminders" placeholder="Search notes and reminders..." value={search} disabled={!hasLoaded}
+          <input type="search" aria-label="Search notes and reminders" placeholder={isNoteListView ? 'Search notes...' : 'Search notes and reminders...'} value={search} disabled={!hasLoaded}
             onChange={(event) => setSearch(event.target.value)} />
         </label>
         <div className="nr-search-actions">
           {query && hasLoaded && !loading && <span className="member-count">
-            {matchingNotes.length + matchingReminders.length + matchingLists.length}{' '}
-            {matchingNotes.length + matchingReminders.length + matchingLists.length === 1 ? 'result' : 'results'}
+            {searchingNoteList ? visibleNotes.length : matchingNotes.length + matchingReminders.length + matchingLists.length}{' '}
+            {(searchingNoteList ? visibleNotes.length : matchingNotes.length + matchingReminders.length + matchingLists.length) === 1 ? 'result' : 'results'}
           </span>}
           {activeMainView !== 'Reminders' && !isTrash && <button type="button" className="primary-button" disabled={!hasLoaded || loading || switchingNote} onClick={async () => {
-            if (activeMainView === 'Notes' && !query) {
+            if (activeMainView === 'Notes' && (!query || isNoteListView)) {
               if (await changeSelection({})) { setView('Notes'); setSearch(''); setMetadataEdit('title'); }
             } else {
               openNoteDialog({});
@@ -584,7 +723,7 @@ const NotesReminders = forwardRef(function NotesReminders(props, ref) {
         {refreshing ? 'Retrying…' : 'Retry loading'}
       </button>
     </div>}
-    {activeMainView === 'Habits' ? <HabitTracker view={view} onHabitsChange={setBadgeHabits} /> : loading ? <p className="nr-empty">Loading notes and reminders...</p> : !hasLoaded ? null : query ? <>
+    {activeMainView === 'Habits' ? <HabitTracker view={view} onHabitsChange={setBadgeHabits} /> : loading ? <p className="nr-empty">Loading notes and reminders...</p> : !hasLoaded ? null : query && !searchingNoteList ? <>
       {section('Notes', matchingNotes, noteList, 'No matching notes.')}
       {section('Reminders', matchingReminders, reminderList, 'No matching reminders.')}
       {section('Reminder lists', matchingLists, (lists, empty) => lists.length
@@ -596,7 +735,7 @@ const NotesReminders = forwardRef(function NotesReminders(props, ref) {
             setSearch('');
           }}><strong>{list.name}</strong></button>)}</div>
         : <p className="nr-empty">{empty}</p>, 'No matching reminder lists.')}
-    </> : view === 'Notes' || view === 'Pinned' || view === 'Reminders' ? null
+    </> : isNoteListView || view === 'Reminders' ? null
       : view === 'Reminder Calendar' ? <div className="nr-calendar-layout">
         <section className="members-panel nr-calendar">
           <div className="nr-calendar-header"><button type="button" aria-label="Previous month" onClick={() => changeMonth(-1)}>‹</button>
@@ -639,81 +778,51 @@ const NotesReminders = forwardRef(function NotesReminders(props, ref) {
         method: 'POST', body: JSON.stringify({ ...fields, list_id: listId }),
       }, 'Could not add reminder')} />
     <div className={`nr-note-workspace${showNoteDetail ? ' nr-note-detail-open' : ''}`}
-      hidden={!hasLoaded || loading || Boolean(query) || (view !== 'Notes' && view !== 'Pinned')}>
-      <aside className="nr-note-sidebar" aria-label="Note list">
-        <div className="nr-note-sidebar-heading"><h2>{view === 'Pinned' ? 'Pinned notes' : 'Notes'}</h2><span>{visibleNotes.length} {visibleNotes.length === 1 ? 'note' : 'notes'}</span></div>
-        {!loading && !query && (view === 'Notes' || view === 'Pinned') && !visibleNotes.length &&
-          <p className="nr-note-list-empty">{view === 'Pinned' ? 'Pin a note to keep it close.' : 'No notes yet. Create one to get started!'}</p>}
-        {!loading && !query && (view === 'Notes' || view === 'Pinned') && visibleNotes.length > 0 && <>
-          <nav className="nr-note-tabs" aria-label="Note groups">
-            {noteTabs.map((tab) => <button type="button" key={tab.key}
-              aria-pressed={activeNoteTab.key === tab.key}
-              aria-label={`${tab.label}, ${tab.notes.length} ${tab.notes.length === 1 ? 'note' : 'notes'}`}
-              className={`nr-note-tab${activeNoteTab.key === tab.key ? ' nr-note-tab-active' : ''}${tab.key === '__ungrouped__' ? ' nr-note-tab-ungrouped' : ''}`}
-              onClick={() => setNoteGroupTab(tab.key)}>
-              <span className="nr-note-tab-name">{tab.label}</span>
-              <span className="nr-note-tab-count" aria-hidden="true">{tab.notes.length}</span>
-            </button>)}
-          </nav>
-          <section className="nr-note-list-group" aria-label={`${activeNoteTab.label} notes`}>
-            {activeNoteTab.notes.map((note) => <div key={note.id} className="nr-note-list-entry"
-              ref={noteMenuId === note.id ? noteMenu : undefined}
-              onContextMenu={(event) => {
-                if (switchingNote) return;
-                event.preventDefault();
-                setNoteMenuId(note.id);
-              }}>
-              <div className="nr-note-list-row">
-                <button type="button"
-                  className={`nr-note-list-item${selection?.note.id === note.id ? ' nr-note-list-selected' : ''}`}
-                  aria-current={selection?.note.id === note.id ? 'true' : undefined}
-                  disabled={switchingNote}
-                  onClick={() => { setNoteMenuId(null); changeSelection({ ...note }); }}>
-                  <strong>{note.title}</strong>
-                  <span>{noteListText(note.content) || 'No additional text'}</span>
-                  <small>{new Date(note.updated_at).toLocaleDateString()}{note.is_pinned ? ' · Pinned' : ''}</small>
-                </button>
-                <button type="button" className="nr-note-menu-trigger" aria-label={`Options for ${note.title}`}
-                  aria-expanded={noteMenuId === note.id} disabled={switchingNote}
-                  ref={noteMenuId === note.id ? noteMenuButton : undefined}
-                  onClick={() => setNoteMenuId(noteMenuId === note.id ? null : note.id)}>⋯</button>
-              </div>
-              {noteMenuId === note.id && <div className="nr-note-menu" role="group" aria-label={`Options for ${note.title}`}>
-                <button type="button" onClick={() => editNoteMetadata(note, 'groupName')}>Add or edit group</button>
-                <button type="button" onClick={() => editNoteMetadata(note, 'tags')}>Add or edit tags</button>
-              </div>}
-            </div>)}
-          </section>
-        </>}
-      </aside>
+      hidden={!hasLoaded || loading || !isNoteListView}>
+      {(!query || searchingNoteList) && <NoteSidebar heading={NOTE_LIST_HEADINGS[view] || 'Notes'} notes={visibleNotes}
+        emptyMessage={searchingNoteList ? 'No matching notes.' : NOTE_LIST_EMPTY[view] || NOTE_LIST_EMPTY.Notes}
+        selectedId={selection?.note.id} switching={switchingNote} busy={busy} now={now}
+        reminderFor={noteReminderSummary}
+        sort={noteSort} onSortChange={setNoteSort}
+        groupTab={noteGroupTab} onGroupTab={setNoteGroupTab}
+        tagFilter={noteTagFilter} onTagFilter={setNoteTagFilter}
+        onSelect={(note) => changeSelection({ ...note })} onEditMetadata={editNoteMetadata}
+        onTogglePin={togglePin} onDuplicate={duplicateNote} onTrash={trashNote} onTrashMany={trashSelectedNotes}
+        onCreateFromTemplate={createFromTemplate} />}
       <section className="nr-note-detail" aria-label="Note editor">
         <div className="nr-note-detail-toolbar">
             {selection && <button type="button" className="nr-note-back" onClick={async () => {
               if (!inlineEditor.current || await inlineEditor.current.flush()) setShowNoteDetail(false);
             }}>‹ Notes</button>}
-            <NoteFormatting editor={activeEditor && activeEditor.key === selection?.key ? activeEditor.editor : null}
-              disabled={!selection || switchingNote} />
+            <NoteFormatting editor={selectedEditor} disabled={!selection || switchingNote} />
             {selectedNote?.id && <div className="nr-actions">
               {selectedNote.access !== 'view' && <button type="button" disabled={busy || switchingNote}
                 onClick={() => editNoteMetadata(selectedNote, 'title')}>Rename</button>}
               {selectedNote.is_owner !== false && <button type="button" disabled={busy}
                 onClick={() => setNoteShare(selectedNote)}>Share</button>}
-              <button type="button" disabled={busy} onClick={() => mutate(`${NOTES_ENDPOINT}/${selectedNote.id}`, {
-                method: 'PUT', body: JSON.stringify({ is_pinned: !selectedNote.is_pinned }),
-              }, 'Could not update note')}>{selectedNote.is_pinned ? 'Unpin' : 'Pin'}</button>
-              <button type="button" disabled={busy} onClick={async () => {
-                if (inlineEditor.current && !(await inlineEditor.current.flush())) return;
-                if (await moveToTrash('note', selectedNote)) {
-                  setSelection(null);
-                  setShowNoteDetail(false);
-                }
-              }}>Trash</button>
+              {selectedNote.access !== 'view' && <button type="button" disabled={busy}
+                onClick={() => togglePin(selectedNote)}>{selectedNote.is_pinned ? 'Unpin' : 'Pin'}</button>}
+              {selectedNote.access !== 'view' && <button type="button" disabled={busy}
+                onClick={() => trashNote(selectedNote)}>Trash</button>}
+              <NoteMoreMenu note={selectedNote} disabled={busy || switchingNote}
+                hasReminder={noteReminders.has(selectedNote.id)}
+                onReminder={() => openNoteReminder(selectedNote)}
+                onDuplicate={() => duplicateNote(selectedNote)}
+                onCopy={() => copyNote(selectedNote)}
+                onExport={() => exportNote(selectedNote)}
+                onSend={typeof navigator !== 'undefined' && typeof navigator.share === 'function' ? () => sendNote(selectedNote) : null}
+                onEditGroup={() => editNoteMetadata(selectedNote, 'groupName')}
+                onEditTags={() => editNoteMetadata(selectedNote, 'tags')} />
             </div>}
         </div>
+        {selectedNote?.id && <NoteInfoBar note={selectedNote} editor={selectedEditor}
+          reminder={noteReminderSummary(selectedNote.id)}
+          onReminder={(item) => setReminderEditor({ ...item })}
+          onEditTags={() => editNoteMetadata(selectedNote, 'tags')} />}
         {selection ? <>
           <fieldset className="nr-note-editor-fields" disabled={switchingNote}>
             <NoteEditor key={selection.key} ref={inlineEditor} inline disabled={switchingNote} note={selection.note} groupNames={groupNames}
-              visible={!loading && !query && (view === 'Notes' || view === 'Pinned')}
+              visible={!loading && isNoteListView}
               editorKey={selection.key} onEditorReady={setActiveEditor} metadataEdit={metadataEdit}
               onEditTitle={() => setMetadataEdit('title')}
               onCloseMetadata={() => setMetadataEdit(null)}

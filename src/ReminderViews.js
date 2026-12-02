@@ -331,6 +331,7 @@ export function ReminderEditor({ reminder, lists, busy, error, onSave, onClose }
       onSave(reminder.id, {
         title, description, due_date: dueDate || null, due_time: dueTime || null,
         priority, recurrence: recurrence || null, ...(listId ? { list_id: Number(listId) } : {}),
+        ...(reminder.note_id ? { note_id: reminder.note_id } : {}),
       });
     }}>
       <label>Title<input placeholder="Reminder title" required maxLength={255} value={title} onChange={(event) => setTitle(event.target.value)} /></label>

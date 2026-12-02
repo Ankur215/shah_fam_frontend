@@ -153,6 +153,8 @@ test('searches both notes and reminders including tags and descriptions', async 
   )));
   render(<NotesReminders />);
   await screen.findByText('Family recipes');
+  // From the Reminders tab, search covers notes and reminders together.
+  fireEvent.click(mainTab('Reminders'));
   fireEvent.change(screen.getByLabelText('Search notes and reminders'), {
     target: { value: 'recipe' },
   });
@@ -454,7 +456,7 @@ test('groups headings, lists, and text styles into separate menus', async () => 
   fireEvent.click(within(toolbar).getByText('Lists'));
   await waitFor(() => expect(headingMenu).not.toHaveAttribute('open'));
   expect(within(listMenu).getAllByRole('button').map((button) => button.textContent))
-    .toEqual(['Bullets', 'Numbers', 'Checklist']);
+    .toEqual(['Bullets', 'Numbers', 'Checklist', 'Move checked to bottom', 'Convert checklist to bullets']);
   fireEvent.click(within(toolbar).getByText('Text styles'));
   await waitFor(() => expect(listMenu).not.toHaveAttribute('open'));
   expect(within(styleMenu).getByRole('button', { name: 'Bold' })).toBeInTheDocument();
@@ -1623,20 +1625,15 @@ test('preserves literal HTML as text when formatting and reopening a note', asyn
   expect(await screen.findByRole('textbox', { name: 'Note content' })).toHaveTextContent('<b>literal</b> & eggs');
 });
 
-test('requires a title before automatically saving content', async () => {
+test('+ New Note while searching notes clears the search and starts an inline note', async () => {
   global.fetch = jest.fn(() => Promise.resolve(response([])));
   render(<NotesReminders />);
   await waitForLoad();
-  // While searching, + New Note opens the full note dialog instead of an inline draft.
   fireEvent.change(screen.getByLabelText('Search notes and reminders'), { target: { value: 'draft' } });
   fireEvent.click(screen.getByRole('button', { name: '+ New Note' }));
-  const content = await screen.findByRole('textbox', { name: 'Note content' });
-  content.focus();
-  userEvent.type(content, 'Draft', { skipClick: true });
-  await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent('Add a title to save your changes'));
-  fireEvent.click(screen.getByRole('button', { name: 'Close form' }));
-  expect(await screen.findByText('Failed to save note: Add a title before saving your note.')).toBeInTheDocument();
-  expect(content).toHaveTextContent('Draft');
+  expect(await screen.findByRole('dialog', { name: 'Rename note' })).toBeInTheDocument();
+  expect(screen.getByLabelText('Search notes and reminders')).toHaveValue('');
+  expect(screen.getByLabelText('Note editor')).toBeVisible();
   expect(global.fetch).not.toHaveBeenCalledWith('/api/notes', expect.objectContaining({ method: 'POST' }));
 });
 
@@ -2076,6 +2073,7 @@ test('completed reminders come last in search results and on calendar days', asy
   render(<NotesReminders />);
   await waitForLoad();
 
+  fireEvent.click(mainTab('Reminders'));
   fireEvent.change(screen.getByLabelText('Search notes and reminders'), { target: { value: 'Call' } });
   expect(completionOrder()).toEqual(expected);
 
