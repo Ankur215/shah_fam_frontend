@@ -75,10 +75,10 @@ function ViewTools({ sort, onSort, manual, filtersOpen, onToggleFilters, activeC
 }
 
 export function ReminderWorkspace({
-  hidden, lists, reminders, notes = [], selectedListId, onSelect, smartView = null, onSelectSmart, busy, now, snoozeTime,
+  hidden, lists, reminders, selectedListId, onSelect, smartView = null, onSelectSmart, busy, now, snoozeTime,
   search = '',
   onEditList, onEditMeta, onEditItem, onUpdateItem, onTrashItem, onTrashList, onAddItem, onReorderItems,
-  onSkipItem, onOpenNote, onTrashMany,
+  onSkipItem, onTrashMany,
 }) {
   const [sharingList, setSharingList] = useState(false);
   const [tabKey, setTabKey] = useState('__all__');
@@ -96,7 +96,6 @@ export function ReminderWorkspace({
   const newLine = useRef(null);
   const defaultId = lists.find((list) => list.is_default)?.id;
   const listsById = new Map(lists.map((list) => [list.id, list]));
-  const notesById = new Map(notes.map((note) => [note.id, note]));
   // `search` (lowercase text from the page's search box) shows results here,
   // grouped by list, in place of the chosen list.
   const searching = Boolean(search);
@@ -138,19 +137,16 @@ export function ReminderWorkspace({
   const activeTab = tabs.find((tab) => tab.key === tabKey) || tabs[0];
 
   function lineProps(item, { inList = false } = {}) {
-    const note = notesById.get(item.note_id);
     return {
       item, busy, now, snoozeTime,
       disabled: item.access === 'view',
       listName: inList ? null : listsById.get(item.list_id ?? defaultId)?.name,
-      noteTitle: note?.title,
       onSave: (title) => onUpdateItem(item, { title }),
       onToggle: () => onUpdateItem(item, { is_completed: !item.is_completed }),
       onUpdate: (changes) => onUpdateItem(item, changes),
       onDetails: () => onEditItem(item),
       onTrash: () => onTrashItem(item),
       onSkip: onSkipItem ? () => onSkipItem(item) : null,
-      onOpenNote: note && onOpenNote ? () => onOpenNote(note) : null,
       onEnter: () => newLine.current?.focus(),
     };
   }

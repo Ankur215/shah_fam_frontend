@@ -8,7 +8,7 @@ import {
 
 // "⋯" menu with snooze, reschedule, skip, flag, and note actions. Closes on
 // Escape, on a click outside it, or after choosing an action.
-function ReminderActionsMenu({ item, now, snoozeTime, busy, onUpdate, onSkip, onOpenNote }) {
+function ReminderActionsMenu({ item, now, snoozeTime, busy, onUpdate, onSkip }) {
   const [open, setOpen] = useState(false);
   const root = useRef(null);
   const trigger = useRef(null);
@@ -49,7 +49,6 @@ function ReminderActionsMenu({ item, now, snoozeTime, busy, onUpdate, onSkip, on
   const items = [
     ...actions,
     [item.is_flagged ? 'Remove flag' : 'Flag', () => onUpdate({ is_flagged: !item.is_flagged })],
-    item.note_id && onOpenNote && ['Open linked note', onOpenNote],
   ].filter(Boolean).filter((entry, index, all) => entry !== 'divider'
     || (index > 0 && index < all.length - 1 && all[index - 1] !== 'divider'));
 
@@ -77,8 +76,8 @@ function LineMeta({ item, now, listName }) {
 // Enter or leaving the title saves it (Enter then moves to the new-reminder
 // line); Escape restores it; an empty title is not saved.
 export function ReminderLine({
-  item, disabled, busy, now, listName, noteTitle, snoozeTime,
-  onSave, onToggle, onUpdate, onDetails, onMove, onMoveUp, onMoveDown, onTrash, onEnter, onSkip, onOpenNote,
+  item, disabled, busy, now, listName, snoozeTime,
+  onSave, onToggle, onUpdate, onDetails, onMove, onMoveUp, onMoveDown, onTrash, onEnter, onSkip,
 }) {
   const [draft, setDraft] = useState(item.title);
   const [showSteps, setShowSteps] = useState(false);
@@ -100,7 +99,7 @@ export function ReminderLine({
   const overdue = isReminderOverdue(item, now);
   const progress = subtaskProgress(item);
   const mark = PRIORITY_MARKS[item.priority];
-  const hasChips = mark || item.is_flagged || item.tags?.length || progress || item.note_id;
+  const hasChips = mark || item.is_flagged || item.tags?.length || progress;
   return <li className={`nr-line${item.is_completed ? ' nr-line-done' : ''}${overdue ? ' nr-line-overdue' : ''}${item.is_flagged ? ' nr-line-flagged' : ''}`}>
     <button type="button" className="nr-check" disabled={busy || disabled} aria-pressed={item.is_completed}
       aria-label={`${item.is_completed ? 'Reopen' : 'Complete'} ${item.title}`} onClick={onToggle}>
@@ -130,8 +129,6 @@ export function ReminderLine({
           aria-label={`Subtasks: ${progress.done} of ${progress.total} done`} onClick={() => setShowSteps(!showSteps)}>
           ☑ {progress.done}/{progress.total}
         </button>}
-        {item.note_id && onOpenNote && <button type="button" className="nr-note-chip" onClick={onOpenNote}
-          aria-label={`Open linked note${noteTitle ? ` ${noteTitle}` : ''}`}>📝 {noteTitle || 'Note'}</button>}
       </div>}
       {progress && showSteps && <ul className="nr-line-steps" id={stepsId}>
         {item.subtasks.map((step) => <li key={step.id}><label>
@@ -152,7 +149,7 @@ export function ReminderLine({
       {onMove && <button type="button" aria-label={`Move ${item.title} to another list`} title="Move to another list"
         disabled={busy} onClick={onMove}>⇄</button>}
       <ReminderActionsMenu item={item} now={now} snoozeTime={snoozeTime} busy={busy}
-        onUpdate={onUpdate} onSkip={onSkip} onOpenNote={onOpenNote} />
+        onUpdate={onUpdate} onSkip={onSkip} />
       <button type="button" aria-label={`Trash ${item.title}`} title="Move to trash" disabled={busy} onClick={onTrash}>×</button>
     </div>}
   </li>;

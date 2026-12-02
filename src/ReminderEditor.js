@@ -97,7 +97,7 @@ function RepeatFields({ repeat, setRepeat, dueDate }) {
 
 // The full editor. Only the title is needed; everything else is optional and
 // the less-used fields sit in an expandable "More details" section.
-export function ReminderEditor({ reminder, lists, notes = [], busy, error, onSave, onClose, onOpenNote, now = new Date() }) {
+export function ReminderEditor({ reminder, lists, busy, error, onSave, onClose, now = new Date() }) {
   const [title, setTitle] = useState(reminder.title || '');
   const [description, setDescription] = useState(reminder.description || '');
   const [dueDate, setDueDate] = useState(reminder.due_date || '');
@@ -106,7 +106,6 @@ export function ReminderEditor({ reminder, lists, notes = [], busy, error, onSav
   const [flagged, setFlagged] = useState(Boolean(reminder.is_flagged));
   const [tagText, setTagText] = useState((reminder.tags || []).join(', '));
   const [subtasks, setSubtasks] = useState(reminder.subtasks || []);
-  const [noteId, setNoteId] = useState(reminder.note_id ?? null);
   const [repeat, setRepeat] = useState({
     recurrence: reminder.recurrence || '',
     interval: reminder.recurrence_interval || 1,
@@ -115,9 +114,8 @@ export function ReminderEditor({ reminder, lists, notes = [], busy, error, onSav
   });
   const [scope, setScope] = useState('occurrence');
   const [listId, setListId] = useState(reminder.list_id ?? lists.find((list) => list.is_default)?.id ?? '');
-  const linkedNote = notes.find((note) => note.id === noteId);
   const hasDetails = Boolean(reminder.recurrence || (reminder.priority && reminder.priority !== 'None')
-    || reminder.tags?.length || reminder.subtasks?.length || reminder.note_id);
+    || reminder.tags?.length || reminder.subtasks?.length);
   const ruleChanged = repeat.recurrence !== (reminder.recurrence || '')
     || Number(repeat.interval) !== (reminder.recurrence_interval || 1)
     || repeat.days.join() !== (reminder.recurrence_days || []).join();
@@ -143,7 +141,6 @@ export function ReminderEditor({ reminder, lists, notes = [], busy, error, onSav
         recurrence_end: repeat.end || null,
       } : {}),
       ...(listId ? { list_id: Number(listId) } : {}),
-      ...(noteId || reminder.note_id ? { note_id: noteId } : {}),
       ...(askScope ? { this_occurrence_only: scope === 'occurrence' } : {}),
     });
   }
@@ -186,11 +183,6 @@ export function ReminderEditor({ reminder, lists, notes = [], busy, error, onSav
           <RepeatFields repeat={repeat} setRepeat={setRepeat} dueDate={dueDate} />
           {repeatPreview && <p className="nr-help">{repeatPreview}. Completing it adds the next one.</p>}
           <SubtaskEditor subtasks={subtasks} onChange={setSubtasks} />
-          {noteId && <div className="nr-linked-note">
-            <span>Linked note: <strong>{linkedNote?.title || 'a note you cannot see'}</strong></span>
-            {linkedNote && onOpenNote && <button type="button" className="nr-link" onClick={() => onOpenNote(linkedNote)}>Open note</button>}
-            <button type="button" className="nr-link" onClick={() => setNoteId(null)}>Unlink</button>
-          </div>}
         </div>
       </details>
       <p className="nr-help">Date and time are optional. A date is required for a time or repeat.</p>

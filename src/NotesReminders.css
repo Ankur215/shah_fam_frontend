@@ -412,9 +412,9 @@
 
 .nr-line-notes { margin: 0; padding: 0 4px; color: #77857b; font-size: 12px; white-space: pre-wrap; overflow-wrap: anywhere; }
 .nr-line-chips { display: flex; align-items: center; flex-wrap: wrap; gap: 5px; padding: 3px 4px 0; }
-.nr-tag-chip, .nr-steps-chip, .nr-note-chip, .nr-flag-chip, .nr-priority-mark { padding: 1px 7px; border: 0; border-radius: 999px; background: var(--family-tint); color: var(--family-primary-strong); font: inherit; font-size: 11px; font-weight: 600; line-height: 1.6; }
-.nr-steps-chip, .nr-note-chip { cursor: pointer; }
-.nr-steps-chip:hover, .nr-note-chip:hover { background: var(--family-soft); }
+.nr-tag-chip, .nr-steps-chip, .nr-flag-chip, .nr-priority-mark { padding: 1px 7px; border: 0; border-radius: 999px; background: var(--family-tint); color: var(--family-primary-strong); font: inherit; font-size: 11px; font-weight: 600; line-height: 1.6; }
+.nr-steps-chip { cursor: pointer; }
+.nr-steps-chip:hover { background: var(--family-soft); }
 .nr-flag-chip { background: #fdf0dc; color: #b45309; }
 .nr-priority-mark { background: transparent; padding: 0 2px; font-weight: 800; letter-spacing: -1px; }
 .nr-priority-mark-high { color: #b42318; }
@@ -453,9 +453,6 @@
 .nr-subtask-add .nr-button { min-height: 34px; padding: 6px 12px; }
 .nr-icon-button { width: 30px; height: 30px; flex: 0 0 30px; border: 0; border-radius: 50%; background: transparent; color: #8d3935; font-size: 16px; cursor: pointer; }
 .nr-icon-button:hover { background: #fff0ef; }
-.nr-linked-note { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; padding: 8px 10px; border-radius: 8px; background: var(--family-canvas); font-size: 12px; }
-.nr-note-info-reminder { padding: 2px 8px; border: 1px solid var(--family-border); border-radius: 999px; background: #fff; color: var(--family-primary-strong); font-size: 11px; font-weight: 600; cursor: pointer; }
-.nr-note-info-reminder:hover { background: var(--family-tint); }
 
 @media (max-width: 700px) {
   .nr-smart-tile { min-height: 60px; }

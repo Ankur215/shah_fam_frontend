@@ -23,7 +23,7 @@ function dayOffset(offset) {
 const defaultList = { id: 10, name: 'Reminders', is_default: true };
 const base = {
   description: '', due_date: null, due_time: null, priority: 'None', is_completed: false, recurrence: null,
-  snoozed_until: null, list_id: 10, tags: [], subtasks: [], is_flagged: false, note_id: null,
+  snoozed_until: null, list_id: 10, tags: [], subtasks: [], is_flagged: false,
 };
 
 // A fake API that applies PUT/POST/DELETE to an in-memory list of reminders.
@@ -292,25 +292,6 @@ test('a list can be given a color', async () => {
   await waitFor(() => expect(global.fetch).toHaveBeenCalledWith('/api/reminder-lists/11', expect.objectContaining({
     method: 'PUT', body: JSON.stringify({ name: 'Errands', color: 'purple' }),
   })));
-});
-
-test('a reminder linked to a note shows on the note, and the reminder opens the note', async () => {
-  const note = { id: 5, title: 'Passport renewal', content: 'Forms', tags: [], is_pinned: false, updated_at: '2026-01-01T12:00:00' };
-  fakeServer({ notes: [note], reminders: [{ id: 1, title: 'Renew passport', note_id: 5, due_date: dayOffset(1) }] });
-  render(<NotesReminders />);
-  await waitForLoad();
-  await screen.findByRole('textbox', { name: 'Note content' });
-  // The note's More menu no longer offers to create a reminder.
-  fireEvent.click(screen.getByText('More'));
-  expect(screen.queryByRole('button', { name: /Remind me/ })).not.toBeInTheDocument();
-  fireEvent.click(screen.getByRole('button', { name: /^Reminder: Renew passport, due Tomorrow/ }));
-  expect(within(screen.getByRole('dialog', { name: 'Edit reminder' })).getByText('Passport renewal', { selector: 'strong' }))
-    .toBeInTheDocument();
-  fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
-
-  fireEvent.click(mainTab('Reminders'));
-  fireEvent.click(await screen.findByRole('button', { name: 'Open linked note Passport renewal' }));
-  await waitFor(() => expect(mainTab('Notes')).toHaveAttribute('aria-current', 'page'));
 });
 
 test('notification settings are saved in this browser', async () => {

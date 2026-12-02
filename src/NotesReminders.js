@@ -729,13 +729,6 @@ const NotesReminders = forwardRef(function NotesReminders({ startOnFirstTab = fa
     }
   }
 
-  // Opens a note linked to a reminder in the Notes section.
-  async function openLinkedNote(note) {
-    setReminderEditor(null);
-    await switchView('Notes');
-    await changeSelection({ ...note });
-  }
-
   async function enableNotifications() {
     setNotificationPermission(await Notification.requestPermission());
   }
@@ -981,11 +974,11 @@ const NotesReminders = forwardRef(function NotesReminders({ startOnFirstTab = fa
     <ReminderWorkspace
       hidden={!hasLoaded || loading || (query ? !searchingReminders : view !== 'Reminders')}
       search={searchingReminders ? query : ''}
-      lists={reminderLists} reminders={reminders} notes={notes} selectedListId={selectedListId}
+      lists={reminderLists} reminders={reminders} selectedListId={selectedListId}
       onSelect={(listId) => { setSmartView(null); setSelectedListId(listId); setView('Reminders'); setSearch(''); }}
       smartView={smartView} onSelectSmart={(key) => { setSmartView(key); setView('Reminders'); setSearch(''); }}
       busy={busy} now={now} snoozeTime={readNotificationSettings().allDayTime}
-      onSkipItem={skipReminder} onOpenNote={openLinkedNote} onTrashMany={trashManyReminders}
+      onSkipItem={skipReminder} onTrashMany={trashManyReminders}
       onEditList={(list) => setListEditor(list)} onEditMeta={(list, field) => setListMeta({ list, field })}
       onEditItem={(item) => setReminderEditor(item)}
       onUpdateItem={updateReminder} onTrashItem={(item) => moveToTrash('reminder', item)}
@@ -1034,8 +1027,6 @@ const NotesReminders = forwardRef(function NotesReminders({ startOnFirstTab = fa
             </div>}
         </div>
         {selectedNote?.id && <NoteInfoBar note={selectedNote} editor={selectedEditor}
-          reminders={reminders.filter((item) => item.note_id === selectedNote.id && !item.is_completed)}
-          onOpenReminder={(item) => setReminderEditor({ ...item })}
           onEditTags={() => editNoteMetadata(selectedNote, 'tags')} />}
         {selection && selectedLocked ? <NoteLockScreen key={selectedNote.id} note={selectedNote}
           onUnlock={(password) => unlockNote(selectedNote, password)}
@@ -1063,7 +1054,7 @@ const NotesReminders = forwardRef(function NotesReminders({ startOnFirstTab = fa
         }, 'Could not update reminder list')) setListMeta(null);
       }} />}
     {reminderEditor && <ReminderEditor reminder={reminderEditor} lists={reminderLists.filter((list) => list.access !== 'view')}
-      notes={notes} now={now} busy={busy} error={error} onSave={saveReminder} onOpenNote={openLinkedNote}
+      now={now} busy={busy} error={error} onSave={saveReminder}
       onClose={() => setReminderEditor(null)} />}
     {notificationSettingsOpen && <NotificationSettingsDialog onClose={() => setNotificationSettingsOpen(false)}
       onPermissionChange={setNotificationPermission} />}
