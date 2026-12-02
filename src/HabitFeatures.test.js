@@ -181,7 +181,7 @@ test('the editor creates a quick habit and a measured habit on a custom schedule
   const quick = JSON.parse(global.fetch.mock.calls.find(([url, options]) => url === '/api/habits' && options?.method === 'POST')[1].body);
   expect(quick).toEqual(expect.objectContaining({ name: 'Stretch', goal_type: 'check', schedule_type: 'daily', start_date: today }));
 
-  fireEvent.click(await screen.findByRole('button', { name: '+ New habit' }));
+  fireEvent.click(await screen.findByRole('button', { name: '+ New Habit' }));
   dialog = within(screen.getByRole('dialog', { name: 'New habit' }));
   fireEvent.change(dialog.getByLabelText('Name'), { target: { value: 'Water' } });
   fireEvent.click(dialog.getByRole('button', { name: 'Icon 💧' }));
@@ -204,7 +204,7 @@ test('the editor creates a quick habit and a measured habit on a custom schedule
 test('the editor checks required schedule details', async () => {
   fakeServer([]);
   render(<HabitTracker view="Today" />);
-  fireEvent.click(await screen.findByRole('button', { name: '+ New habit' }));
+  fireEvent.click(await screen.findByRole('button', { name: '+ New Habit' }));
   const dialog = within(screen.getByRole('dialog', { name: 'New habit' }));
   fireEvent.change(dialog.getByLabelText('Name'), { target: { value: 'Bills' } });
   fireEvent.change(dialog.getByLabelText('Repeats'), { target: { value: 'monthly' } });
@@ -229,4 +229,42 @@ test('Insights shows completion by scheduled occurrences and the most consistent
   expect(screen.getByText('Total completions')).toBeInTheDocument();
   const streaks = within(screen.getByRole('region', { name: 'Streaks' }));
   expect(streaks.getByRole('rowheader', { name: /Read/ }).parentElement).toHaveTextContent('Read77');
+});
+
+test('the Habits toolbar has search, notifications, and + New Habit like Reminders', async () => {
+  fakeServer([
+    habit({ id: 1, name: 'Read', category: 'Learning' }),
+    habit({ id: 2, name: 'Run', category: 'Fitness', group_name: 'Morning' }),
+    habit({ id: 3, name: 'Old diary', is_archived: true }),
+  ]);
+  const { unmount } = render(<HabitTracker view="Today" />);
+  const toolbar = within(await screen.findByLabelText('Search habits').then((input) => input.closest('.nr-search-toolbar')));
+  expect(toolbar.getByRole('button', { name: 'Notification settings' })).toBeInTheDocument();
+  expect(toolbar.getByRole('button', { name: '+ New Habit' })).toBeInTheDocument();
+  expect(toolbar.queryByRole('button', { name: '+ New Habit List' })).not.toBeInTheDocument();
+
+  // Search narrows the day's list but not the day's progress.
+  fireEvent.change(screen.getByLabelText('Search habits'), { target: { value: 'fitness' } });
+  const list = within(screen.getByRole('region', { name: 'Today habits' }));
+  expect(list.getByText('Run')).toBeInTheDocument();
+  expect(list.queryByText('Read')).not.toBeInTheDocument();
+  expect(toolbar.getByText('1 result')).toBeInTheDocument();
+  expect(screen.getByRole('heading', { name: '0 of 2 habits done' })).toBeInTheDocument();
+  fireEvent.change(screen.getByLabelText('Search habits'), { target: { value: 'zzz' } });
+  expect(list.getByText('No matching habits.')).toBeInTheDocument();
+  unmount();
+
+  // Like reminder lists, All Habits offers + New Habit List and adds habits on the list's own line.
+  render(<HabitTracker view="All Habits" />);
+  expect(await screen.findByRole('button', { name: '+ New Habit List' })).toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: '+ New Habit' })).not.toBeInTheDocument();
+  expect(screen.getByLabelText('Search habits')).toBeInTheDocument();
+});
+
+test('Insights and Vacations show the toolbar without a search box', async () => {
+  fakeServer([habit()]);
+  render(<HabitTracker view="Vacations" />);
+  await screen.findByRole('button', { name: 'Notification settings' });
+  expect(screen.queryByLabelText('Search habits')).not.toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: '+ New Habit' })).not.toBeInTheDocument();
 });

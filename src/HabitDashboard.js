@@ -5,7 +5,7 @@ import { HabitDayControl, HabitIcon, ProgressRing } from './HabitControls';
 import EmptyState from './EmptyState';
 import {
   addDays, daySummary, describeGoal, describeSchedule, formatHabitDay, habitProgress, habitStreaks,
-  isDoneOn, isMeasured, pauseOn, percent, vacationOn, weekStart,
+  isDoneOn, isMeasured, matchesHabitSearch, pauseOn, percent, vacationOn, weekStart,
 } from './habits';
 
 const RANGE = { month: 'short', day: 'numeric' };
@@ -52,12 +52,13 @@ function DashboardRow({ habit, day, today, vacations, busy, onUpdate, onDetails 
   </li>;
 }
 
-export default function HabitDashboard({ habits, today, vacations, busy, onUpdateDay, onDetails, onNewHabit, onResume }) {
+export default function HabitDashboard({ habits, today, vacations, busy, query = '', onUpdateDay, onDetails, onNewHabit, onResume }) {
   const [day, setDay] = useState(today);
   const [category, setCategory] = useState('');
   const active = habits.filter((habit) => !habit.is_archived);
   const categories = [...new Set(active.map((habit) => habit.category).filter(Boolean))].sort((a, b) => a.localeCompare(b));
-  const inCategory = (habit) => !category || habit.category === category;
+  // The category chips and the search box narrow the list; the progress ring always counts every habit.
+  const inCategory = (habit) => (!category || habit.category === category) && matchesHabitSearch(habit, query);
   const todaySummary = daySummary(active, today, today, vacations);
   const daySummaryAll = daySummary(active.filter(inCategory), day, today, vacations);
   const doneLast = [...daySummaryAll.items].sort((a, b) => Number(isDoneOn(a, day)) - Number(isDoneOn(b, day)));
@@ -80,14 +81,11 @@ export default function HabitDashboard({ habits, today, vacations, busy, onUpdat
         valueText={`${todaySummary.done} of ${todaySummary.due} habits done today`} />
     </section>
     <WeekStrip habits={active.filter(inCategory)} today={today} vacations={vacations} selected={day} onSelect={setDay} />
-    <div className="habit-dashboard-tools">
-      {categories.length > 0 && <div className="nr-chip-row" role="group" aria-label="Filter by category">
-        <button type="button" className="nr-chip" aria-pressed={!category} onClick={() => setCategory('')}>All</button>
-        {categories.map((value) => <button type="button" key={value} className="nr-chip" aria-pressed={category === value}
-          onClick={() => setCategory(category === value ? '' : value)}>{value}</button>)}
-      </div>}
-      <button type="button" className="primary-button" disabled={busy} onClick={onNewHabit}>+ New habit</button>
-    </div>
+    {categories.length > 0 && <div className="nr-chip-row" role="group" aria-label="Filter by category">
+      <button type="button" className="nr-chip" aria-pressed={!category} onClick={() => setCategory('')}>All</button>
+      {categories.map((value) => <button type="button" key={value} className="nr-chip" aria-pressed={category === value}
+        onClick={() => setCategory(category === value ? '' : value)}>{value}</button>)}
+    </div>}
     <section className="members-panel habit-day-list" aria-label={`${dayTitle} habits`}>
       <div className="panel-heading"><h2>{dayTitle}</h2>
         <span className="member-count">{daySummaryAll.done}/{daySummaryAll.due}</span></div>
@@ -97,8 +95,10 @@ export default function HabitDashboard({ habits, today, vacations, busy, onUpdat
       {!active.length ? <EmptyState icon="✓" color="brand" title="No habits yet."
         action={<button type="button" className="primary-button" onClick={onNewHabit}>Create your first habit</button>}>
         Start small: one habit you can do every day.</EmptyState>
-        : doneLast.length === 0 ? <EmptyState compact icon={vacation ? '✈' : '☀'} color={vacation ? 'blue' : 'gray'}
-          title={vacation ? 'Enjoy your break.' : 'Nothing scheduled for this day.'} />
+        : doneLast.length === 0 ? (query
+          ? <EmptyState compact icon="⌕" title="No matching habits.">Nothing on this day matches your search.</EmptyState>
+          : <EmptyState compact icon={vacation ? '✈' : '☀'} color={vacation ? 'blue' : 'gray'}
+            title={vacation ? 'Enjoy your break.' : 'Nothing scheduled for this day.'} />)
         : <ul className="habit-row-list">
           {doneLast.map((habit) => <DashboardRow key={habit.id} habit={habit} day={day} today={today} vacations={vacations}
             busy={busy} onUpdate={(changes) => onUpdateDay(habit, day, changes)} onDetails={() => onDetails(habit)} />)}

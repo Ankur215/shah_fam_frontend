@@ -12,6 +12,7 @@ import {
 } from './ReminderViews';
 import { NotificationButtons, ReminderEditor } from './ReminderEditor';
 import EmptyState from './EmptyState';
+import SearchToolbar from './SearchToolbar';
 import { describeRepeat, dueLabel, matchesReminderSearch } from './reminderDates';
 import { readNotificationSettings } from './reminderNotifications';
 import ShareDialog from './Sharing';
@@ -895,32 +896,22 @@ const NotesReminders = forwardRef(function NotesReminders({ startOnFirstTab = fa
           className={view === item ? 'nr-subnav-active' : ''} onClick={() => switchView(item)}>{item.endsWith(' Trash') ? 'Trash' : item}</button>)}
       </nav>}
     </div>
-    <div className="members-panel nr-search-panel" hidden={activeMainView === 'Habits'}>
-      <div className="member-toolbar nr-search-toolbar">
-        <label className="search-box">
-          <span className="search-icon" aria-hidden="true">⌕</span>
-          <input type="search" aria-label="Search notes and reminders" placeholder={isNoteListView ? 'Search notes...' : activeMainView === 'Reminders' ? 'Search reminders...' : 'Search notes and reminders...'} value={search} disabled={!hasLoaded}
-            onChange={(event) => setSearch(event.target.value)} />
-        </label>
-        <div className="nr-search-actions">
-          {query && hasLoaded && !loading && (() => {
-            const count = searchingNoteList ? visibleNotes.length : searchingReminders ? reminderResultCount
-              : matchingNotes.length + matchingReminders.length + matchingLists.length;
-            return <span className="member-count">{count} {count === 1 ? 'result' : 'results'}</span>;
-          })()}
-          {activeMainView !== 'Reminders' && !isTrash && <button type="button" className="primary-button" disabled={!hasLoaded || loading || switchingNote} onClick={async () => {
-            if (activeMainView === 'Notes' && (!query || isNoteListView)) {
-              if (await changeSelection({})) { setView('Notes'); setSearch(''); setMetadataEdit('title'); }
-            } else {
-              openNoteDialog({});
-            }
-          }}>+ New Note</button>}
-          {activeMainView === 'Reminders' && <NotificationButtons turnOnLabel="Turn on reminder notifications" />}
-          {activeMainView === 'Reminders' && !isTrash && view !== 'Reminder Calendar' && <button type="button" className="primary-button" disabled={!hasLoaded || loading || busy}
-            onClick={() => setListEditor({})}>+ New Reminder List</button>}
-        </div>
-      </div>
-    </div>
+    <SearchToolbar hidden={activeMainView === 'Habits'} label="Search notes and reminders"
+      placeholder={isNoteListView ? 'Search notes...' : activeMainView === 'Reminders' ? 'Search reminders...' : 'Search notes and reminders...'}
+      value={search} disabled={!hasLoaded} onChange={setSearch}
+      resultCount={query && hasLoaded && !loading ? (searchingNoteList ? visibleNotes.length : searchingReminders ? reminderResultCount
+        : matchingNotes.length + matchingReminders.length + matchingLists.length) : null}>
+      {activeMainView !== 'Reminders' && !isTrash && <button type="button" className="primary-button" disabled={!hasLoaded || loading || switchingNote} onClick={async () => {
+        if (activeMainView === 'Notes' && (!query || isNoteListView)) {
+          if (await changeSelection({})) { setView('Notes'); setSearch(''); setMetadataEdit('title'); }
+        } else {
+          openNoteDialog({});
+        }
+      }}>+ New Note</button>}
+      {activeMainView === 'Reminders' && <NotificationButtons turnOnLabel="Turn on reminder notifications" />}
+      {activeMainView === 'Reminders' && !isTrash && view !== 'Reminder Calendar' && <button type="button" className="primary-button" disabled={!hasLoaded || loading || busy}
+        onClick={() => setListEditor({})}>+ New Reminder List</button>}
+    </SearchToolbar>
     {error && <p className="nr-error" role="alert">{error}</p>}
     {loadError && <div className="nr-load-error" role="alert">
       <span>{loadError}{hasLoaded && ' Displayed data may be out of date.'}</span>

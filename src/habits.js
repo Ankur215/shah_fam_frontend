@@ -386,3 +386,10 @@ export function applyDayChange(habit, day, changes) {
   }
   return withDayEntry(habit, day, { done, value, note });
 }
+
+// Search text (lowercase) against a habit's name, notes, category, list, and schedule.
+export function matchesHabitSearch(habit, query) {
+  if (!query) return true;
+  return [habit.name, habit.description, habit.category, habit.group_name, describeSchedule(habit)]
+    .some((value) => String(value || '').toLowerCase().includes(query));
+}

@@ -11,6 +11,7 @@ import {
   formatReminderTime,
   isDoneOn,
   isHabitDue,
+  matchesHabitSearch,
   parseLocalDate,
   pauseOn,
   streakText,
@@ -24,6 +25,7 @@ import { HabitEditor } from './HabitEditor';
 import { HabitCheck, HabitIcon } from './HabitControls';
 import HabitInsights from './HabitInsights';
 import EmptyState from './EmptyState';
+import SearchToolbar from './SearchToolbar';
 import { NotificationButtons } from './ReminderEditor';
 import ShareDialog, { habitGroupShareApi } from './Sharing';
 import UndoToast from './UndoToast';
@@ -75,6 +77,7 @@ function HabitTracker({ view, onHabitsChange }) {
   const [editor, setEditor] = useState(null);
   const [formError, setFormError] = useState('');
   const [detailId, setDetailId] = useState(null);
+  const [search, setSearch] = useState('');
   const [pausing, setPausing] = useState(null);
   const [vacations, setVacations] = useState([]);
   const [sharing, setSharing] = useState(null);
@@ -98,13 +101,16 @@ function HabitTracker({ view, onHabitsChange }) {
   const undoCounter = useRef(0);
 
   const today = localDate();
+  const query = search.trim().toLowerCase();
+  const searchable = view === 'Today' || view === 'All Habits' || view === 'Archived';
+  const matches = (habit) => !searchable || matchesHabitSearch(habit, query);
   // Manual order (sort_order); new habits get the lowest value, so they start at the top.
   const activeHabits = habits.filter((habit) => !habit.is_archived)
     .sort((first, second) => (first.sort_order ?? 0) - (second.sort_order ?? 0));
   const groupNames = [...new Set([DEFAULT_HABIT_LIST, ...ownLists.map((list) => list.name), ...activeHabits.map(habitListName)])]
     .sort((a, b) => (b === DEFAULT_HABIT_LIST) - (a === DEFAULT_HABIT_LIST) || a.localeCompare(b));
-  const habitsInList = (name) => activeHabits.filter((habit) => habitListName(habit) === name);
-  const archivedHabits = habits.filter((habit) => habit.is_archived);
+  const habitsInList = (name) => activeHabits.filter((habit) => habitListName(habit) === name && matches(habit));
+  const archivedHabits = habits.filter((habit) => habit.is_archived && matches(habit));
   const detailHabit = habits.find((habit) => habit.id === detailId) || null;
 
   const loadHabits = useCallback(async () => {
@@ -129,6 +135,9 @@ function HabitTracker({ view, onHabitsChange }) {
   useEffect(() => {
     loadHabits();
   }, [loadHabits]);
+
+  // Like Notes and Reminders, switching tabs starts with an empty search.
+  useEffect(() => { setSearch(''); }, [view]);
 
   // Lets the parent keep its "habits left today" tab count in step with changes here.
   useEffect(() => {
@@ -486,7 +495,8 @@ function HabitTracker({ view, onHabitsChange }) {
         <span className="member-count">{archivedHabits.length}</span></div>
       <p className="nr-help">Archived habits keep their history and stop appearing in Today.</p>
       {archivedHabits.length === 0
-        ? <EmptyState icon="▣" title="No archived habits.">Archive a habit you have finished; its history is kept here.</EmptyState>
+        ? (query ? <EmptyState icon="⌕" title="No matching habits." />
+          : <EmptyState icon="▣" title="No archived habits.">Archive a habit you have finished; its history is kept here.</EmptyState>)
         : <div className="nr-list">{archivedHabits.map((habit) => renderHabitCard(habit, <>
           <button type="button" onClick={() => changeHabit(habit, { is_archived: false })}>Restore</button>
           <button type="button" onClick={() => deleteHabit(habit)}>Delete permanently</button>
@@ -520,11 +530,18 @@ function HabitTracker({ view, onHabitsChange }) {
     </section>;
   }
 
+  function openNewHabit() {
+    setFormError('');
+    setEditor({});
+  }
+
+  const resultCount = view === 'Archived' ? archivedHabits.length : activeHabits.filter(matches).length;
+
   let content;
   if (view === 'Today') {
-    content = <HabitDashboard habits={habits} today={today} vacations={vacations} busy={busy}
+    content = <HabitDashboard habits={habits} today={today} vacations={vacations} busy={busy} query={query}
       onUpdateDay={recordDay} onDetails={(habit) => setDetailId(habit.id)} onResume={resumeHabit}
-      onNewHabit={() => { setFormError(''); setEditor({}); }} />;
+      onNewHabit={openNewHabit} />;
   } else if (view === 'Vacations') content = renderVacations();
   else if (view === 'Insights') content = <HabitInsights habits={habits} today={today} vacations={vacations} />;
   else if (view === 'Archived') content = renderArchived();
@@ -537,13 +554,14 @@ function HabitTracker({ view, onHabitsChange }) {
       <span>{loadError}</span>
       <button type="button" className="secondary-button" onClick={() => { setLoading(true); loadHabits(); }}>Retry loading</button>
     </div>}
-    <div className="habit-toolbar">
-      <div className="habit-toolbar-reminders">
-        <NotificationButtons turnOnLabel="Turn on habit reminders" />
-      </div>
+    <SearchToolbar label="Search habits" placeholder="Search habits..." value={search} onChange={setSearch}
+      showSearch={searchable} resultCount={searchable && query ? resultCount : null}>
+      <NotificationButtons turnOnLabel="Turn on habit reminders" />
+      {view === 'Today' && <button type="button" className="primary-button" disabled={busy}
+        onClick={openNewHabit}>+ New Habit</button>}
       {view === 'All Habits' && <button type="button" className="primary-button" disabled={busy}
         onClick={() => { setListError(''); setListDialog({}); }}>+ New Habit List</button>}
-    </div>
+    </SearchToolbar>
     {error && <p className="nr-error" role="alert">{error}</p>}
     {content}
     {detailHabit && <HabitDetail habit={detailHabit} today={today} vacations={vacations} busy={busy}
