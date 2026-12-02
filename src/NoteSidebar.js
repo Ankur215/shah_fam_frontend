@@ -26,7 +26,7 @@ function groupTabs(notes) {
 export default function NoteSidebar({
   heading, notes, emptyMessage, selectedId, switching, busy, now,
   sort, onSortChange, groupTab, onGroupTab, tagFilter, onTagFilter,
-  onSelect, onEditMetadata, onTogglePin, onDuplicate, onTrash, onTrashMany, onCreateFromTemplate,
+  onSelect, onTogglePin, onDuplicate, onTrashMany, onCreateFromTemplate,
 }) {
   const [menuId, setMenuId] = useState(null);
   const [selecting, setSelecting] = useState(false);
@@ -174,10 +174,6 @@ export default function NoteSidebar({
               {note.access !== 'view' && <button type="button" disabled={busy}
                 onClick={() => runMenuAction(() => onTogglePin(note))}>{note.is_pinned ? 'Unpin note' : 'Pin note'}</button>}
               <button type="button" disabled={busy} onClick={() => runMenuAction(() => onDuplicate(note))}>Duplicate</button>
-              <button type="button" onClick={() => runMenuAction(() => onEditMetadata(note, 'groupName'))}>Add or edit group</button>
-              <button type="button" onClick={() => runMenuAction(() => onEditMetadata(note, 'tags'))}>Add or edit tags</button>
-              {note.access !== 'view' && <button type="button" disabled={busy}
-                onClick={() => runMenuAction(() => onTrash(note))}>Move to Trash</button>}
             </div>}
           </div>;
         })}

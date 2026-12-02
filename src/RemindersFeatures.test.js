@@ -294,23 +294,19 @@ test('a list can be given a color', async () => {
   })));
 });
 
-test('"Remind me" on a note creates a linked reminder that shows on the note and opens it', async () => {
+test('a reminder linked to a note shows on the note, and the reminder opens the note', async () => {
   const note = { id: 5, title: 'Passport renewal', content: 'Forms', tags: [], is_pinned: false, updated_at: '2026-01-01T12:00:00' };
-  const server = fakeServer({ notes: [note] });
+  fakeServer({ notes: [note], reminders: [{ id: 1, title: 'Renew passport', note_id: 5, due_date: dayOffset(1) }] });
   render(<NotesReminders />);
   await waitForLoad();
   await screen.findByRole('textbox', { name: 'Note content' });
+  // The note's More menu no longer offers to create a reminder.
   fireEvent.click(screen.getByText('More'));
-  fireEvent.click(screen.getByRole('button', { name: 'Remind me about this note…' }));
-  const dialog = within(screen.getByRole('dialog', { name: 'New reminder' }));
-  expect(dialog.getByLabelText('Title')).toHaveValue('Passport renewal');
-  expect(dialog.getByText('Passport renewal', { selector: 'strong' })).toBeInTheDocument();
-  fireEvent.click(dialog.getByRole('button', { name: 'Tomorrow' }));
-  fireEvent.click(dialog.getByRole('button', { name: 'Save Reminder' }));
-  await waitFor(() => expect(server.reminders).toEqual([expect.objectContaining({
-    title: 'Passport renewal', note_id: 5, due_date: dayOffset(1),
-  })]));
-  expect(await screen.findByRole('button', { name: /^Reminder: Passport renewal, due Tomorrow/ })).toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: /Remind me/ })).not.toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button', { name: /^Reminder: Renew passport, due Tomorrow/ }));
+  expect(within(screen.getByRole('dialog', { name: 'Edit reminder' })).getByText('Passport renewal', { selector: 'strong' }))
+    .toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
 
   fireEvent.click(mainTab('Reminders'));
   fireEvent.click(await screen.findByRole('button', { name: 'Open linked note Passport renewal' }));

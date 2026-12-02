@@ -244,7 +244,7 @@ test('saves right away when the page is hidden', async () => {
   delete document.visibilityState;
 });
 
-test('pins and unpins the open note from the More menu', async () => {
+test('pins and unpins a note from its menu in the list, not from the More menu', async () => {
   const server = fakeServer([note(1, 'Plans'), note(2, 'Ideas')]);
   await openNotes();
   await screen.findByRole('textbox', { name: 'Note content' });
@@ -252,8 +252,14 @@ test('pins and unpins the open note from the More menu', async () => {
   expect([...actions.children].map((child) => child.querySelector('summary')?.textContent || child.textContent))
     .toEqual(['Rename', 'Share', 'Trash', 'More']);
   fireEvent.click(screen.getByText('More'));
-  fireEvent.click(screen.getByRole('button', { name: 'Pin note' }));
+  expect(screen.queryByRole('button', { name: /^(Pin|Unpin) note$/ })).not.toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: 'Duplicate note' })).not.toBeInTheDocument();
+  expect(screen.getByRole('button', { name: 'Edit group' })).toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: 'Move to group' })).not.toBeInTheDocument();
+  const sidebar = within(screen.getByLabelText('Note list'));
+  fireEvent.click(sidebar.getByRole('button', { name: 'Options for Ideas' }));
+  fireEvent.click(sidebar.getByRole('button', { name: 'Pin note' }));
   await waitFor(() => expect(server.notes.find((item) => item.id === 2).is_pinned).toBe(true));
-  fireEvent.click(screen.getByText('More'));
-  expect(await screen.findByRole('button', { name: 'Unpin note' })).toBeInTheDocument();
+  fireEvent.click(sidebar.getByRole('button', { name: 'Options for Ideas' }));
+  expect(await sidebar.findByRole('button', { name: 'Unpin note' })).toBeInTheDocument();
 });

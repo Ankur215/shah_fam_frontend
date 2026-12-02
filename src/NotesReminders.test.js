@@ -252,8 +252,9 @@ test('displays grouped notes and lets users assign an existing or new group', as
   fireEvent.click(tabs.getByRole('button', { name: 'Family, 1 note' }));
   const familySection = screen.getByRole('region', { name: 'Family notes' });
   expect(within(familySection).queryByText('Unsorted')).not.toBeInTheDocument();
-  fireEvent.click(within(familySection).getByRole('button', { name: 'Options for Family recipes' }));
-  fireEvent.click(screen.getByRole('button', { name: 'Add or edit group' }));
+  fireEvent.click(within(familySection).getByRole('button', { name: /^Family recipes/ }));
+  fireEvent.click(screen.getByText('More'));
+  fireEvent.click(screen.getByRole('button', { name: 'Edit group' }));
   const dialog = await screen.findByRole('dialog', { name: 'Add or edit group' });
   const groupInput = within(dialog).getByLabelText(/Group.*choose an existing group/i);
   expect(groupInput).toHaveValue('Family');
@@ -265,7 +266,7 @@ test('displays grouped notes and lets users assign an existing or new group', as
   })), { timeout: 3000 });
 });
 
-test('edits tags through a note menu and preserves changes if saving fails', async () => {
+test('edits tags from the More menu and preserves changes if saving fails', async () => {
   const second = { ...note, id: 4, title: 'Packing list', tags: ['travel'] };
   let fail = true;
   global.fetch = jest.fn((url, options) => {
@@ -275,8 +276,9 @@ test('edits tags through a note menu and preserves changes if saving fails', asy
   render(<NotesReminders />);
   await screen.findByText('Family recipes');
   fireEvent.click(mainTab('Notes'));
-  fireEvent.contextMenu(screen.getByRole('button', { name: /^Packing list/ }));
-  fireEvent.click(screen.getByRole('button', { name: 'Add or edit tags' }));
+  fireEvent.click(screen.getByRole('button', { name: /^Packing list/ }));
+  fireEvent.click(screen.getByText('More'));
+  fireEvent.click(await screen.findByRole('button', { name: 'Edit tags' }));
   const dialog = await screen.findByRole('dialog', { name: 'Add or edit tags' });
   const tags = within(dialog).getByLabelText(/Tags.*comma-separated/i);
   expect(tags).toHaveValue('travel');
@@ -292,15 +294,16 @@ test('edits tags through a note menu and preserves changes if saving fails', asy
   }));
 });
 
-test('auto-saves tags from the note options without pressing Done', async () => {
+test('auto-saves tags from the More menu without pressing Done', async () => {
   global.fetch = jest.fn((url, options) => Promise.resolve(response(
     options?.method === 'PUT' ? { id: 1 } : url === '/api/notes' ? [note] : []
   )));
   render(<NotesReminders />);
   await screen.findByText('Family recipes');
   fireEvent.click(mainTab('Notes'));
-  fireEvent.click(screen.getByRole('button', { name: 'Options for Family recipes' }));
-  fireEvent.click(screen.getByRole('button', { name: 'Add or edit tags' }));
+  await screen.findByRole('textbox', { name: 'Note content' });
+  fireEvent.click(screen.getByText('More'));
+  fireEvent.click(screen.getByRole('button', { name: 'Edit tags' }));
   const dialog = await screen.findByRole('dialog', { name: 'Add or edit tags' });
   fireEvent.change(within(dialog).getByLabelText(/Tags.*comma-separated/i), { target: { value: 'food, family' } });
   await waitFor(() => expect(global.fetch).toHaveBeenCalledWith('/api/notes/1', expect.objectContaining({
@@ -1929,7 +1932,8 @@ test('the note options menu no longer offers rename', async () => {
   fireEvent.click(screen.getByRole('button', { name: 'Options for Family recipes' }));
   const menu = screen.getByRole('group', { name: 'Options for Family recipes' });
   expect(within(menu).queryByRole('button', { name: 'Rename note' })).not.toBeInTheDocument();
-  expect(within(menu).getByRole('button', { name: 'Add or edit tags' })).toBeInTheDocument();
+  // Group and tags are edited from the open note's More menu instead.
+  expect(within(menu).getAllByRole('button').map((button) => button.textContent)).toEqual(['Unpin note', 'Duplicate']);
 });
 
 test('note group tabs filter the list and the list shows plain-text previews', async () => {

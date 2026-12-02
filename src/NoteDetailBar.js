@@ -1,4 +1,4 @@
-// Details and extra actions shown with the open note: dates, word count, tags, and a "More" menu for copying, exporting, and duplicating.
+// Details and extra actions shown with the open note: dates, word count, tags, and a "More" menu for copying, exporting, grouping, tagging, and locking.
 import { useEffect, useState } from 'react';
 import MoreMenu from './MoreMenu';
 import { formatNoteTimestamp, textStats } from './noteActions';
@@ -43,21 +43,18 @@ export function NoteInfoBar({ note, editor, onEditTags, reminders = [], onOpenRe
 // `locked` is true while a locked note has not been unlocked: then only
 // actions that do not need its text are offered.
 export function NoteMoreMenu({
-  note, disabled, locked = false, onTogglePin, onDuplicate, onCopy, onExport, onSend, onEditGroup, onEditTags, onRemind,
+  note, disabled, locked = false, onCopy, onExport, onSend, onEditGroup, onEditTags,
   onLock, onChangePassword, onRemoveLock,
 }) {
   const editable = note.access !== 'view';
   return <MoreMenu disabled={disabled} label="More note actions" items={[
-    editable && [note.is_pinned ? 'Unpin note' : 'Pin note', onTogglePin],
-    onRemind && ['Remind me about this note…', onRemind],
-    !locked && ['Duplicate note', onDuplicate],
     !locked && ['Copy text', onCopy],
     !locked && ['Export as text file', onExport],
     !locked && onSend && ['Send a copy…', onSend],
     editable && !note.is_locked && onLock && ['Lock note…', onLock],
     editable && note.is_locked && !locked && onChangePassword && ['Change password…', onChangePassword],
     editable && note.is_locked && !locked && onRemoveLock && ['Remove lock…', onRemoveLock],
-    editable && ['Move to group', onEditGroup],
+    editable && ['Edit group', onEditGroup],
     editable && ['Edit tags', onEditTags],
   ]} />;
 }

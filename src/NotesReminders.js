@@ -736,12 +736,6 @@ const NotesReminders = forwardRef(function NotesReminders({ startOnFirstTab = fa
     await changeSelection({ ...note });
   }
 
-  // "Remind me" on a note: a new reminder titled after the note and linked to it.
-  function remindAboutNote(note) {
-    const source = liveNote(note);
-    setReminderEditor({ title: source.title || 'Untitled note', note_id: note.id });
-  }
-
   async function enableNotifications() {
     setNotificationPermission(await Notification.requestPermission());
   }
@@ -1010,8 +1004,8 @@ const NotesReminders = forwardRef(function NotesReminders({ startOnFirstTab = fa
         sort={noteSort} onSortChange={setNoteSort}
         groupTab={noteGroupTab} onGroupTab={setNoteGroupTab}
         tagFilter={noteTagFilter} onTagFilter={setNoteTagFilter}
-        onSelect={(note) => changeSelection({ ...note })} onEditMetadata={editNoteMetadata}
-        onTogglePin={togglePin} onDuplicate={duplicateNote} onTrash={trashNote} onTrashMany={trashSelectedNotes}
+        onSelect={(note) => changeSelection({ ...note })}
+        onTogglePin={togglePin} onDuplicate={duplicateNote} onTrashMany={trashSelectedNotes}
         onCreateFromTemplate={createFromTemplate} />}
       <section className="nr-note-detail" aria-label="Note editor">
         <div className="nr-note-detail-toolbar">
@@ -1032,12 +1026,9 @@ const NotesReminders = forwardRef(function NotesReminders({ startOnFirstTab = fa
                 onLock={() => openLockDialog('set', selectedNote)}
                 onChangePassword={() => openLockDialog('change', selectedNote)}
                 onRemoveLock={() => openLockDialog('remove', selectedNote)}
-                onTogglePin={() => togglePin(selectedNote)}
-                onDuplicate={() => duplicateNote(selectedNote)}
                 onCopy={() => copyNote(selectedNote)}
                 onExport={() => exportNote(selectedNote)}
                 onSend={typeof navigator !== 'undefined' && typeof navigator.share === 'function' ? () => sendNote(selectedNote) : null}
-                onRemind={() => remindAboutNote(selectedNote)}
                 onEditGroup={() => editNoteMetadata(selectedNote, 'groupName')}
                 onEditTags={() => editNoteMetadata(selectedNote, 'tags')} />
             </div>}
