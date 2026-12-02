@@ -17,6 +17,23 @@ describe('parseReminderText', () => {
     expect(parseReminderText(input, now)).toEqual(expected);
   });
 
+  test.each([
+    ['Standup every weekday 9:30am', { title: 'Standup', due_date: '2026-06-11', due_time: '09:30', recurrence: 'weekdays' }],
+    ['Renew insurance every year 2026-07-01', { title: 'Renew insurance', due_date: '2026-07-01', recurrence: 'yearly' }],
+    ['Clean garage this weekend #home', { title: 'Clean garage', due_date: '2026-06-13', tags: ['home'] }],
+    ['Buy milk #shopping #Shopping #errands', { title: 'Buy milk', tags: ['shopping', 'errands'] }],
+    ['Weekly report', { title: 'Weekly report' }],
+    ['Issue #42 fix', { title: 'Issue fix', tags: ['42'] }],
+  ])('reads tags and repeats in "%s"', (input, expected) => {
+    expect(parseReminderText(input, now)).toEqual(expected);
+  });
+
+  test('describes tags and repeats', () => {
+    expect(describeReminderQuickAdd(parseReminderText('Buy milk #shopping', now), now)).toBe('#shopping');
+    expect(describeReminderQuickAdd(parseReminderText('Standup every weekday 10am #work', now), now))
+      .toBe('Tomorrow · 10:00 · Repeats on weekdays · #work');
+  });
+
   test('a time that has already passed today goes to tomorrow', () => {
     expect(parseReminderText('Call home 9am', now)).toEqual({ title: 'Call home', due_date: '2026-06-11', due_time: '09:00' });
   });

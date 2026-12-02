@@ -14,6 +14,7 @@ import MemberFormDialog from './MemberFormDialog';
 import { COUNTRIES, validateMember } from './memberForm';
 import { memberFullName } from './members';
 import useReminderNotifications from './reminderNotifications';
+import UndoToast from './UndoToast';
 import { formatDate as formatUtcDate, localDateString as getLocalDateString } from './dates';
 
 const FAMILY_MEMBERS_ENDPOINT = `${API_URL}/api/family-members`;
@@ -170,6 +171,8 @@ function App() {
   const [activePage, setActivePage] = useState('intro');
   const [familyTab, setFamilyTab] = useState('members');
   const notesModuleRef = useRef(null);
+  // An in-app reminder alert, shown when browser notifications are off.
+  const [reminderAlert, setReminderAlert] = useState(null);
   const accountModuleRef = useRef(null);
   const [search, setSearch] = useState('');
   const [isFormOpen, setIsFormOpen] = useState(false);
@@ -193,7 +196,8 @@ function App() {
   const hasNotesPageAccess = accessPages.includes('notes');
   const hasAnyModuleAccess = accessPages.length > 0;
   // Reminder notifications work on every page, not only Notes, Reminders, Habits.
-  useReminderNotifications(Boolean(authUser) && hasNotesPageAccess);
+  useReminderNotifications(Boolean(authUser) && hasNotesPageAccess,
+    ({ title, body }) => setReminderAlert({ id: Date.now(), message: `⏰ ${title}${body ? ` — ${body}` : ''}`, duration: 12000 }));
   const firstAccessiblePage = hasFamilyPageAccess
     ? 'members'
     : hasMedicalPageAccess
@@ -1115,6 +1119,10 @@ function App() {
         )}
       </main>
 
+      {reminderAlert && (
+        <UndoToast key={reminderAlert.id} message={reminderAlert.message} duration={reminderAlert.duration}
+          onDismiss={() => setReminderAlert(null)} />
+      )}
       {isFormOpen && authUser.role === 'super_admin' && (
         <MemberFormDialog
           key={editingMember?.id ?? 'new-member'}

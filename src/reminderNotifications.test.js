@@ -1,5 +1,7 @@
 import { render, waitFor } from '@testing-library/react';
-import useReminderNotifications, { remindersToNotify } from './reminderNotifications';
+import useReminderNotifications, {
+  DEFAULT_NOTIFICATION_SETTINGS, alertMoment, missedReminders, readNotificationSettings, remindersToNotify,
+} from './reminderNotifications';
 import { localDateString } from './dates';
 
 function response(data) {
@@ -72,4 +74,84 @@ test('the notifier does nothing until notifications are allowed', async () => {
   } finally {
     delete global.Notification;
   }
+});
+
+describe('settings and all-day reminders', () => {
+  afterEach(() => window.localStorage.clear());
+
+  test('all-day reminders alert at the configured time on their day', () => {
+    const allDay = reminder({ due_time: null });
+    const at9 = new Date(2026, 4, 10, 9, 1);
+    expect(remindersToNotify([allDay], at9, new Set())).toHaveLength(1);
+    expect(remindersToNotify([allDay], at9, new Set(), { ...DEFAULT_NOTIFICATION_SETTINGS, allDayTime: '10:00' })).toEqual([]);
+    expect(alertMoment(allDay, { ...DEFAULT_NOTIFICATION_SETTINGS, allDayTime: '07:30' })).toEqual(new Date(2026, 4, 10, 7, 30));
+  });
+
+  test('finds reminders missed while the app was closed (within a day)', () => {
+    const items = [
+      reminder({ id: 1, due_time: at(8, 0) }),
+      reminder({ id: 2, due_time: at(9, 58) }),
+      reminder({ id: 3, due_date: '2026-05-08' }),
+      reminder({ id: 4, due_time: at(7, 0), is_completed: true }),
+    ];
+    expect(missedReminders(items, now).map((item) => item.id)).toEqual([1]);
+  });
+
+  test('reads stored settings and ignores invalid values', () => {
+    window.localStorage.setItem('shahFamily.reminders.notificationSettings',
+      JSON.stringify({ allDayTime: '25:00', silent: true, enabled: 'yes' }));
+    expect(readNotificationSettings()).toEqual({ ...DEFAULT_NOTIFICATION_SETTINGS, silent: true });
+  });
+
+  test('shows due reminders in the app when browser notifications are blocked and in-app alerts are on', async () => {
+    window.localStorage.setItem('shahFamily.reminders.notificationSettings', JSON.stringify({ inApp: true, missedSummary: false }));
+    global.Notification = jest.fn();
+    global.Notification.permission = 'denied';
+    const dueNow = new Date(Date.now() - 30000);
+    const dueTime = `${String(dueNow.getHours()).padStart(2, '0')}:${String(dueNow.getMinutes()).padStart(2, '0')}:00`;
+    global.fetch = jest.fn(() => Promise.resolve(response([
+      reminder({ id: 9, due_date: localDateString(dueNow), due_time: dueTime }),
+    ])));
+    const alerts = [];
+    function InAppNotifier() {
+      useReminderNotifications(true, (alert) => alerts.push(alert));
+      return null;
+    }
+    try {
+      const { unmount } = render(<InAppNotifier />);
+      await waitFor(() => expect(alerts).toEqual([{ title: 'Call home', body: 'Reminder due now.' }]));
+      expect(global.Notification).not.toHaveBeenCalled();
+      unmount();
+      // Remembered in this browser: a reload (or a second tab) does not alert again.
+      const again = render(<InAppNotifier />);
+      await waitFor(() => expect(global.fetch).toHaveBeenCalledTimes(2));
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      expect(alerts).toHaveLength(1);
+      again.unmount();
+    } finally {
+      delete global.Notification;
+    }
+  });
+
+  test('passes the silent setting to browser notifications and respects turning alerts off', async () => {
+    const shown = [];
+    global.Notification = jest.fn(function Notification(title, options) { shown.push({ title, ...options }); });
+    global.Notification.permission = 'granted';
+    const dueNow = new Date(Date.now() - 30000);
+    const dueTime = `${String(dueNow.getHours()).padStart(2, '0')}:${String(dueNow.getMinutes()).padStart(2, '0')}:00`;
+    global.fetch = jest.fn(() => Promise.resolve(response([reminder({ id: 7, due_date: localDateString(dueNow), due_time: dueTime })])));
+    try {
+      window.localStorage.setItem('shahFamily.reminders.notificationSettings', JSON.stringify({ enabled: false }));
+      const off = render(<Notifier enabled />);
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      expect(global.fetch).not.toHaveBeenCalled();
+      off.unmount();
+      window.localStorage.setItem('shahFamily.reminders.notificationSettings', JSON.stringify({ silent: true }));
+      const on = render(<Notifier enabled />);
+      await waitFor(() => expect(shown).toEqual([expect.objectContaining({ title: 'Call home', silent: true })]));
+      on.unmount();
+    } finally {
+      delete global.Notification;
+    }
+  });
 });

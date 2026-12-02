@@ -1,42 +1,148 @@
+// Reminder alerts while the app is open in a browser tab.
+//
+// There is no server push or service worker, so alerts only appear while a tab
+// with the app is open (in the foreground or background). Closed tabs get
+// nothing; the next time the app opens, an optional summary lists what was
+// missed. Settings are kept per browser, like the notification permission.
 import { useEffect, useRef } from 'react';
 import { API_URL, apiJson } from './api';
-import { reminderDate } from './ReminderViews';
+import { parseLocalDate, reminderDate } from './reminderDates';
+import { localDateString } from './dates';
 
 const REMINDERS_ENDPOINT = `${API_URL}/api/reminders`;
 const CHECK_INTERVAL_MS = 30000;
 const REFRESH_INTERVAL_MS = 60000;
 // Only reminders that came due this recently notify, so opening the app does not
-// replay every old overdue reminder.
+// replay every old overdue reminder one by one.
 const NOTIFY_WINDOW_MS = 5 * 60000;
+const SETTINGS_KEY = 'shahFamily.reminders.notificationSettings';
+const NOTIFIED_KEY = 'shahFamily.reminders.notified';
+const SUMMARY_KEY = 'shahFamily.reminders.lastMissedSummary';
+const KEEP_NOTIFIED_MS = 3 * 86400000;
 
-// Reminders that should notify at `now`: not completed, with a due time or a
-// snooze (date-only reminders have no moment to notify at), due within the last
-// few minutes, and not notified before. Keys include the due moment, so a
-// snoozed reminder notifies again when the snooze ends.
-export function remindersToNotify(reminders, now, notifiedKeys) {
+export const DEFAULT_NOTIFICATION_SETTINGS = {
+  enabled: true,
+  // All-day reminders (a date without a time) alert at this time on their day.
+  allDayTime: '09:00',
+  // Ask the browser not to play a sound. The sound itself is chosen by the system.
+  silent: false,
+  // When the app opens, one notice lists reminders that came due while it was closed.
+  missedSummary: true,
+  // Show alerts inside the app when browser notifications are blocked or
+  // unsupported. Off by default: it polls the server while the app is open.
+  inApp: false,
+};
+
+function readStorage(key, fallback) {
+  try {
+    const stored = window.localStorage.getItem(key);
+    return stored === null ? fallback : JSON.parse(stored);
+  } catch {
+    return fallback;
+  }
+}
+
+function writeStorage(key, value) {
+  try {
+    window.localStorage.setItem(key, JSON.stringify(value));
+  } catch {
+    // Storage unavailable: settings last until the page reloads.
+  }
+}
+
+export function isValidTime(value) {
+  return typeof value === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(value);
+}
+
+export function readNotificationSettings() {
+  const stored = readStorage(SETTINGS_KEY, {});
+  const settings = { ...DEFAULT_NOTIFICATION_SETTINGS };
+  if (stored && typeof stored === 'object') {
+    ['enabled', 'silent', 'missedSummary', 'inApp'].forEach((key) => {
+      if (typeof stored[key] === 'boolean') settings[key] = stored[key];
+    });
+    if (isValidTime(stored.allDayTime)) settings.allDayTime = stored.allDayTime;
+  }
+  return settings;
+}
+
+export function saveNotificationSettings(settings) {
+  writeStorage(SETTINGS_KEY, settings);
+}
+
+export function notificationPermission() {
+  return typeof Notification === 'undefined' ? 'unsupported' : Notification.permission;
+}
+
+// The moment a reminder should alert: its snooze end, its due time, or for an
+// all-day reminder the configured time on its day. Null when it never alerts.
+export function alertMoment(reminder, settings = DEFAULT_NOTIFICATION_SETTINGS) {
+  if (reminder.is_completed) return null;
+  if (reminder.snoozed_until || reminder.due_time) return reminderDate(reminder);
+  if (!reminder.due_date || !isValidTime(settings.allDayTime)) return null;
+  const [hours, minutes] = settings.allDayTime.split(':').map(Number);
+  const moment = parseLocalDate(reminder.due_date);
+  moment.setHours(hours, minutes, 0, 0);
+  return moment;
+}
+
+// Reminders that should notify at `now`: not completed, due within the last few
+// minutes, and not notified before. Keys include the due moment, so a snoozed
+// reminder notifies again when the snooze ends.
+export function remindersToNotify(reminders, now, notifiedKeys, settings = DEFAULT_NOTIFICATION_SETTINGS) {
   return reminders.flatMap((reminder) => {
-    if (reminder.is_completed || (!reminder.due_time && !reminder.snoozed_until)) return [];
-    const due = reminderDate(reminder);
+    const due = alertMoment(reminder, settings);
     if (!due || due > now || now - due > NOTIFY_WINDOW_MS) return [];
     const key = `${reminder.id}-${due.getTime()}`;
     return notifiedKeys.has(key) ? [] : [{ reminder, key }];
   });
 }
 
-// Shows a browser notification when a reminder comes due. It runs on every page
-// while the app is open, once the browser allows notifications, and checks the
-// permission on each tick so allowing them later takes effect without a reload.
-export default function useReminderNotifications(enabled) {
-  const notifiedKeys = useRef(new Set());
+// Open reminders whose alert time passed while the app was closed (in the last
+// day, before the normal notify window).
+export function missedReminders(reminders, now, settings = DEFAULT_NOTIFICATION_SETTINGS) {
+  return reminders.filter((reminder) => {
+    const due = alertMoment(reminder, settings);
+    return due && now - due > NOTIFY_WINDOW_MS && now - due < 86400000;
+  });
+}
+
+function loadNotifiedKeys() {
+  const stored = readStorage(NOTIFIED_KEY, []);
+  const cutoff = Date.now() - KEEP_NOTIFIED_MS;
+  return new Map((Array.isArray(stored) ? stored : [])
+    .filter((entry) => Array.isArray(entry) && typeof entry[0] === 'string' && entry[1] > cutoff));
+}
+
+// Shows reminder alerts on every page while the app is open. Each tick re-reads
+// the settings and permission, so changes take effect without a reload.
+// Notified reminders are remembered in this browser, so reloading or having two
+// tabs open does not alert twice. `onInAppAlert({ title, body })` is called
+// instead of a system notification when those are blocked or unsupported.
+export default function useReminderNotifications(enabled, onInAppAlert) {
+  const inApp = useRef(onInAppAlert);
+  inApp.current = onInAppAlert;
 
   useEffect(() => {
-    if (!enabled || typeof Notification === 'undefined') return undefined;
+    if (!enabled) return undefined;
     let cancelled = false;
     let reminders = [];
     let lastRefresh = 0;
+    let summaryChecked = false;
+
+    function deliver(title, body, tag, settings) {
+      if (notificationPermission() === 'granted') {
+        const notification = new Notification(title, { body, tag, silent: settings.silent });
+        notification.onclick = () => window.focus();
+      } else if (settings.inApp && inApp.current) {
+        inApp.current({ title, body });
+      }
+    }
 
     async function check() {
-      if (Notification.permission !== 'granted') return;
+      const settings = readNotificationSettings();
+      const canAlert = notificationPermission() === 'granted' || (settings.inApp && inApp.current);
+      if (!settings.enabled || !canAlert) return;
       if (Date.now() - lastRefresh >= REFRESH_INTERVAL_MS) {
         lastRefresh = Date.now();
         try {
@@ -46,14 +152,32 @@ export default function useReminderNotifications(enabled) {
         }
       }
       if (cancelled || !Array.isArray(reminders)) return;
-      remindersToNotify(reminders, new Date(), notifiedKeys.current).forEach(({ reminder, key }) => {
-        notifiedKeys.current.add(key);
-        const notification = new Notification(reminder.title, {
-          body: reminder.description || 'Reminder due now.',
-          tag: key,
-        });
-        notification.onclick = () => window.focus();
+      const now = new Date();
+      // Re-read each tick so another tab's alerts count as already shown.
+      const notified = loadNotifiedKeys();
+      const due = remindersToNotify(reminders, now, notified, settings);
+      due.forEach(({ reminder, key }) => {
+        notified.set(key, now.getTime());
+        deliver(reminder.title, reminder.description || 'Reminder due now.', key, settings);
       });
+
+      if (!summaryChecked) {
+        summaryChecked = true;
+        const today = localDateString(now);
+        const missed = missedReminders(reminders, now, settings)
+          .filter((reminder) => !notified.has(`${reminder.id}-${alertMoment(reminder, settings).getTime()}`));
+        if (settings.missedSummary && missed.length && readStorage(SUMMARY_KEY, null) !== today) {
+          writeStorage(SUMMARY_KEY, today);
+          const names = missed.slice(0, 3).map((reminder) => reminder.title).join(', ');
+          deliver(
+            `${missed.length} ${missed.length === 1 ? 'reminder' : 'reminders'} came due while you were away`,
+            missed.length > 3 ? `${names}, and ${missed.length - 3} more` : names,
+            `missed-${today}`, settings,
+          );
+        }
+        missed.forEach((reminder) => notified.set(`${reminder.id}-${alertMoment(reminder, settings).getTime()}`, now.getTime()));
+      }
+      writeStorage(NOTIFIED_KEY, [...notified.entries()]);
     }
 
     check();

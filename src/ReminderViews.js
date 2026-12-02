@@ -1,31 +1,84 @@
-// Reminder list, line, and editor components used by NotesReminders.
-import { useEffect, useId, useRef, useState } from 'react';
+// The Reminders workspace: smart lists (Today, Scheduled, ...) and "My Lists"
+// on the left, the chosen list on the right, plus the list dialogs.
+import { useId, useRef, useState } from 'react';
 import FormDialog from './FormDialog';
 import ShareDialog from './Sharing';
-import { localDateString } from './dates';
 import usePersistentState from './persistentState';
-import { describeReminderQuickAdd, parseReminderText } from './quickAdd';
 import MoreMenu from './MoreMenu';
+import { NewReminderLine, ReminderLine } from './ReminderLine';
+import {
+  PRIORITIES, SMART_VIEWS, SORT_OPTIONS, applyReminderFilters, groupSmartView, inSmartView, localDateString,
+  matchesReminderSearch, sortReminders, tagCounts,
+} from './reminderDates';
 
-export function reminderDate(reminder) {
-  if (reminder.snoozed_until) {
-    return new Date(reminder.snoozed_until);
-  }
-  if (!reminder.due_date) return null;
-  return new Date(`${reminder.due_date}T${reminder.due_time || '23:59:59'}`);
+export { formatDay, isReminderOverdue, reminderDate } from './reminderDates';
+export { ReminderEditor } from './ReminderEditor';
+
+export const LIST_COLORS = ['green', 'blue', 'purple', 'red', 'orange', 'yellow', 'brown', 'gray'];
+const NO_FILTERS = { text: '', tag: '', priority: '', listId: null, status: '' };
+const SMART_VIEW_KEYS = SMART_VIEWS.map((view) => view.key);
+export const isSmartViewKey = (value) => value === null || SMART_VIEW_KEYS.includes(value);
+
+const SMART_EMPTY = {
+  today: 'Nothing due today.',
+  scheduled: 'No reminders with a date.',
+  all: 'No open reminders.',
+  flagged: 'No flagged reminders.',
+  overdue: 'Nothing overdue.',
+  completed: 'No completed reminders.',
+};
+
+function ListDot({ color }) {
+  return <span className={`nr-list-dot nr-list-color-${color || 'green'}`} aria-hidden="true" />;
 }
 
-export function formatDay(value) {
-  return new Date(`${value}T12:00:00`).toLocaleDateString(undefined, {
-    month: 'short', day: 'numeric', year: 'numeric',
-  });
+function ReminderFilters({ filters, setFilters, tags, lists, showList, showStatus }) {
+  const set = (changes) => setFilters({ ...filters, ...changes });
+  return <div className="nr-filters" role="group" aria-label="Reminder filters">
+    <label>Find<input type="search" value={filters.text} placeholder="Title, notes, tag…"
+      onChange={(event) => set({ text: event.target.value })} /></label>
+    <label>Tag<select value={filters.tag} onChange={(event) => set({ tag: event.target.value })}>
+      <option value="">Any tag</option>
+      {tags.map(({ tag, count }) => <option key={tag} value={tag}>#{tag} ({count})</option>)}
+    </select></label>
+    <label>Priority<select value={filters.priority} onChange={(event) => set({ priority: event.target.value })}>
+      <option value="">Any priority</option>
+      {PRIORITIES.map((value) => <option key={value} value={value}>{value}</option>)}
+    </select></label>
+    {showList && <label>List<select value={filters.listId ?? ''}
+      onChange={(event) => set({ listId: event.target.value ? Number(event.target.value) : null })}>
+      <option value="">Any list</option>
+      {lists.map((list) => <option key={list.id} value={list.id}>{list.name}</option>)}
+    </select></label>}
+    {showStatus && <label>Status<select value={filters.status} onChange={(event) => set({ status: event.target.value })}>
+      <option value="">Open and completed</option>
+      <option value="open">Open</option>
+      <option value="completed">Completed</option>
+    </select></label>}
+  </div>;
 }
 
-// Reminder lists laid out like notes: group tabs and one row per list on the
-// left, the selected list's reminders on the right.
+// Sort choice, the Filter toggle, and Clear filters, shown under a list's title.
+function ViewTools({ sort, onSort, manual, filtersOpen, onToggleFilters, activeCount, onClear }) {
+  const sortId = useId();
+  return <div className="nr-view-tools">
+    <label htmlFor={sortId} className="nr-view-tools-label">Sort</label>
+    <select id={sortId} aria-label="Sort by" value={sort} onChange={(event) => onSort(event.target.value)}>
+      {manual && <option value="manual">Manual order</option>}
+      {SORT_OPTIONS.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+    </select>
+    <button type="button" className="nr-chip" aria-expanded={filtersOpen} onClick={onToggleFilters}>
+      Filter{activeCount ? ` (${activeCount})` : ''}
+    </button>
+    {activeCount > 0 && <button type="button" className="nr-link" onClick={onClear}>Clear filters</button>}
+  </div>;
+}
+
 export function ReminderWorkspace({
-  hidden, lists, reminders, selectedListId, onSelect, busy, now,
+  hidden, lists, reminders, notes = [], selectedListId, onSelect, smartView = null, onSelectSmart, busy, now, snoozeTime,
+  search = '',
   onEditList, onEditMeta, onEditItem, onUpdateItem, onTrashItem, onTrashList, onAddItem, onReorderItems,
+  onSkipItem, onOpenNote, onTrashMany,
 }) {
   const [sharingList, setSharingList] = useState(false);
   const [tabKey, setTabKey] = useState('__all__');
@@ -33,18 +86,46 @@ export function ReminderWorkspace({
   const [menuId, setMenuId] = useState(null);
   const [showCompleted, setShowCompleted] = usePersistentState('reminders.showCompleted', true,
     (value) => typeof value === 'boolean');
+  const [smartSort, setSmartSort] = usePersistentState('reminders.smartSort', 'due',
+    (value) => SORT_OPTIONS.some(([key]) => key === value));
+  const [listSort, setListSort] = usePersistentState('reminders.listSort', 'manual',
+    (value) => value === 'manual' || SORT_OPTIONS.some(([key]) => key === value));
+  const [filtersOpen, setFiltersOpen] = useState(false);
+  const [filters, setFilters] = useState(NO_FILTERS);
   const [movingItem, setMovingItem] = useState(null);
-  const selected = lists.find((list) => list.id === selectedListId);
+  const newLine = useRef(null);
   const defaultId = lists.find((list) => list.is_default)?.id;
-  const listItems = reminders.filter((item) =>
-    (item.list_id ?? defaultId) === selectedListId
-  // Manual order (sort_order) within each part; completed reminders always last.
-  ).sort((first, second) => Number(first.is_completed) - Number(second.is_completed)
-    || (first.sort_order ?? 0) - (second.sort_order ?? 0));
+  const listsById = new Map(lists.map((list) => [list.id, list]));
+  const notesById = new Map(notes.map((note) => [note.id, note]));
+  // `search` (lowercase text from the page's search box) shows results here,
+  // grouped by list, in place of the chosen list.
+  const searching = Boolean(search);
+  const selected = smartView || searching ? null : lists.find((list) => list.id === selectedListId);
+  const query = filters.text.trim().toLowerCase();
+  const activeFilterCount = [filters.text.trim(), filters.tag, filters.priority, filters.listId, filters.status].filter(Boolean).length;
+  const narrow = (items) => applyReminderFilters(items, filters, defaultId)
+    .filter((item) => matchesReminderSearch(item, query, lists));
+
+  const listItems = selected ? reminders.filter((item) => (item.list_id ?? defaultId) === selected.id) : [];
   const completedCount = listItems.filter((item) => item.is_completed).length;
+  // Completed reminders always come last; manual order (sort_order) otherwise.
+  const orderedListItems = [...(listSort === 'manual' ? listItems : sortReminders(listItems, listSort))]
+    .sort((first, second) => Number(first.is_completed) - Number(second.is_completed)
+      || (listSort === 'manual' ? (first.sort_order ?? 0) - (second.sort_order ?? 0) : 0));
+  const visibleListItems = narrow(showCompleted ? orderedListItems : orderedListItems.filter((item) => !item.is_completed));
   // Lists a reminder in the selected list can be moved into (not view-only ones).
   const moveTargets = lists.filter((list) => list.id !== selectedListId && list.access !== 'view');
-  const items = showCompleted ? listItems : listItems.filter((item) => !item.is_completed);
+
+  const smartCounts = Object.fromEntries(SMART_VIEWS.map((view) =>
+    [view.key, reminders.filter((item) => inSmartView(view.key, item, now)).length]));
+  const smartItems = smartView ? narrow(reminders.filter((item) => inSmartView(smartView, item, now))) : [];
+  const sections = smartView ? groupSmartView(smartView, smartItems, { now, lists, sort: smartSort }) : [];
+  const currentView = searching ? null : SMART_VIEWS.find((view) => view.key === smartView);
+  const searchItems = searching ? narrow(reminders.filter((item) => matchesReminderSearch(item, search, lists))) : [];
+  const searchSections = searching ? groupSmartView('search', searchItems, { now, lists, sort: smartSort }) : [];
+  const searchLists = searching ? lists.filter((list) => [list.name, list.group_name, ...(list.tags || [])]
+    .some((value) => String(value || '').toLowerCase().includes(search))) : [];
+
   const groupNames = [...new Set(lists.map((list) => list.group_name).filter(Boolean))]
     .sort((a, b) => a.localeCompare(b));
   const ungrouped = lists.filter((list) => !list.group_name);
@@ -56,10 +137,84 @@ export function ReminderWorkspace({
   // A group's tab disappears once it has no lists; fall back to All.
   const activeTab = tabs.find((tab) => tab.key === tabKey) || tabs[0];
 
+  function lineProps(item, { inList = false } = {}) {
+    const note = notesById.get(item.note_id);
+    return {
+      item, busy, now, snoozeTime,
+      disabled: item.access === 'view',
+      listName: inList ? null : listsById.get(item.list_id ?? defaultId)?.name,
+      noteTitle: note?.title,
+      onSave: (title) => onUpdateItem(item, { title }),
+      onToggle: () => onUpdateItem(item, { is_completed: !item.is_completed }),
+      onUpdate: (changes) => onUpdateItem(item, changes),
+      onDetails: () => onEditItem(item),
+      onTrash: () => onTrashItem(item),
+      onSkip: onSkipItem ? () => onSkipItem(item) : null,
+      onOpenNote: note && onOpenNote ? () => onOpenNote(note) : null,
+      onEnter: () => newLine.current?.focus(),
+    };
+  }
+
+  // ↑/↓ swap a reminder with its visible neighbour when both can be edited and
+  // both are open (or both completed), since completed reminders stay last.
+  function neighbour(index, offset) {
+    const item = visibleListItems[index];
+    const other = visibleListItems[index + offset];
+    return onReorderItems && other && other.access !== 'view' && item.access !== 'view'
+      && other.is_completed === item.is_completed ? other : null;
+  }
+
+  function openList(listId) {
+    setMenuId(null);
+    onSelect(listId);
+    setShowDetail(true);
+  }
+
+  // Smart lists that can add reminders do so in the default list with a sensible preset.
+  const smartDefaults = { today: { due_date: localDateString(now) }, all: {}, flagged: { is_flagged: true } };
+  const canAddInSmart = smartView in smartDefaults && defaultId && listsById.get(defaultId)?.access !== 'view';
+
+  const smartLike = Boolean(smartView || searching);
+  const filterUi = <>
+    <ViewTools sort={smartLike ? smartSort : listSort} onSort={smartLike ? setSmartSort : setListSort} manual={!smartLike}
+      filtersOpen={filtersOpen} onToggleFilters={() => setFiltersOpen(!filtersOpen)}
+      activeCount={activeFilterCount} onClear={() => setFilters(NO_FILTERS)} />
+    {filtersOpen && <ReminderFilters filters={filters} setFilters={setFilters} tags={tagCounts(reminders)}
+      lists={lists} showList={smartLike} showStatus={!smartView || searching} />}
+  </>;
+
   if (hidden) return null;
-  return <div className={`nr-note-workspace${showDetail ? ' nr-note-detail-open' : ''}`}>
+  const renderSections = (list, label, inList) => list.map((section) => <section key={section.key} className="nr-smart-section"
+    aria-label={section.title || label}>
+    {section.title && section.title !== label && <h3 className={`nr-smart-heading${section.key === 'overdue' ? ' nr-overdue' : ''}`}>{section.title}</h3>}
+    <ul className="nr-lines" aria-label={`${section.title || label} reminders`}>
+      {section.items.map((item) => <ReminderLine key={item.id} {...lineProps(item, { inList })} />)}
+    </ul>
+  </section>);
+
+  return <div className={`nr-note-workspace nr-reminder-workspace${showDetail || searching ? ' nr-note-detail-open' : ''}`}
+    onKeyDown={(event) => {
+      // "n" (outside a text field) jumps to the new-reminder line.
+      const typing = event.target.closest('input, textarea, select, [contenteditable="true"]');
+      if (event.key === 'n' && !typing && !event.metaKey && !event.ctrlKey && !event.altKey && newLine.current) {
+        event.preventDefault();
+        newLine.current.focus();
+      }
+    }}>
     <aside className="nr-note-sidebar" aria-label="Reminder lists">
       <div className="nr-note-sidebar-heading"><h2>Reminders</h2><span>{reminders.length} {reminders.length === 1 ? 'reminder' : 'reminders'}</span></div>
+      <nav className="nr-smart-grid" aria-label="Smart lists">
+        {SMART_VIEWS.map((view) => <button type="button" key={view.key}
+          className={`nr-smart-tile nr-smart-${view.key}${smartView === view.key && !searching ? ' nr-smart-active' : ''}`}
+          aria-current={smartView === view.key && !searching ? 'true' : undefined}
+          aria-label={`${view.label}, ${smartCounts[view.key]}`}
+          onClick={() => { onSelectSmart(view.key); setShowDetail(true); }}>
+          <span className="nr-smart-icon" aria-hidden="true">{view.icon}</span>
+          <span className="nr-smart-count" aria-hidden="true">{smartCounts[view.key]}</span>
+          <span className="nr-smart-label" aria-hidden="true">{view.label}</span>
+        </button>)}
+      </nav>
+      <h3 className="nr-sidebar-subheading">My Lists</h3>
       {lists.length > 0 && <nav className="nr-note-tabs" aria-label="List groups">
         {tabs.map((tab) => <button type="button" key={tab.key} aria-pressed={activeTab.key === tab.key}
           aria-label={`${tab.label}, ${tab.lists.length} ${tab.lists.length === 1 ? 'list' : 'lists'}`}
@@ -77,10 +232,10 @@ export function ReminderWorkspace({
           return <div key={list.id} className="nr-note-list-entry">
             <div className="nr-note-list-row">
               <button type="button"
-                className={`nr-note-list-item${selectedListId === list.id ? ' nr-note-list-selected' : ''}`}
-                aria-current={selectedListId === list.id ? 'true' : undefined}
-                onClick={() => { setMenuId(null); onSelect(list.id); setShowDetail(true); }}>
-                <strong>{list.name}</strong>
+                className={`nr-note-list-item${selected?.id === list.id ? ' nr-note-list-selected' : ''}`}
+                aria-current={selected?.id === list.id ? 'true' : undefined}
+                onClick={() => openList(list.id)}>
+                <strong><ListDot color={list.color} />{list.name}</strong>
                 <span>{remaining} remaining</span>
                 {list.tags?.length > 0 && <small>{list.tags.map((tag) => `#${tag}`).join(' ')}</small>}
               </button>
@@ -89,6 +244,7 @@ export function ReminderWorkspace({
                 onClick={() => setMenuId(menuId === list.id ? null : list.id)}>⋯</button>}
             </div>
             {menuId === list.id && <div className="nr-note-menu" role="group" aria-label={`Options for ${list.name}`}>
+              <button type="button" onClick={() => { setMenuId(null); onEditList(list); }}>Rename or change color</button>
               <button type="button" onClick={() => { setMenuId(null); onEditMeta(list, 'groupName'); }}>Add or edit group</button>
               <button type="button" onClick={() => { setMenuId(null); onEditMeta(list, 'tags'); }}>Add or edit tags</button>
             </div>}
@@ -97,10 +253,42 @@ export function ReminderWorkspace({
       </section>
     </aside>
     <section className="nr-note-detail" aria-label="Reminder list detail">
-      {selected ? <>
+      {searching ? <>
         <div className="nr-note-detail-toolbar">
           <button type="button" className="nr-note-back" onClick={() => setShowDetail(false)}>‹ Lists</button>
-          <h2 className="nr-reminder-list-title">{selected.name}</h2>
+          <h2 className="nr-reminder-list-title">Search results</h2>
+        </div>
+        {searchLists.length > 0 && <div className="nr-chip-row nr-search-lists" role="group" aria-label="Matching lists">
+          {searchLists.map((list) => <button type="button" key={list.id} className="nr-chip" onClick={() => openList(list.id)}>
+            <ListDot color={list.color} />{list.name}
+          </button>)}
+        </div>}
+        {filterUi}
+        {renderSections(searchSections, 'Search results', true)}
+        {!searchSections.length && <p className="nr-note-list-empty nr-smart-empty">No matching reminders.</p>}
+      </> : currentView ? <>
+        <div className="nr-note-detail-toolbar">
+          <button type="button" className="nr-note-back" onClick={() => setShowDetail(false)}>‹ Lists</button>
+          <h2 className={`nr-reminder-list-title nr-smart-title-${currentView.key}`}>{currentView.label}</h2>
+          {smartView === 'completed' && smartItems.some((item) => item.access !== 'view') && <div className="nr-actions">
+            <button type="button" disabled={busy}
+              onClick={() => onTrashMany(smartItems.filter((item) => item.access !== 'view'))}>
+              Clear {smartItems.length === 1 ? '1 completed reminder' : `${smartItems.length} completed reminders`}
+            </button>
+          </div>}
+        </div>
+        {filterUi}
+        {renderSections(sections, currentView.label, smartView === 'all')}
+        {!sections.length && <p className="nr-note-list-empty nr-smart-empty">{activeFilterCount ? 'No reminders match these filters.' : SMART_EMPTY[smartView]}</p>}
+        {canAddInSmart && <ul className="nr-lines" aria-label="Add a reminder">
+          <NewReminderLine inputRef={newLine} busy={busy} now={now} defaults={smartDefaults[smartView]}
+            placeholder={`New reminder in ${listsById.get(defaultId).name}`}
+            onAdd={(fields) => onAddItem(fields, defaultId)} />
+        </ul>}
+      </> : selected ? <>
+        <div className="nr-note-detail-toolbar">
+          <button type="button" className="nr-note-back" onClick={() => setShowDetail(false)}>‹ Lists</button>
+          <h2 className={`nr-reminder-list-title nr-list-title-${selected.color || 'green'}`}>{selected.name}</h2>
           <div className="nr-actions">
             {selected.access !== 'view' && <button type="button" disabled={busy} onClick={() => onEditList(selected)}>Rename</button>}
             {selected.is_owner !== false && <button type="button" disabled={busy} onClick={() => setSharingList(true)}>Share</button>}
@@ -109,6 +297,8 @@ export function ReminderWorkspace({
             <MoreMenu label="More list actions" items={[
               completedCount > 0 && [`${showCompleted ? 'Hide' : 'Show'} completed (${completedCount})`,
                 () => setShowCompleted(!showCompleted)],
+              completedCount > 0 && selected.access !== 'view' && [`Clear completed (${completedCount})`,
+                () => onTrashMany(listItems.filter((item) => item.is_completed && item.access !== 'view'))],
               selected.access !== 'view' && ['Move to group', () => onEditMeta(selected, 'groupName')],
               selected.access !== 'view' && ['Edit tags', () => onEditMeta(selected, 'tags')],
             ]} />
@@ -117,10 +307,19 @@ export function ReminderWorkspace({
           {sharingList && <ShareDialog module="reminder" itemType="list" item={selected}
             title={`Share ${selected.name}`} onClose={() => setSharingList(false)} />}
         </div>
-        <ReminderListDetails key={selected.id} list={selected} items={items}
-          busy={busy} now={now} onAddItem={onAddItem}
-          onEditItem={onEditItem} onUpdateItem={onUpdateItem} onTrashItem={onTrashItem}
-          onMoveItem={moveTargets.length ? setMovingItem : null} onReorderItems={onReorderItems} />
+        {filterUi}
+        <ul className="nr-lines" aria-label={`${selected.name} reminders`}>
+          {visibleListItems.map((item, index) => <ReminderLine key={item.id} {...lineProps(item, { inList: true })}
+            {...(listSort === 'manual' && !activeFilterCount ? {
+              onMoveUp: neighbour(index, -1) ? () => onReorderItems([item.id, neighbour(index, -1).id]) : null,
+              onMoveDown: neighbour(index, 1) ? () => onReorderItems([neighbour(index, 1).id, item.id]) : null,
+            } : {})}
+            onMove={moveTargets.length ? () => setMovingItem(item) : null} />)}
+          {selected.access !== 'view' && <NewReminderLine key={selected.id} inputRef={newLine} busy={busy} now={now}
+            onAdd={(fields) => onAddItem(fields, selected.id)} />}
+          {!visibleListItems.length && activeFilterCount > 0 && <li className="nr-note-list-empty">No reminders match these filters.</li>}
+          {!visibleListItems.length && !activeFilterCount && selected.access === 'view' && <li className="nr-note-list-empty">No items in this list.</li>}
+        </ul>
         {movingItem && <MoveReminderDialog item={movingItem} lists={moveTargets} busy={busy}
           onClose={() => setMovingItem(null)}
           onSave={async (listId) => {
@@ -158,139 +357,6 @@ export function GroupTagsDialog({ item, field, groupNames, busy, error, onSave, 
   </FormDialog>;
 }
 
-const PRIORITY_NOTE = { High: 'High priority', Low: 'Low priority' };
-
-// True when an open reminder's due moment (or snooze end) has passed.
-export function isReminderOverdue(item, now) {
-  const due = reminderDate(item);
-  return Boolean(!item.is_completed && due && due < now);
-}
-
-function reminderLineMeta(item, now) {
-  const parts = [];
-  if (isReminderOverdue(item, now)) parts.push('Overdue');
-  if (item.snoozed_until) parts.push(`Snoozed until ${reminderDate(item).toLocaleString()}`);
-  else if (item.due_date) {
-    const day = item.due_date === localDateString(now) ? 'Today' : formatDay(item.due_date);
-    parts.push(`${day}${item.due_time ? ` · ${item.due_time.slice(0, 5)}` : ''}`);
-  }
-  if (item.recurrence) parts.push(`Repeats ${item.recurrence}`);
-  if (PRIORITY_NOTE[item.priority]) parts.push(PRIORITY_NOTE[item.priority]);
-  if (item.description) parts.push(item.description);
-  return parts.join(' · ');
-}
-
-// One reminder as an editable line of text, like a checklist in a note.
-// Enter or leaving the line saves the title (Enter then moves to the new-reminder
-// line); Escape restores it; an empty title is not saved.
-function ReminderLine({
-  item, disabled, busy, now, onSave, onToggle, onDetails, onMove, onMoveUp, onMoveDown, onTrash, onEnter,
-}) {
-  const [draft, setDraft] = useState(item.title);
-  const cancelled = useRef(false);
-
-  useEffect(() => { setDraft(item.title); }, [item.title]);
-
-  function commit() {
-    const title = draft.trim();
-    if (cancelled.current || !title) {
-      cancelled.current = false;
-      setDraft(item.title);
-      return;
-    }
-    if (title !== item.title) onSave(title);
-  }
-
-  const meta = reminderLineMeta(item, now);
-  const overdue = isReminderOverdue(item, now);
-  return <li className={`nr-line${item.is_completed ? ' nr-line-done' : ''}${overdue ? ' nr-line-overdue' : ''}`}>
-    <button type="button" className="nr-check" disabled={busy || disabled} aria-pressed={item.is_completed}
-      aria-label={`${item.is_completed ? 'Reopen' : 'Complete'} ${item.title}`} onClick={onToggle}>
-      {item.is_completed ? '✓' : ''}
-    </button>
-    <div className="nr-line-body">
-      <input className="nr-line-text" aria-label={`Reminder ${item.title}`} maxLength={255}
-        value={draft} readOnly={disabled} onChange={(event) => setDraft(event.target.value)} onBlur={commit}
-        onKeyDown={(event) => {
-          if (event.key === 'Enter') {
-            event.preventDefault();
-            event.currentTarget.blur();
-            onEnter();
-          } else if (event.key === 'Escape') {
-            cancelled.current = true;
-            event.currentTarget.blur();
-          }
-        }} />
-      {meta && <small className={`nr-line-meta${item.priority === 'High' ? ' nr-priority-high' : ''}`}>{meta}</small>}
-    </div>
-    {!disabled && <div className="nr-line-actions">
-      <button type="button" aria-label={`Move ${item.title} up`} title="Move up" disabled={busy || !onMoveUp} onClick={onMoveUp}>↑</button>
-      <button type="button" aria-label={`Move ${item.title} down`} title="Move down" disabled={busy || !onMoveDown} onClick={onMoveDown}>↓</button>
-      <button type="button" aria-label={`Details for ${item.title}`} title="Details" onClick={onDetails}>ⓘ</button>
-      {onMove && <button type="button" aria-label={`Move ${item.title} to another list`} title="Move to another list"
-        disabled={busy} onClick={onMove}>⇄</button>}
-      <button type="button" aria-label={`Trash ${item.title}`} title="Move to trash" disabled={busy} onClick={onTrash}>×</button>
-    </div>}
-  </li>;
-}
-
-function ReminderListDetails({
-  list, items, busy, now = new Date(), onAddItem, onEditItem, onUpdateItem, onTrashItem, onMoveItem, onReorderItems,
-}) {
-  // ↑/↓ swap a reminder with its visible neighbour when both can be edited and
-  // both are open (or both completed), since completed reminders stay last.
-  function neighbour(index, offset) {
-    const item = items[index];
-    const other = items[index + offset];
-    return onReorderItems && other && other.access !== 'view' && item.access !== 'view'
-      && other.is_completed === item.is_completed ? other : null;
-  }
-
-  const [newItem, setNewItem] = useState('');
-  const newItemInput = useRef(null);
-  const canAdd = list.access !== 'view';
-
-  // "Call mom tomorrow 6pm" adds "Call mom" due tomorrow at 18:00.
-  const quickAdd = parseReminderText(newItem, now);
-  const quickAddPreview = newItem.trim() ? describeReminderQuickAdd(quickAdd, now) : '';
-
-  async function addItem() {
-    // The line stays enabled while a save runs (disabling it would drop the
-    // cursor after Enter); just wait for that save before adding.
-    if (!quickAdd.title || busy) return;
-    if (await onAddItem(quickAdd, list.id)) setNewItem('');
-    newItemInput.current?.focus();
-  }
-
-  return <ul className="nr-lines" aria-label={`${list.name} reminders`}>
-    {items.map((item, index) => <ReminderLine key={item.id} item={item} busy={busy} now={now}
-      disabled={item.access === 'view'}
-      onMoveUp={neighbour(index, -1) ? () => onReorderItems([item.id, neighbour(index, -1).id]) : null}
-      onMoveDown={neighbour(index, 1) ? () => onReorderItems([neighbour(index, 1).id, item.id]) : null}
-      onSave={(title) => onUpdateItem(item, { title })}
-      onToggle={() => onUpdateItem(item, { is_completed: !item.is_completed })}
-      onDetails={() => onEditItem(item)} onTrash={() => onTrashItem(item)}
-      onMove={onMoveItem ? () => onMoveItem(item) : null}
-      onEnter={() => newItemInput.current?.focus()} />)}
-    {canAdd && <li className="nr-line nr-line-new">
-      <span className="nr-check nr-check-placeholder" aria-hidden="true" />
-      <div className="nr-line-body">
-        <input ref={newItemInput} className="nr-line-text" aria-label="New reminder"
-          placeholder="New reminder (try “tomorrow 6pm”)" aria-describedby={quickAddPreview ? `${list.id}-quick-add` : undefined}
-          maxLength={255} value={newItem} onChange={(event) => setNewItem(event.target.value)}
-          onKeyDown={(event) => {
-            if (event.key === 'Enter') {
-              event.preventDefault();
-              addItem();
-            }
-          }} />
-        {quickAddPreview && <small id={`${list.id}-quick-add`} className="nr-line-meta">Due {quickAddPreview}</small>}
-      </div>
-    </li>}
-    {!items.length && !canAdd && <li className="nr-note-list-empty">No items in this list.</li>}
-  </ul>;
-}
-
 function MoveReminderDialog({ item, lists, busy, onSave, onClose }) {
   const [listId, setListId] = useState(lists[0].id);
   return <FormDialog title="Move to list" description={`Choose where “${item.title}” should go.`}
@@ -307,50 +373,24 @@ function MoveReminderDialog({ item, lists, busy, onSave, onClose }) {
 
 export function ReminderListEditor({ list, busy, error, onSave, onClose }) {
   const [name, setName] = useState(list.name || '');
+  const [color, setColor] = useState(list.color || 'green');
   return <FormDialog title={list.id ? 'Edit reminder list' : 'New reminder list'} onClose={onClose} isBusy={busy}>
     <form className="nr-form" onSubmit={(event) => {
       event.preventDefault();
-      onSave(list.id, { name });
+      // Send the color only when it changed, so a rename touches just the name.
+      onSave(list.id, { name, ...(color !== (list.color || 'green') ? { color } : {}) });
     }}>
       <label>List name<input required maxLength={100} value={name} onChange={(event) => setName(event.target.value)} /></label>
+      <fieldset className="nr-color-picker">
+        <legend>Color</legend>
+        {LIST_COLORS.map((value) => <label key={value} className={`nr-color-swatch nr-list-color-${value}`}>
+          <input type="radio" name="list-color" value={value} checked={color === value}
+            onChange={() => setColor(value)} aria-label={value} />
+        </label>)}
+      </fieldset>
       {error && <p className="nr-error" role="alert">{error}</p>}
       <div className="nr-form-footer"><button type="button" className="nr-button nr-button-secondary" disabled={busy} onClick={onClose}>Cancel</button>
         <button type="submit" className="nr-button nr-button-primary" disabled={busy}>Save list</button></div>
-    </form>
-  </FormDialog>;
-}
-
-export function ReminderEditor({ reminder, lists, busy, error, onSave, onClose }) {
-  const [title, setTitle] = useState(reminder.title || '');
-  const [description, setDescription] = useState(reminder.description || '');
-  const [dueDate, setDueDate] = useState(reminder.due_date || '');
-  const [dueTime, setDueTime] = useState(reminder.due_time?.slice(0, 5) || '');
-  const [priority, setPriority] = useState(reminder.priority || 'Medium');
-  const [recurrence, setRecurrence] = useState(reminder.recurrence || '');
-  const [listId, setListId] = useState(reminder.list_id ?? lists.find((list) => list.is_default)?.id ?? '');
-  return <FormDialog title={reminder.id ? 'Edit reminder' : 'New reminder'} onClose={onClose} isBusy={busy}>
-    <form className="nr-form" onSubmit={(event) => {
-      event.preventDefault();
-      onSave(reminder.id, {
-        title, description, due_date: dueDate || null, due_time: dueTime || null,
-        priority, recurrence: recurrence || null, ...(listId ? { list_id: Number(listId) } : {}),
-        ...(reminder.note_id ? { note_id: reminder.note_id } : {}),
-      });
-    }}>
-      <label>Title<input placeholder="Reminder title" required maxLength={255} value={title} onChange={(event) => setTitle(event.target.value)} /></label>
-      {lists.length > 0 && <label>List<select value={listId} onChange={(event) => setListId(event.target.value)}>
-        {lists.map((list) => <option key={list.id} value={list.id}>{list.name}</option>)}
-      </select></label>}
-      <label>Notes <span className="nr-help">(optional)</span><textarea placeholder="Add notes for this item..." rows="3" value={description} onChange={(event) => setDescription(event.target.value)} /></label>
-      <div className="nr-form-row"><label>Due date<input type="date" required={Boolean(dueTime || recurrence)} value={dueDate} onChange={(event) => setDueDate(event.target.value)} /></label>
-        <label>Time <span className="nr-help">(optional)</span><input type="time" value={dueTime} onChange={(event) => setDueTime(event.target.value)} /></label></div>
-      <div className="nr-form-row"><label>Priority<select value={priority} onChange={(event) => setPriority(event.target.value)}><option>Low</option><option>Medium</option><option>High</option></select></label>
-        <label>Repeat<select value={recurrence} onChange={(event) => setRecurrence(event.target.value)}><option value="">Does not repeat</option><option value="daily">Daily</option><option value="weekly">Weekly</option><option value="monthly">Monthly</option></select></label></div>
-      <p className="nr-help">Date and time are optional. A date is required for a time or repeat.</p>
-      <p className="nr-help">Repeating reminders create their next occurrence when completed.</p>
-      {error && <p className="nr-error" role="alert">{error}</p>}
-      <div className="nr-form-footer"><button type="button" className="nr-button nr-button-secondary" disabled={busy} onClick={onClose}>Cancel</button>
-        <button type="submit" className="nr-button nr-button-primary" disabled={busy}>Save Reminder</button></div>
     </form>
   </FormDialog>;
 }

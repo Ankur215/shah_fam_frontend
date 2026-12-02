@@ -2,8 +2,10 @@
 import { useEffect, useState } from 'react';
 import MoreMenu from './MoreMenu';
 import { formatNoteTimestamp, textStats } from './noteActions';
+import { dueLabel } from './reminderDates';
 
-export function NoteInfoBar({ note, editor, onEditTags }) {
+// `reminders` are the open reminders linked to this note; each opens in the reminder editor.
+export function NoteInfoBar({ note, editor, onEditTags, reminders = [], onOpenReminder }) {
   const [stats, setStats] = useState(null);
 
   // Recounted when the text changes, not on every cursor move.
@@ -31,13 +33,18 @@ export function NoteInfoBar({ note, editor, onEditTags }) {
       aria-label={`Tags: ${note.tags.map((tag) => `#${tag}`).join(', ')}. Edit tags`} onClick={onEditTags}>
       {note.tags.map((tag) => <span key={tag}>#{tag}</span>)}
     </button>}
+    {reminders.map((reminder) => <button type="button" key={reminder.id} className="nr-note-info-reminder"
+      onClick={() => onOpenReminder?.(reminder)} aria-label={`Reminder: ${reminder.title}${reminder.due_date ? `, due ${dueLabel(reminder)}` : ''}. Edit reminder`}>
+      ⏰ {reminder.title}{reminder.due_date ? ` · ${dueLabel(reminder)}` : ''}
+    </button>)}
   </div>;
 }
 
-export function NoteMoreMenu({ note, disabled, onTogglePin, onDuplicate, onCopy, onExport, onSend, onEditGroup, onEditTags }) {
+export function NoteMoreMenu({ note, disabled, onTogglePin, onDuplicate, onCopy, onExport, onSend, onEditGroup, onEditTags, onRemind }) {
   const editable = note.access !== 'view';
   return <MoreMenu disabled={disabled} label="More note actions" items={[
     editable && [note.is_pinned ? 'Unpin note' : 'Pin note', onTogglePin],
+    onRemind && ['Remind me about this note…', onRemind],
     ['Duplicate note', onDuplicate],
     ['Copy text', onCopy],
     ['Export as text file', onExport],

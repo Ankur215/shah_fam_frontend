@@ -4,8 +4,11 @@ import { NoteEditor, NoteFormatting } from './NoteEditor';
 import { NoteInfoBar, NoteMoreMenu } from './NoteDetailBar';
 import NoteSidebar from './NoteSidebar';
 import {
-  GroupTagsDialog, ReminderEditor, ReminderListEditor, ReminderWorkspace, formatDay, isReminderOverdue, reminderDate,
+  GroupTagsDialog, ReminderListEditor, ReminderWorkspace, formatDay, isReminderOverdue, isSmartViewKey, reminderDate,
 } from './ReminderViews';
+import { NotificationSettingsDialog, ReminderEditor } from './ReminderEditor';
+import { describeRepeat, dueLabel, matchesReminderSearch } from './reminderDates';
+import { readNotificationSettings } from './reminderNotifications';
 import ShareDialog from './Sharing';
 import UndoToast from './UndoToast';
 import usePersistentState from './persistentState';
@@ -82,6 +85,9 @@ const NotesReminders = forwardRef(function NotesReminders(props, ref) {
   const [trashReminderLists, setTrashReminderLists] = useState([]);
   const [selectedListId, setSelectedListId] = usePersistentState('reminders.selectedListId', null,
     (value) => value === null || Number.isInteger(value));
+  // A smart list (Today, Scheduled, ...) shown instead of the selected list, or null.
+  const [smartView, setSmartView] = usePersistentState('reminders.smartView', null, isSmartViewKey);
+  const [notificationSettingsOpen, setNotificationSettingsOpen] = useState(false);
   const [listEditor, setListEditor] = useState(null);
   const [noteShare, setNoteShare] = useState(null);
   const [noteGroupTab, setNoteGroupTab] = useState('__all__');
@@ -510,6 +516,63 @@ const NotesReminders = forwardRef(function NotesReminders(props, ref) {
     return true;
   }
 
+  async function skipReminder(item) {
+    setBusy(true);
+    setError('');
+    try {
+      const result = await apiJson(`${REMINDERS_ENDPOINT}/${item.id}/skip`, { method: 'POST' });
+      await refreshAfterChange();
+      showNotice(`Skipped to ${dueLabel({ ...item, due_date: result.due_date }, new Date())}.`);
+      return true;
+    } catch (err) {
+      setError(`Could not skip reminder: ${err.message}`);
+      return false;
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  // Moves several reminders to Trash at once (e.g. "Clear completed"), with one Undo.
+  async function trashManyReminders(items) {
+    if (!items.length) return false;
+    setBusy(true);
+    setError('');
+    try {
+      const results = await Promise.allSettled(items.map((item) =>
+        apiJson(`${REMINDERS_ENDPOINT}/${item.id}`, { method: 'DELETE' })));
+      const moved = items.filter((_, index) => results[index].status === 'fulfilled');
+      const failed = results.find((result) => result.status === 'rejected');
+      if (failed) {
+        const count = items.length - moved.length;
+        setError(`Could not move ${count} ${count === 1 ? 'reminder' : 'reminders'} to Trash: ${failed.reason.message}`);
+      }
+      await refreshAfterChange();
+      if (moved.length) {
+        offerUndo(`Moved ${moved.length} ${moved.length === 1 ? 'reminder' : 'reminders'} to Trash.`, async () => {
+          await Promise.allSettled(moved.map((item) =>
+            apiJson(`${REMINDERS_ENDPOINT}/${item.id}/restore`, { method: 'POST' })));
+          await refreshAfterChange();
+        });
+      }
+      return !failed;
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  // Opens a note linked to a reminder in the Notes section.
+  async function openLinkedNote(note) {
+    setReminderEditor(null);
+    await switchView('Notes');
+    await changeSelection({ ...note });
+  }
+
+  // "Remind me" on a note: a new reminder titled after the note and linked to it.
+  function remindAboutNote(note) {
+    const source = liveNote(note);
+    setReminderEditor({ title: source.title || 'Untitled note', note_id: note.id });
+  }
+
   async function enableNotifications() {
     setNotificationPermission(await Notification.requestPermission());
   }
@@ -567,8 +630,9 @@ const NotesReminders = forwardRef(function NotesReminders(props, ref) {
               {readOnly && item.is_completed && <span>Completed</span>}
               {overdue && <span className="nr-overdue">Overdue</span>}
               <span>{snoozed ? `Snoozed until ${effective.toLocaleString()}` : item.due_date ? `Due ${dueDay}${item.due_time ? ` · ${item.due_time.slice(0, 5)}` : ''}` : 'No due date'}</span>
-              <span className={`nr-priority nr-priority-${item.priority.toLowerCase()}`}>{item.priority}</span>
-              {item.recurrence && <span>Repeats {item.recurrence}</span>}
+              {item.priority && item.priority !== 'None' && <span className={`nr-priority nr-priority-${item.priority.toLowerCase()}`}>{item.priority}</span>}
+              {item.recurrence && <span>{describeRepeat(item)}</span>}
+              {item.is_flagged && <span>Flagged</span>}
             </div>
           </div>
         </div>
@@ -623,6 +687,10 @@ const NotesReminders = forwardRef(function NotesReminders(props, ref) {
   };
   const activeMainView = Object.keys(SUB_VIEWS).find((main) =>
     SUB_VIEWS[main].includes(view)) || view;
+  // Searching from the Reminders tab shows results in the reminders workspace.
+  const searchingReminders = Boolean(query) && activeMainView === 'Reminders';
+  const reminderResultCount = searchingReminders
+    ? reminders.filter((item) => matchesReminderSearch(item, query, reminderLists)).length : 0;
   const isTrash = view === 'Notes Trash' || view === 'Reminders Trash';
   const trashItems = view === 'Notes Trash'
     ? trashNotes.map((item) => ({ ...item, type: 'note' }))
@@ -669,14 +737,15 @@ const NotesReminders = forwardRef(function NotesReminders(props, ref) {
       <div className="member-toolbar nr-search-toolbar">
         <label className="search-box">
           <span className="search-icon" aria-hidden="true">⌕</span>
-          <input type="search" aria-label="Search notes and reminders" placeholder={isNoteListView ? 'Search notes...' : 'Search notes and reminders...'} value={search} disabled={!hasLoaded}
+          <input type="search" aria-label="Search notes and reminders" placeholder={isNoteListView ? 'Search notes...' : activeMainView === 'Reminders' ? 'Search reminders...' : 'Search notes and reminders...'} value={search} disabled={!hasLoaded}
             onChange={(event) => setSearch(event.target.value)} />
         </label>
         <div className="nr-search-actions">
-          {query && hasLoaded && !loading && <span className="member-count">
-            {searchingNoteList ? visibleNotes.length : matchingNotes.length + matchingReminders.length + matchingLists.length}{' '}
-            {(searchingNoteList ? visibleNotes.length : matchingNotes.length + matchingReminders.length + matchingLists.length) === 1 ? 'result' : 'results'}
-          </span>}
+          {query && hasLoaded && !loading && (() => {
+            const count = searchingNoteList ? visibleNotes.length : searchingReminders ? reminderResultCount
+              : matchingNotes.length + matchingReminders.length + matchingLists.length;
+            return <span className="member-count">{count} {count === 1 ? 'result' : 'results'}</span>;
+          })()}
           {activeMainView !== 'Reminders' && !isTrash && <button type="button" className="primary-button" disabled={!hasLoaded || loading || switchingNote} onClick={async () => {
             if (activeMainView === 'Notes' && (!query || isNoteListView)) {
               if (await changeSelection({})) { setView('Notes'); setSearch(''); setMetadataEdit('title'); }
@@ -687,7 +756,10 @@ const NotesReminders = forwardRef(function NotesReminders(props, ref) {
           {activeMainView === 'Reminders' && notificationPermission === 'default' && <button type="button" className="secondary-button"
             onClick={enableNotifications}>Turn on reminder notifications</button>}
           {activeMainView === 'Reminders' && notificationPermission === 'denied' && <span className="nr-help">
-            Browser notifications are blocked for reminders.</span>}
+            Browser notifications are blocked for reminders.{' '}
+            {!readNotificationSettings().inApp && 'Turn on in-app alerts in Notification settings.'}</span>}
+          {activeMainView === 'Reminders' && <button type="button" className="secondary-button"
+            onClick={() => setNotificationSettingsOpen(true)}>Notification settings</button>}
           {activeMainView === 'Reminders' && !isTrash && view !== 'Reminder Calendar' && <button type="button" className="primary-button" disabled={!hasLoaded || loading || busy}
             onClick={() => setListEditor({})}>+ New Reminder List</button>}
         </div>
@@ -700,7 +772,7 @@ const NotesReminders = forwardRef(function NotesReminders(props, ref) {
         {refreshing ? 'Retrying…' : 'Retry loading'}
       </button>
     </div>}
-    {activeMainView === 'Habits' ? <HabitTracker view={view} onHabitsChange={setBadgeHabits} /> : loading ? <p className="nr-empty">Loading notes and reminders...</p> : !hasLoaded ? null : query && !searchingNoteList ? <>
+    {activeMainView === 'Habits' ? <HabitTracker view={view} onHabitsChange={setBadgeHabits} /> : loading ? <p className="nr-empty">Loading notes and reminders...</p> : !hasLoaded ? null : query && !searchingNoteList && !searchingReminders ? <>
       {section('Notes', matchingNotes, noteList, 'No matching notes.')}
       {section('Reminders', matchingReminders, reminderList, 'No matching reminders.')}
       {section('Reminder lists', matchingLists, (lists, empty) => lists.length
@@ -712,7 +784,7 @@ const NotesReminders = forwardRef(function NotesReminders(props, ref) {
             setSearch('');
           }}><strong>{list.name}</strong></button>)}</div>
         : <p className="nr-empty">{empty}</p>, 'No matching reminder lists.')}
-    </> : isNoteListView || view === 'Reminders' ? null
+    </> : isNoteListView || view === 'Reminders' || searchingReminders ? null
       : view === 'Reminder Calendar' ? <div className="nr-calendar-layout">
         <section className="members-panel nr-calendar">
           <div className="nr-calendar-header"><button type="button" aria-label="Previous month" onClick={() => changeMonth(-1)}>‹</button>
@@ -741,9 +813,13 @@ const NotesReminders = forwardRef(function NotesReminders(props, ref) {
                 <button type="button" disabled={busy} onClick={() => permanentlyDelete(item.type, item)}>Delete permanently</button></div></article>)}</div>}
       </section>}
     <ReminderWorkspace
-      hidden={!hasLoaded || loading || Boolean(query) || view !== 'Reminders'}
-      lists={reminderLists} reminders={reminders} selectedListId={selectedListId}
-      onSelect={setSelectedListId} busy={busy} now={now}
+      hidden={!hasLoaded || loading || (query ? !searchingReminders : view !== 'Reminders')}
+      search={searchingReminders ? query : ''}
+      lists={reminderLists} reminders={reminders} notes={notes} selectedListId={selectedListId}
+      onSelect={(listId) => { setSmartView(null); setSelectedListId(listId); setView('Reminders'); setSearch(''); }}
+      smartView={smartView} onSelectSmart={(key) => { setSmartView(key); setView('Reminders'); setSearch(''); }}
+      busy={busy} now={now} snoozeTime={readNotificationSettings().allDayTime}
+      onSkipItem={skipReminder} onOpenNote={openLinkedNote} onTrashMany={trashManyReminders}
       onEditList={(list) => setListEditor(list)} onEditMeta={(list, field) => setListMeta({ list, field })}
       onEditItem={(item) => setReminderEditor(item)}
       onUpdateItem={updateReminder} onTrashItem={(item) => moveToTrash('reminder', item)}
@@ -784,11 +860,14 @@ const NotesReminders = forwardRef(function NotesReminders(props, ref) {
                 onCopy={() => copyNote(selectedNote)}
                 onExport={() => exportNote(selectedNote)}
                 onSend={typeof navigator !== 'undefined' && typeof navigator.share === 'function' ? () => sendNote(selectedNote) : null}
+                onRemind={() => remindAboutNote(selectedNote)}
                 onEditGroup={() => editNoteMetadata(selectedNote, 'groupName')}
                 onEditTags={() => editNoteMetadata(selectedNote, 'tags')} />
             </div>}
         </div>
         {selectedNote?.id && <NoteInfoBar note={selectedNote} editor={selectedEditor}
+          reminders={reminders.filter((item) => item.note_id === selectedNote.id && !item.is_completed)}
+          onOpenReminder={(item) => setReminderEditor({ ...item })}
           onEditTags={() => editNoteMetadata(selectedNote, 'tags')} />}
         {selection ? <>
           <fieldset className="nr-note-editor-fields" disabled={switchingNote}>
@@ -812,7 +891,11 @@ const NotesReminders = forwardRef(function NotesReminders(props, ref) {
           method: 'PUT', body: JSON.stringify(changes),
         }, 'Could not update reminder list')) setListMeta(null);
       }} />}
-    {reminderEditor && <ReminderEditor reminder={reminderEditor} lists={reminderLists} busy={busy} error={error} onSave={saveReminder} onClose={() => setReminderEditor(null)} />}
+    {reminderEditor && <ReminderEditor reminder={reminderEditor} lists={reminderLists.filter((list) => list.access !== 'view')}
+      notes={notes} now={now} busy={busy} error={error} onSave={saveReminder} onOpenNote={openLinkedNote}
+      onClose={() => setReminderEditor(null)} />}
+    {notificationSettingsOpen && <NotificationSettingsDialog onClose={() => setNotificationSettingsOpen(false)}
+      onPermissionChange={setNotificationPermission} />}
     {noteShare && <ShareDialog module="note" itemType="item" item={noteShare}
       title={`Share ${noteShare.title}`} onClose={() => { setNoteShare(null); refreshAfterChange(); }} />}
     {listEditor && <ReminderListEditor list={listEditor} busy={busy} error={error} onSave={saveReminderList} onClose={() => setListEditor(null)} />}

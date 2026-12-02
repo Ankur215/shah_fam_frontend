@@ -4,6 +4,7 @@
 // abbreviations need "on", "next", or "every" in front, and times need am/pm or
 // a colon. The recognized words are removed from the title.
 import { localDateString } from './dates';
+import { describeRepeat } from './reminderDates';
 
 const DAYS = [
   ['monday', 'mon'], ['tuesday', 'tue', 'tues'], ['wednesday', 'wed'], ['thursday', 'thu', 'thur', 'thurs'],
@@ -60,14 +61,24 @@ export function parseReminderText(input, now = new Date()) {
   const state = { text: ` ${input} ` };
   const result = {};
 
-  take(state, /\bevery\s+(day|week|month)\b/i, (match) => {
-    result.recurrence = { day: 'daily', week: 'weekly', month: 'monthly' }[match[1].toLowerCase()];
+  // "#work #home" become tags (letters, digits, - and _ after the #).
+  const tags = [];
+  while (take(state, /(?:^|\s)#([\p{L}\p{N}_-]{1,40})(?=\s|$)/u, (match) => {
+    if (!tags.some((tag) => tag.toLowerCase() === match[1].toLowerCase())) tags.push(match[1]);
+  }));
+  take(state, /\bevery\s+(weekday|day|week|month|year)\b/i, (match) => {
+    result.recurrence = {
+      weekday: 'weekdays', day: 'daily', week: 'weekly', month: 'monthly', year: 'yearly',
+    }[match[1].toLowerCase()];
   });
   const time = takeTime(state);
   let date = null;
   take(state, /\b(today|tonight|tomorrow|tmrw)\b/i, (match) => {
     date = match[1].toLowerCase().startsWith('to') && match[1].toLowerCase() !== 'tomorrow'
       ? now : addDays(now, 1);
+  }) || take(state, /\bthis\s+weekend\b/i, () => {
+    const weekday = (now.getDay() + 6) % 7;
+    date = addDays(now, weekday >= 5 ? 0 : 5 - weekday);
   }) || take(state, /\bin\s+(\d{1,3})\s+(days?|weeks?)\b/i, (match) => {
     date = addDays(now, Number(match[1]) * (match[2].toLowerCase().startsWith('week') ? 7 : 1));
   }) || take(state, /\b(\d{4}-\d{2}-\d{2})\b/, (match) => {
@@ -82,7 +93,8 @@ export function parseReminderText(input, now = new Date()) {
   });
 
   const title = cleanTitle(state.text);
-  if (!title || (!date && !time && !result.recurrence)) return { title: input.trim() };
+  if (!title) return { title: input.trim() };
+  if (!date && !time && !result.recurrence) return tags.length ? { title, tags } : { title: input.trim() };
   // A time or a repeat needs a date: use today, or tomorrow if that time has passed.
   if (!date && (time || result.recurrence)) {
     const passed = time && `${twoDigits(now.getHours())}:${twoDigits(now.getMinutes())}` >= time;
@@ -92,6 +104,7 @@ export function parseReminderText(input, now = new Date()) {
     title,
     due_date: localDateString(date),
     ...(time ? { due_time: time } : {}),
+    ...(tags.length ? { tags } : {}),
     ...result,
   };
 }
@@ -127,12 +140,13 @@ export function parseHabitText(input) {
 
 // Short description of what was recognized, shown under the input as a preview.
 export function describeReminderQuickAdd(parsed, now = new Date()) {
-  if (!parsed.due_date) return '';
+  const tags = (parsed.tags || []).map((tag) => `#${tag}`).join(' ');
+  if (!parsed.due_date) return tags;
   const today = localDateString(now);
   const tomorrow = localDateString(addDays(now, 1));
   const day = parsed.due_date === today ? 'Today' : parsed.due_date === tomorrow ? 'Tomorrow'
     : new Date(`${parsed.due_date}T00:00:00`).toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' });
-  return [day + (parsed.due_time ? ` · ${parsed.due_time}` : ''), parsed.recurrence && `Repeats ${parsed.recurrence}`]
+  return [day + (parsed.due_time ? ` · ${parsed.due_time}` : ''), describeRepeat(parsed), tags]
     .filter(Boolean).join(' · ');
 }
 

@@ -147,30 +147,47 @@ test('shows only the relevant creation action in notes and reminder sections', a
   expect(screen.getByText('Trash is empty.')).toBeInTheDocument();
 });
 
-test('searches both notes and reminders including tags and descriptions', async () => {
+test('searching from the Reminders tab shows matching reminders in the reminders layout', async () => {
+  global.fetch = jest.fn((url) => Promise.resolve(response(
+    url === '/api/notes' ? [note] : url === '/api/reminders' ? [{ ...reminder, list_id: 10, tags: ['family'] }]
+      : url === '/api/reminder-lists' ? [defaultList] : []
+  )));
+  render(<NotesReminders />);
+  await screen.findByText('Family recipes');
+  fireEvent.click(mainTab('Reminders'));
+  const searchBox = screen.getByLabelText('Search notes and reminders');
+  expect(searchBox).toHaveAttribute('placeholder', 'Search reminders...');
+  // Matches the reminder's notes; shown as an editable line grouped under its list.
+  fireEvent.change(searchBox, { target: { value: 'recipe' } });
+  const detail = within(screen.getByLabelText('Reminder list detail'));
+  expect(detail.getByRole('heading', { name: 'Search results' })).toBeInTheDocument();
+  expect(detail.getByRole('list', { name: 'Reminders reminders' })).toBeInTheDocument();
+  expect(detail.getByRole('textbox', { name: 'Reminder Call home' })).toBeInTheDocument();
+  expect(detail.getByRole('button', { name: 'Filter' })).toBeInTheDocument();
+  expect(screen.queryByText('Family recipes')).not.toBeInTheDocument();
+  expect(screen.getByText('1 result')).toBeInTheDocument();
+  // Tags match with or without #.
+  fireEvent.change(searchBox, { target: { value: '#family' } });
+  expect(detail.getByRole('textbox', { name: 'Reminder Call home' })).toBeInTheDocument();
+  fireEvent.change(searchBox, { target: { value: 'food' } });
+  expect(detail.getByText('No matching reminders.')).toBeInTheDocument();
+  expect(screen.getByText('0 results')).toBeInTheDocument();
+  // Choosing a smart list clears the search.
+  fireEvent.click(within(screen.getByRole('navigation', { name: 'Smart lists' })).getByRole('button', { name: /^All,/ }));
+  expect(searchBox).toHaveValue('');
+});
+
+test('searching from notes Trash still covers notes and reminders together', async () => {
   global.fetch = jest.fn((url) => Promise.resolve(response(
     url === '/api/notes' ? [note] : url === '/api/reminders' ? [reminder] : []
   )));
   render(<NotesReminders />);
   await screen.findByText('Family recipes');
-  // From the Reminders tab, search covers notes and reminders together.
-  fireEvent.click(mainTab('Reminders'));
-  fireEvent.change(screen.getByLabelText('Search notes and reminders'), {
-    target: { value: 'recipe' },
-  });
+  fireEvent.click(within(screen.getByRole('navigation', { name: 'Notes sections' })).getByRole('button', { name: 'Trash' }));
+  fireEvent.change(screen.getByLabelText('Search notes and reminders'), { target: { value: 'recipe' } });
   expect(screen.getByText('Family recipes')).toBeInTheDocument();
   expect(screen.getByText('Call home')).toBeInTheDocument();
   expect(screen.getByText('2 results')).toBeInTheDocument();
-  fireEvent.change(screen.getByLabelText('Search notes and reminders'), {
-    target: { value: 'food' },
-  });
-  expect(screen.getByText('Family recipes')).toBeInTheDocument();
-  expect(screen.queryByText('Call home')).not.toBeInTheDocument();
-  expect(screen.getByText('1 result')).toBeInTheDocument();
-  fireEvent.change(screen.getByLabelText('Search notes and reminders'), {
-    target: { value: 'missing' },
-  });
-  expect(screen.getByText('0 results')).toBeInTheDocument();
 });
 
 test('the Reminder Calendar shows a selected day\'s reminders without editing actions', async () => {
