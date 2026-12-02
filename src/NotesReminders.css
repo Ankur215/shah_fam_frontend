@@ -1,6 +1,6 @@
 .notes-reminders-container {
   display: grid;
-  gap: 18px;
+  gap: 12px;
   color: var(--family-text);
 }
 
@@ -28,10 +28,11 @@
 .nr-button-primary:hover { background: var(--family-primary-dark); box-shadow: 0 5px 14px rgba(30, 50, 36, .12); }
 .nr-button-secondary { background: #fff; color: var(--family-primary-strong); }
 .nr-button:disabled, .nr-actions button:disabled, .nr-check:disabled { opacity: .5; cursor: not-allowed; }
-.nr-navigation { display: grid; gap: 4px; }
+/* Compact header: main tabs on top, the section tabs as a slim row beneath them. */
+.nr-navigation { display: grid; gap: 6px; }
 .nr-navigation .nr-nav { margin-bottom: 0; }
-.nr-view-description { padding: 2px 2px 6px; }
 .nr-subnav { display: flex; gap: 4px; overflow-x: auto; border-bottom: 1px solid var(--family-border); }
+.nr-navigation .nr-subnav button { padding: 6px 12px; }
 .nr-subnav button {
   flex: 0 0 auto;
   padding: 10px 14px;
@@ -45,7 +46,7 @@
 .nr-subnav button.nr-subnav-active { border-bottom-color: var(--family-primary); color: var(--family-primary-strong); }
 .nr-search-panel { padding-top: 0; padding-bottom: 0; }
 .nr-search-panel[hidden] { display: none; }
-.nr-search-toolbar { border: 0; }
+.nr-search-toolbar { padding: 8px 0; border: 0; }
 .nr-search-actions { display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: 8px; }
 .nr-load-error { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px; padding: 14px 16px; border: 1px solid #e8c1be; border-radius: 10px; background: #fff0ef; color: #8d3935; font-size: 13px; line-height: 1.5; }
 .nr-form label { font-size: 11px; font-weight: 700; color: var(--family-heading); }
@@ -290,7 +291,6 @@
 .nr-link-danger { color: #a5433f; }
 .nr-note-check { flex: 0 0 auto; width: 18px; height: 18px; margin: 0 4px 0 8px; accent-color: var(--family-primary); }
 .nr-note-list-item small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.nr-note-reminder-mark { color: var(--family-muted-accent); font-weight: 600; }
 .nr-note-tag-mark { color: var(--family-muted-accent); }
 .nr-note-list-entry { animation: nr-fade-in .18s ease both; }
 @keyframes nr-fade-in { from { opacity: 0; transform: translateY(2px); } to { opacity: 1; transform: none; } }
@@ -300,8 +300,6 @@
 .nr-note-info-tags { display: inline-flex; flex-wrap: wrap; gap: 4px; padding: 0; border: 0; background: transparent; cursor: pointer; }
 .nr-note-info-tags span { padding: 2px 7px; border-radius: 999px; background: var(--family-tint); color: var(--family-primary-strong); font-size: 11px; font-weight: 600; }
 .nr-note-info-tags:disabled { cursor: default; }
-.nr-note-reminder { padding: 3px 9px; border: 1px solid var(--family-border); border-radius: 999px; background: #fff; color: var(--family-primary-strong); font-size: 11px; font-weight: 600; cursor: pointer; }
-.nr-note-reminder-overdue { border-color: #e8c1be; background: #fff0ef; color: #b42318; }
 .nr-note-more summary { padding: 5px 7px; font-size: 11px; }
 .nr-note-more-options { right: 0; left: auto; min-width: 190px; }
 .nr-link-editor { display: flex; flex-basis: 100%; align-items: center; flex-wrap: wrap; gap: 6px; padding: 8px; border: 1px solid var(--family-border); border-radius: 8px; background: var(--family-canvas); }
@@ -311,7 +309,7 @@
 .nr-rich-editor .tiptap a { color: var(--family-primary-strong); text-decoration: underline; text-underline-offset: 2px; }
 
 @media (max-width: 700px) {
-  .notes-reminders-container { gap: 18px; }
+  .notes-reminders-container { gap: 10px; }
   .nr-note-sidebar-tools button, .nr-note-sidebar-tools summary, .nr-note-sort select, .nr-tag-filter button { min-height: 40px; }
   .nr-note-more-options { right: auto; left: 0; }
   .nr-search-actions { width: 100%; }

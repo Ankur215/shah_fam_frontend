@@ -315,7 +315,7 @@ button {
 
 .topbar {
   display: flex;
-  min-height: 62px;
+  min-height: 50px;
   align-items: center;
   justify-content: space-between;
   padding: 0 var(--page-gutter);
@@ -392,7 +392,7 @@ button {
 
 .page-content {
   width: calc(100% - 2 * var(--page-gutter));
-  margin: 31px auto 52px;
+  margin: 12px auto 52px;
 }
 
 .section-header {
@@ -1251,18 +1251,18 @@ button {
   display: flex;
   gap: 4px;
   overflow-x: auto;
-  padding: 5px;
-  margin-bottom: 18px;
+  padding: 3px;
+  margin-bottom: 12px;
   border: 1px solid var(--family-border);
-  border-radius: 13px;
+  border-radius: 10px;
   background: #fff;
 }
 
 .section-tabs button {
   flex: 0 0 auto;
-  padding: 11px 16px;
+  padding: 7px 13px;
   border: 0;
-  border-radius: 9px;
+  border-radius: 7px;
   background: transparent;
   color: #586a5d;
   font-size: 13px;
@@ -1596,11 +1596,11 @@ button {
   }
 
   .topbar {
-    min-height: 48px;
+    min-height: 42px;
   }
 
   .page-content {
-    margin-top: 20px;
+    margin-top: 8px;
   }
 
   .welcome-art {
@@ -1676,7 +1676,7 @@ button {
   }
 
   .page-content {
-    margin-top: 13px;
+    margin-top: 8px;
   }
 
   .summary-row {

@@ -1,9 +1,8 @@
-// Details and extra actions shown with the open note: dates, word count, tags,
-// its reminder, and a "More" menu for copying, exporting, and duplicating.
+// Details and extra actions shown with the open note: dates, word count, tags, and a "More" menu for copying, exporting, and duplicating.
 import { useEffect, useRef, useState } from 'react';
 import { formatNoteTimestamp, textStats } from './noteActions';
 
-export function NoteInfoBar({ note, editor, reminder, onReminder, onEditTags }) {
+export function NoteInfoBar({ note, editor, onEditTags }) {
   const [stats, setStats] = useState(null);
 
   // Recounted when the text changes, not on every cursor move.
@@ -31,14 +30,10 @@ export function NoteInfoBar({ note, editor, reminder, onReminder, onEditTags }) 
       aria-label={`Tags: ${note.tags.map((tag) => `#${tag}`).join(', ')}. Edit tags`} onClick={onEditTags}>
       {note.tags.map((tag) => <span key={tag}>#{tag}</span>)}
     </button>}
-    {reminder && <button type="button" className={`nr-note-reminder${reminder.overdue ? ' nr-note-reminder-overdue' : ''}`}
-      onClick={() => onReminder(reminder.item)}>
-      {reminder.overdue ? 'Overdue reminder' : 'Reminder'}: {reminder.label}
-    </button>}
   </div>;
 }
 
-export function NoteMoreMenu({ note, disabled, hasReminder, onDuplicate, onCopy, onExport, onSend, onReminder, onEditGroup, onEditTags }) {
+export function NoteMoreMenu({ note, disabled, onTogglePin, onDuplicate, onCopy, onExport, onSend, onEditGroup, onEditTags }) {
   const menu = useRef(null);
 
   useEffect(() => {
@@ -51,7 +46,7 @@ export function NoteMoreMenu({ note, disabled, hasReminder, onDuplicate, onCopy,
 
   const editable = note.access !== 'view';
   const items = [
-    editable && [hasReminder ? 'Edit reminder' : 'Add reminder', onReminder],
+    editable && [note.is_pinned ? 'Unpin note' : 'Pin note', onTogglePin],
     ['Duplicate note', onDuplicate],
     ['Copy text', onCopy],
     ['Export as text file', onExport],

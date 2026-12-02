@@ -1,5 +1,5 @@
 // Notes features: sorting, tags, templates, duplicate, multi-select trash,
-// note reminders, links, checklist actions, and export.
+// links, checklist actions, and export.
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import NotesReminders from './NotesReminders';
 
@@ -152,26 +152,6 @@ test('moves several selected notes to Trash at once and can undo it', async () =
   await waitFor(() => expect(listTitles()).toHaveLength(3));
 });
 
-test('sets a reminder on a note with the shared reminders and shows it on the note', async () => {
-  const server = fakeServer([note(1, 'Taxes')]);
-  await openNotes();
-  const sidebar = within(screen.getByLabelText('Note list'));
-  await screen.findByRole('textbox', { name: 'Note content' });
-  fireEvent.click(screen.getByText('More'));
-  fireEvent.click(screen.getByRole('button', { name: 'Add reminder' }));
-  const dialog = within(await screen.findByRole('dialog', { name: 'New reminder' }));
-  expect(dialog.getByLabelText('Title')).toHaveValue('Taxes');
-  fireEvent.change(dialog.getByLabelText('Due date'), { target: { value: '2099-04-15' } });
-  fireEvent.change(dialog.getByLabelText(/^Time/), { target: { value: '09:30' } });
-  fireEvent.click(dialog.getByRole('button', { name: 'Save Reminder' }));
-  await waitFor(() => expect(server.reminders).toHaveLength(1));
-  expect(server.reminders[0]).toMatchObject({ title: 'Taxes', note_id: 1, due_date: '2099-04-15', list_id: 10 });
-  const details = within(await screen.findByRole('group', { name: 'Note details' }));
-  expect(await details.findByRole('button', { name: /^Reminder: Apr 15, 2099/ })).toBeInTheDocument();
-  expect(sidebar.getByText(/Reminder Apr 15, 2099/)).toBeInTheDocument();
-  expect(screen.getByRole('button', { name: 'Edit reminder' })).toBeInTheDocument();
-});
-
 test('shows note dates and word counts with the open note', async () => {
   fakeServer([note(1, 'Words', { content: 'One two three', tags: ['ideas'] })]);
   await openNotes();
@@ -262,4 +242,18 @@ test('saves right away when the page is hidden', async () => {
   act(() => { document.dispatchEvent(new Event('visibilitychange')); });
   await waitFor(() => expect(server.notes[0].title).toBe('Draft 2'), { timeout: 500 });
   delete document.visibilityState;
+});
+
+test('pins and unpins the open note from the More menu', async () => {
+  const server = fakeServer([note(1, 'Plans'), note(2, 'Ideas')]);
+  await openNotes();
+  await screen.findByRole('textbox', { name: 'Note content' });
+  const actions = screen.getByRole('button', { name: 'Rename' }).parentElement;
+  expect([...actions.children].map((child) => child.querySelector('summary')?.textContent || child.textContent))
+    .toEqual(['Rename', 'Share', 'Trash', 'More']);
+  fireEvent.click(screen.getByText('More'));
+  fireEvent.click(screen.getByRole('button', { name: 'Pin note' }));
+  await waitFor(() => expect(server.notes.find((item) => item.id === 2).is_pinned).toBe(true));
+  fireEvent.click(screen.getByText('More'));
+  expect(await screen.findByRole('button', { name: 'Unpin note' })).toBeInTheDocument();
 });

@@ -462,11 +462,6 @@ const NotesReminders = forwardRef(function NotesReminders(props, ref) {
     }
   }
 
-  function openNoteReminder(note) {
-    const existing = noteReminders.get(note.id);
-    setReminderEditor(existing ? { ...existing } : { title: note.title, note_id: note.id });
-  }
-
   async function moveToTrash(type, item) {
     const endpoint = type === 'note' ? NOTES_ENDPOINT : REMINDERS_ENDPOINT;
     const moved = await mutate(`${endpoint}/${item.id}`, { method: 'DELETE' }, 'Could not move to trash');
@@ -605,24 +600,6 @@ const NotesReminders = forwardRef(function NotesReminders(props, ref) {
   const selectedNote = notesById.get(selection?.note.id) || selection?.note;
   const selectedEditor = activeEditor && activeEditor.key === selection?.key ? activeEditor.editor : null;
 
-  // The soonest open reminder set from each note.
-  const noteReminders = new Map();
-  reminders.forEach((item) => {
-    if (!item.note_id || item.is_completed) return;
-    const current = noteReminders.get(item.note_id);
-    const due = reminderDate(item);
-    if (!current || (due && (!reminderDate(current) || due < reminderDate(current)))) noteReminders.set(item.note_id, item);
-  });
-  function noteReminderSummary(noteId) {
-    const item = noteReminders.get(noteId);
-    if (!item) return null;
-    const due = reminderDate(item);
-    const hasTime = Boolean(item.due_time || item.snoozed_until);
-    const label = !due ? 'no date' : `${formatDay(localDate(due))}${hasTime
-      ? `, ${due.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })}` : ''}`;
-    return { item, label, overdue: isReminderOverdue(item, now) };
-  }
-
   // Wait for the lists to load, so a remembered list is not dropped before it appears.
   useEffect(() => {
     if (hasLoaded && !reminderLists.some((list) => list.id === selectedListId)) {
@@ -682,7 +659,7 @@ const NotesReminders = forwardRef(function NotesReminders(props, ref) {
         {MAIN_VIEWS.filter((item) => tabCounts[item] > 0).map((item) =>
           <span key={item} id={`nr-tab-count-${item}`} className="visually-hidden">{tabCountText[item](tabCounts[item])}</span>)}
       </nav>
-      <p id="nr-view-description" className="nr-help nr-view-description">{MAIN_VIEW_DESCRIPTIONS[activeMainView]}</p>
+      <p id="nr-view-description" className="visually-hidden">{MAIN_VIEW_DESCRIPTIONS[activeMainView]}</p>
       {SUB_VIEWS[activeMainView] && <nav className="nr-subnav" aria-label={`${activeMainView} sections`}>
         {SUB_VIEWS[activeMainView].map((item) => <button key={item} type="button" aria-current={view === item ? 'page' : undefined}
           className={view === item ? 'nr-subnav-active' : ''} onClick={() => switchView(item)}>{item.endsWith(' Trash') ? 'Trash' : item}</button>)}
@@ -782,7 +759,6 @@ const NotesReminders = forwardRef(function NotesReminders(props, ref) {
       {(!query || searchingNoteList) && <NoteSidebar heading={NOTE_LIST_HEADINGS[view] || 'Notes'} notes={visibleNotes}
         emptyMessage={searchingNoteList ? 'No matching notes.' : NOTE_LIST_EMPTY[view] || NOTE_LIST_EMPTY.Notes}
         selectedId={selection?.note.id} switching={switchingNote} busy={busy} now={now}
-        reminderFor={noteReminderSummary}
         sort={noteSort} onSortChange={setNoteSort}
         groupTab={noteGroupTab} onGroupTab={setNoteGroupTab}
         tagFilter={noteTagFilter} onTagFilter={setNoteTagFilter}
@@ -801,12 +777,9 @@ const NotesReminders = forwardRef(function NotesReminders(props, ref) {
               {selectedNote.is_owner !== false && <button type="button" disabled={busy}
                 onClick={() => setNoteShare(selectedNote)}>Share</button>}
               {selectedNote.access !== 'view' && <button type="button" disabled={busy}
-                onClick={() => togglePin(selectedNote)}>{selectedNote.is_pinned ? 'Unpin' : 'Pin'}</button>}
-              {selectedNote.access !== 'view' && <button type="button" disabled={busy}
                 onClick={() => trashNote(selectedNote)}>Trash</button>}
               <NoteMoreMenu note={selectedNote} disabled={busy || switchingNote}
-                hasReminder={noteReminders.has(selectedNote.id)}
-                onReminder={() => openNoteReminder(selectedNote)}
+                onTogglePin={() => togglePin(selectedNote)}
                 onDuplicate={() => duplicateNote(selectedNote)}
                 onCopy={() => copyNote(selectedNote)}
                 onExport={() => exportNote(selectedNote)}
@@ -816,8 +789,6 @@ const NotesReminders = forwardRef(function NotesReminders(props, ref) {
             </div>}
         </div>
         {selectedNote?.id && <NoteInfoBar note={selectedNote} editor={selectedEditor}
-          reminder={noteReminderSummary(selectedNote.id)}
-          onReminder={(item) => setReminderEditor({ ...item })}
           onEditTags={() => editNoteMetadata(selectedNote, 'tags')} />}
         {selection ? <>
           <fieldset className="nr-note-editor-fields" disabled={switchingNote}>

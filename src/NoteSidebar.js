@@ -24,7 +24,7 @@ function groupTabs(notes) {
 }
 
 export default function NoteSidebar({
-  heading, notes, emptyMessage, selectedId, switching, busy, now, reminderFor,
+  heading, notes, emptyMessage, selectedId, switching, busy, now,
   sort, onSortChange, groupTab, onGroupTab, tagFilter, onTagFilter,
   onSelect, onEditMetadata, onTogglePin, onDuplicate, onTrash, onTrashMany, onCreateFromTemplate,
 }) {
@@ -139,7 +139,6 @@ export default function NoteSidebar({
       </div>}
       <section className="nr-note-list-group" aria-label={`${activeTab.label} notes`}>
         {activeTab.notes.map((note) => {
-          const reminder = reminderFor(note.id);
           return <div key={note.id} className="nr-note-list-entry"
             ref={menuId === note.id ? menu : undefined}
             onContextMenu={(event) => {
@@ -163,7 +162,6 @@ export default function NoteSidebar({
                 <span>{noteListText(note.content) || 'No additional text'}</span>
                 <small>
                   {formatNoteDate(note.updated_at, now)}{note.is_pinned ? ' · Pinned' : ''}
-                  {reminder && <span className="nr-note-reminder-mark"> · Reminder {reminder.label}</span>}
                   {note.tags?.length > 0 && <span className="nr-note-tag-mark"> · {note.tags.map((tag) => `#${tag}`).join(' ')}</span>}
                 </small>
               </button>
