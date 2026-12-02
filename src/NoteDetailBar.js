@@ -1,5 +1,6 @@
 // Details and extra actions shown with the open note: dates, word count, tags, and a "More" menu for copying, exporting, and duplicating.
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
+import MoreMenu from './MoreMenu';
 import { formatNoteTimestamp, textStats } from './noteActions';
 
 export function NoteInfoBar({ note, editor, onEditTags }) {
@@ -34,18 +35,8 @@ export function NoteInfoBar({ note, editor, onEditTags }) {
 }
 
 export function NoteMoreMenu({ note, disabled, onTogglePin, onDuplicate, onCopy, onExport, onSend, onEditGroup, onEditTags }) {
-  const menu = useRef(null);
-
-  useEffect(() => {
-    function dismiss(event) {
-      if (menu.current?.open && !menu.current.contains(event.target)) menu.current.open = false;
-    }
-    document.addEventListener('pointerdown', dismiss);
-    return () => document.removeEventListener('pointerdown', dismiss);
-  }, []);
-
   const editable = note.access !== 'view';
-  const items = [
+  return <MoreMenu disabled={disabled} label="More note actions" items={[
     editable && [note.is_pinned ? 'Unpin note' : 'Pin note', onTogglePin],
     ['Duplicate note', onDuplicate],
     ['Copy text', onCopy],
@@ -53,15 +44,5 @@ export function NoteMoreMenu({ note, disabled, onTogglePin, onDuplicate, onCopy,
     onSend && ['Send a copy…', onSend],
     editable && ['Move to group', onEditGroup],
     editable && ['Edit tags', onEditTags],
-  ].filter(Boolean);
-
-  return <details className="nr-format-menu nr-note-more" ref={menu}>
-    <summary aria-disabled={disabled} onClick={(event) => { if (disabled) event.preventDefault(); }}>More</summary>
-    <div className="nr-format-options nr-note-more-options" aria-label="More note actions">
-      {items.map(([label, action]) => <button type="button" key={label} disabled={disabled} onClick={() => {
-        menu.current.open = false;
-        action();
-      }}>{label}</button>)}
-    </div>
-  </details>;
+  ]} />;
 }

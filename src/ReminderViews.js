@@ -5,6 +5,7 @@ import ShareDialog from './Sharing';
 import { localDateString } from './dates';
 import usePersistentState from './persistentState';
 import { describeReminderQuickAdd, parseReminderText } from './quickAdd';
+import MoreMenu from './MoreMenu';
 
 export function reminderDate(reminder) {
   if (reminder.snoozed_until) {
@@ -101,14 +102,16 @@ export function ReminderWorkspace({
           <button type="button" className="nr-note-back" onClick={() => setShowDetail(false)}>‹ Lists</button>
           <h2 className="nr-reminder-list-title">{selected.name}</h2>
           <div className="nr-actions">
-            {completedCount > 0 && <button type="button" aria-pressed={!showCompleted}
-              onClick={() => setShowCompleted(!showCompleted)}>
-              {showCompleted ? 'Hide' : 'Show'} completed ({completedCount})
-            </button>}
             {selected.access !== 'view' && <button type="button" disabled={busy} onClick={() => onEditList(selected)}>Rename</button>}
             {selected.is_owner !== false && <button type="button" disabled={busy} onClick={() => setSharingList(true)}>Share</button>}
             {selected.is_owner !== false && !selected.is_default && <button type="button" disabled={busy}
               aria-label="Trash list" onClick={() => onTrashList(selected)}>Trash</button>}
+            <MoreMenu label="More list actions" items={[
+              completedCount > 0 && [`${showCompleted ? 'Hide' : 'Show'} completed (${completedCount})`,
+                () => setShowCompleted(!showCompleted)],
+              selected.access !== 'view' && ['Move to group', () => onEditMeta(selected, 'groupName')],
+              selected.access !== 'view' && ['Edit tags', () => onEditMeta(selected, 'tags')],
+            ]} />
           </div>
           {selected.is_owner === false && <p className="nr-help">Shared with you{selected.access === 'view' ? ' (view only)' : ''}.</p>}
           {sharingList && <ShareDialog module="reminder" itemType="list" item={selected}
