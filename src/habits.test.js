@@ -1,6 +1,6 @@
 import {
   combinedStats, completionStats, dayStatus, daySummary, describeGoal, habitEntry, habitProgress,
-  isHabitScheduled, rankHabits, scheduleChoice, scheduleFields, weekStart,
+  habitIconText, isHabitScheduled, rankHabits, scheduleChoice, scheduleFields, weekStart,
 } from './habits';
 import { addDays, describeSchedule, habitStreaks, isHabitDue, recentCompletionRate } from './habits';
 
@@ -156,4 +156,10 @@ test('editor schedule choices map to stored fields and back', () => {
   expect(scheduleFields('interval', { interval: 4 })).toEqual({ schedule_type: 'interval', schedule_interval: 4 });
   expect(scheduleFields('monthly', { monthDays: [15] })).toEqual({ schedule_type: 'monthly', schedule_month_days: [15] });
   expect(weekStart('2026-03-08')).toBe('2026-03-02');
+});
+
+test('a habit without its own icon uses its category icon, then its first letter', () => {
+  expect(habitIconText(habit({ icon: '🎵', category: 'Health' }))).toBe('🎵');
+  expect(habitIconText(habit({ category: ' fitness ' }))).toBe('💪');
+  expect(habitIconText(habit({ name: 'walk', category: 'Errands' }))).toBe('W');
 });

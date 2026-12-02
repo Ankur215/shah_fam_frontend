@@ -291,3 +291,20 @@ test('Vacations can be searched by date, status, and length', async () => {
   const toolbar = screen.getByRole('button', { name: 'Notification settings' }).closest('.nr-search-toolbar');
   expect(within(toolbar).getByRole('button', { name: 'Vacation' })).toBeInTheDocument();
 });
+
+test('a habit without a chosen color uses the theme color, and can be set back to it', async () => {
+  fakeServer([habit({ id: 1, name: 'Read' }), habit({ id: 2, name: 'Water', color: 'blue' })]);
+  render(<HabitTracker view="Today" />);
+  const icon = (name) => screen.getByRole('button', { name: `Details for ${name}` }).closest('li').querySelector('.habit-icon');
+  await screen.findByRole('button', { name: 'Details for Read' });
+  expect(icon('Read')).toHaveClass('icon-badge-brand');
+  expect(icon('Water')).toHaveClass('icon-badge-blue');
+
+  fireEvent.click(screen.getByRole('button', { name: 'Details for Water' }));
+  fireEvent.click(within(screen.getByRole('dialog', { name: 'Water' })).getByRole('button', { name: 'Edit habit' }));
+  const dialog = within(screen.getByRole('dialog', { name: 'Edit habit' }));
+  expect(dialog.getByLabelText('blue')).toBeChecked();
+  fireEvent.click(dialog.getByLabelText('Theme color'));
+  fireEvent.click(dialog.getByRole('button', { name: 'Save Habit' }));
+  await waitFor(() => expect(putBody('/api/habits/2')).toEqual(expect.objectContaining({ color: null })));
+});

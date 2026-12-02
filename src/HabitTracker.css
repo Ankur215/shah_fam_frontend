@@ -202,3 +202,9 @@
   .habit-row-card-day > .habit-check { grid-area: check; }
   .habit-row-card-day > .habit-stepper { grid-area: stepper; justify-self: end; }
 }
+
+/* "Theme color" swatch in the habit editor: the family theme color. */
+.nr-form .nr-color-swatch-theme { --nr-list-color: var(--family-primary); background: var(--family-primary); }
+
+/* A paused habit's icon is greyed out so "paused" reads at a glance. */
+.habit-icon-muted { filter: grayscale(1); opacity: .5; }

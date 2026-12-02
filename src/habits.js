@@ -32,6 +32,17 @@ export const SCHEDULE_OPTIONS = [
 const WEEKDAY_PRESETS = { weekdays: [0, 1, 2, 3, 4], weekends: [5, 6] };
 
 export const HABIT_CATEGORIES = ['Health', 'Fitness', 'Learning', 'Productivity', 'Personal', 'Mindfulness'];
+// Icon shown for a habit without its own icon, by category (case-insensitive).
+const CATEGORY_ICONS = {
+  health: '💧', fitness: '💪', learning: '📖', productivity: '💻', personal: '☀', mindfulness: '🧘',
+};
+
+// A habit's icon: its chosen one, else its category's, else its first letter.
+export function habitIconText(habit) {
+  return habit.icon || CATEGORY_ICONS[(habit.category || '').trim().toLowerCase()]
+    || habit.name.trim().charAt(0).toUpperCase() || '•';
+}
+
 export const HABIT_COLORS = ['green', 'blue', 'purple', 'red', 'orange', 'yellow', 'brown', 'gray'];
 export const HABIT_ICONS = ['✓', '💧', '📖', '🏃', '🧘', '💻', '🌙', '🥗', '💪', '✍', '🎵', '☀'];
 export const GOAL_TYPES = [

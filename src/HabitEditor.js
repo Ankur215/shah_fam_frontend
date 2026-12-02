@@ -146,7 +146,11 @@ export function HabitEditor({ habit, today, busy, error, groupNames = [], onSave
               <datalist id={categoryListId}>{HABIT_CATEGORIES.map((value) => <option key={value} value={value} />)}</datalist></label>
           </div>
           <fieldset className="nr-color-picker">
-            <legend>Color</legend>
+            <legend>Color <span className="nr-help">(Theme follows your family's theme color)</span></legend>
+            <label className="nr-color-swatch nr-color-swatch-theme" title="Theme color">
+              <input type="radio" name="habit-color" value="" checked={!color}
+                onChange={() => setColor('')} aria-label="Theme color" />
+            </label>
             {HABIT_COLORS.map((value) => <label key={value} className={`nr-color-swatch nr-list-color-${value}`}>
               <input type="radio" name="habit-color" value={value} checked={color === value}
                 onChange={() => setColor(value)} aria-label={value} />

@@ -2,14 +2,16 @@
 // and detail views: the icon badge, the completion check, and the progress
 // stepper for count and duration habits.
 import { useEffect, useState } from 'react';
-import { formatHabitDay, goalUnit, habitEntry, habitProgress, isMeasured } from './habits';
+import { formatHabitDay, goalUnit, habitEntry, habitIconText, habitProgress, isMeasured } from './habits';
 
 const DAY_LABEL = { weekday: 'long', month: 'short', day: 'numeric' };
 
-export function HabitIcon({ habit, size = 'normal' }) {
+// A habit's own color when one was chosen in the editor; otherwise the family theme color.
+// `muted` greys the icon out, e.g. for a paused habit.
+export function HabitIcon({ habit, size = 'normal', muted = false }) {
   return <span aria-hidden="true"
-    className={`habit-icon icon-badge icon-badge-${habit.color || 'green'}${size === 'small' ? ' habit-icon-small' : ''}`}>
-    {habit.icon || habit.name.trim().charAt(0).toUpperCase() || '•'}
+    className={`habit-icon icon-badge icon-badge-${habit.color || 'brand'}${size === 'small' ? ' habit-icon-small' : ''}${muted ? ' habit-icon-muted' : ''}`}>
+    {habitIconText(habit)}
   </span>;
 }
 

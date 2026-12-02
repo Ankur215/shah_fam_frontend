@@ -116,7 +116,7 @@ export default function HabitDashboard({ habits, today, vacations, busy, query =
         {paused.map((habit) => {
           const pause = pauseOn(habit, today);
           return <li key={habit.id} className="habit-row-card habit-row-card-paused">
-            <HabitIcon habit={habit} />
+            <HabitIcon habit={habit} muted />
             <div className="habit-row-text">
               <button type="button" className="habit-row-name" onClick={() => onDetails(habit)}
                 aria-label={`Details for ${habit.name}`}>{habit.name}</button>

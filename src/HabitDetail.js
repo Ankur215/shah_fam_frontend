@@ -104,7 +104,7 @@ export function HabitDetail({
   return <FormDialog title={habit.name} description={describeSchedule(habit)} onClose={onClose} isBusy={busy}>
     <div className="habit-detail">
       <div className="habit-detail-tags">
-        <HabitIcon habit={habit} />
+        <HabitIcon habit={habit} muted={Boolean(pause)} />
         {goal && <span className="habit-tag">Goal: {goal}</span>}
         {habit.category && <span className="habit-tag">{habit.category}</span>}
         {habit.reminder_time && <span className="habit-tag">Reminder {formatReminderTime(habit.reminder_time)}</span>}

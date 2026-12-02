@@ -451,7 +451,7 @@ function HabitTracker({ view, onHabitsChange }) {
                 check={dueToday
                   ? renderHabitCheck(habit, today)
                   : <span className="nr-check nr-check-placeholder habit-not-due" title={pause ? 'Paused' : 'Not due today'} aria-hidden="true" />}
-                icon={<HabitIcon habit={habit} size="small" />}
+                icon={<HabitIcon habit={habit} size="small" muted={Boolean(pause)} />}
                 meta={`${describeSchedule(habit)} · ${streakText(habit, today, vacations)}${pause ? ' · paused' : dueToday ? '' : ' · not due today'}`}
                 onRename={(name) => changeHabit(habit, { name })}
                 onDetails={() => setDetailId(habit.id)}
