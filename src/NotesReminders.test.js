@@ -2218,6 +2218,30 @@ test('shows how many reminders and habits need attention on the main tabs', asyn
   expect(mainTab('Notes')).not.toHaveTextContent(/\d/);
 });
 
+test('does not count habits on a vacation day or while paused', async () => {
+  const habits = [
+    { id: 1, name: 'Walk', schedule_type: 'daily', schedule_days: [], start_date: dayOffset(-5), completed_dates: [] },
+    { id: 2, name: 'Stretch', schedule_type: 'daily', schedule_days: [], start_date: dayOffset(-5), completed_dates: [],
+      pauses: [{ from: dayOffset(-1), until: null }] },
+  ];
+  let vacations = [{ id: 9, name: 'Trip', start_date: dayOffset(-1), end_date: dayOffset(1) }];
+  global.fetch = jest.fn((url) => Promise.resolve(response(
+    url === '/api/habits' ? habits : url === '/api/habit-vacations' ? vacations : []
+  )));
+  const { unmount } = render(<NotesReminders />);
+  await waitForLoad();
+  // Let the habit and vacation requests settle: the vacation covers today.
+  await waitFor(() => expect(global.fetch).toHaveBeenCalledWith('/api/habit-vacations'));
+  await waitFor(() => expect(mainTab('Habits')).not.toHaveTextContent(/\d/));
+  unmount();
+
+  // Without the vacation only the walk is left; the paused habit never counts.
+  vacations = [];
+  render(<NotesReminders />);
+  await waitForLoad();
+  await waitFor(() => expect(mainTab('Habits')).toHaveAccessibleDescription('1 habit left to do today'));
+});
+
 test('offers Undo after moving a reminder to Trash', async () => {
   global.fetch = jest.fn((url, options) => {
     if (options?.method) return Promise.resolve(response({ id: 2 }));

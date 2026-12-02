@@ -20,7 +20,7 @@ import UndoToast from './UndoToast';
 import usePersistentState from './persistentState';
 import { API_URL, apiJson } from './api';
 import { localDateString as localDate } from './dates';
-import { isHabitDue } from './habits';
+import { daySummary } from './habits';
 import { notePreview } from './noteDocument';
 import {
   NOTE_SORTS, duplicateTitle, exportFileName, noteExportText, sortNotes,
@@ -36,6 +36,7 @@ const REMINDERS_ENDPOINT = `${API_URL}/api/reminders`;
 
 const REMINDER_LISTS_ENDPOINT = `${API_URL}/api/reminder-lists`;
 const HABITS_ENDPOINT = `${API_URL}/api/habits`;
+const HABIT_VACATIONS_ENDPOINT = `${API_URL}/api/habit-vacations`;
 
 const MAIN_VIEWS = ['Notes', 'Reminders', 'Habits'];
 
@@ -123,6 +124,12 @@ const NotesReminders = forwardRef(function NotesReminders({ startOnFirstTab = fa
   const [now, setNow] = useState(() => new Date());
   // Habits for the Habits tab count; HabitTracker keeps them current once opened.
   const [badgeHabits, setBadgeHabits] = useState([]);
+  const [badgeVacations, setBadgeVacations] = useState([]);
+  // The Habits view reports changes so the tab count stays current.
+  const updateHabitBadge = useCallback((habits, vacations) => {
+    setBadgeHabits(habits);
+    if (Array.isArray(vacations)) setBadgeVacations(vacations);
+  }, []);
   const [undo, setUndo] = useState(null);
   const undoCounter = useRef(0);
   const [selectedDate, setSelectedDate] = useState(localDate());
@@ -198,6 +205,10 @@ const NotesReminders = forwardRef(function NotesReminders({ startOnFirstTab = fa
     let active = true;
     apiJson(HABITS_ENDPOINT).then((habits) => {
       if (active && Array.isArray(habits)) setBadgeHabits(habits);
+    }).catch(() => {});
+    // Vacation days excuse every habit, so they do not count as left to do.
+    apiJson(HABIT_VACATIONS_ENDPOINT).then((vacations) => {
+      if (active && Array.isArray(vacations)) setBadgeVacations(vacations);
     }).catch(() => {});
     return () => { active = false; };
   }, []);
@@ -801,8 +812,11 @@ const NotesReminders = forwardRef(function NotesReminders({ startOnFirstTab = fa
   const today = localDate(now);
   const tabCounts = {
     Reminders: reminders.filter((item) => !item.is_completed && reminderDate(item) && reminderDate(item) < endOfToday).length,
-    Habits: badgeHabits.filter((habit) => !habit.is_archived && Array.isArray(habit.completed_dates) && habit.start_date
-      && isHabitDue(habit, today) && !habit.completed_dates.includes(today)).length,
+    // Same rule as the Today view: scheduled, not paused, not on vacation, not done.
+    Habits: (({ due, done }) => due - done)(daySummary(
+      badgeHabits.filter((habit) => Array.isArray(habit.completed_dates) && habit.start_date),
+      today, today, badgeVacations,
+    )),
   };
   const tabCountText = {
     Reminders: (count) => `${count} ${count === 1 ? 'reminder' : 'reminders'} overdue or due today`,
@@ -853,7 +867,7 @@ const NotesReminders = forwardRef(function NotesReminders({ startOnFirstTab = fa
         {refreshing ? 'Retrying…' : 'Retry loading'}
       </button>
     </div>}
-    {activeMainView === 'Habits' ? <HabitTracker view={view} onHabitsChange={setBadgeHabits} /> : loading ? <p className="nr-empty">Loading notes and reminders...</p> : !hasLoaded ? null : isNoteListView || view === 'Reminders' || searchingReminders ? null
+    {activeMainView === 'Habits' ? <HabitTracker view={view} onHabitsChange={updateHabitBadge} /> : loading ? <p className="nr-empty">Loading notes and reminders...</p> : !hasLoaded ? null : isNoteListView || view === 'Reminders' || searchingReminders ? null
       : view === 'Reminder Calendar' ? <div className="nr-calendar-layout">
         <section className="members-panel nr-calendar">
           <div className="nr-calendar-header"><button type="button" aria-label="Previous month" onClick={() => changeMonth(-1)}>‹</button>

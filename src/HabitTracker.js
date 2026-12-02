@@ -140,8 +140,8 @@ function HabitTracker({ view, onHabitsChange }) {
 
   // Lets the parent keep its "habits left today" tab count in step with changes here.
   useEffect(() => {
-    if (!loading) onHabitsChange?.(habits);
-  }, [habits, loading, onHabitsChange]);
+    if (!loading) onHabitsChange?.(habits, vacations);
+  }, [habits, vacations, loading, onHabitsChange]);
 
   function offerUndo(message, action) {
     setUndo({ id: ++undoCounter.current, message, action });
