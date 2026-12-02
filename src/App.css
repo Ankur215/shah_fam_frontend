@@ -1762,3 +1762,68 @@ button {
   .nav-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
   .nav-icon { --icon-badge-size: 26px; }
 }
+
+/* Whose point of view the automatic relationship labels use. */
+.perspective-picker {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-left: auto;
+  color: #7d877f;
+  font-size: 10px;
+  white-space: nowrap;
+}
+
+.perspective-picker select {
+  max-width: 180px;
+  height: 30px;
+  padding: 0 8px;
+  border: 1px solid var(--family-border);
+  border-radius: 6px;
+  background: #fff;
+  color: var(--family-text);
+  font: inherit;
+  font-size: 10px;
+}
+
+.field-hint {
+  color: var(--family-primary);
+  font-size: 9px;
+  font-weight: 500;
+  line-height: 1.4;
+}
+
+@media (max-width: 740px) {
+  .perspective-picker {
+    width: 100%;
+    margin-left: 0;
+    justify-content: space-between;
+  }
+
+  .perspective-picker select {
+    max-width: 60%;
+  }
+}
+
+/* Phones: name and actions on one line, dates underneath, so nothing is cut off. */
+@media (max-width: 480px) {
+  .member-row {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 6px 8px;
+    padding: 10px 0;
+  }
+
+  .member-row > .member-detail {
+    grid-column: 1 / -1;
+    padding-left: 49px;
+  }
+
+  .member-row > .member-detail:empty {
+    display: none;
+  }
+
+  .member-row > .member-actions {
+    grid-column: 2;
+    grid-row: 1;
+  }
+}

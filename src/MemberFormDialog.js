@@ -17,7 +17,7 @@ function tithisForPaksha(paksha) {
 // Add/edit dialog for a family member. Render it with a `key` per member so the
 // selections below reset whenever a different member is opened.
 function MemberFormDialog({
-  member: editingMember, members, isSaving, validationErrors, onSave, onClose,
+  member: editingMember, draft, members, computedRelationship, isSaving, validationErrors, onSave, onClose,
 }) {
   const [selectedCountry, setSelectedCountry] = useState(
     editingMember ? getPhoneParts(editingMember.phone).country : DEFAULT_COUNTRY
@@ -70,7 +70,9 @@ function MemberFormDialog({
             <p>
               {editingMember
                 ? 'Update this person’s information and save your changes.'
-                : 'Start with the basics. You can add more details later.'}
+                : draft?.relativeName
+                  ? `Adding ${draft.kind === 'sibling' ? 'a sibling' : `a ${draft.kind}`} of ${draft.relativeName}. Their link is already filled in.`
+                  : 'Start with the basics. You can add more details later.'}
             </p>
           </div>
           <button
@@ -157,6 +159,9 @@ function MemberFormDialog({
                 <option>Cousin</option>
                 <option>Other</option>
               </select>
+              {computedRelationship && (
+                <span className="field-hint">From the family tree: {computedRelationship}</span>
+              )}
               {validationErrors.relationship && (
                 <span className="field-error" id="relationship-error">
                   {validationErrors.relationship}
@@ -195,7 +200,7 @@ function MemberFormDialog({
                           type="checkbox"
                           name="parentIds"
                           value={member.id}
-                          defaultChecked={(editingMember?.parentIds || []).includes(
+                          defaultChecked={((editingMember || draft)?.parentIds || []).includes(
                             member.id
                           )}
                         />
@@ -214,7 +219,7 @@ function MemberFormDialog({
                           type="checkbox"
                           name="spouseIds"
                           value={member.id}
-                          defaultChecked={(editingMember?.spouseIds || []).includes(
+                          defaultChecked={((editingMember || draft)?.spouseIds || []).includes(
                             member.id
                           )}
                         />

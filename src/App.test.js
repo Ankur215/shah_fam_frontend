@@ -51,6 +51,7 @@ function dateFromToday(days) {
 }
 
 beforeEach(() => {
+  window.localStorage.clear();
   global.fetch = jest.fn((url) =>
     Promise.resolve(
       url === '/api/auth/me' ? authenticatedResponse() : apiResponse([])
@@ -796,6 +797,7 @@ test('shows connected family members by generation in the family graph', async (
     ...savedMember,
     id: 2,
     firstName: 'Rohan',
+    gender: 'Male',
     relationship: 'Spouse',
     spouseIds: [1],
   };
@@ -803,6 +805,7 @@ test('shows connected family members by generation in the family graph', async (
     ...savedMember,
     id: 3,
     firstName: 'Mira',
+    gender: 'Female',
     relationship: 'Daughter',
     parentIds: [1, 2],
   };
@@ -810,6 +813,7 @@ test('shows connected family members by generation in the family graph', async (
     ...savedMember,
     id: 4,
     firstName: 'Akhil',
+    gender: 'Male',
     relationship: 'Brother',
     parentIds: [1, 2],
   };
@@ -821,19 +825,171 @@ test('shows connected family members by generation in the family graph', async (
   const { container } = await renderOnFamilyMembers();
   fireEvent.click(await screen.findByRole('button', { name: /family graph/i }));
 
-  expect(
-    await screen.findByRole('group', { name: 'Family members arranged by generation' })
-  ).toBeInTheDocument();
+  const graph = await screen.findByRole('group', { name: 'Family members arranged by generation' });
   expect(screen.getByRole('heading', { name: 'Generation 1' })).toBeInTheDocument();
   expect(screen.getByRole('heading', { name: 'Generation 2' })).toBeInTheDocument();
-  expect(screen.getByText('Asha Shah')).toBeInTheDocument();
-  expect(screen.getByText('Rohan Shah')).toBeInTheDocument();
-  expect(screen.getByText('Mira Shah')).toBeInTheDocument();
-  expect(screen.getByText('Akhil Shah')).toBeInTheDocument();
+  // Labels are worked out from the links, seen from the member marked "Self" (Asha),
+  // so Akhil is her son even though his saved label says "Brother".
+  const labelOf = (name) => within(graph).getByText(name).closest('[data-member-id]').querySelector('.family-graph-node-label').textContent;
+  expect(labelOf('Asha Shah')).toBe('You');
+  expect(labelOf('Rohan Shah')).toBe('Husband');
+  expect(labelOf('Mira Shah')).toBe('Daughter');
+  expect(labelOf('Akhil Shah')).toBe('Son');
+
+  fireEvent.change(screen.getByRole('combobox', { name: 'Point of view' }), { target: { value: '3' } });
+  expect(labelOf('Mira Shah')).toBe('You');
+  expect(labelOf('Asha Shah')).toBe('Parent');
+  expect(labelOf('Rohan Shah')).toBe('Father');
+  expect(labelOf('Akhil Shah')).toBe('Brother');
+
+  fireEvent.change(screen.getByRole('combobox', { name: 'Point of view' }), { target: { value: '' } });
+  expect(labelOf('Akhil Shah')).toBe('Brother');
+  expect(labelOf('Asha Shah')).toBe('Self');
   expect(screen.getByRole('img', { name: 'Parent, child, and spouse connections' }))
     .toBeInTheDocument();
   expect(container.querySelectorAll('.family-graph-parent-edge')).toHaveLength(1);
   expect(container.querySelectorAll('.family-graph-spouse-edge')).toHaveLength(1);
+});
+
+describe('interactive family graph', () => {
+  const asha = { ...savedMember, gender: 'Female' };
+  const rohan = { ...savedMember, id: 2, firstName: 'Rohan', gender: 'Male', relationship: '' };
+  const mira = { ...savedMember, id: 3, firstName: 'Mira', gender: 'Female', relationship: '' };
+  const married = [
+    { ...asha, spouseIds: [2] }, { ...rohan, spouseIds: [1] }, mira,
+  ];
+  const spouseLink = { type: 'spouse', memberId: 1, relatedId: 2 };
+
+  function mockApi(handlers) {
+    global.fetch = jest.fn((url, options = {}) => {
+      if (url === '/api/auth/me') return Promise.resolve(authenticatedResponse());
+      const key = `${options.method || 'GET'} ${url.replace(/^.*\/api/, '/api')}`;
+      const handler = handlers[key];
+      if (!handler) return Promise.resolve(apiResponse([]));
+      return Promise.resolve(typeof handler === 'function' ? handler(options) : handler);
+    });
+  }
+
+  function linkCalls(method) {
+    return global.fetch.mock.calls
+      .filter(([url, options]) => url.endsWith('/api/family-members/links') && options?.method === method)
+      .map(([, options]) => JSON.parse(options.body));
+  }
+
+  async function openGraph() {
+    await renderOnFamilyMembers();
+    fireEvent.click(await screen.findByRole('button', { name: /family graph/i }));
+    return screen.findByRole('group', { name: 'Family members arranged by generation' });
+  }
+
+  const card = (graph, name) => within(graph).getByText(name).closest('[data-member-id]');
+
+  test('connects two people with Connect to… and undoes it', async () => {
+    mockApi({
+      'GET /api/family-members': apiResponse([asha, rohan, mira]),
+      'POST /api/family-members/links': apiResponse({ members: married, links: [spouseLink] }, 201),
+      'DELETE /api/family-members/links': apiResponse({ members: [asha, rohan, mira], links: [spouseLink] }),
+    });
+    const graph = await openGraph();
+    expect(screen.getByText(/No one is connected yet/)).toBeInTheDocument();
+
+    fireEvent.click(card(graph, 'Asha Shah'));
+    const panel = screen.getByRole('complementary', { name: 'Asha Shah details' });
+    expect(within(panel).getByText('You')).toBeInTheDocument();
+    fireEvent.click(within(panel).getByRole('button', { name: 'Connect to…' }));
+    expect(screen.getByRole('status')).toHaveTextContent('Choose who to connect with Asha Shah.');
+
+    fireEvent.click(card(graph, 'Rohan Shah'));
+    const dialog = screen.getByRole('dialog', { name: 'How are they related?' });
+    fireEvent.click(within(dialog).getByRole('button', { name: /^Spouse/ }));
+
+    expect(await screen.findByText('Asha Shah and Rohan Shah are now connected as spouses.')).toBeInTheDocument();
+    expect(linkCalls('POST')).toEqual([spouseLink]);
+    expect(screen.queryByRole('dialog', { name: 'How are they related?' })).not.toBeInTheDocument();
+    expect(within(panel).getByRole('button', { name: 'Rohan Shah' })).toBeInTheDocument();
+    expect(card(graph, 'Rohan Shah').querySelector('.family-graph-node-label')).toHaveTextContent('Husband');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Undo' }));
+    await waitFor(() => expect(linkCalls('DELETE')).toEqual([spouseLink]));
+    await waitFor(() => expect(within(panel).queryByRole('button', { name: 'Rohan Shah' })).not.toBeInTheDocument());
+  });
+
+  test('drags one person onto another and shows server errors in the dialog', async () => {
+    mockApi({
+      'GET /api/family-members': apiResponse([asha, rohan, mira]),
+      'POST /api/family-members/links': apiResponse({ error: 'A person can have at most 2 parents.' }, 400),
+    });
+    const graph = await openGraph();
+    const scroller = graph;
+    const target = card(graph, 'Mira Shah');
+    const original = document.elementFromPoint;
+    document.elementFromPoint = () => target;
+    try {
+      fireEvent.pointerDown(card(graph, 'Asha Shah'), { clientX: 10, clientY: 10, button: 0 });
+      fireEvent.pointerMove(scroller, { clientX: 80, clientY: 90 });
+      expect(target).toHaveClass('family-graph-member-drop');
+      fireEvent.pointerUp(scroller, { clientX: 80, clientY: 90 });
+    } finally {
+      document.elementFromPoint = original;
+    }
+    const dialog = screen.getByRole('dialog', { name: 'How are they related?' });
+    expect(within(dialog).getByText('Asha Shah is Mira Shah’s parent')).toBeInTheDocument();
+    fireEvent.click(within(dialog).getByRole('button', { name: /^Parent/ }));
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent('A person can have at most 2 parents.');
+    expect(linkCalls('POST')).toEqual([{ type: 'parent', memberId: 1, relatedId: 3 }]);
+  });
+
+  test('removes a link from the side panel with undo', async () => {
+    mockApi({
+      'GET /api/family-members': apiResponse(married),
+      'DELETE /api/family-members/links': apiResponse({ members: [asha, rohan, mira], links: [spouseLink] }),
+      'POST /api/family-members/links': apiResponse({ members: married, links: [spouseLink] }, 201),
+    });
+    const graph = await openGraph();
+    fireEvent.click(card(graph, 'Asha Shah'));
+    fireEvent.click(screen.getByRole('button', { name: 'Remove the spouse link between Asha Shah and Rohan Shah' }));
+    expect(await screen.findByText('Removed the spouse link between Asha Shah and Rohan Shah.')).toBeInTheDocument();
+    expect(linkCalls('DELETE')).toEqual([spouseLink]);
+    fireEvent.click(screen.getByRole('button', { name: 'Undo' }));
+    await waitFor(() => expect(linkCalls('POST')).toEqual([spouseLink]));
+  });
+
+  test('adds a child already linked to both parents', async () => {
+    mockApi({ 'GET /api/family-members': apiResponse(married) });
+    const graph = await openGraph();
+    fireEvent.click(card(graph, 'Asha Shah'));
+    fireEvent.click(screen.getByRole('button', { name: 'Add a child of Asha Shah' }));
+    const form = screen.getByRole('dialog', { name: 'Add a family member' });
+    expect(within(form).getByText(/Adding a child of Asha Shah/)).toBeInTheDocument();
+    const parents = within(form).getByRole('group', { name: 'Parents' });
+    expect(within(parents).getByLabelText('Asha Shah')).toBeChecked();
+    expect(within(parents).getByLabelText('Rohan Shah')).toBeChecked();
+    expect(within(parents).getByLabelText('Mira Shah')).not.toBeChecked();
+  });
+
+  test('finds a person, highlights their line, and zooms', async () => {
+    mockApi({ 'GET /api/family-members': apiResponse([...married.slice(0, 2), { ...mira, parentIds: [1, 2] },
+      { ...savedMember, id: 4, firstName: 'Neel', relationship: '' }]) });
+    const graph = await openGraph();
+    fireEvent.change(screen.getByRole('searchbox', { name: 'Find a person in the graph' }), { target: { value: 'mira' } });
+    expect(screen.getByText('1 found')).toBeInTheDocument();
+    expect(card(graph, 'Mira Shah')).toHaveClass('family-graph-member-match');
+    fireEvent.submit(screen.getByRole('search'));
+    expect(card(graph, 'Mira Shah')).toHaveAttribute('aria-pressed', 'true');
+    expect(card(graph, 'Asha Shah')).not.toHaveClass('family-graph-member-dimmed');
+    expect(card(graph, 'Neel Shah')).toHaveClass('family-graph-member-dimmed');
+    const panel = screen.getByRole('complementary', { name: 'Mira Shah details' });
+    expect(within(panel).getByRole('button', { name: 'Asha Shah' })).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Zoom in' }));
+    expect(screen.getByRole('button', { name: 'Reset zoom to 100%' })).toHaveTextContent('125%');
+    fireEvent.click(screen.getByRole('button', { name: 'Zoom out' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Zoom out' }));
+    expect(screen.getByRole('button', { name: 'Reset zoom to 100%' })).toHaveTextContent('80%');
+
+    fireEvent.keyDown(window, { key: 'Escape' });
+    expect(screen.queryByRole('complementary', { name: 'Mira Shah details' })).not.toBeInTheDocument();
+  });
 });
 
 test('orders family graph branches and members as Binal, Ankur, Palak, Akhil', async () => {
@@ -891,7 +1047,7 @@ test('orders family graph branches and members as Binal, Ankur, Palak, Akhil', a
 
   const childGeneration = container.querySelectorAll('.family-graph-generation')[1];
   const names = within(childGeneration)
-    .getAllByRole('article')
+    .getAllByRole('button')
     .map((card) => card.querySelector('strong').textContent);
   expect(names).toEqual(['Binal Shah', 'Ankur Shah', 'Palak Shah', 'Akhil Shah']);
   const parentEdges = [...container.querySelectorAll('.family-graph-parent-edge')];
@@ -992,7 +1148,7 @@ test('keeps spouse pairs adjacent and aligns parents above their children', asyn
 
   const generationTwo = container.querySelectorAll('.family-graph-generation')[1];
   const names = within(generationTwo)
-    .getAllByRole('article')
+    .getAllByRole('button')
     .map((card) => card.querySelector('strong').textContent);
   expect(names).toEqual([
     'Binal Shah',

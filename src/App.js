@@ -13,6 +13,9 @@ import { formatElapsedYears } from './elapsedYears';
 import MemberFormDialog from './MemberFormDialog';
 import { COUNTRIES, validateMember } from './memberForm';
 import { memberFullName } from './members';
+import { relationshipText } from './kinship';
+import PerspectivePicker from './PerspectivePicker';
+import useRelationshipLabels from './useRelationshipLabels';
 import useReminderNotifications from './reminderNotifications';
 import UndoToast from './UndoToast';
 import { formatDate as formatUtcDate, localDateString as getLocalDateString } from './dates';
@@ -156,6 +159,9 @@ function App() {
   const [deletingMemberId, setDeletingMemberId] = useState(null);
   const [loadAttempt, setLoadAttempt] = useState(0);
   const [validationErrors, setValidationErrors] = useState({});
+  // Pre-filled links for a new member added from the graph, e.g. "+ Child".
+  const [newMemberDraft, setNewMemberDraft] = useState(null);
+  const [familyNotice, setFamilyNotice] = useState(null);
   const accessPages = authUser?.role === 'super_admin'
     ? ['family', 'medical', 'gifts', 'charity', 'notes']
     : authUser?.accessPages || ['family', 'medical'];
@@ -255,8 +261,9 @@ function App() {
     hasNotesPageAccess,
   ]);
 
-  function openMemberForm(member = null) {
+  function openMemberForm(member = null, draft = null) {
     setEditingMember(member);
+    setNewMemberDraft(draft);
     setValidationErrors({});
     setApiError('');
     setIsFormOpen(true);
@@ -300,6 +307,7 @@ function App() {
     };
   }, [authUser, hasFamilyPageAccess, loadAttempt]);
 
+  const { meId, setMeId, labels: relationshipLabels } = useRelationshipLabels(members, authUser?.id);
   const filteredMembers = useMemo(() => {
     const query = search.trim().toLowerCase();
     return members.filter((member) => {
@@ -307,6 +315,7 @@ function App() {
         member.firstName,
         member.lastName,
         member.relationship,
+        relationshipLabels.get(member.id),
         member.email,
         member.city,
       ]
@@ -315,7 +324,78 @@ function App() {
         .toLowerCase();
       return searchableText.includes(query);
     });
-  }, [members, search]);
+  }, [members, relationshipLabels, search]);
+  // One parent/spouse link change through the API. The response holds every
+  // member, so both sides of the link update at once.
+  async function changeFamilyLink(method, link) {
+    const response = await apiFetch(`${FAMILY_MEMBERS_ENDPOINT}/links`, {
+      method,
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(link),
+    });
+    const data = await readApiResponse(response);
+    if (Array.isArray(data?.members)) setMembers(data.members);
+    return data?.links || [];
+  }
+
+  function memberName(id) {
+    const member = members.find((item) => item.id === id);
+    return member ? memberFullName(member) : 'Someone';
+  }
+
+  function showFamilyNotice(message, undo) {
+    setFamilyNotice({
+      id: Date.now(),
+      message,
+      onUndo: undo && (async () => {
+        try {
+          await undo();
+        } catch (error) {
+          setFamilyNotice({ id: Date.now(), message: `Could not undo. ${error.message || ''}`.trim() });
+        }
+      }),
+    });
+  }
+
+  // Make `memberId` the parent / child / spouse / sibling of `relatedId`.
+  async function linkFamilyMembers(type, memberId, relatedId) {
+    const added = await changeFamilyLink('POST', { type, memberId, relatedId });
+    const first = memberName(memberId);
+    const second = memberName(relatedId);
+    showFamilyNotice(
+      type === 'spouse' ? `${first} and ${second} are now connected as spouses.`
+        : type === 'sibling' ? `${first} and ${second} are now siblings.`
+          : `${first} is now ${second}’s ${type}.`,
+      async () => {
+        for (const link of added) await changeFamilyLink('DELETE', link);
+      }
+    );
+  }
+
+  // `link` is { type: 'parent' | 'spouse', memberId, relatedId }; for 'parent',
+  // relatedId is memberId's parent.
+  async function unlinkFamilyMembers(link) {
+    await changeFamilyLink('DELETE', link);
+    showFamilyNotice(
+      link.type === 'spouse'
+        ? `Removed the spouse link between ${memberName(link.memberId)} and ${memberName(link.relatedId)}.`
+        : `${memberName(link.relatedId)} is no longer ${memberName(link.memberId)}’s parent.`,
+      () => changeFamilyLink('POST', link.type === 'parent' ? { ...link, type: 'child' } : link)
+    );
+  }
+
+  // Open the add-member form already linked to `member` as their new relative.
+  function addRelative(kind, member) {
+    const spouseIds = member.spouseIds || [];
+    const parentIds = member.parentIds || [];
+    const draft = kind === 'child'
+      ? { parentIds: [member.id, ...(spouseIds.length === 1 ? spouseIds : [])] }
+      : kind === 'spouse' ? { spouseIds: [member.id] }
+        : kind === 'sibling' ? { parentIds }
+          : { spouseIds: parentIds.length === 1 ? parentIds : [], parentOf: member.id };
+    openMemberForm(null, { ...draft, key: Date.now(), kind, relativeName: memberFullName(member) });
+  }
+
   // `isDeceased` comes from the form, where the "deceased" toggle state lives.
   async function saveMember(event, isDeceased) {
     event.preventDefault();
@@ -401,6 +481,13 @@ function App() {
         return editingMember ? updatedMembers : [...updatedMembers, savedMember];
       });
       setIsFormOpen(false);
+      if (!editingMember && newMemberDraft?.parentOf) {
+        try {
+          await changeFamilyLink('POST', { type: 'parent', memberId: savedMember.id, relatedId: newMemberDraft.parentOf });
+        } catch (linkError) {
+          showFamilyNotice(`${memberFullName(savedMember)} was added, but could not be linked as a parent. ${linkError.message || ''}`.trim());
+        }
+      }
     } catch (error) {
       console.error('Could not save family member through the API.', error);
       setApiError(
@@ -780,6 +867,14 @@ function App() {
               isLoadError={isLoadError}
               onRetry={() => setLoadAttempt((attempt) => attempt + 1)}
               onManageMembers={() => setFamilyTab('members')}
+              labels={relationshipLabels}
+              meId={meId}
+              onChangeMe={setMeId}
+              canEdit={authUser.role === 'super_admin'}
+              onLink={linkFamilyMembers}
+              onUnlink={unlinkFamilyMembers}
+              onEditMember={(member) => openMemberForm(member)}
+              onAddRelative={addRelative}
             />
           ) : <>
           <div className="summary-row">
@@ -819,6 +914,7 @@ function App() {
                 />
                 <kbd>⌘ K</kbd>
               </label>
+              {members.length > 1 && <PerspectivePicker members={members} meId={meId} onChange={setMeId} />}
               <span className="member-count">
                 {filteredMembers.length} {filteredMembers.length === 1 ? 'person' : 'people'}
               </span>
@@ -859,7 +955,7 @@ function App() {
                     </div>
                     <div className="member-name">
                       <strong>{member.firstName} {member.lastName}</strong>
-                      <span>{member.relationship || 'Family member'}</span>
+                      <span>{relationshipText(member, relationshipLabels)}</span>
                     </div>
                     <div className="member-detail">
                       {(member.dateOfBirth ||
@@ -1064,11 +1160,17 @@ function App() {
         <UndoToast key={reminderAlert.id} message={reminderAlert.message} duration={reminderAlert.duration}
           onDismiss={() => setReminderAlert(null)} />
       )}
+      {familyNotice && (
+        <UndoToast key={familyNotice.id} message={familyNotice.message} onUndo={familyNotice.onUndo}
+          onDismiss={() => setFamilyNotice(null)} />
+      )}
       {isFormOpen && authUser.role === 'super_admin' && (
         <MemberFormDialog
-          key={editingMember?.id ?? 'new-member'}
+          key={editingMember?.id ?? `new-member-${newMemberDraft?.key ?? ''}`}
           member={editingMember}
+          draft={editingMember ? null : newMemberDraft}
           members={members}
+          computedRelationship={editingMember && editingMember.id !== meId ? relationshipLabels.get(editingMember.id) : ''}
           isSaving={isSaving}
           validationErrors={validationErrors}
           onSave={saveMember}
