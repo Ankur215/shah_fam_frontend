@@ -49,7 +49,7 @@ const MAIN_VIEW_DESCRIPTIONS = {
 // with CSS (data-icon), so it never becomes part of the tab's text.
 const MAIN_VIEW_ICONS = {
   Notes: { icon: '✎', color: 'blue' },
-  Reminders: { icon: '◷', color: 'red' },
+  Reminders: { icon: '◷', color: 'purple' },
   Habits: { icon: '✓', color: 'brand' },
 };
 
@@ -804,7 +804,7 @@ const NotesReminders = forwardRef(function NotesReminders({ startOnFirstTab = fa
           <button type="button" disabled={busy} onClick={() => moveToTrash('reminder', item)}>Trash</button>
         </div>}
       </article>;
-    })}</div> : <EmptyState icon="◷" color="red" title={empty} compact />;
+    })}</div> : <EmptyState icon="◷" color="purple" title={empty} compact />;
 
   const section = (title, items, render, empty) => <section className="members-panel nr-section">
     <div className="panel-heading"><h2>{title}</h2><span className="member-count">{items.length}</span></div>

@@ -261,10 +261,33 @@ test('the Habits toolbar has search, notifications, and + New Habit like Reminde
   expect(screen.getByLabelText('Search habits')).toBeInTheDocument();
 });
 
-test('Insights and Vacations show the toolbar without a search box', async () => {
+test('Insights shows the toolbar without a search box', async () => {
   fakeServer([habit()]);
-  render(<HabitTracker view="Vacations" />);
+  render(<HabitTracker view="Insights" />);
   await screen.findByRole('button', { name: 'Notification settings' });
   expect(screen.queryByLabelText('Search habits')).not.toBeInTheDocument();
   expect(screen.queryByRole('button', { name: '+ New Habit' })).not.toBeInTheDocument();
+});
+
+test('Vacations can be searched by date, status, and length', async () => {
+  fakeServer([habit()], [
+    { id: 1, start_date: addDays(today, 10), end_date: addDays(today, 16) },
+    { id: 2, start_date: addDays(today, -60), end_date: addDays(today, -58) },
+  ]);
+  render(<HabitTracker view="Vacations" />);
+  const search = await screen.findByLabelText('Search vacations');
+  const cards = () => screen.queryAllByRole('heading', { level: 3 }).map((heading) => heading.textContent);
+  expect(cards()).toHaveLength(2);
+  fireEvent.change(search, { target: { value: 'upcoming' } });
+  expect(cards()).toEqual([expect.stringContaining(formatHabitDay(addDays(today, 10), { month: 'short', day: 'numeric', year: 'numeric' }))]);
+  expect(screen.getByText('1 result')).toBeInTheDocument();
+  fireEvent.change(search, { target: { value: '3 days' } });
+  expect(cards()).toHaveLength(1);
+  fireEvent.change(search, { target: { value: addDays(today, -59).slice(0, 7) } });
+  expect(cards().length).toBeGreaterThanOrEqual(1);
+  fireEvent.change(search, { target: { value: 'zzz' } });
+  expect(screen.getByText('No matching vacations.')).toBeInTheDocument();
+  // + Add vacation sits in the toolbar row, like the other tabs' main buttons.
+  const toolbar = screen.getByRole('button', { name: 'Notification settings' }).closest('.nr-search-toolbar');
+  expect(within(toolbar).getByRole('button', { name: '+ Add vacation' })).toBeInTheDocument();
 });

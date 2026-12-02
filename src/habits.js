@@ -393,3 +393,31 @@ export function matchesHabitSearch(habit, query) {
   return [habit.name, habit.description, habit.category, habit.group_name, describeSchedule(habit)]
     .some((value) => String(value || '').toLowerCase().includes(query));
 }
+
+const VACATION_RANGE = { month: 'short', day: 'numeric', year: 'numeric' };
+const VACATION_ORDER = { Now: 0, Upcoming: 1, Past: 2 };
+
+// What a vacation card shows: { status: 'Now' | 'Upcoming' | 'Past', days, range }.
+export function vacationSummary(vacation, today) {
+  const status = vacation.end_date < today ? 'Past' : vacation.start_date > today ? 'Upcoming' : 'Now';
+  return {
+    status,
+    days: daysBetween(vacation.start_date, vacation.end_date) + 1,
+    range: `${formatHabitDay(vacation.start_date, VACATION_RANGE)} – ${formatHabitDay(vacation.end_date, VACATION_RANGE)}`,
+  };
+}
+
+// Current vacations first, then upcoming, then past; earlier first within each.
+export function sortVacations(vacations, today) {
+  return [...vacations].sort((a, b) => VACATION_ORDER[vacationSummary(a, today).status]
+    - VACATION_ORDER[vacationSummary(b, today).status] || a.start_date.localeCompare(b.start_date));
+}
+
+// Search text (lowercase) against what a vacation card shows: its dates (as
+// written and as YYYY-MM-DD), its status, and its length ("7 days").
+export function matchesVacationSearch(vacation, query, today) {
+  if (!query) return true;
+  const { status, days, range } = vacationSummary(vacation, today);
+  return [range, status, `${days} ${days === 1 ? 'day' : 'days'}`, vacation.start_date, vacation.end_date]
+    .some((value) => value.toLowerCase().includes(query));
+}

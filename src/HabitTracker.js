@@ -12,6 +12,9 @@ import {
   isDoneOn,
   isHabitDue,
   matchesHabitSearch,
+  matchesVacationSearch,
+  sortVacations,
+  vacationSummary,
   parseLocalDate,
   pauseOn,
   streakText,
@@ -52,12 +55,6 @@ const NEW_HABIT_SCHEDULES = {
     schedule: (today) => ({ schedule_type: 'weekly', schedule_days: [weekdayOf(today)] }),
   },
 };
-
-// Current vacations first, then upcoming, then past.
-function vacationRank(vacation) {
-  const today = localDate();
-  return vacation.end_date < today ? 2 : vacation.start_date > today ? 1 : 0;
-}
 
 function habitListName(habit) {
   return habit.group_name || DEFAULT_HABIT_LIST;
@@ -102,7 +99,7 @@ function HabitTracker({ view, onHabitsChange }) {
 
   const today = localDate();
   const query = search.trim().toLowerCase();
-  const searchable = view === 'Today' || view === 'All Habits' || view === 'Archived';
+  const searchable = ['Today', 'All Habits', 'Archived', 'Vacations'].includes(view);
   const matches = (habit) => !searchable || matchesHabitSearch(habit, query);
   // Manual order (sort_order); new habits get the lowest value, so they start at the top.
   const activeHabits = habits.filter((habit) => !habit.is_archived)
@@ -507,18 +504,18 @@ function HabitTracker({ view, onHabitsChange }) {
   function renderVacations() {
     return <section className="members-panel nr-section" aria-labelledby="habit-vacation-heading">
       <div className="panel-heading"><h2 id="habit-vacation-heading">Vacations</h2>
-        <button type="button" className="primary-button" disabled={busy}
-          onClick={() => { setFormError(''); setVacationEditor({}); }}>+ Add vacation</button></div>
+        <span className="member-count">{vacations.length}</span></div>
       <p className="nr-help">Vacation days are excused for every habit: no reminders, nothing counted as missed, and streaks keep going.</p>
       {vacations.length === 0
         ? <EmptyState icon="✈" color="blue" title="No vacations planned.">Add one before a trip so your streaks are safe.</EmptyState>
-        : <div className="nr-list">{[...vacations].sort((a, b) => vacationRank(a) - vacationRank(b) || a.start_date.localeCompare(b.start_date)).map((vacation) => {
-          const status = vacation.end_date < today ? 'Past' : vacation.start_date > today ? 'Upcoming' : 'Now';
-          const days = Math.round((parseLocalDate(vacation.end_date) - parseLocalDate(vacation.start_date)) / 86400000) + 1;
+        : shownVacations.length === 0
+          ? <EmptyState icon="⌕" title="No matching vacations.">Try a month, a year, or Upcoming / Past.</EmptyState>
+        : <div className="nr-list">{shownVacations.map((vacation) => {
+          const { status, days, range } = vacationSummary(vacation, today);
           return <article className={`members-panel nr-section habit-item habit-vacation-card habit-vacation-${status.toLowerCase()}`} key={vacation.id}>
           <span className={`habit-icon icon-badge icon-badge-${status === 'Past' ? 'gray' : 'blue'}`} aria-hidden="true">✈</span>
           <div className="habit-card-main">
-            <h3>{formatHabitDay(vacation.start_date, FORMAT_RANGE)} – {formatHabitDay(vacation.end_date, FORMAT_RANGE)}</h3>
+            <h3>{range}</h3>
             <span className="nr-help"><span className="habit-tag">{status}</span> {days} {days === 1 ? 'day' : 'days'}</span>
           </div>
           <div className="nr-actions">
@@ -535,7 +532,9 @@ function HabitTracker({ view, onHabitsChange }) {
     setEditor({});
   }
 
-  const resultCount = view === 'Archived' ? archivedHabits.length : activeHabits.filter(matches).length;
+  const shownVacations = sortVacations(vacations, today).filter((vacation) => matchesVacationSearch(vacation, query, today));
+  const resultCount = view === 'Vacations' ? shownVacations.length
+    : view === 'Archived' ? archivedHabits.length : activeHabits.filter(matches).length;
 
   let content;
   if (view === 'Today') {
@@ -554,13 +553,16 @@ function HabitTracker({ view, onHabitsChange }) {
       <span>{loadError}</span>
       <button type="button" className="secondary-button" onClick={() => { setLoading(true); loadHabits(); }}>Retry loading</button>
     </div>}
-    <SearchToolbar label="Search habits" placeholder="Search habits..." value={search} onChange={setSearch}
+    <SearchToolbar label={view === 'Vacations' ? 'Search vacations' : 'Search habits'}
+      placeholder={view === 'Vacations' ? 'Search vacations (month, year, upcoming…)' : 'Search habits...'} value={search} onChange={setSearch}
       showSearch={searchable} resultCount={searchable && query ? resultCount : null}>
       <NotificationButtons turnOnLabel="Turn on habit reminders" />
       {view === 'Today' && <button type="button" className="primary-button" disabled={busy}
         onClick={openNewHabit}>+ New Habit</button>}
       {view === 'All Habits' && <button type="button" className="primary-button" disabled={busy}
         onClick={() => { setListError(''); setListDialog({}); }}>+ New Habit List</button>}
+      {view === 'Vacations' && <button type="button" className="primary-button" disabled={busy}
+        onClick={() => { setFormError(''); setVacationEditor({}); }}>+ Add vacation</button>}
     </SearchToolbar>
     {error && <p className="nr-error" role="alert">{error}</p>}
     {content}
