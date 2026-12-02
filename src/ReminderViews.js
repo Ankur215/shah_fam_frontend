@@ -1,6 +1,6 @@
 // The Reminders workspace: smart lists (Today, Scheduled, ...) and "My Lists"
 // on the left, the chosen list on the right, plus the list dialogs.
-import { useId, useRef, useState } from 'react';
+import { Fragment, useId, useRef, useState } from 'react';
 import FormDialog from './FormDialog';
 import ShareDialog from './Sharing';
 import usePersistentState from './persistentState';
@@ -96,6 +96,8 @@ export function ReminderWorkspace({
   const [filters, setFilters] = useState(NO_FILTERS);
   const [movingItem, setMovingItem] = useState(null);
   const newLine = useRef(null);
+  // Enter on a reminder opens a new line directly below it (this reminder's id).
+  const [insertAfter, setInsertAfter] = useState(null);
   const defaultId = lists.find((list) => list.is_default)?.id;
   const listsById = new Map(lists.map((list) => [list.id, list]));
   // `search` (lowercase text from the page's search box) shows results here,
@@ -113,6 +115,9 @@ export function ReminderWorkspace({
   const orderedListItems = [...(listSort === 'manual' ? listItems : sortReminders(listItems, listSort))]
     .sort((first, second) => Number(first.is_completed) - Number(second.is_completed)
       || (listSort === 'manual' ? (first.sort_order ?? 0) - (second.sort_order ?? 0) : 0));
+  // The list's last line adds below its last open reminder (in manual order).
+  const lastOpenId = listItems.filter((item) => !item.is_completed)
+    .sort((first, second) => (first.sort_order ?? 0) - (second.sort_order ?? 0)).at(-1)?.id;
   const visibleListItems = narrow(showCompleted ? orderedListItems : orderedListItems.filter((item) => !item.is_completed));
   // Lists a reminder in the selected list can be moved into (not view-only ones).
   const moveTargets = lists.filter((list) => list.id !== selectedListId && list.access !== 'view');
@@ -149,7 +154,8 @@ export function ReminderWorkspace({
       onDetails: () => onEditItem(item),
       onTrash: () => onTrashItem(item),
       onSkip: onSkipItem ? () => onSkipItem(item) : null,
-      onEnter: () => newLine.current?.focus(),
+      onEnter: () => (listsById.get(item.list_id ?? defaultId)?.access === 'view'
+        ? newLine.current?.focus() : setInsertAfter(item.id)),
     };
   }
 
@@ -182,11 +188,30 @@ export function ReminderWorkspace({
   </>;
 
   if (hidden) return null;
+  // The inline new line under a reminder after Enter. Adding there places the
+  // new reminder directly below it in the same list, then opens the next line
+  // below the new one, so several can be typed in a row.
+  function lineBelow(item) {
+    if (insertAfter !== item.id) return null;
+    const defaults = smartView ? smartDefaults[smartView] || (item.due_date ? { due_date: item.due_date } : {}) : {};
+    return <NewReminderLine key={`after-${item.id}`} autoFocus busy={busy} now={now} defaults={defaults}
+      inputRef={{ current: null }} label={`New reminder after ${item.title}`} placeholder="New reminder"
+      onCancel={() => setInsertAfter(null)}
+      onAdd={async (fields) => {
+        const created = await onAddItem({ ...fields, after_id: item.id }, item.list_id ?? defaultId);
+        if (created) setInsertAfter(typeof created === 'number' ? created : null);
+        return Boolean(created);
+      }} />;
+  }
+
   const renderSections = (list, label, inList) => list.map((section) => <section key={section.key} className="nr-smart-section"
     aria-label={section.title || label}>
     {section.title && section.title !== label && <h3 className={`nr-smart-heading${section.key === 'overdue' ? ' nr-overdue' : ''}`}>{section.title}</h3>}
     <ul className="nr-lines" aria-label={`${section.title || label} reminders`}>
-      {section.items.map((item) => <ReminderLine key={item.id} {...lineProps(item, { inList })} />)}
+      {section.items.map((item) => <Fragment key={item.id}>
+        <ReminderLine {...lineProps(item, { inList })} />
+        {lineBelow(item)}
+      </Fragment>)}
     </ul>
   </section>);
 
@@ -308,14 +333,17 @@ export function ReminderWorkspace({
         </div>
         {filterUi}
         <ul className="nr-lines" aria-label={`${selected.name} reminders`}>
-          {visibleListItems.map((item, index) => <ReminderLine key={item.id} {...lineProps(item, { inList: true })}
-            {...(listSort === 'manual' && !activeFilterCount ? {
-              onMoveUp: neighbour(index, -1) ? () => onReorderItems([item.id, neighbour(index, -1).id]) : null,
-              onMoveDown: neighbour(index, 1) ? () => onReorderItems([neighbour(index, 1).id, item.id]) : null,
-            } : {})}
-            onMove={moveTargets.length ? () => setMovingItem(item) : null} />)}
+          {visibleListItems.map((item, index) => <Fragment key={item.id}>
+            <ReminderLine {...lineProps(item, { inList: true })}
+              {...(listSort === 'manual' && !activeFilterCount ? {
+                onMoveUp: neighbour(index, -1) ? () => onReorderItems([item.id, neighbour(index, -1).id]) : null,
+                onMoveDown: neighbour(index, 1) ? () => onReorderItems([neighbour(index, 1).id, item.id]) : null,
+              } : {})}
+              onMove={moveTargets.length ? () => setMovingItem(item) : null} />
+            {lineBelow(item)}
+          </Fragment>)}
           {selected.access !== 'view' && <NewReminderLine key={selected.id} inputRef={newLine} busy={busy} now={now}
-            onAdd={(fields) => onAddItem(fields, selected.id)} />}
+            onAdd={(fields) => onAddItem({ ...fields, ...(lastOpenId ? { after_id: lastOpenId } : {}) }, selected.id)} />}
           {!visibleListItems.length && activeFilterCount > 0 && <li className="nr-note-list-empty">No reminders match these filters.</li>}
           {!visibleListItems.length && !activeFilterCount && selected.access === 'view' && <li className="nr-note-list-empty">No items in this list.</li>}
         </ul>

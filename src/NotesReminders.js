@@ -691,6 +691,24 @@ const NotesReminders = forwardRef(function NotesReminders({ startOnFirstTab = fa
     return true;
   }
 
+  // Adds a reminder and returns its id (false if it could not be saved).
+  async function addReminder(fields, listId) {
+    setBusy(true);
+    setError('');
+    try {
+      const created = await apiJson(REMINDERS_ENDPOINT, {
+        method: 'POST', body: JSON.stringify({ ...fields, list_id: listId }),
+      });
+      await refreshAfterChange();
+      return created?.id ?? true;
+    } catch (err) {
+      setError(`Could not add reminder: ${err.message}`);
+      return false;
+    } finally {
+      setBusy(false);
+    }
+  }
+
   async function skipReminder(item) {
     setBusy(true);
     setError('');
@@ -974,9 +992,7 @@ const NotesReminders = forwardRef(function NotesReminders({ startOnFirstTab = fa
       onReorderItems={(ids) => mutate(`${REMINDERS_ENDPOINT}/order`, {
         method: 'PUT', body: JSON.stringify({ ids }),
       }, 'Could not reorder reminders')}
-      onAddItem={async (fields, listId) => mutate(REMINDERS_ENDPOINT, {
-        method: 'POST', body: JSON.stringify({ ...fields, list_id: listId }),
-      }, 'Could not add reminder')} />
+      onAddItem={addReminder} />
     <div className={`nr-note-workspace${showNoteDetail ? ' nr-note-detail-open' : ''}`}
       hidden={!hasLoaded || loading || !isNoteListView}>
       {(!query || searchingNoteList) && <NoteSidebar heading={NOTE_LIST_HEADINGS[view] || 'Notes'} notes={visibleNotes}

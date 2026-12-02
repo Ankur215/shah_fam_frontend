@@ -235,7 +235,7 @@ test('a habit entry can be moved to another list', async () => {
   })));
 });
 
-test('Enter renames a habit, then a new habit line creates a daily habit in the list', async () => {
+test('Enter renames a habit, then the line right below creates a daily habit after it', async () => {
   let habits = [habitFixture({ id: 1, name: 'Walk', group_name: 'Health', is_owner: true })];
   global.fetch = jest.fn((url, options) => {
     if (url === '/api/habits/1' && options?.method === 'PUT') {
@@ -255,7 +255,7 @@ test('Enter renames a habit, then a new habit line creates a daily habit in the 
   walk.focus();
   fireEvent.change(walk, { target: { value: 'Evening walk' } });
   fireEvent.keyDown(walk, { key: 'Enter' });
-  const newLine = screen.getByRole('textbox', { name: 'New habit' });
+  const newLine = screen.getByRole('textbox', { name: /^New habit after/ });
   expect(newLine).toHaveFocus();
   await waitFor(() => expect(global.fetch).toHaveBeenCalledWith('/api/habits/1', expect.objectContaining({
     method: 'PUT', body: JSON.stringify({ name: 'Evening walk' }),
@@ -266,10 +266,15 @@ test('Enter renames a habit, then a new habit line creates a daily habit in the 
   expect(await screen.findByRole('textbox', { name: 'Habit Stretch' })).toBeInTheDocument();
   const post = global.fetch.mock.calls.find(([url, options]) => url === '/api/habits' && options?.method === 'POST');
   expect(JSON.parse(post[1].body)).toEqual(expect.objectContaining({
-    name: 'Stretch', group_name: 'Health', schedule_type: 'daily', start_date: today,
+    name: 'Stretch', group_name: 'Health', schedule_type: 'daily', start_date: today, after_id: 1,
   }));
-  expect(screen.getByRole('textbox', { name: 'New habit' })).toHaveFocus();
-  expect(screen.getByRole('textbox', { name: 'New habit' })).toHaveValue('');
+  // The next line opens right below the new habit, ready for another.
+  const next = await screen.findByRole('textbox', { name: 'New habit after Stretch' });
+  expect(next).toHaveFocus();
+  expect(next).toHaveValue('');
+  // Enter on an empty line closes it.
+  fireEvent.keyDown(next, { key: 'Enter' });
+  expect(screen.queryByRole('textbox', { name: /^New habit after/ })).not.toBeInTheDocument();
 });
 
 test('one button hides and shows habits already completed today in a list', async () => {

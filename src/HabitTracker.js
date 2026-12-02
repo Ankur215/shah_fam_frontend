@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useId, useRef, useState } from 'react';
+import { Fragment, useCallback, useEffect, useId, useRef, useState } from 'react';
 import { API_URL, apiJson } from './api';
 import FormDialog from './FormDialog';
 import { localDateString as localDate } from './dates';
@@ -83,12 +83,13 @@ function HabitTracker({ view, onHabitsChange }) {
   const [selectedGroupKey, setSelectedGroupKey] = usePersistentState('habits.selectedList', null,
     (value) => value === null || isListKey(value));
   const [showGroupDetail, setShowGroupDetail] = useState(false);
-  const [newHabitName, setNewHabitName] = useState('');
   const [newHabitSchedule, setNewHabitSchedule] = useState('daily');
   const [showCompletedHabits, setShowCompletedHabits] = usePersistentState('habits.showCompleted', true,
     (value) => typeof value === 'boolean');
   const [groupSharing, setGroupSharing] = useState(null);
   const newHabitInput = useRef(null);
+  // Enter on a habit opens a new line directly below it (this habit's id).
+  const [insertAfterHabit, setInsertAfterHabit] = useState(null);
   const [groupDialog, setGroupDialog] = useState(null);
   // Your saved habit lists ([{ id, name }]); Personal is built in and not listed.
   const [ownLists, setOwnLists] = useState([]);
@@ -247,32 +248,31 @@ function HabitTracker({ view, onHabitsChange }) {
     }
   }
 
-  // Enter on the "New habit" line: a daily habit in the current list. The full
-  // editor is still available for schedules and reminders.
-  // "Walk every Mon Wed at 7am" adds "Walk" on Mondays and Wednesdays with a 07:00 reminder.
-  const quickAdd = parseHabitText(newHabitName);
-  const quickAddPreview = newHabitName.trim() ? describeHabitQuickAdd(quickAdd) : '';
-
-  async function quickAddHabit(groupKey) {
-    const { name, ...schedule } = quickAdd;
-    if (!name || busy) return;
+  // Adds a habit typed on a "New habit" line to a list, optionally directly
+  // below another habit, and returns its id (false if it could not be saved).
+  // "Walk every Mon Wed at 7am" adds "Walk" on Mondays and Wednesdays with a
+  // 07:00 reminder; otherwise the schedule chosen next to the list's last line applies.
+  async function addHabit(text, groupKey, afterId = null) {
+    const { name, ...schedule } = parseHabitText(text);
+    if (!name || busy) return false;
     setBusy(true);
     setError('');
     try {
-      await apiJson(HABITS_ENDPOINT, {
+      const created = await apiJson(HABITS_ENDPOINT, {
         method: 'POST',
         body: JSON.stringify({
           name, group_name: groupKey,
           ...NEW_HABIT_SCHEDULES[newHabitSchedule].schedule(today), start_date: today, ...schedule,
+          ...(afterId ? { after_id: afterId } : {}),
         }),
       });
-      setNewHabitName('');
       await loadHabits();
+      return created?.id ?? true;
     } catch (err) {
       setError(`Could not add habit. ${err.message}`);
+      return false;
     } finally {
       setBusy(false);
-      newHabitInput.current?.focus();
     }
   }
 
@@ -387,6 +387,9 @@ function HabitTracker({ view, onHabitsChange }) {
     // Rename and Delete are offered for your own saved lists (not Personal or lists shared with you).
     const selectedOwnList = ownLists.find((list) => list.name === selectedGroup.label) || null;
     const doneToday = (habit) => isDoneOn(habit, today);
+    // The list's last line adds below its last habit (in manual order).
+    const lastHabitId = selectedGroup ? [...selectedGroup.habits]
+      .sort((first, second) => (first.sort_order ?? 0) - (second.sort_order ?? 0)).at(-1)?.id : null;
     const completedCount = selectedGroup ? selectedGroup.habits.filter(doneToday).length : 0;
     const shownHabits = !selectedGroup ? [] : showCompletedHabits
       ? selectedGroup.habits : selectedGroup.habits.filter((habit) => !doneToday(habit));
@@ -442,7 +445,7 @@ function HabitTracker({ view, onHabitsChange }) {
               };
               const above = neighbour(-1);
               const below = neighbour(1);
-              return <HabitLine key={habit.id} habit={habit} done={done}
+              return <Fragment key={habit.id}><HabitLine habit={habit} done={done}
                 disabled={habit.access === 'view'}
                 check={dueToday
                   ? renderHabitCheck(habit, today)
@@ -456,30 +459,24 @@ function HabitTracker({ view, onHabitsChange }) {
                 onMoveUp={above ? () => reorderHabits([habit.id, above.id]) : null}
                 onMoveDown={below ? () => reorderHabits([below.id, habit.id]) : null}
                 onArchive={() => archiveHabit(habit)}
-                onEnter={() => newHabitInput.current?.focus()} />;
+                onEnter={() => (habit.access === 'view' ? newHabitInput.current?.focus() : setInsertAfterHabit(habit.id))} />
+                {insertAfterHabit === habit.id && <NewHabitLine key={`after-${habit.id}`} autoFocus busy={busy}
+                  label={`New habit after ${habit.name}`} onCancel={() => setInsertAfterHabit(null)}
+                  onAdd={async (text) => {
+                    const created = await addHabit(text, selectedGroup.key, habit.id);
+                    if (created) setInsertAfterHabit(typeof created === 'number' ? created : null);
+                    return Boolean(created);
+                  }} />}
+              </Fragment>;
             })}
-            <li className="nr-line nr-line-new">
-              <span className="nr-check nr-check-placeholder habit-not-due" aria-hidden="true" />
-              <div className="nr-line-body">
-                <input ref={newHabitInput} className="nr-line-text" aria-label="New habit"
-                  placeholder="New habit (try “every Mon Wed at 7am”)"
-                  aria-describedby={quickAddPreview ? 'habit-quick-add' : undefined}
-                  maxLength={100} value={newHabitName} onChange={(event) => setNewHabitName(event.target.value)}
-                  onKeyDown={(event) => {
-                    if (event.key === 'Enter') {
-                      event.preventDefault();
-                      quickAddHabit(selectedGroup.key);
-                    }
-                  }} />
-                {quickAddPreview && <small id="habit-quick-add" className="nr-line-meta">{quickAddPreview}</small>}
-              </div>
-              <select className="habit-new-schedule" aria-label="Repeats for new habit" value={newHabitSchedule}
+            <NewHabitLine key={selectedGroup.key} inputRef={newHabitInput} busy={busy}
+              onAdd={(text) => addHabit(text, selectedGroup.key, lastHabitId)}
+              schedule={<select className="habit-new-schedule" aria-label="Repeats for new habit" value={newHabitSchedule}
                 onChange={(event) => setNewHabitSchedule(event.target.value)}>
                 {Object.entries(NEW_HABIT_SCHEDULES).map(([value, option]) => <option key={value} value={value}>
                   {typeof option.label === 'function' ? option.label(today) : option.label}
                 </option>)}
-              </select>
-            </li>
+              </select>} />
           </ul>
         </> : <p className="nr-note-detail-empty">Choose a list to see its habits.</p>}
       </section>
@@ -682,6 +679,42 @@ function HabitLine({
       {!disabled && <button type="button" aria-label={`Archive ${habit.name}`}
         title="Archive (restore it from Archived)" disabled={busy} onClick={onArchive}>×</button>}
     </div>
+  </li>;
+}
+
+// A line for adding a habit. The list's last line stays in place (with a
+// schedule choice next to it); an inline line (`onCancel` given, opened by
+// Enter on a habit) closes with Escape, or with Enter or leaving it while empty.
+function NewHabitLine({ inputRef, label = 'New habit', busy, autoFocus = false, schedule = null, onAdd, onCancel }) {
+  const [text, setText] = useState('');
+  const previewId = useId();
+  const preview = text.trim() ? describeHabitQuickAdd(parseHabitText(text)) : '';
+
+  async function add() {
+    if (await onAdd(text)) setText('');
+    inputRef?.current?.focus();
+  }
+
+  return <li className="nr-line nr-line-new">
+    <span className="nr-check nr-check-placeholder habit-not-due" aria-hidden="true" />
+    <div className="nr-line-body">
+      <input ref={inputRef} className="nr-line-text" aria-label={label} autoFocus={autoFocus}
+        placeholder={schedule ? 'New habit (try “every Mon Wed at 7am”)' : 'New habit'}
+        aria-describedby={preview ? previewId : undefined}
+        maxLength={100} value={text} onChange={(event) => setText(event.target.value)}
+        onBlur={() => { if (onCancel && !text.trim()) onCancel(); }}
+        onKeyDown={(event) => {
+          if (event.key === 'Enter') {
+            event.preventDefault();
+            if (onCancel && !text.trim()) onCancel();
+            else if (!busy) add();
+          } else if (event.key === 'Escape' && onCancel) {
+            onCancel();
+          }
+        }} />
+      {preview && <small id={previewId} className="nr-line-meta">{preview}</small>}
+    </div>
+    {schedule}
   </li>;
 }
 

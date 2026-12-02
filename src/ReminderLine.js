@@ -155,10 +155,14 @@ export function ReminderLine({
   </li>;
 }
 
-// The last line of a list: typing a title (dates, repeats, and #tags typed into
-// it are understood) and pressing Enter adds a reminder. `defaults` adds fields,
-// e.g. today's date in the Today list.
-export function NewReminderLine({ inputRef, busy, now, defaults = {}, placeholder, onAdd }) {
+// A line for adding a reminder: typing a title (dates, repeats, and #tags typed
+// into it are understood) and pressing Enter adds it. `defaults` adds fields,
+// e.g. today's date in the Today list. The list's last line stays in place; an
+// inline line (`onCancel` given, opened by Enter on a reminder) closes again
+// with Escape, or with Enter or leaving it while empty.
+export function NewReminderLine({
+  inputRef, busy, now, defaults = {}, placeholder, onAdd, label = 'New reminder', autoFocus = false, onCancel,
+}) {
   const [text, setText] = useState('');
   const previewId = useId();
   const parsed = parseReminderText(text, now);
@@ -176,15 +180,18 @@ export function NewReminderLine({ inputRef, busy, now, defaults = {}, placeholde
   return <li className="nr-line nr-line-new">
     <span className="nr-check nr-check-placeholder" aria-hidden="true" />
     <div className="nr-line-body">
-      <input ref={inputRef} className="nr-line-text" aria-label="New reminder"
+      <input ref={inputRef} className="nr-line-text" aria-label={label} autoFocus={autoFocus}
         placeholder={placeholder || 'New reminder (try “tomorrow 6pm #home”)'} aria-describedby={preview ? previewId : undefined}
         maxLength={255} value={text} onChange={(event) => setText(event.target.value)}
+        onBlur={() => { if (onCancel && !text.trim()) onCancel(); }}
         onKeyDown={(event) => {
           if (event.key === 'Enter') {
             event.preventDefault();
-            add();
+            if (onCancel && !text.trim()) onCancel();
+            else add();
           } else if (event.key === 'Escape') {
-            setText('');
+            if (onCancel) onCancel();
+            else setText('');
           }
         }} />
       {preview && <small id={previewId} className="nr-line-meta">{fields.due_date ? 'Due ' : ''}{preview}</small>}

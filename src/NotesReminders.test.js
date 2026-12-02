@@ -2003,7 +2003,7 @@ test('reminder lists have group tabs and a menu to edit their group and tags', a
   })));
 });
 
-test('reminders are editable lines and Enter saves then moves to the new reminder line', async () => {
+test('reminders are editable lines and Enter saves then opens a new line right below', async () => {
   global.fetch = jest.fn((url, options) => {
     if (options?.method === 'PUT') return Promise.resolve(response({ id: 2 }));
     return Promise.resolve(response(
@@ -2021,7 +2021,7 @@ test('reminders are editable lines and Enter saves then moves to the new reminde
   await waitFor(() => expect(global.fetch).toHaveBeenCalledWith('/api/reminders/2', expect.objectContaining({
     method: 'PUT', body: JSON.stringify({ title: 'Call grandma' }),
   })));
-  expect(screen.getByRole('textbox', { name: 'New reminder' })).toHaveFocus();
+  expect(screen.getByRole('textbox', { name: /^New reminder after/ })).toHaveFocus();
 });
 
 test('the new reminder line stays usable while the previous reminder saves', async () => {
@@ -2039,7 +2039,7 @@ test('the new reminder line stays usable while the previous reminder saves', asy
   input.focus();
   fireEvent.change(input, { target: { value: 'Call grandma' } });
   fireEvent.keyDown(input, { key: 'Enter' });
-  const newLine = screen.getByRole('textbox', { name: 'New reminder' });
+  const newLine = screen.getByRole('textbox', { name: /^New reminder after/ });
   await waitFor(() => expect(global.fetch).toHaveBeenCalledWith('/api/reminders/2', expect.objectContaining({ method: 'PUT' })));
   expect(newLine).toBeEnabled();
   expect(newLine).toHaveFocus();

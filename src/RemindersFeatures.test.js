@@ -324,3 +324,38 @@ test('pressing n in the reminders workspace focuses the new reminder line', asyn
   fireEvent.keyDown(complete, { key: 'n' });
   expect(screen.getByRole('textbox', { name: 'New reminder' })).toHaveFocus();
 });
+
+test('Enter on a reminder adds new ones directly below it, one after another', async () => {
+  const server = fakeServer({ reminders: [
+    { id: 1, title: 'Milk', sort_order: 1 }, { id: 2, title: 'Eggs', sort_order: 2 },
+  ] });
+  await openReminders();
+  const milk = await screen.findByRole('textbox', { name: 'Reminder Milk' });
+  milk.focus();
+  fireEvent.keyDown(milk, { key: 'Enter' });
+  const below = screen.getByRole('textbox', { name: 'New reminder after Milk' });
+  expect(below).toHaveFocus();
+  // The new line sits between Milk and Eggs.
+  const order = () => screen.getAllByRole('textbox').map((input) => input.getAttribute('aria-label'))
+    .filter((label) => /^(Reminder |New reminder)/.test(label));
+  expect(order()).toEqual(['Reminder Milk', 'New reminder after Milk', 'Reminder Eggs', 'New reminder']);
+  fireEvent.change(below, { target: { value: 'Bread' } });
+  fireEvent.keyDown(below, { key: 'Enter' });
+  await waitFor(() => expect(server.reminders.find((item) => item.title === 'Bread')).toEqual(expect.objectContaining({ after_id: 1 })));
+  // Then the next line opens below the new reminder.
+  expect(await screen.findByRole('textbox', { name: 'New reminder after Bread' })).toHaveFocus();
+  fireEvent.keyDown(screen.getByRole('textbox', { name: 'New reminder after Bread' }), { key: 'Escape' });
+  expect(screen.queryByRole('textbox', { name: /^New reminder after/ })).not.toBeInTheDocument();
+});
+
+test('the last line of a list adds at the end of the list', async () => {
+  const server = fakeServer({ reminders: [
+    { id: 1, title: 'Milk', sort_order: 1 }, { id: 2, title: 'Eggs', sort_order: 2 },
+    { id: 3, title: 'Done item', sort_order: 0, is_completed: true },
+  ] });
+  await openReminders();
+  const line = await screen.findByRole('textbox', { name: 'New reminder' });
+  fireEvent.change(line, { target: { value: 'Butter' } });
+  fireEvent.keyDown(line, { key: 'Enter' });
+  await waitFor(() => expect(server.reminders.find((item) => item.title === 'Butter')).toEqual(expect.objectContaining({ after_id: 2 })));
+});
