@@ -94,7 +94,7 @@ test('orders the main sections consistently in navigation and introduction', asy
 
   const sections = screen.getByLabelText('Available sections');
   expect(within(sections).getAllByRole('heading', { level: 3 }).map((heading) => heading.textContent))
-    .toEqual(['Family members & tree', 'Notes, Reminders, Habits', 'Gift', 'Charity', 'Medical reports']);
+    .toEqual(['Family members & tree', 'Notes, Reminders, Habits', 'Gifts & Giving', 'Medical reports']);
 });
 
 test('preserves section order for accounts with limited access', async () => {
@@ -329,9 +329,7 @@ test('opens introduction from the logo and explains account module access', asyn
     .toHaveTextContent('Available');
   expect(screen.getByText('Medical reports').parentElement)
     .toHaveTextContent('Ask your super admin');
-  expect(screen.getByText('Gift').parentElement)
-    .toHaveTextContent('Ask your super admin');
-  expect(screen.getByText('Charity').parentElement)
+  expect(screen.getByText('Gifts & Giving').parentElement)
     .toHaveTextContent('Ask your super admin');
   expect(screen.getByText('Family members & tree').closest('.introduction-module-column'))
     .toHaveAttribute('aria-label', 'Available sections');
@@ -1478,4 +1476,28 @@ test('each side navigation item opens its first section', async () => {
   expect(screen.getByRole('button', { name: 'Charity' })).toHaveAttribute('aria-pressed', 'true');
   go('Gifts & Giving');
   expect(screen.getByRole('button', { name: 'Gift' })).toHaveAttribute('aria-pressed', 'true');
+});
+
+test('the introduction lists the same sections as the sidebar, in the same order and colors', async () => {
+  render(<App />);
+  const nav = await screen.findByRole('navigation', { name: 'Main navigation' });
+  // The sidebar's family sections (User accounts is an admin tool, not a family section).
+  const navItems = within(nav).getAllByRole('button').slice(1);
+  const cards = within(screen.getByLabelText('Available sections')).getAllByRole('article');
+  expect(cards).toHaveLength(navItems.length);
+  const color = (element) => [...element.querySelector('.icon-badge').classList].find((name) => name.startsWith('icon-badge-'));
+  cards.forEach((card, index) => {
+    expect(color(card)).toBe(color(navItems[index]));
+    expect(card.querySelector('.icon-badge').textContent).toBe(navItems[index].querySelector('.icon-badge').textContent);
+  });
+});
+
+test('a charity-only account sees one Gifts & Giving section in both places', async () => {
+  const user = { id: 2, role: 'user', email: 'giver@example.com', accessPages: ['charity'] };
+  global.fetch = jest.fn((url) => Promise.resolve(url === '/api/auth/me' ? apiResponse({ user }) : apiResponse([])));
+  render(<App />);
+  const nav = await screen.findByRole('navigation', { name: 'Main navigation' });
+  expect(within(nav).getAllByRole('button').map((button) => button.textContent)).toEqual(['▤Gifts & Giving']);
+  expect(within(screen.getByLabelText('Available sections')).getAllByRole('heading', { level: 3 })
+    .map((heading) => heading.textContent)).toEqual(['Gifts & Giving']);
 });

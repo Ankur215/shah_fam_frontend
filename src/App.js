@@ -17,45 +17,9 @@ import useReminderNotifications from './reminderNotifications';
 import UndoToast from './UndoToast';
 import { formatDate as formatUtcDate, localDateString as getLocalDateString } from './dates';
 import { AddIcon } from './icons';
+import { SECTIONS, hasSectionAccess } from './sections';
 
 const FAMILY_MEMBERS_ENDPOINT = `${API_URL}/api/family-members`;
-const MODULES = [
-  {
-    id: 'family',
-    name: 'Family members & tree',
-    description: 'View family profiles, important dates, and family relationships.',
-    icon: '⌂',
-    color: 'teal',
-  },
-  {
-    id: 'notes',
-    name: 'Notes, Reminders, Habits',
-    description: 'Write notes, keep reminder lists, and track daily habits.',
-    icon: '✎',
-    color: 'blue',
-  },
-  {
-    id: 'gifts',
-    name: 'Gift',
-    description: 'Record gifts given to or received from family and friends.',
-    icon: '▤',
-    color: 'orange',
-  },
-  {
-    id: 'charity',
-    name: 'Charity',
-    description: 'Keep a record of charitable activities and contributions.',
-    icon: '♡',
-    color: 'rose',
-  },
-  {
-    id: 'medical',
-    name: 'Medical reports',
-    description: 'Keep track of family health information and medical reports.',
-    icon: '✚',
-    color: 'red',
-  },
-];
 function getInitials(firstName, lastName) {
   return `${firstName?.[0] || ''}${lastName?.[0] || ''}`.toUpperCase();
 }
@@ -522,6 +486,16 @@ function App() {
     }
   }
 
+  // Opens a section from the sidebar at its first tab.
+  function openSection(section) {
+    if (section.id === 'family') navigateTo('members', { resetFamily: true });
+    else if (section.id === 'notes') {
+      if (activePage === 'notes') notesModuleRef.current?.openFirstTab();
+      else navigateTo('notes');
+    } else if (section.id === 'giving') navigateTo(hasGiftsPageAccess ? 'gifts' : 'charity');
+    else navigateTo(section.id);
+  }
+
   async function navigateTo(page, { resetFamily = false } = {}) {
     if (activePage === 'notes' && page !== 'notes' &&
         notesModuleRef.current && !(await notesModuleRef.current.flush())) return;
@@ -607,53 +581,18 @@ function App() {
           {(['admin', 'super_admin'].includes(authUser.role) || hasFamilyPageAccess || hasMedicalPageAccess) && (
             <div className="sidebar-label">FAMILY</div>
           )}
-          {hasFamilyPageAccess && (
+          {SECTIONS.filter((section) => hasSectionAccess(section, accessPages)).map((section) => (
             <button
-              className={`nav-item ${activePage === 'members' ? 'nav-item-active' : ''}`}
+              key={section.id}
+              className={`nav-item ${section.pages.includes(activePage) ? 'nav-item-active' : ''}`}
               type="button"
-              aria-current={activePage === 'members' ? 'page' : undefined}
-              onClick={() => navigateTo('members', { resetFamily: true })}
+              aria-current={section.pages.includes(activePage) ? 'page' : undefined}
+              onClick={() => openSection(section)}
             >
-              <span className="nav-icon icon-badge icon-badge-teal" aria-hidden="true">⌂</span>
-              Family
+              <span className={`nav-icon icon-badge icon-badge-${section.color}`} aria-hidden="true">{section.icon}</span>
+              {section.label}
             </button>
-          )}
-          {hasNotesPageAccess && (
-            <button
-              className={`nav-item ${activePage === 'notes' ? 'nav-item-active' : ''}`}
-              type="button"
-              aria-current={activePage === 'notes' ? 'page' : undefined}
-              onClick={() => {
-                if (activePage === 'notes') notesModuleRef.current?.openFirstTab();
-                else navigateTo('notes');
-              }}
-            >
-              <span className="nav-icon icon-badge icon-badge-blue" aria-hidden="true">✎</span>
-              Notes, Reminders, Habits
-            </button>
-          )}
-          {(hasGiftsPageAccess || hasCharityPageAccess) && (
-            <button
-              className={`nav-item ${
-                activePage === 'gifts' || activePage === 'charity' ? 'nav-item-active' : ''
-              }`}
-              type="button"
-              aria-current={activePage === 'gifts' || activePage === 'charity' ? 'page' : undefined}
-              onClick={() => navigateTo(hasGiftsPageAccess ? 'gifts' : 'charity')}
-            >
-              <span className="nav-icon icon-badge icon-badge-orange" aria-hidden="true">▤</span>
-              Gifts & Giving
-            </button>
-          )}
-          {hasMedicalPageAccess && <button
-            className={`nav-item ${activePage === 'medical' ? 'nav-item-active' : ''}`}
-            type="button"
-            aria-current={activePage === 'medical' ? 'page' : undefined}
-            onClick={() => navigateTo('medical')}
-          >
-            <span className="nav-icon icon-badge icon-badge-red" aria-hidden="true">✚</span>
-            Medical reports
-          </button>}
+          ))}
         </nav>
 
         <div className="sidebar-note">
@@ -731,13 +670,6 @@ function App() {
                   <span className="eyebrow">YOUR ACCOUNT</span>
                   <h2 id="modules-heading">Sections and access</h2>
                 </div>
-                <span className="introduction-role">
-                  {authUser.role === 'super_admin'
-                    ? 'Super admin'
-                    : authUser.role === 'admin'
-                      ? 'Admin'
-                      : 'Family user'}
-                </span>
               </div>
               <div className="introduction-modules">
                 {[true, false].map((hasAccess) => (
@@ -752,7 +684,7 @@ function App() {
                           : 'Sections to request'
                     }
                   >
-                    {MODULES.filter((module) => accessPages.includes(module.id) === hasAccess)
+                    {SECTIONS.filter((section) => hasSectionAccess(section, accessPages) === hasAccess)
                       .map((module) => (
                         <article
                           className={`introduction-module ${
@@ -767,7 +699,7 @@ function App() {
                           </span>
                           <div>
                             <div className="introduction-module-title">
-                              <h3>{module.name}</h3>
+                              <h3>{module.title}</h3>
                               <span className="introduction-access-status">
                                 {hasAccess
                                   ? 'Available'
