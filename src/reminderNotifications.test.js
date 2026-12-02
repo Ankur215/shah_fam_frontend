@@ -1,6 +1,6 @@
 import { render, waitFor } from '@testing-library/react';
 import useReminderNotifications, {
-  DEFAULT_NOTIFICATION_SETTINGS, alertMoment, missedReminders, readNotificationSettings, remindersToNotify,
+  DEFAULT_NOTIFICATION_SETTINGS, alertMoment, habitsToNotify, missedReminders, readNotificationSettings, remindersToNotify,
 } from './reminderNotifications';
 import { localDateString } from './dates';
 
@@ -123,11 +123,11 @@ describe('settings and all-day reminders', () => {
       expect(global.Notification).not.toHaveBeenCalled();
       unmount();
       // Remembered in this browser: a reload (or a second tab) does not alert again.
-      const again = render(<InAppNotifier />);
-      await waitFor(() => expect(global.fetch).toHaveBeenCalledTimes(2));
+      const { unmount: unmountAgain } = render(<InAppNotifier />);
+      await waitFor(() => expect(global.fetch.mock.calls.filter(([url]) => url === '/api/reminders')).toHaveLength(2));
       await new Promise((resolve) => setTimeout(resolve, 0));
       expect(alerts).toHaveLength(1);
-      again.unmount();
+      unmountAgain();
     } finally {
       delete global.Notification;
     }
@@ -142,16 +142,65 @@ describe('settings and all-day reminders', () => {
     global.fetch = jest.fn(() => Promise.resolve(response([reminder({ id: 7, due_date: localDateString(dueNow), due_time: dueTime })])));
     try {
       window.localStorage.setItem('shahFamily.reminders.notificationSettings', JSON.stringify({ enabled: false }));
-      const off = render(<Notifier enabled />);
+      const { unmount: unmountOff } = render(<Notifier enabled />);
       await new Promise((resolve) => setTimeout(resolve, 0));
       expect(global.fetch).not.toHaveBeenCalled();
-      off.unmount();
+      unmountOff();
       window.localStorage.setItem('shahFamily.reminders.notificationSettings', JSON.stringify({ silent: true }));
-      const on = render(<Notifier enabled />);
+      const { unmount: unmountOn } = render(<Notifier enabled />);
       await waitFor(() => expect(shown).toEqual([expect.objectContaining({ title: 'Call home', silent: true })]));
-      on.unmount();
+      unmountOn();
     } finally {
       delete global.Notification;
+    }
+  });
+});
+
+describe('habit reminders', () => {
+  const at10 = new Date(2026, 4, 10, 10, 2);
+  const habit = (overrides) => ({
+    id: 3, name: 'Stretch', reminder_time: '10:00', start_date: '2026-05-01', schedule_type: 'daily',
+    schedule_days: [], completed_dates: [], is_archived: false, ...overrides,
+  });
+
+  test('a due habit notifies once, shortly after its reminder time', () => {
+    const notified = new Set();
+    const due = habitsToNotify([habit()], at10, notified);
+    expect(due.map(({ habit: item }) => item.name)).toEqual(['Stretch']);
+    notified.add(due[0].key);
+    expect(habitsToNotify([habit()], at10, notified)).toEqual([]);
+    expect(habitsToNotify([habit()], new Date(2026, 4, 10, 9, 59), new Set())).toEqual([]);
+    expect(habitsToNotify([habit()], new Date(2026, 4, 10, 10, 30), new Set())).toEqual([]);
+  });
+
+  test('skips habits that are done, paused, not scheduled, archived, or on vacation', () => {
+    const skipped = [
+      habit({ id: 1, completed_dates: ['2026-05-10'] }),
+      habit({ id: 2, pauses: [{ from: '2026-05-09', until: null }] }),
+      habit({ id: 3, schedule_type: 'weekly', schedule_days: [0] }), // 2026-05-10 is a Sunday
+      habit({ id: 4, is_archived: true }),
+      habit({ id: 5, reminder_time: null }),
+    ];
+    expect(habitsToNotify(skipped, at10, new Set())).toEqual([]);
+    expect(habitsToNotify([habit()], at10, new Set(), [{ start_date: '2026-05-10', end_date: '2026-05-12' }])).toEqual([]);
+  });
+
+  test('the app-wide notifier sends habit reminders on any page', async () => {
+    const shown = [];
+    global.Notification = jest.fn(function Notification(title, options) { shown.push({ title, ...options }); });
+    global.Notification.permission = 'granted';
+    const now = new Date(Date.now() - 30000);
+    const time = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+    global.fetch = jest.fn((url) => Promise.resolve(response(url === '/api/habits'
+      ? [habit({ id: 8, name: 'Walk', reminder_time: time, start_date: localDateString(new Date(Date.now() - 86400000 * 3)) })]
+      : [])));
+    try {
+      const { unmount } = render(<Notifier enabled />);
+      await waitFor(() => expect(shown).toEqual([expect.objectContaining({ title: 'Walk', body: 'Time for your habit.' })]));
+      unmount();
+    } finally {
+      delete global.Notification;
+      window.localStorage.clear();
     }
   });
 });

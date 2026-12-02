@@ -8,8 +8,11 @@ import { useEffect, useRef } from 'react';
 import { API_URL, apiJson } from './api';
 import { parseLocalDate, reminderDate } from './reminderDates';
 import { localDateString } from './dates';
+import { isDoneOn, isHabitDue, vacationOn } from './habits';
 
 const REMINDERS_ENDPOINT = `${API_URL}/api/reminders`;
+const HABITS_ENDPOINT = `${API_URL}/api/habits`;
+const VACATIONS_ENDPOINT = `${API_URL}/api/habit-vacations`;
 const CHECK_INTERVAL_MS = 30000;
 const REFRESH_INTERVAL_MS = 60000;
 // Only reminders that came due this recently notify, so opening the app does not
@@ -107,6 +110,22 @@ export function missedReminders(reminders, now, settings = DEFAULT_NOTIFICATION_
   });
 }
 
+// Habits whose reminder time came up in the last few minutes today: due (not
+// paused), not done yet, not on a family vacation, and not notified before.
+export function habitsToNotify(habits, now, notifiedKeys, vacations = []) {
+  const day = localDateString(now);
+  if (vacationOn(vacations, day)) return [];
+  return habits.flatMap((habit) => {
+    if (habit.is_archived || !habit.reminder_time || !isHabitDue(habit, day) || isDoneOn(habit, day)) return [];
+    const [hours, minutes] = habit.reminder_time.split(':').map(Number);
+    const due = parseLocalDate(day);
+    due.setHours(hours, minutes, 0, 0);
+    if (due > now || now - due > NOTIFY_WINDOW_MS) return [];
+    const key = `habit-${habit.id}-${day}`;
+    return notifiedKeys.has(key) ? [] : [{ habit, key }];
+  });
+}
+
 function loadNotifiedKeys() {
   const stored = readStorage(NOTIFIED_KEY, []);
   const cutoff = Date.now() - KEEP_NOTIFIED_MS;
@@ -127,6 +146,8 @@ export default function useReminderNotifications(enabled, onInAppAlert) {
     if (!enabled) return undefined;
     let cancelled = false;
     let reminders = [];
+    let habits = [];
+    let vacations = [];
     let lastRefresh = 0;
     let summaryChecked = false;
 
@@ -150,6 +171,11 @@ export default function useReminderNotifications(enabled, onInAppAlert) {
         } catch {
           return;
         }
+        // Habits share these alerts; if they cannot load, reminders still work.
+        [habits, vacations] = await Promise.all([
+          apiJson(HABITS_ENDPOINT).catch(() => habits),
+          apiJson(VACATIONS_ENDPOINT).catch(() => vacations),
+        ]);
       }
       if (cancelled || !Array.isArray(reminders)) return;
       const now = new Date();
@@ -160,6 +186,12 @@ export default function useReminderNotifications(enabled, onInAppAlert) {
         notified.set(key, now.getTime());
         deliver(reminder.title, reminder.description || 'Reminder due now.', key, settings);
       });
+      if (Array.isArray(habits)) {
+        habitsToNotify(habits, now, notified, Array.isArray(vacations) ? vacations : []).forEach(({ habit, key }) => {
+          notified.set(key, now.getTime());
+          deliver(habit.name, 'Time for your habit.', key, settings);
+        });
+      }
 
       if (!summaryChecked) {
         summaryChecked = true;

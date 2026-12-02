@@ -1,0 +1,124 @@
+// The Today dashboard: today's progress, a week strip to look back and ahead,
+// and the habits scheduled for the chosen day, completed with one tap.
+import { useState } from 'react';
+import { HabitDayControl, HabitIcon, ProgressRing } from './HabitControls';
+import {
+  addDays, daySummary, describeGoal, describeSchedule, formatHabitDay, habitProgress, habitStreaks,
+  isDoneOn, isMeasured, pauseOn, percent, vacationOn, weekStart,
+} from './habits';
+
+const RANGE = { month: 'short', day: 'numeric' };
+
+function WeekStrip({ habits, today, vacations, selected, onSelect }) {
+  const [monday, setMonday] = useState(() => weekStart(selected));
+  const days = Array.from({ length: 7 }, (_, index) => addDays(monday, index));
+  return <nav className="habit-week" aria-label="Week">
+    <button type="button" className="habit-week-nav" aria-label="Previous week" onClick={() => setMonday(addDays(monday, -7))}>‹</button>
+    <div className="habit-week-days">
+      {days.map((day) => {
+        const summary = daySummary(habits, day, today, vacations);
+        const value = summary.due ? Math.round((summary.done / summary.due) * 100) : 0;
+        const label = formatHabitDay(day, { weekday: 'short' });
+        return <button type="button" key={day} aria-pressed={selected === day}
+          className={`habit-week-day${selected === day ? ' habit-week-day-selected' : ''}${day === today ? ' habit-week-day-today' : ''}`}
+          aria-label={`${formatHabitDay(day)}${summary.due ? `, ${summary.done} of ${summary.due} done` : ', nothing scheduled'}`}
+          onClick={() => onSelect(day)}>
+          <span className="habit-week-name">{label}</span>
+          <span className="habit-week-dot" style={{ '--habit-week-fill': `${day > today ? 0 : value}%` }}>{Number(day.slice(8))}</span>
+        </button>;
+      })}
+    </div>
+    <button type="button" className="habit-week-nav" aria-label="Next week" onClick={() => setMonday(addDays(monday, 7))}>›</button>
+    {weekStart(today) !== monday && <button type="button" className="nr-link habit-week-today"
+      onClick={() => { setMonday(weekStart(today)); onSelect(today); }}>This week</button>}
+  </nav>;
+}
+
+function DashboardRow({ habit, day, today, vacations, busy, onUpdate, onDetails }) {
+  const { current } = habitStreaks(habit, today, vacations);
+  const done = isDoneOn(habit, day);
+  const progress = isMeasured(habit) ? habitProgress(habit, day) : null;
+  const meta = [progress?.text || describeGoal(habit), describeSchedule(habit), habit.category].filter(Boolean);
+  return <li className={`habit-row-card${done ? ' habit-row-card-done' : ''}`}>
+    <HabitIcon habit={habit} />
+    <div className="habit-row-text">
+      <button type="button" className="habit-row-name" onClick={onDetails} aria-label={`Details for ${habit.name}`}>{habit.name}</button>
+      <small>{meta.join(' · ')}</small>
+      {progress && <span className="habit-progress-bar" aria-hidden="true"><span style={{ width: `${progress.percent}%` }} /></span>}
+    </div>
+    {current > 0 && <span className="habit-streak-chip" title={`${current} in a row`} aria-label={`Streak: ${current} in a row`}>🔥 {current}</span>}
+    <HabitDayControl habit={habit} day={day} today={today} busy={busy} disabled={habit.access === 'view'} onUpdate={onUpdate} />
+  </li>;
+}
+
+export default function HabitDashboard({ habits, today, vacations, busy, onUpdateDay, onDetails, onNewHabit, onResume }) {
+  const [day, setDay] = useState(today);
+  const [category, setCategory] = useState('');
+  const active = habits.filter((habit) => !habit.is_archived);
+  const categories = [...new Set(active.map((habit) => habit.category).filter(Boolean))].sort((a, b) => a.localeCompare(b));
+  const inCategory = (habit) => !category || habit.category === category;
+  const todaySummary = daySummary(active, today, today, vacations);
+  const daySummaryAll = daySummary(active.filter(inCategory), day, today, vacations);
+  const doneLast = [...daySummaryAll.items].sort((a, b) => Number(isDoneOn(a, day)) - Number(isDoneOn(b, day)));
+  const paused = active.filter((habit) => inCategory(habit) && pauseOn(habit, today));
+  const vacation = vacationOn(vacations, day);
+  const todayPercent = percent(todaySummary);
+  const dayTitle = day === today ? 'Today' : formatHabitDay(day);
+
+  return <div className="habit-dashboard">
+    <section className="members-panel habit-today-card" aria-label="Today's progress">
+      <div>
+        <span className="habit-focus-eyebrow">{formatHabitDay(today, { weekday: 'long', month: 'long', day: 'numeric' })}</span>
+        <h2>{todaySummary.due === 0 ? 'Nothing scheduled today'
+          : todaySummary.done === todaySummary.due ? 'All done for today 🎉'
+            : `${todaySummary.done} of ${todaySummary.due} habits done`}</h2>
+        <p className="nr-help">{todaySummary.due > todaySummary.done
+          ? `${todaySummary.due - todaySummary.done} left to do today.` : 'Nice work — keep the streaks going.'}</p>
+      </div>
+      <ProgressRing percent={todayPercent} size="large" label="Today's habits"
+        valueText={`${todaySummary.done} of ${todaySummary.due} habits done today`} />
+    </section>
+    <WeekStrip habits={active.filter(inCategory)} today={today} vacations={vacations} selected={day} onSelect={setDay} />
+    <div className="habit-dashboard-tools">
+      {categories.length > 0 && <div className="nr-chip-row" role="group" aria-label="Filter by category">
+        <button type="button" className="nr-chip" aria-pressed={!category} onClick={() => setCategory('')}>All</button>
+        {categories.map((value) => <button type="button" key={value} className="nr-chip" aria-pressed={category === value}
+          onClick={() => setCategory(category === value ? '' : value)}>{value}</button>)}
+      </div>}
+      <button type="button" className="primary-button" disabled={busy} onClick={onNewHabit}>+ New habit</button>
+    </div>
+    <section className="members-panel habit-day-list" aria-label={`${dayTitle} habits`}>
+      <div className="panel-heading"><h2>{dayTitle}</h2>
+        <span className="member-count">{daySummaryAll.done}/{daySummaryAll.due}</span></div>
+      {vacation && <p className="habit-vacation-note" role="status">
+        Vacation until {formatHabitDay(vacation.end_date, RANGE)} — habits are excused, enjoy!</p>}
+      {day > today && <p className="nr-help">Coming up: these can be checked off on the day.</p>}
+      {!active.length ? <div className="habit-empty">
+        <p>No habits yet. Start small: one habit you can do every day.</p>
+        <button type="button" className="primary-button" onClick={onNewHabit}>Create your first habit</button>
+      </div> : doneLast.length === 0 ? <p className="nr-empty">{vacation ? 'Enjoy your break.' : 'Nothing scheduled for this day.'}</p>
+        : <ul className="habit-row-list">
+          {doneLast.map((habit) => <DashboardRow key={habit.id} habit={habit} day={day} today={today} vacations={vacations}
+            busy={busy} onUpdate={(changes) => onUpdateDay(habit, day, changes)} onDetails={() => onDetails(habit)} />)}
+        </ul>}
+    </section>
+    {paused.length > 0 && <section className="members-panel habit-paused-list" aria-label="Paused habits">
+      <div className="panel-heading"><h2>Paused</h2><span className="member-count">{paused.length}</span></div>
+      <ul className="habit-row-list">
+        {paused.map((habit) => {
+          const pause = pauseOn(habit, today);
+          return <li key={habit.id} className="habit-row-card habit-row-card-paused">
+            <HabitIcon habit={habit} />
+            <div className="habit-row-text">
+              <button type="button" className="habit-row-name" onClick={() => onDetails(habit)}
+                aria-label={`Details for ${habit.name}`}>{habit.name}</button>
+              <small>Paused {pause.until ? `until ${formatHabitDay(pause.until, RANGE)}` : 'until you resume it'}</small>
+            </div>
+            {habit.access !== 'view' && <button type="button" className="nr-chip" disabled={busy}
+              onClick={() => onResume(habit)}>Resume</button>}
+          </li>;
+        })}
+      </ul>
+    </section>}
+  </div>;
+}

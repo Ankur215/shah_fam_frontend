@@ -95,8 +95,8 @@ test('Habits is the fourth tab under Notes, Reminders, Habits and shows its sub-
   fireEvent.click(nav.getByRole('button', { name: 'Habits' }));
   const sub = within(screen.getByRole('navigation', { name: 'Habits sections' }));
   expect(sub.getAllByRole('button').map((button) => button.textContent))
-    .toEqual(['All Habits', 'Habit Calendar', 'Archived']);
-  expect(sub.getByRole('button', { name: 'All Habits' })).toHaveAttribute('aria-current', 'page');
+    .toEqual(['Today', 'All Habits', 'Insights', 'Vacations', 'Archived']);
+  expect(sub.getByRole('button', { name: 'Today' })).toHaveAttribute('aria-current', 'page');
   expect(await screen.findByRole('button', { name: `Complete Drink water for ${new Date().toLocaleDateString(undefined, { weekday: 'long', month: 'short', day: 'numeric' })}` })).toBeInTheDocument();
   expect(screen.queryByRole('button', { name: '+ New Note' })).not.toBeInTheDocument();
 });
@@ -114,18 +114,9 @@ function mockReminderApi(vacations) {
   )));
 }
 
-test('sends habit reminders when no vacation covers today', async () => {
-  const NotificationMock = jest.fn();
-  NotificationMock.permission = 'granted';
-  global.Notification = NotificationMock;
-  mockReminderApi([]);
-  render(<HabitTracker view="All Habits" />);
-  await waitFor(() => expect(NotificationMock).toHaveBeenCalledWith(
-    'Drink water', expect.objectContaining({ body: 'Time for your habit.' })
-  ));
-});
-
-test('skips habit reminders on vacation days', async () => {
+// Habit reminders are sent by the app-wide notifier (reminderNotifications.test.js);
+// the Habits page itself no longer sends any.
+test('shows the vacation note on vacation days and sends no reminders itself', async () => {
   const NotificationMock = jest.fn();
   NotificationMock.permission = 'granted';
   global.Notification = NotificationMock;
@@ -136,14 +127,19 @@ test('skips habit reminders on vacation days', async () => {
   expect(NotificationMock).not.toHaveBeenCalled();
 });
 
-test('vacations are managed in the Habit Calendar tab, not All Habits', async () => {
+test('vacations are managed in their own Vacations tab', async () => {
   mockReminderApi([]);
   const { unmount } = render(<HabitTracker view="All Habits" />);
   await screen.findByRole('button', { name: '+ New Habit List' });
   expect(screen.queryByRole('heading', { name: 'Vacations' })).not.toBeInTheDocument();
   unmount();
 
-  render(<HabitTracker view="Habit Calendar" />);
+  const { unmount: unmountToday } = render(<HabitTracker view="Today" />);
+  await screen.findByRole('region', { name: "Today's progress" });
+  expect(screen.queryByRole('heading', { name: 'Vacations' })).not.toBeInTheDocument();
+  unmountToday();
+
+  render(<HabitTracker view="Vacations" />);
   expect(await screen.findByRole('heading', { name: 'Vacations' })).toBeInTheDocument();
   expect(screen.getByRole('button', { name: '+ Add vacation' })).toBeInTheDocument();
 });
@@ -176,26 +172,6 @@ test('All Habits shows one row per list and the list habits as entries', async (
   fireEvent.click(screen.getByRole('button', { name: 'Details for Read' }));
   expect(screen.getByRole('dialog', { name: 'Read' })).toBeInTheDocument();
 });
-test('Habit Calendar filters to one habit with its progress and status-colored days', async () => {
-  global.fetch = jest.fn((url) => Promise.resolve(response(
-    url === '/api/habits' ? [
-      habitFixture({ id: 1, name: 'Drink water', start_date: addDays(today, -40), completed_dates: [today] }),
-      habitFixture({ id: 2, name: 'Walk', start_date: addDays(today, -40), completed_dates: [] }),
-    ] : []
-  )));
-  const { container } = render(<HabitTracker view="Habit Calendar" />);
-
-  const tabs = within(await screen.findByRole('navigation', { name: 'Calendar habit tabs' }));
-  fireEvent.click(tabs.getByRole('button', { name: 'Walk' }));
-  expect(tabs.getByRole('button', { name: 'Walk' })).toHaveAttribute('aria-pressed', 'true');
-  expect(container.querySelectorAll('.habit-heatmap-cell')).toHaveLength(84);
-  expect(container.querySelectorAll('.habit-cal-day')).toHaveLength(new Date(
-    new Date().getFullYear(), new Date().getMonth() + 1, 0).getDate());
-  expect(screen.getByRole('progressbar', { name: 'Walk, last 30 days' })).toBeInTheDocument();
-  fireEvent.click(tabs.getByRole('button', { name: 'All habits' }));
-  expect(container.querySelectorAll('.habit-cal-day')).toHaveLength(0);
-});
-
 test('a habit can be shared from its card and added people get view access', async () => {
   global.fetch = jest.fn((url, options) => {
     if (url === '/api/habits') return Promise.resolve(response([
@@ -443,10 +419,9 @@ test('+ New Habit List opens an existing list instead of duplicating it', async 
 
 test('only All Habits offers + New Habit List', async () => {
   global.fetch = jest.fn(() => Promise.resolve(response([])));
-  render(<HabitTracker view="Habit Calendar" />);
+  render(<HabitTracker view="Vacations" />);
   await screen.findByRole('heading', { name: 'Vacations' });
   expect(screen.queryByRole('button', { name: '+ New Habit List' })).not.toBeInTheDocument();
-  expect(screen.queryByRole('button', { name: '+ New Habit' })).not.toBeInTheDocument();
 });
 
 test('new habits go to Personal by default and Personal is always listed', async () => {

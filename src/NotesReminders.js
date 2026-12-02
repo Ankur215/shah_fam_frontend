@@ -46,7 +46,7 @@ const MAIN_VIEW_DESCRIPTIONS = {
 const SUB_VIEWS = {
   Notes: ['Notes', 'Pinned', 'Notes Trash'],
   Reminders: ['Reminders', 'Reminder Calendar', 'Reminders Trash'],
-  Habits: ['All Habits', 'Habit Calendar', 'Archived'],
+  Habits: ['Today', 'All Habits', 'Insights', 'Vacations', 'Archived'],
 };
 
 // Sub-views that show the note list beside the editor.
