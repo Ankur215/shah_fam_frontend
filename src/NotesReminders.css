@@ -484,3 +484,10 @@
 .nr-lock-screen .nr-error { width: 100%; }
 .nr-lock-warning { padding: 10px 12px; border-radius: 8px; background: #fdf6e7; color: #6f5a2c; }
 .nr-note-lock-mark { font-size: 11px; }
+.nr-recovery-key { display: block; padding: 14px; border: 1px dashed var(--family-focus); border-radius: 8px; background: var(--family-canvas); color: var(--family-heading); font: 600 15px/1.6 ui-monospace, SFMono-Regular, Menlo, monospace; letter-spacing: .5px; text-align: center; overflow-wrap: anywhere; user-select: all; }
+.nr-recovery-input { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; text-transform: uppercase; }
+@media print {
+  body * { visibility: hidden; }
+  .form-dialog-panel, .form-dialog-panel * { visibility: visible; }
+  .form-dialog-panel button, .form-dialog-panel .nr-check-label, .form-dialog-panel .nr-chip-row { display: none; }
+}

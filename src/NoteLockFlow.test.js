@@ -2,7 +2,7 @@
 // in the browser before saving.
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import NotesReminders from './NotesReminders';
-import { createLockSession, encryptWithSession, isEncrypted, unlockContent } from './noteLock';
+import { createLock, encryptWithSession, isEncrypted, unlockContent, unlockWithRecoveryKey } from './noteLock';
 
 jest.setTimeout(30000);
 
@@ -33,8 +33,24 @@ function fakeServer(notes) {
 }
 
 async function lockedNote(id, title, text, password, hint = null) {
-  const session = await createLockSession(password);
-  return { id, title, content: await encryptWithSession(text, session), is_locked: true, lock_hint: hint };
+  const { session, recoveryKey } = await createLock(password);
+  return {
+    id, title, content: await encryptWithSession(text, session), is_locked: true, lock_hint: hint,
+    recoveryKey,
+  };
+}
+
+// The recovery key dialog cannot be closed until the key is marked as saved.
+async function saveRecoveryKey() {
+  const dialog = within(await screen.findByRole('dialog', { name: 'Save your recovery key' }));
+  const key = dialog.getByLabelText('Recovery key').textContent;
+  expect(key).toMatch(/^([A-Z2-9]{4}-){7}[A-Z2-9]{4}$/);
+  expect(dialog.getByRole('button', { name: 'Done' })).toBeDisabled();
+  expect(dialog.getByRole('button', { name: 'Close form' })).toBeDisabled();
+  fireEvent.click(dialog.getByLabelText('I have saved this recovery key'));
+  fireEvent.click(dialog.getByRole('button', { name: 'Done' }));
+  await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Save your recovery key' })).not.toBeInTheDocument());
+  return key;
 }
 
 async function openNotes() {
@@ -59,7 +75,7 @@ test('locks a note with its own password and encrypts its text', async () => {
   fireEvent.click(screen.getByText('More'));
   fireEvent.click(screen.getByRole('button', { name: 'Lock note…' }));
   const dialog = within(screen.getByRole('dialog', { name: 'Lock note' }));
-  expect(dialog.getByText(/cannot be recovered/)).toBeInTheDocument();
+  expect(dialog.getByText('recovery key')).toBeInTheDocument();
   fireEvent.change(dialog.getByLabelText('Password'), { target: { value: 'abc' } });
   fireEvent.change(dialog.getByLabelText('Confirm password'), { target: { value: 'abc' } });
   fireEvent.click(dialog.getByRole('button', { name: 'Lock note' }));
@@ -72,8 +88,10 @@ test('locks a note with its own password and encrypts its text', async () => {
   fireEvent.change(dialog.getByLabelText(/^Hint/), { target: { value: 'where we hiked' } });
   fireEvent.click(dialog.getByRole('button', { name: 'Lock note' }));
 
+  const recoveryKey = await saveRecoveryKey();
   expect(await screen.findByRole('heading', { name: 'This note is locked' })).toBeInTheDocument();
   const saved = state.notes[0];
+  expect((await unlockWithRecoveryKey(saved.content, recoveryKey)).plaintext).toBe('PIN 4471');
   expect(saved.is_locked).toBe(true);
   expect(saved.lock_hint).toBe('where we hiked');
   expect(saved.content).not.toContain('4471');
@@ -159,6 +177,8 @@ test('changes the password and removes the lock after checking the current passw
   fireEvent.change(dialog.getByLabelText('Current password'), { target: { value: 'river-stone' } });
   fireEvent.click(dialog.getByRole('button', { name: 'Change password' }));
   await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Change note password' })).not.toBeInTheDocument());
+  const newKey = await saveRecoveryKey();
+  expect((await unlockWithRecoveryKey(state.notes[0].content, newKey)).plaintext).toBe('PIN 4471');
   expect((await unlockContent(state.notes[0].content, 'green-gate')).plaintext).toBe('PIN 4471');
   await expect(unlockContent(state.notes[0].content, 'river-stone')).rejects.toThrow('Wrong password');
   // Still open after changing the password.
@@ -173,4 +193,36 @@ test('changes the password and removes the lock after checking the current passw
     is_locked: false, lock_hint: null, content: 'PIN 4471',
   })));
   expect(await screen.findByText('Removed the lock from “Bank”.')).toBeInTheDocument();
+});
+
+test('a forgotten password: open with the recovery key, then choose a new password', async () => {
+  const note = await lockedNote(1, 'Bank', 'PIN 4471', 'river-stone');
+  const state = fakeServer([note]);
+  await openNotes();
+  await screen.findByRole('heading', { name: 'This note is locked' });
+  fireEvent.click(screen.getByRole('button', { name: 'Forgot password? Use recovery key' }));
+  fireEvent.change(screen.getByLabelText('Recovery key'), { target: { value: 'AAAA-BBBB' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Unlock' }));
+  expect(await screen.findByText('That recovery key does not match this note.')).toBeInTheDocument();
+  // Typed in lowercase with spaces: still accepted.
+  fireEvent.change(screen.getByLabelText('Recovery key'), { target: { value: note.recoveryKey.toLowerCase().replace(/-/g, ' ') } });
+  fireEvent.click(screen.getByRole('button', { name: 'Unlock' }));
+
+  const dialog = within(await screen.findByRole('dialog', { name: 'Choose a new password' }));
+  expect(dialog.queryByLabelText('Current password')).not.toBeInTheDocument();
+  expect(screen.getByRole('textbox', { name: 'Note content' })).toHaveTextContent('PIN 4471');
+  fireEvent.change(dialog.getByLabelText('Password'), { target: { value: 'new-gate' } });
+  fireEvent.change(dialog.getByLabelText('Confirm password'), { target: { value: 'new-gate' } });
+  fireEvent.click(dialog.getByRole('button', { name: 'Save new password' }));
+  const newKey = await saveRecoveryKey();
+  expect(newKey).not.toBe(note.recoveryKey);
+
+  const stored = state.notes[0].content;
+  expect((await unlockContent(stored, 'new-gate')).plaintext).toBe('PIN 4471');
+  expect((await unlockWithRecoveryKey(stored, newKey)).plaintext).toBe('PIN 4471');
+  // The old password and the old recovery key no longer open it.
+  await expect(unlockContent(stored, 'river-stone')).rejects.toThrow('Wrong password');
+  await expect(unlockWithRecoveryKey(stored, note.recoveryKey)).rejects.toThrow('does not match');
+  // The note stays open to keep working in.
+  expect(screen.getByRole('textbox', { name: 'Note content' })).toBeInTheDocument();
 });

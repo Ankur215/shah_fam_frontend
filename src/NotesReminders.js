@@ -2,9 +2,9 @@ import { forwardRef, useCallback, useEffect, useImperativeHandle, useRef, useSta
 import HabitTracker from './HabitTracker';
 import { NoteEditor, NoteFormatting } from './NoteEditor';
 import { NoteInfoBar, NoteMoreMenu } from './NoteDetailBar';
-import { NoteLockDialog, NoteLockScreen } from './NoteLockViews';
+import { NoteLockDialog, NoteLockScreen, RecoveryKeyDialog } from './NoteLockViews';
 import {
-  WrongPasswordError, canLockNotes, createLockSession, encryptWithSession, unlockContent,
+  WrongPasswordError, canLockNotes, createLock, encryptWithSession, unlockContent, unlockWithRecoveryKey,
 } from './noteLock';
 import NoteSidebar from './NoteSidebar';
 import {
@@ -104,6 +104,8 @@ const NotesReminders = forwardRef(function NotesReminders({ startOnFirstTab = fa
   const [, setLockVersion] = useState(0);
   const [lockDialog, setLockDialog] = useState(null);
   const [lockBusy, setLockBusy] = useState(false);
+  // { noteTitle, recoveryKey } shown once after a password is set.
+  const [newRecoveryKey, setNewRecoveryKey] = useState(null);
   const notesRef = useRef([]);
   const [listEditor, setListEditor] = useState(null);
   const [noteShare, setNoteShare] = useState(null);
@@ -411,6 +413,22 @@ const NotesReminders = forwardRef(function NotesReminders({ startOnFirstTab = fa
     }
   }
 
+  // Opens a note with its recovery key, then asks for a new password.
+  async function recoverNote(note, recoveryKey) {
+    try {
+      const { plaintext, session } = await unlockWithRecoveryKey(note.content, recoveryKey);
+      unlockedNotes.current.set(note.id, { session, plaintext });
+      lastLockActivity.current = Date.now();
+      bumpLocks();
+      setSelection((current) => current?.note.id === note.id
+        ? { note: { ...current.note, ...note, content: plaintext }, key: ++selectionCounter.current } : current);
+      setLockDialog({ mode: 'reset', note });
+      return null;
+    } catch (err) {
+      return err.message;
+    }
+  }
+
   // Saves any edits, then forgets the passwords of every unlocked note (or one).
   async function lockNotes(noteId = null) {
     const ids = noteId ? [noteId] : [...unlockedNotes.current.keys()];
@@ -424,7 +442,8 @@ const NotesReminders = forwardRef(function NotesReminders({ startOnFirstTab = fa
     return true;
   }
 
-  // Adds, changes, or removes a note's lock. Returns an error message or null.
+  // Adds, changes, resets (after using the recovery key), or removes a note's
+  // lock. Returns an error message or null.
   async function submitLock(mode, note, { current, password, hint }) {
     setLockBusy(true);
     try {
@@ -433,7 +452,8 @@ const NotesReminders = forwardRef(function NotesReminders({ startOnFirstTab = fa
       }
       const stored = notesRef.current.find((item) => item.id === note.id) || note;
       let plaintext = liveNote(stored).content || '';
-      if (mode !== 'set') {
+      if (mode === 'reset' && !unlockedNotes.current.has(note.id)) return 'Open the note with its recovery key first.';
+      if (mode === 'change' || mode === 'remove') {
         try {
           const opened = await unlockContent(stored.content, current);
           if (!unlockedNotes.current.has(note.id)) plaintext = opened.plaintext;
@@ -443,14 +463,16 @@ const NotesReminders = forwardRef(function NotesReminders({ startOnFirstTab = fa
       }
       let changes;
       let session = null;
+      let recoveryKey = null;
       if (mode === 'remove') {
         changes = { content: plaintext, is_locked: false, lock_hint: null };
       } else {
-        session = await createLockSession(password);
+        // Every new password comes with a new note key and recovery key.
+        ({ session, recoveryKey } = await createLock(password));
         changes = { content: await encryptWithSession(plaintext, session), is_locked: true, lock_hint: hint };
       }
       await apiJson(`${NOTES_ENDPOINT}/${note.id}`, { method: 'PUT', body: JSON.stringify(changes) });
-      if (mode === 'change' && unlockedNotes.current.has(note.id)) {
+      if ((mode === 'change' || mode === 'reset') && unlockedNotes.current.has(note.id)) {
         unlockedNotes.current.set(note.id, { session, plaintext });
       } else {
         unlockedNotes.current.delete(note.id);
@@ -458,12 +480,16 @@ const NotesReminders = forwardRef(function NotesReminders({ startOnFirstTab = fa
       bumpLocks();
       await refreshAfterChange();
       const updated = { ...stored, ...changes, content: mode === 'remove' ? plaintext : changes.content };
-      if (mode !== 'change') {
+      if (mode === 'set' || mode === 'remove') {
         setSelection((currentSelection) => currentSelection?.note.id === note.id
           ? { note: updated, key: ++selectionCounter.current } : currentSelection);
       }
       setLockDialog(null);
-      showNotice({ set: `Locked “${note.title}”.`, change: 'Changed the note password.', remove: `Removed the lock from “${note.title}”.` }[mode]);
+      if (recoveryKey) setNewRecoveryKey({ noteTitle: stored.title || note.title, recoveryKey });
+      showNotice({
+        set: `Locked “${note.title}”.`, change: 'Changed the note password.', reset: 'Saved the new password.',
+        remove: `Removed the lock from “${note.title}”.`,
+      }[mode]);
       return null;
     } catch (err) {
       return `Could not update the lock: ${err.message}`;
@@ -1021,7 +1047,8 @@ const NotesReminders = forwardRef(function NotesReminders({ startOnFirstTab = fa
           onOpenReminder={(item) => setReminderEditor({ ...item })}
           onEditTags={() => editNoteMetadata(selectedNote, 'tags')} />}
         {selection && selectedLocked ? <NoteLockScreen key={selectedNote.id} note={selectedNote}
-          onUnlock={(password) => unlockNote(selectedNote, password)} />
+          onUnlock={(password) => unlockNote(selectedNote, password)}
+          onRecover={(recoveryKey) => recoverNote(selectedNote, recoveryKey)} />
         : selection ? <>
           <fieldset className="nr-note-editor-fields" disabled={switchingNote}>
             <NoteEditor key={selection.key} ref={inlineEditor} inline disabled={switchingNote} note={selection.note} groupNames={groupNames}
@@ -1049,6 +1076,8 @@ const NotesReminders = forwardRef(function NotesReminders({ startOnFirstTab = fa
       onClose={() => setReminderEditor(null)} />}
     {notificationSettingsOpen && <NotificationSettingsDialog onClose={() => setNotificationSettingsOpen(false)}
       onPermissionChange={setNotificationPermission} />}
+    {newRecoveryKey && <RecoveryKeyDialog noteTitle={newRecoveryKey.noteTitle} recoveryKey={newRecoveryKey.recoveryKey}
+      onClose={() => setNewRecoveryKey(null)} />}
     {lockDialog && <NoteLockDialog mode={lockDialog.mode} note={lockDialog.note} busy={lockBusy}
       onSubmit={(values) => submitLock(lockDialog.mode, lockDialog.note, values)}
       onClose={() => setLockDialog(null)} />}
