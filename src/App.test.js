@@ -514,7 +514,7 @@ test('reports a failed note save instead of closing the form', async () => {
   fireEvent.click(await screen.findByRole('button', { name: 'Notes, Reminders, Habits' }));
   fireEvent.click(await findNotesMainTab('Notes'));
   await screen.findByText('No notes yet. Create one to get started!');
-  fireEvent.click(screen.getByRole('button', { name: '+ New Note' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Note' }));
   fireEvent.change(await screen.findByPlaceholderText('Note title'), { target: { value: 'Plans' } });
   expect((await screen.findAllByText('Failed to save note: Could not save note.', {}, { timeout: 3000 })).length)
     .toBeGreaterThan(0);

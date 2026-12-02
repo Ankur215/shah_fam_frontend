@@ -98,7 +98,7 @@ test('Habits is the fourth tab under Notes, Reminders, Habits and shows its sub-
     .toEqual(['Today', 'All Habits', 'Insights', 'Vacations', 'Archived']);
   expect(sub.getByRole('button', { name: 'Today' })).toHaveAttribute('aria-current', 'page');
   expect(await screen.findByRole('button', { name: `Complete Drink water for ${new Date().toLocaleDateString(undefined, { weekday: 'long', month: 'short', day: 'numeric' })}` })).toBeInTheDocument();
-  expect(screen.queryByRole('button', { name: '+ New Note' })).not.toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: 'Note' })).not.toBeInTheDocument();
 });
 
 function currentMinute() {
@@ -130,7 +130,7 @@ test('shows the vacation note on vacation days and sends no reminders itself', a
 test('vacations are managed in their own Vacations tab', async () => {
   mockReminderApi([]);
   const { unmount } = render(<HabitTracker view="All Habits" />);
-  await screen.findByRole('button', { name: '+ New Habit List' });
+  await screen.findByRole('button', { name: 'Habit List' });
   expect(screen.queryByRole('heading', { name: 'Vacations' })).not.toBeInTheDocument();
   unmount();
 
@@ -141,7 +141,7 @@ test('vacations are managed in their own Vacations tab', async () => {
 
   render(<HabitTracker view="Vacations" />);
   expect(await screen.findByRole('heading', { name: 'Vacations' })).toBeInTheDocument();
-  expect(screen.getByRole('button', { name: '+ Add vacation' })).toBeInTheDocument();
+  expect(screen.getByRole('button', { name: 'Vacation' })).toBeInTheDocument();
 });
 
 test('All Habits shows one row per list and the list habits as entries', async () => {
@@ -317,7 +317,7 @@ test('a habit list can be shared like a reminder list', async () => {
   })));
 });
 
-test('+ New Habit List saves an empty list, which stays after reloading', async () => {
+test('New Habit List saves an empty list, which stays after reloading', async () => {
   let lists = [];
   let habits = [habitFixture({ id: 1, name: 'Walk', group_name: 'Personal', is_owner: true })];
   global.fetch = jest.fn((url, options) => {
@@ -334,9 +334,9 @@ test('+ New Habit List saves an empty list, which stays after reloading', async 
   });
   const { unmount } = render(<HabitTracker view="All Habits" />);
   await screen.findByRole('textbox', { name: 'Habit Walk' });
-  expect(screen.queryByRole('button', { name: '+ New Habit' })).not.toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: 'Habit' })).not.toBeInTheDocument();
 
-  fireEvent.click(screen.getByRole('button', { name: '+ New Habit List' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Habit List' }));
   const dialog = screen.getByRole('dialog', { name: 'New list' });
   expect(within(dialog).getAllByRole('textbox')).toHaveLength(1);
   fireEvent.click(within(dialog).getByRole('button', { name: 'Create list' }));
@@ -407,14 +407,14 @@ test('Personal and lists shared with you cannot be renamed or deleted', async ()
   expect(detail.queryByRole('button', { name: /^Delete list/ })).not.toBeInTheDocument();
 });
 
-test('+ New Habit List opens an existing list instead of duplicating it', async () => {
+test('New Habit List opens an existing list instead of duplicating it', async () => {
   global.fetch = jest.fn((url) => Promise.resolve(response(url === '/api/habits' ? [
     habitFixture({ id: 1, name: 'Walk', group_name: 'Health' }),
     habitFixture({ id: 2, name: 'Read', group_name: 'Personal' }),
   ] : [])));
   render(<HabitTracker view="All Habits" />);
   await screen.findByRole('textbox', { name: 'Habit Read' });
-  fireEvent.click(screen.getByRole('button', { name: '+ New Habit List' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Habit List' }));
   fireEvent.change(screen.getByLabelText('List name'), { target: { value: 'health' } });
   fireEvent.click(screen.getByRole('button', { name: 'Create list' }));
   const lists = within(screen.getByRole('complementary', { name: 'Habit lists' }));
@@ -426,7 +426,7 @@ test('only All Habits offers + New Habit List', async () => {
   global.fetch = jest.fn(() => Promise.resolve(response([])));
   render(<HabitTracker view="Vacations" />);
   await screen.findByRole('heading', { name: 'Vacations' });
-  expect(screen.queryByRole('button', { name: '+ New Habit List' })).not.toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: 'Habit List' })).not.toBeInTheDocument();
 });
 
 test('new habits go to Personal by default and Personal is always listed', async () => {

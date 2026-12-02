@@ -26,6 +26,7 @@ import {
   NOTE_SORTS, duplicateTitle, exportFileName, noteExportText, sortNotes,
 } from './noteActions';
 import './NotesReminders.css';
+import { AddIcon } from './icons';
 
 const NOTES_ENDPOINT = `${API_URL}/api/notes`;
 // Unlocked notes lock again after this long without being opened or edited.
@@ -925,10 +926,10 @@ const NotesReminders = forwardRef(function NotesReminders({ startOnFirstTab = fa
         } else {
           openNoteDialog({});
         }
-      }}>+ New Note</button>}
+      }}><AddIcon />Note</button>}
       {activeMainView === 'Reminders' && <NotificationButtons turnOnLabel="Turn on reminder notifications" />}
       {activeMainView === 'Reminders' && !isTrash && view !== 'Reminder Calendar' && <button type="button" className="primary-button" disabled={!hasLoaded || loading || busy}
-        onClick={() => setListEditor({})}>+ New Reminder List</button>}
+        onClick={() => setListEditor({})}><AddIcon />Reminder List</button>}
     </SearchToolbar>
     {error && <p className="nr-error" role="alert">{error}</p>}
     {loadError && <div className="nr-load-error" role="alert">

@@ -6,6 +6,7 @@ import FormDialog from './FormDialog';
 import { formatDate as formatGiftDate, localDateString as getLocalDateString } from './dates';
 import { totalAmountsByCurrency } from './amounts';
 import { memberFullName } from './members';
+import { AddIcon } from './icons';
 
 const GIFTS_ENDPOINT = `${API_URL}/api/gifts`;
 
@@ -540,7 +541,7 @@ function GiftLog({
               <h2 id="gift-history-heading">Gifts by person</h2>
               <p>Choose a name to open their gift history.</p>
             </div>
-            <button
+            <button aria-label="Record a gift"
               className="primary-button"
               type="button"
               disabled={isSaving || isReordering || deletingGiftId !== null}
@@ -549,7 +550,7 @@ function GiftLog({
                 setIsFormOpen(true);
               }}
             >
-              <span aria-hidden="true">＋</span> Record a gift
+              <AddIcon />Gift
             </button>
           </div>
           <div className="member-toolbar">

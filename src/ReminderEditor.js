@@ -8,6 +8,7 @@ import {
 import {
   PRIORITIES, REPEAT_UNITS, WEEKDAY_NAMES, dateShortcuts, describeRepeat, formatDay, parseLocalDate,
 } from './reminderDates';
+import { BellIcon, SettingsIcon } from './icons';
 
 const REPEAT_CHOICES = [
   ['', 'Never'], ['daily', 'Daily'], ['weekdays', 'Weekdays'], ['weekly', 'Weekly'], ['monthly', 'Monthly'], ['yearly', 'Yearly'],
@@ -243,10 +244,10 @@ export function NotificationButtons({ turnOnLabel = 'Turn on notifications' }) {
   const [permission, request, setPermission] = useNotificationPermission();
   const [settingsOpen, setSettingsOpen] = useState(false);
   return <>
-    {permission === 'default' && <button type="button" className="secondary-button" onClick={request}>{turnOnLabel}</button>}
+    {permission === 'default' && <button type="button" className="primary-button" onClick={request}><BellIcon />{turnOnLabel}</button>}
     {permission === 'denied' && <span className="nr-help">Browser notifications are blocked.{' '}
       {!readNotificationSettings().inApp && 'Turn on in-app alerts in Notification settings.'}</span>}
-    <button type="button" className="secondary-button" onClick={() => setSettingsOpen(true)}>Notification settings</button>
+    <button type="button" className="primary-button" onClick={() => setSettingsOpen(true)}><SettingsIcon />Notification settings</button>
     {settingsOpen && <NotificationSettingsDialog onClose={() => setSettingsOpen(false)} onPermissionChange={setPermission} />}
   </>;
 }

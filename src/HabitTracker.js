@@ -35,6 +35,7 @@ import UndoToast from './UndoToast';
 import usePersistentState from './persistentState';
 import { describeHabitQuickAdd, parseHabitText } from './quickAdd';
 import './HabitTracker.css';
+import { AddIcon } from './icons';
 
 const HABITS_ENDPOINT = `${API_URL}/api/habits`;
 const VACATIONS_ENDPOINT = `${API_URL}/api/habit-vacations`;
@@ -555,11 +556,11 @@ function HabitTracker({ view, onHabitsChange }) {
       showSearch={searchable} resultCount={searchable && query ? resultCount : null}>
       <NotificationButtons turnOnLabel="Turn on habit reminders" />
       {view === 'Today' && <button type="button" className="primary-button" disabled={busy}
-        onClick={openNewHabit}>+ New Habit</button>}
+        onClick={openNewHabit}><AddIcon />Habit</button>}
       {view === 'All Habits' && <button type="button" className="primary-button" disabled={busy}
-        onClick={() => { setListError(''); setListDialog({}); }}>+ New Habit List</button>}
+        onClick={() => { setListError(''); setListDialog({}); }}><AddIcon />Habit List</button>}
       {view === 'Vacations' && <button type="button" className="primary-button" disabled={busy}
-        onClick={() => { setFormError(''); setVacationEditor({}); }}>+ Add vacation</button>}
+        onClick={() => { setFormError(''); setVacationEditor({}); }}><AddIcon />Vacation</button>}
     </SearchToolbar>
     {error && <p className="nr-error" role="alert">{error}</p>}
     {content}

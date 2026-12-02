@@ -3,6 +3,7 @@ import './AccountManagement.css';
 import { API_URL, apiFetch, readApiResponse } from './api';
 import FAMILY_THEMES from './familyThemes';
 import FormDialog from './FormDialog';
+import { AddIcon } from './icons';
 
 const ACCESS_MODULES = {
   family: 'Family members and family tree',
@@ -512,7 +513,7 @@ const AccountManagement = forwardRef(function AccountManagement({
                 {isPromoting ? 'Creating independent family copy…' : 'Become a super admin'}
               </button>
             )}
-            <button
+            <button aria-label="Create an account"
               className="primary-button"
               type="button"
               disabled={isLoading}
@@ -522,7 +523,7 @@ const AccountManagement = forwardRef(function AccountManagement({
                 setIsCreateOpen(true);
               }}
             >
-              <span aria-hidden="true">＋</span> Create an account
+              <AddIcon />Account
             </button>
           </div>
         </div>

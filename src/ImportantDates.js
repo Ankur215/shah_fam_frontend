@@ -5,6 +5,7 @@ import UpcomingEventCard, { useCurrentTime } from './UpcomingEventCard';
 import { formatElapsedYears } from './elapsedYears';
 import { memberFullName } from './members';
 import { formatDate as displayDate, localDateString } from './dates';
+import { AddIcon } from './icons';
 
 const endpoint = `${API_URL}/api/important-dates`;
 
@@ -171,10 +172,10 @@ function ImportantDates({ members, membersLoading, membersError, onRetryMembers,
           <h2 id="important-dates-heading">Important dates</h2>
           <p>Keep meaningful dates together in one place.</p>
         </div>
-        {canEdit && <button className="primary-button" type="button" disabled={busy || membersLoading || membersError} onClick={() => {
+        {canEdit && <button aria-label="Add important date" className="primary-button" type="button" disabled={busy || membersLoading || membersError} onClick={() => {
           setFormError('');
           setEditing({});
-        }}><span aria-hidden="true">＋</span> Add important date</button>}
+        }}><AddIcon />Important date</button>}
       </div>
       {!canEdit && <p className="family-readonly-note">Only a super administrator can change family information.</p>}
       <div className="member-toolbar">

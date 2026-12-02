@@ -6,6 +6,7 @@ import FormDialog from './FormDialog';
 import { formatDate, localDateString as getLocalDateString } from './dates';
 import { totalAmountsByCurrency } from './amounts';
 import { memberFullName } from './members';
+import { AddIcon } from './icons';
 
 const CHARITY_ENDPOINT = `${API_URL}/api/charity-records`;
 
@@ -544,7 +545,7 @@ function CharityLog({
               <h2 id="charity-history-heading">All charity records</h2>
               <p>Every saved entry in your chosen order.</p>
             </div>
-            <button
+            <button aria-label="Record charity"
               className="primary-button"
               type="button"
               disabled={isSaving || isReordering || deletingRecordId !== null}
@@ -553,7 +554,7 @@ function CharityLog({
                 setIsFormOpen(true);
               }}
             >
-              <span aria-hidden="true">＋</span> Record charity
+              <AddIcon />Charity
             </button>
           </div>
           <div className="member-toolbar">

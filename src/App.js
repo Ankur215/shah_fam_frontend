@@ -16,6 +16,7 @@ import { memberFullName } from './members';
 import useReminderNotifications from './reminderNotifications';
 import UndoToast from './UndoToast';
 import { formatDate as formatUtcDate, localDateString as getLocalDateString } from './dates';
+import { AddIcon } from './icons';
 
 const FAMILY_MEMBERS_ENDPOINT = `${API_URL}/api/family-members`;
 const MODULES = [
@@ -857,13 +858,13 @@ function App() {
                 <h2 id="members-heading">Your people</h2>
                 <p>All the wonderful people in your family.</p>
               </div>
-              {authUser.role === 'super_admin' && <button
+              {authUser.role === 'super_admin' && <button aria-label="Add family member"
                 className="primary-button"
                 type="button"
                 disabled={isReorderingMembers}
                 onClick={() => openMemberForm()}
               >
-                <span aria-hidden="true">＋</span> Add family member
+                <AddIcon />Family member
               </button>}
             </div>
             {authUser.role !== 'super_admin' && (
@@ -1074,7 +1075,7 @@ function App() {
                     type="button"
                     onClick={() => openMemberForm()}
                   >
-                    <span aria-hidden="true">＋</span> Add your first member
+                    <AddIcon />Add your first member
                   </button>
                 )}
               </div>

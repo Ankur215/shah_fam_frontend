@@ -181,7 +181,7 @@ test('the editor creates a quick habit and a measured habit on a custom schedule
   const quick = JSON.parse(global.fetch.mock.calls.find(([url, options]) => url === '/api/habits' && options?.method === 'POST')[1].body);
   expect(quick).toEqual(expect.objectContaining({ name: 'Stretch', goal_type: 'check', schedule_type: 'daily', start_date: today }));
 
-  fireEvent.click(await screen.findByRole('button', { name: '+ New Habit' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Habit' }));
   dialog = within(screen.getByRole('dialog', { name: 'New habit' }));
   fireEvent.change(dialog.getByLabelText('Name'), { target: { value: 'Water' } });
   fireEvent.click(dialog.getByRole('button', { name: 'Icon 💧' }));
@@ -204,7 +204,7 @@ test('the editor creates a quick habit and a measured habit on a custom schedule
 test('the editor checks required schedule details', async () => {
   fakeServer([]);
   render(<HabitTracker view="Today" />);
-  fireEvent.click(await screen.findByRole('button', { name: '+ New Habit' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Habit' }));
   const dialog = within(screen.getByRole('dialog', { name: 'New habit' }));
   fireEvent.change(dialog.getByLabelText('Name'), { target: { value: 'Bills' } });
   fireEvent.change(dialog.getByLabelText('Repeats'), { target: { value: 'monthly' } });
@@ -240,8 +240,8 @@ test('the Habits toolbar has search, notifications, and + New Habit like Reminde
   const { unmount } = render(<HabitTracker view="Today" />);
   const toolbar = within(await screen.findByLabelText('Search habits').then((input) => input.closest('.nr-search-toolbar')));
   expect(toolbar.getByRole('button', { name: 'Notification settings' })).toBeInTheDocument();
-  expect(toolbar.getByRole('button', { name: '+ New Habit' })).toBeInTheDocument();
-  expect(toolbar.queryByRole('button', { name: '+ New Habit List' })).not.toBeInTheDocument();
+  expect(toolbar.getByRole('button', { name: 'Habit' })).toBeInTheDocument();
+  expect(toolbar.queryByRole('button', { name: 'Habit List' })).not.toBeInTheDocument();
 
   // Search narrows the day's list but not the day's progress.
   fireEvent.change(screen.getByLabelText('Search habits'), { target: { value: 'fitness' } });
@@ -256,8 +256,8 @@ test('the Habits toolbar has search, notifications, and + New Habit like Reminde
 
   // Like reminder lists, All Habits offers + New Habit List and adds habits on the list's own line.
   render(<HabitTracker view="All Habits" />);
-  expect(await screen.findByRole('button', { name: '+ New Habit List' })).toBeInTheDocument();
-  expect(screen.queryByRole('button', { name: '+ New Habit' })).not.toBeInTheDocument();
+  expect(await screen.findByRole('button', { name: 'Habit List' })).toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: 'Habit' })).not.toBeInTheDocument();
   expect(screen.getByLabelText('Search habits')).toBeInTheDocument();
 });
 
@@ -266,7 +266,7 @@ test('Insights shows the toolbar without a search box', async () => {
   render(<HabitTracker view="Insights" />);
   await screen.findByRole('button', { name: 'Notification settings' });
   expect(screen.queryByLabelText('Search habits')).not.toBeInTheDocument();
-  expect(screen.queryByRole('button', { name: '+ New Habit' })).not.toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: 'Habit' })).not.toBeInTheDocument();
 });
 
 test('Vacations can be searched by date, status, and length', async () => {
@@ -289,5 +289,5 @@ test('Vacations can be searched by date, status, and length', async () => {
   expect(screen.getByText('No matching vacations.')).toBeInTheDocument();
   // + Add vacation sits in the toolbar row, like the other tabs' main buttons.
   const toolbar = screen.getByRole('button', { name: 'Notification settings' }).closest('.nr-search-toolbar');
-  expect(within(toolbar).getByRole('button', { name: '+ Add vacation' })).toBeInTheDocument();
+  expect(within(toolbar).getByRole('button', { name: 'Vacation' })).toBeInTheDocument();
 });
