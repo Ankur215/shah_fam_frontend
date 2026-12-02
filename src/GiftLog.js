@@ -1,92 +1,107 @@
 import { useEffect, useMemo, useState } from 'react';
 import './GiftLog.css';
+import './Giving.css';
 import { API_URL, apiJson } from './api';
 import useGivingFamilyMembers from './useGivingFamilyMembers';
 import FormDialog from './FormDialog';
 import { formatDate as formatGiftDate, localDateString as getLocalDateString } from './dates';
-import { totalAmountsByCurrency } from './amounts';
+import { downloadCsv } from './csv';
+import { RECIPIENT_TYPES, currentYear, occasionIcon, recipientColor, searchText } from './giving';
+import MemberChipPicker from './MemberChipPicker';
 import { memberFullName } from './members';
-import { AddIcon } from './icons';
+import { CurrencyField, formatMoney, formatTotals, lastUsedCurrency, rememberCurrency } from './money';
+import { AddIcon, DownloadIcon } from './icons';
 
 const GIFTS_ENDPOINT = `${API_URL}/api/gifts`;
 
-function summarizeGiftAmounts(gifts) {
-  const totals = totalAmountsByCurrency(gifts).map(({ currency, amount }) =>
-    currency ? `${amount} ${currency}` : `${amount} (no currency)`
-  );
+const DIRECTIONS = ['Given', 'Received'];
 
-  return totals.length ? `Total: ${totals.join(' · ')}` : 'No amounts recorded';
+function categoryTotal(gifts) {
+  const totals = formatTotals(gifts);
+  return totals ? `Total: ${totals}` : 'No amounts recorded';
+}
+
+function memberNames(ids, familyMembers) {
+  return (ids || []).map((id) => familyMembers.find((member) => member.id === id))
+    .filter(Boolean).map(memberFullName);
 }
 
 function GiftEntry({
   gift,
+  familyMembers,
   onEdit,
   onDelete,
   onMoveUp,
   onMoveDown,
   canMoveUp,
   canMoveDown,
+  canReorder,
   isBusy,
 }) {
-  const moveDescription = gift.occasion
-    ? `${gift.occasion} gift`
-    : gift.giftName;
+  const label = gift.occasion || gift.giftName;
+  const moveLabel = gift.occasion ? `${gift.occasion} gift` : gift.giftName;
+  const members = memberNames(gift.familyMemberIds, familyMembers);
+  const reorderHint = canReorder ? undefined : 'Clear search and filters to reorder';
 
   return (
     <article className="gift-record">
-      <div className="gift-record-top">
-        <time dateTime={gift.dateGiven}>{formatGiftDate(gift.dateGiven)}</time>
-        <div className="gift-record-actions">
-          <button
-            className="member-move-button"
-            type="button"
-            disabled={isBusy || !canMoveUp}
-            aria-label={`Move ${moveDescription} for ${gift.recipientName} up`}
-            onClick={onMoveUp}
-          >
-            ↑
-          </button>
-          <button
-            className="member-move-button"
-            type="button"
-            disabled={isBusy || !canMoveDown}
-            aria-label={`Move ${moveDescription} for ${gift.recipientName} down`}
-            onClick={onMoveDown}
-          >
-            ↓
-          </button>
-          <button
-            className="gift-edit-button"
-            type="button"
-            disabled={isBusy}
-            aria-label={`Edit ${gift.occasion || gift.giftName} gift for ${gift.recipientName}`}
-            onClick={onEdit}
-          >
-            Edit
-          </button>
-          <button
-            className="gift-delete-button"
-            type="button"
-            disabled={isBusy}
-            aria-label={`Delete ${gift.occasion || gift.giftName} gift for ${gift.recipientName}`}
-            onClick={onDelete}
-          >
-            Delete
-          </button>
+      <span className="gift-record-icon" aria-hidden="true">{occasionIcon(gift.occasion, gift.giftName)}</span>
+      <div className="gift-record-body">
+        <div className="gift-record-top">
+          <div className="gift-record-heading">
+            <h4>{gift.giftName}</h4>
+            <time dateTime={gift.dateGiven}>{formatGiftDate(gift.dateGiven)}</time>
+          </div>
+          <div className="gift-record-actions">
+            <button
+              className="member-move-button"
+              type="button"
+              disabled={isBusy || !canReorder || !canMoveUp}
+              title={reorderHint}
+              aria-label={`Move ${moveLabel} for ${gift.recipientName} up`}
+              onClick={onMoveUp}
+            >
+              ↑
+            </button>
+            <button
+              className="member-move-button"
+              type="button"
+              disabled={isBusy || !canReorder || !canMoveDown}
+              title={reorderHint}
+              aria-label={`Move ${moveLabel} for ${gift.recipientName} down`}
+              onClick={onMoveDown}
+            >
+              ↓
+            </button>
+            <button
+              className="gift-edit-button"
+              type="button"
+              disabled={isBusy}
+              aria-label={`Edit ${label} gift for ${gift.recipientName}`}
+              onClick={onEdit}
+            >
+              Edit
+            </button>
+            <button
+              className="gift-delete-button"
+              type="button"
+              disabled={isBusy}
+              aria-label={`Delete ${label} gift for ${gift.recipientName}`}
+              onClick={onDelete}
+            >
+              Delete
+            </button>
+          </div>
         </div>
+        {(gift.occasion || gift.amount || members.length > 0) && <div className="gift-record-details">
+          {gift.occasion && <span className="gift-record-occasion">{gift.occasion}</span>}
+          {gift.amount && (
+            <span className="gift-record-amount">{formatMoney(gift.amount, gift.currency)}</span>
+          )}
+          {members.length > 0 && <span className="gift-record-members">With {members.join(', ')}</span>}
+        </div>}
+        {gift.notes && <p className="gift-notes">{gift.notes}</p>}
       </div>
-      <h4>{gift.occasion || gift.giftName}</h4>
-      {(gift.occasion || gift.amount) && <div className="gift-record-details">
-        {gift.occasion && (
-          <span className="gift-record-gift">Gift: {gift.giftName}</span>
-        )}
-        {gift.amount && (
-          <span className="gift-record-amount">
-            {gift.amount}{gift.currency ? ` ${gift.currency}` : ''}
-          </span>
-        )}
-      </div>}
-      {gift.notes && <p className="gift-notes">{gift.notes}</p>}
     </article>
   );
 }
@@ -105,6 +120,8 @@ function GiftLog({
   const [expandedGroups, setExpandedGroups] = useState({});
   const [expandedCategories, setExpandedCategories] = useState({});
   const [groupSearch, setGroupSearch] = useState('');
+  const [directionFilter, setDirectionFilter] = useState('All');
+  const [typeFilter, setTypeFilter] = useState('All');
   const [isLoading, setIsLoading] = useState(true);
   const [isSaving, setIsSaving] = useState(false);
   const [isReordering, setIsReordering] = useState(false);
@@ -172,6 +189,7 @@ function GiftLog({
       notes: String(formData.get('notes') || '').trim(),
       familyMemberIds: selectedFamilyMemberIds,
     };
+    rememberCurrency(gift.currency);
 
     setIsSaving(true);
     setError('');
@@ -283,11 +301,19 @@ function GiftLog({
     }
   }
 
-  const familyGiftCount = gifts.filter((gift) => gift.recipientType === 'Family').length;
-  const friendGiftCount = gifts.filter((gift) => gift.recipientType === 'Friend').length;
+  const normalizedSearch = groupSearch.trim().toLocaleLowerCase();
+  const isFiltered = Boolean(normalizedSearch) || directionFilter !== 'All' || typeFilter !== 'All';
+  const filteredGifts = useMemo(() => gifts.filter((gift) =>
+    (directionFilter === 'All' || (gift.direction || 'Given') === directionFilter)
+    && (typeFilter === 'All' || gift.recipientType === typeFilter)
+    && (!normalizedSearch || searchText(
+      gift.recipientName, gift.giftName, gift.occasion, gift.notes,
+      ...memberNames(gift.familyMemberIds, giftFamilyMembers)
+    ).includes(normalizedSearch))
+  ), [gifts, directionFilter, typeFilter, normalizedSearch, giftFamilyMembers]);
   const recipientGroups = useMemo(() => {
     const groups = new Map();
-    gifts.forEach((gift) => {
+    filteredGifts.forEach((gift) => {
       const key = gift.recipientName.trim().toLocaleLowerCase();
       if (!groups.has(key)) {
         groups.set(key, {
@@ -302,38 +328,41 @@ function GiftLog({
     return [...groups.values()].sort((first, second) =>
       first.name.localeCompare(second.name)
     );
-  }, [gifts]);
-  const normalizedSearch = groupSearch.trim().toLocaleLowerCase();
-  const visibleRecipientGroups = recipientGroups.filter((group) =>
-    group.name.toLocaleLowerCase().includes(normalizedSearch)
-  );
+  }, [filteredGifts]);
+  const givenGifts = gifts.filter((gift) => (gift.direction || 'Given') === 'Given');
+  const receivedGifts = gifts.filter((gift) => gift.direction === 'Received');
+  const thisYearCount = gifts.filter((gift) => gift.dateGiven?.startsWith(currentYear())).length;
+  const busy = isSaving || isReordering || deletingGiftId !== null;
+
+  function exportGifts() {
+    downloadCsv(`gifts-${getLocalDateString()}.csv`,
+      ['Date', 'Direction', 'Person', 'They are my', 'Gift', 'Occasion', 'Amount', 'Currency', 'Family members', 'Notes'],
+      filteredGifts.map((gift) => [
+        gift.dateGiven, gift.direction || 'Given', gift.recipientName, gift.recipientType, gift.giftName,
+        gift.occasion, gift.amount, gift.currency,
+        memberNames(gift.familyMemberIds, giftFamilyMembers).join('; '), gift.notes,
+      ]));
+  }
+
+  const stats = [
+    { label: 'GIVEN', icon: '↗', color: 'orange', count: givenGifts.length, detail: formatTotals(givenGifts) },
+    { label: 'RECEIVED', icon: '↙', color: 'teal', count: receivedGifts.length, detail: formatTotals(receivedGifts) },
+    { label: `THIS YEAR (${currentYear()})`, icon: '✦', color: 'rose', count: thisYearCount, detail: '' },
+  ];
+
   return (
     <section className="gift-page" aria-label="Gift" hidden={hidden}>
       <div className="gift-stats">
-        <div className="gift-stat-card">
-          <span className="gift-stat-icon icon-badge icon-badge-orange" aria-hidden="true">✦</span>
-          <div>
-            <span className="summary-label">ALL GIFTS</span>
-            <strong>{gifts.length}</strong>
-            <small>{gifts.length === 1 ? 'gift remembered' : 'gifts remembered'}</small>
+        {stats.map((stat) => (
+          <div className="gift-stat-card" key={stat.label}>
+            <span className={`gift-stat-icon icon-badge icon-badge-${stat.color}`} aria-hidden="true">{stat.icon}</span>
+            <div>
+              <span className="summary-label">{stat.label}</span>
+              <strong>{stat.count}</strong>
+              <small>{stat.detail || (stat.count === 1 ? 'gift' : 'gifts')}</small>
+            </div>
           </div>
-        </div>
-        <div className="gift-stat-card">
-          <span className="gift-stat-icon icon-badge icon-badge-teal" aria-hidden="true">♧</span>
-          <div>
-            <span className="summary-label">FAMILY</span>
-            <strong>{familyGiftCount}</strong>
-            <small>{familyGiftCount === 1 ? 'gift recorded' : 'gifts recorded'}</small>
-          </div>
-        </div>
-        <div className="gift-stat-card gift-stat-friends">
-          <span className="gift-stat-icon icon-badge icon-badge-rose" aria-hidden="true">♡</span>
-          <div>
-            <span className="summary-label">FRIENDS</span>
-            <strong>{friendGiftCount}</strong>
-            <small>{friendGiftCount === 1 ? 'gift recorded' : 'gifts recorded'}</small>
-          </div>
-        </div>
+        ))}
       </div>
 
       {error && !isLoadError && !isFormOpen && (
@@ -360,7 +389,7 @@ function GiftLog({
           <div className="gift-form-grid">
             <h3 className="gift-form-section-heading gift-form-full">Gift details</h3>
             <label>
-              Direction
+              <span>Direction</span>
               <select
                 name="direction"
                 value={giftDirection}
@@ -371,19 +400,16 @@ function GiftLog({
               </select>
             </label>
             <label>
-              They’re my
+              <span>They’re my</span>
               <select
                 name="recipientType"
                 defaultValue={editingGift?.recipientType || 'Family'}
               >
-                <option>Family</option>
-                <option>Friend</option>
-                <option>Other</option>
+                {RECIPIENT_TYPES.map((type) => <option key={type.value}>{type.value}</option>)}
               </select>
             </label>
             <label className="gift-form-full">
-              {giftDirection === 'Received' ? 'From' : 'To'}{' '}
-              <span className="required-mark">*</span>
+              <span>{giftDirection === 'Received' ? 'From' : 'To'} <span className="required-mark">*</span></span>
               <input
                 name="recipientName"
                 required
@@ -405,7 +431,7 @@ function GiftLog({
               )}
             </label>
             <label>
-              Gift <span className="required-mark">*</span>
+              <span>Gift <span className="required-mark">*</span></span>
               <input
                 name="giftName"
                 required
@@ -415,7 +441,7 @@ function GiftLog({
               />
             </label>
             <label>
-              Gift date <span className="required-mark">*</span>
+              <span>Gift date <span className="required-mark">*</span></span>
               <input
                 name="dateGiven"
                 type="date"
@@ -428,7 +454,7 @@ function GiftLog({
               Additional details <span>Optional</span>
             </h3>
             <label className="gift-form-full">
-              Occasion
+              <span>Occasion</span>
               <input
                 name="occasion"
                 maxLength="100"
@@ -437,7 +463,7 @@ function GiftLog({
               />
             </label>
             <label>
-              Amount
+              <span>Amount</span>
               <input
                 name="amount"
                 type="number"
@@ -448,18 +474,10 @@ function GiftLog({
                 defaultValue={editingGift?.amount || ''}
               />
             </label>
-            <label>
-              Currency
-              <input
-                name="currency"
-                maxLength="3"
-                placeholder="USD / INR"
-                aria-label="Currency code"
-                defaultValue={editingGift ? editingGift.currency || '' : 'USD'}
-              />
-            </label>
+            <CurrencyField id="gift-currency"
+              defaultValue={editingGift ? editingGift.currency || '' : lastUsedCurrency()} />
             <label className="gift-form-full">
-              Details or note
+              <span>Details or note</span>
               <textarea
                 name="notes"
                 rows="3"
@@ -468,37 +486,21 @@ function GiftLog({
                 defaultValue={editingGift?.notes || ''}
               />
             </label>
-            <fieldset className="gift-member-link gift-form-full">
-              <legend>Family members for this gift</legend>
-              <p id="gift-family-member-help">
-                Select family members to share this gift with people who have Gift
-                access and access to any selected member.
-                {editingGift?.workspaceVisible === false &&
-                  !(editingGift.familyMemberIds || []).length &&
-                  !editingGift.hasOtherFamilyMembers
+            <MemberChipPicker
+              className="gift-form-full"
+              legend="Family members for this gift"
+              help={`Linked members share this gift with people who have Gift access and can see any of them.${
+                editingGift?.workspaceVisible === false
+                  && !(editingGift.familyMemberIds || []).length
+                  && !editingGift.hasOtherFamilyMembers
                   ? ' This older unlinked family gift remains visible only to the workspace super admin.'
-                  : ' When no members are linked, people with Gift access in this workspace can see it.'}
-              </p>
-              {editingGift?.hasOtherFamilyMembers && (
-                <p>Additional family members you cannot access will remain selected.</p>
-              )}
-              <div className="gift-member-options" aria-describedby="gift-family-member-help">
-                {giftFamilyMembers.length ? giftFamilyMembers.map((member) => (
-                  <label key={member.id}>
-                    <input
-                      type="checkbox"
-                      checked={selectedFamilyMemberIds.includes(member.id)}
-                      onChange={(event) => setSelectedFamilyMemberIds((current) =>
-                        event.target.checked
-                          ? [...current, member.id]
-                          : current.filter((id) => id !== member.id)
-                      )}
-                    />
-                    {member.firstName} {member.lastName || ''}
-                  </label>
-                )) : <p>No family members available to select.</p>}
-              </div>
-            </fieldset>
+                  : ' With no members linked, everyone with Gift access in this workspace can see it.'}${
+                editingGift?.hasOtherFamilyMembers ? ' Members you cannot access stay linked.' : ''}`}
+              addLabel="Add a family member"
+              members={giftFamilyMembers}
+              value={selectedFamilyMemberIds}
+              onChange={setSelectedFamilyMemberIds}
+            />
           </div>
 
           {error && !isLoadError && (
@@ -513,7 +515,7 @@ function GiftLog({
                 <button
                   className="cancel-button"
                   type="button"
-                  disabled={isSaving || isReordering || deletingGiftId !== null}
+                  disabled={busy}
                   onClick={closeGiftForm}
                 >
                   Cancel
@@ -521,7 +523,7 @@ function GiftLog({
               <button
                 className="primary-button"
                 type="submit"
-                disabled={isSaving || isReordering || deletingGiftId !== null}
+                disabled={busy}
               >
                 {isSaving
                   ? 'Saving…'
@@ -541,31 +543,53 @@ function GiftLog({
               <h2 id="gift-history-heading">Gifts by person</h2>
               <p>Choose a name to open their gift history.</p>
             </div>
-            <button aria-label="Record a gift"
-              className="primary-button"
-              type="button"
-              disabled={isSaving || isReordering || deletingGiftId !== null}
-              onClick={() => {
-                closeGiftForm();
-                setIsFormOpen(true);
-              }}
-            >
-              <AddIcon />Gift
-            </button>
+            <div className="giving-heading-actions">
+              <button className="secondary-button" type="button" aria-label="Export gifts as CSV"
+                disabled={!filteredGifts.length} onClick={exportGifts}>
+                <DownloadIcon />Export
+              </button>
+              <button aria-label="Record a gift"
+                className="primary-button"
+                type="button"
+                disabled={busy}
+                onClick={() => {
+                  closeGiftForm();
+                  setIsFormOpen(true);
+                }}
+              >
+                <AddIcon />Gift
+              </button>
+            </div>
           </div>
-          <div className="member-toolbar">
+          <div className="member-toolbar giving-toolbar">
             <label className="search-box">
               <span className="search-icon" aria-hidden="true">⌕</span>
-              <span className="visually-hidden">Search recipients</span>
+              <span className="visually-hidden">Search gifts</span>
               <input
                 type="search"
-                placeholder="Find someone by name…"
+                placeholder="Search people, gifts, occasions…"
                 value={groupSearch}
                 onChange={(event) => setGroupSearch(event.target.value)}
               />
             </label>
+            <div className="giving-filters">
+              <div className="giving-chips" role="group" aria-label="Show gifts">
+                {['All', ...DIRECTIONS].map((value) => (
+                  <button type="button" key={value} aria-pressed={directionFilter === value}
+                    className={`giving-chip${directionFilter === value ? ' giving-chip-active' : ''}`}
+                    onClick={() => setDirectionFilter(value)}>
+                    {value === 'Given' ? '↗ ' : value === 'Received' ? '↙ ' : ''}{value}
+                  </button>
+                ))}
+              </div>
+              <select className="giving-select" aria-label="Filter by who they are" value={typeFilter}
+                onChange={(event) => setTypeFilter(event.target.value)}>
+                <option value="All">Everyone</option>
+                {RECIPIENT_TYPES.map((type) => <option key={type.value} value={type.value}>{type.plural}</option>)}
+              </select>
+            </div>
             <span className="member-count">
-              {visibleRecipientGroups.length} {visibleRecipientGroups.length === 1 ? 'person' : 'people'}
+              {recipientGroups.length} {recipientGroups.length === 1 ? 'person' : 'people'}
             </span>
           </div>
 
@@ -588,19 +612,22 @@ function GiftLog({
             <div className="gift-empty-state" role="status">Loading your gift journal…</div>
           ) : isLoadError ? (
             <div className="gift-empty-state">Your gift journal is unavailable right now.</div>
-          ) : recipientGroups.length > 0 ? (
+          ) : gifts.length > 0 ? (
             <>
-              {visibleRecipientGroups.length > 0 ? (
+              {recipientGroups.length > 0 ? (
                 <div className="gift-groups">
-                  {visibleRecipientGroups.map((group) => {
-                    const isExpanded = Boolean(expandedGroups[group.key]);
+                  {recipientGroups.map((group) => {
+                    // Searching or filtering opens the matching people.
+                    const isExpanded = expandedGroups[group.key] ?? isFiltered;
                     const panelId = `gift-group-${group.gifts[0].id}`;
-                    const categories = ['Given', 'Received'].map((direction) => ({
-                      direction,
-                      gifts: group.gifts.filter(
-                        (gift) => (gift.direction || 'Given') === direction
-                      ),
-                    }));
+                    const categories = DIRECTIONS
+                      .filter((direction) => directionFilter === 'All' || direction === directionFilter)
+                      .map((direction) => ({
+                        direction,
+                        gifts: group.gifts.filter(
+                          (gift) => (gift.direction || 'Given') === direction
+                        ),
+                      }));
                     const directionSummary = categories
                       .filter((category) => category.gifts.length > 0)
                       .map((category) =>
@@ -617,11 +644,12 @@ function GiftLog({
                           onClick={() =>
                             setExpandedGroups((currentGroups) => ({
                               ...currentGroups,
-                              [group.key]: !currentGroups[group.key],
+                              [group.key]: !isExpanded,
                             }))
                           }
                         >
-                          <span className="gift-group-avatar" aria-hidden="true">
+                          <span className={`gift-group-avatar icon-badge icon-badge-${recipientColor(group.recipientType)}`}
+                            aria-hidden="true">
                             {group.name.slice(0, 1).toLocaleUpperCase()}
                           </span>
                           <span className="gift-group-summary">
@@ -636,7 +664,7 @@ function GiftLog({
                           </span>
                         </button>
                         <div
-                          className="gift-group-records"
+                          className={`gift-group-records${categories.length === 1 ? ' gift-group-records-single' : ''}`}
                           id={panelId}
                           hidden={!isExpanded}
                         >
@@ -678,7 +706,7 @@ function GiftLog({
                                       {category.gifts.length === 1 ? 'gift' : 'gifts'}
                                     </span>
                                     <span className="gift-direction-total">
-                                      {summarizeGiftAmounts(category.gifts)}
+                                      {categoryTotal(category.gifts)}
                                     </span>
                                     <span className="gift-direction-chevron" aria-hidden="true">
                                       {isCategoryExpanded ? '−' : '+'}
@@ -687,34 +715,17 @@ function GiftLog({
                                 </button>
                                 <div id={categoryPanelId} hidden={!isCategoryExpanded}>
                                   {category.gifts.length > 0 ? (
-                                    category.gifts.map((gift) => (
+                                    category.gifts.map((gift, index) => (
                                       <GiftEntry
                                         key={gift.id}
                                         gift={gift}
-                                        isBusy={
-                                          isSaving ||
-                                          isReordering ||
-                                          deletingGiftId !== null
-                                        }
-                                        canMoveUp={category.gifts.indexOf(gift) > 0}
-                                        canMoveDown={
-                                          category.gifts.indexOf(gift) <
-                                          category.gifts.length - 1
-                                        }
-                                        onMoveUp={() =>
-                                          moveGift(
-                                            category.gifts,
-                                            category.gifts.indexOf(gift),
-                                            -1
-                                          )
-                                        }
-                                        onMoveDown={() =>
-                                          moveGift(
-                                            category.gifts,
-                                            category.gifts.indexOf(gift),
-                                            1
-                                          )
-                                        }
+                                        familyMembers={giftFamilyMembers}
+                                        isBusy={busy}
+                                        canReorder={!isFiltered}
+                                        canMoveUp={index > 0}
+                                        canMoveDown={index < category.gifts.length - 1}
+                                        onMoveUp={() => moveGift(category.gifts, index, -1)}
+                                        onMoveDown={() => moveGift(category.gifts, index, 1)}
                                         onEdit={() => {
                                           setEditingGift(gift);
                                           setSelectedFamilyMemberIds(gift.familyMemberIds || []);
@@ -743,14 +754,15 @@ function GiftLog({
                 </div>
               ) : (
                 <div className="gift-empty-state">
-                  <h3>No people found</h3>
-                  <p>Try another name.</p>
+                  <span className="gift-empty-icon icon-badge icon-badge-gray" aria-hidden="true">⌕</span>
+                  <h3>No gifts found</h3>
+                  <p>Try another name, gift, or occasion, or clear the filters.</p>
                 </div>
               )}
             </>
           ) : (
             <div className="gift-empty-state">
-              <span className="gift-empty-icon icon-badge icon-badge-orange" aria-hidden="true">✦</span>
+              <span className="gift-empty-icon icon-badge icon-badge-orange" aria-hidden="true">🎁</span>
               <h3>No gifts logged yet</h3>
               <p>Your thoughtful moments will be kept here.</p>
             </div>

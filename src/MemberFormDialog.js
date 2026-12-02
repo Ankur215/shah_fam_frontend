@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { localDateString as getLocalDateString } from './dates';
-import { memberFullName } from './members';
+import MemberChipPicker from './MemberChipPicker';
 import {
   COUNTRIES,
   DEFAULT_COUNTRY,
@@ -16,46 +16,14 @@ function tithisForPaksha(paksha) {
 
 export const MAX_PARENTS = 2;
 
-// Chosen people as removable chips plus an "Add…" menu. Each choice is sent
-// as a hidden `name` field, so the form reads it like the old checkboxes.
-function MemberLinkPicker({ name, legend, help, addLabel, candidates, initialIds, max }) {
+// The shared chip picker, holding its own selection; choices are submitted as
+// hidden `name` fields so the form reads them like the old checkboxes.
+function MemberLinkPicker({ name, initialIds, candidates, ...props }) {
   const [selectedIds, setSelectedIds] = useState(
     () => initialIds.filter((id) => candidates.some((member) => member.id === id))
   );
-  const byId = new Map(candidates.map((member) => [member.id, member]));
-  const available = candidates.filter((member) => !selectedIds.includes(member.id));
-  const full = max !== undefined && selectedIds.length >= max;
-  return (
-    <fieldset className="member-link-picker form-full-width">
-      <legend>{legend}</legend>
-      <p>{help}</p>
-      <div className="member-link-chosen">
-        {selectedIds.map((id) => (
-          <span className="member-link-chip" key={id}>
-            <input type="hidden" name={name} value={id} />
-            {memberFullName(byId.get(id))}
-            <button type="button" aria-label={`Remove ${memberFullName(byId.get(id))} from ${legend.toLowerCase()}`}
-              onClick={() => setSelectedIds((current) => current.filter((item) => item !== id))}>×</button>
-          </span>
-        ))}
-        {!selectedIds.length && <span className="member-link-none">None chosen</span>}
-        <select
-          aria-label={addLabel}
-          value=""
-          disabled={full || !available.length}
-          onChange={(event) => {
-            const id = Number(event.target.value);
-            if (id) setSelectedIds((current) => [...current, id]);
-          }}
-        >
-          <option value="">{full ? `Up to ${max} chosen` : `${addLabel}…`}</option>
-          {available.map((member) => (
-            <option key={member.id} value={member.id}>{memberFullName(member)}</option>
-          ))}
-        </select>
-      </div>
-    </fieldset>
-  );
+  return <MemberChipPicker {...props} members={candidates} value={selectedIds} onChange={setSelectedIds}
+    hiddenName={name} className="form-full-width" />;
 }
 
 // Add/edit dialog for a family member. Render it with a `key` per member so the
@@ -139,7 +107,7 @@ function MemberFormDialog({
         <form noValidate onSubmit={(event) => onSave(event, isDeceased)}>
           <div className="form-grid">
             <label>
-              First name <span className="required-mark">*</span>
+              <span>First name <span className="required-mark">*</span></span>
               <input
                 name="firstName"
                 autoFocus

@@ -14,6 +14,13 @@ afterEach(() => {
   jest.restoreAllMocks();
 });
 
+// Picks a family member in the form's "Add a family member" menu.
+function addMember(name) {
+  const menu = screen.getByRole('combobox', { name: 'Add a family member' });
+  const option = within(menu).getByRole('option', { name });
+  fireEvent.change(menu, { target: { value: option.value } });
+}
+
 test('loads and shows every charity record newest first', async () => {
   global.fetch = jest.fn().mockResolvedValue(
     apiResponse([
@@ -46,13 +53,11 @@ test('loads and shows every charity record newest first', async () => {
 
   const entries = await screen.findAllByRole('article');
   expect(entries.map((entry) => entry.querySelector('.charity-record-activity').textContent))
-    .toEqual(['Activity: Prepared dinner', 'Activity: Donated groceries']);
+    .toEqual(['Prepared dinner', 'Donated groceries']);
   expect(screen.getByText('Local Shelter')).toBeInTheDocument();
-  expect(screen.getByText('Volunteer hours:').parentElement).toHaveTextContent(
-    'Volunteer hours: 2.50 hours'
-  );
-  expect(screen.getByText('Notes:').parentElement).toHaveTextContent(
-    'Notes: Helped serve families'
+  expect(screen.getByText('2.5 hours')).toBeInTheDocument();
+  expect(container.querySelector('.charity-record-notes')).toHaveTextContent(
+    'Helped serve families'
   );
   expect(container.querySelector('.charity-summary')).toHaveTextContent('2.5');
   expect(global.fetch).toHaveBeenCalledWith('/api/charity-records');
@@ -118,7 +123,7 @@ test('saves a charity record with amount, activity, and notes in order', async (
   fireEvent.click(screen.getByRole('button', { name: /record charity/i }));
   expect(screen.getByRole('dialog', { name: 'Record charity' })).toBeInTheDocument();
   expect(
-    [...container.querySelectorAll('.charity-form-grid input:not([type="checkbox"]), .charity-form-grid select, .charity-form-grid textarea')]
+    [...container.querySelectorAll('.charity-form-grid [name]')]
       .map((field) => field.name)
   ).toEqual([
     'organization', 'activity', 'workType', 'datePerformed',
@@ -130,7 +135,7 @@ test('saves a charity record with amount, activity, and notes in order', async (
   fireEvent.change(screen.getByLabelText(/organization \/ charity/i), {
     target: { value: 'Community Food Bank' },
   });
-  fireEvent.change(screen.getByLabelText(/work type/i), {
+  fireEvent.change(screen.getByLabelText(/^work type/i), {
     target: { value: 'Volunteering' },
   });
   fireEvent.change(screen.getByLabelText(/activity \/ work done/i), {
@@ -173,28 +178,19 @@ test('saves a charity record with amount, activity, and notes in order', async (
     [...container.querySelectorAll('.charity-record-activity')].map(
       (activity) => activity.textContent
     )
-  ).toEqual(['Activity: Packed meal boxes', 'Activity: Provided supplies']);
+  ).toEqual(['Packed meal boxes', 'Provided supplies']);
+  const first = container.querySelector('.charity-record');
+  expect(first.querySelector('.charity-record-metrics')).toHaveTextContent('$25.50');
+  expect(first.querySelector('.charity-record-notes')).toHaveTextContent('Family volunteer day');
+  // The work-type icon sits beside the details.
+  expect(first.querySelector('.charity-record-icon')).toHaveTextContent('🤝');
   expect(
-    within(container.querySelectorAll('.charity-record')[0]).getByText('Activity:').parentElement
-  ).toHaveTextContent(
-    'Activity: Packed meal boxes'
-  );
-  expect(screen.getByText('Amount:').parentElement).toHaveTextContent(
-    'Amount: 25.50 USD'
-  );
-  expect(screen.getByText('Notes:').parentElement).toHaveTextContent(
-    'Notes: Family volunteer day'
-  );
-  expect(
-    [...container.querySelector('.charity-record').children].map(
-      (element) => element.className
-    )
+    [...first.querySelector('.charity-record-body').children].map((element) => element.className)
   ).toEqual([
     'charity-record-top',
-    'charity-record-organization',
     'charity-record-activity',
-    'charity-record-notes',
     'charity-record-metrics',
+    'charity-record-notes',
   ]);
 });
 
@@ -228,15 +224,15 @@ test('selects multiple family members and preserves selections when editing', as
   fireEvent.change(screen.getByLabelText(/activity \/ work done/i), {
     target: { value: 'Donated meals' },
   });
-  fireEvent.click(screen.getByRole('checkbox', { name: 'Asha Shah' }));
-  fireEvent.click(screen.getByRole('checkbox', { name: 'Maya Shah' }));
+  addMember('Asha Shah');
+  addMember('Maya Shah');
   fireEvent.click(screen.getByRole('button', { name: 'Save record' }));
   await waitFor(() => expect(global.fetch).toHaveBeenCalledTimes(2));
   expect(JSON.parse(global.fetch.mock.calls[1][1].body).familyMemberIds).toEqual([5, 6]);
   fireEvent.click(await screen.findByRole('button', { name: 'Edit Donated meals at Food Bank' }));
-  expect(screen.getByRole('checkbox', { name: 'Asha Shah' })).toBeChecked();
-  expect(screen.getByRole('checkbox', { name: 'Maya Shah' })).toBeChecked();
-  fireEvent.click(screen.getByRole('checkbox', { name: 'Asha Shah' }));
+  expect(screen.getByRole('button', { name: /Remove Asha Shah/ })).toBeInTheDocument();
+  expect(screen.getByRole('button', { name: /Remove Maya Shah/ })).toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button', { name: /Remove Asha Shah/ }));
   fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
   await waitFor(() => expect(global.fetch).toHaveBeenCalledTimes(3));
   expect(JSON.parse(global.fetch.mock.calls[2][1].body).familyMemberIds).toEqual([6]);
@@ -273,9 +269,7 @@ test('moves a charity record and saves the new sequence', async () => {
 
   const { container } = render(<CharityLog />);
 
-  expect(
-    (await screen.findAllByText(/Activity:/)).map((activity) => activity.textContent)
-  ).toEqual(['Activity:', 'Activity:']);
+  expect(await screen.findByText('Prepared dinner')).toBeInTheDocument();
   fireEvent.click(screen.getByRole('button', { name: 'Move Prepared dinner up' }));
 
   await waitFor(() => expect(global.fetch).toHaveBeenCalledTimes(2));
@@ -288,7 +282,7 @@ test('moves a charity record and saves the new sequence', async () => {
     [...container.querySelectorAll('.charity-record-activity')].map(
       (activity) => activity.textContent
     )
-  ).toEqual(['Activity: Prepared dinner', 'Activity: Donated groceries']);
+  ).toEqual(['Prepared dinner', 'Donated groceries']);
 });
 
 test('edits and deletes an existing charity record', async () => {
@@ -349,4 +343,34 @@ test('edits and deletes an existing charity record', async () => {
     method: 'DELETE',
   });
   expect(await screen.findByText('No charity recorded yet')).toBeInTheDocument();
+});
+
+test('filters charity by year and work type with matching totals', async () => {
+  const base = { notes: '', amount: '', currency: '', volunteerHours: '', familyMemberIds: [] };
+  global.fetch = jest.fn().mockResolvedValueOnce(apiResponse([
+    { ...base, id: 1, sortOrder: 0, organization: 'Red Cross', activity: 'Relief', workType: 'Donation', datePerformed: '2026-02-01', amount: '200', currency: 'USD' },
+    { ...base, id: 2, sortOrder: 1, organization: 'Food Bank', activity: 'Packed meals', workType: 'Volunteering', datePerformed: '2026-03-01', volunteerHours: '3' },
+    { ...base, id: 3, sortOrder: 2, organization: 'Shelter', activity: 'Blankets', workType: 'Donation', datePerformed: '2025-12-01', amount: '50', currency: 'USD', notes: 'winter drive' },
+  ]));
+  const { container } = render(<CharityLog />);
+  await screen.findByText('Red Cross');
+  const summary = container.querySelector('.charity-summary');
+  expect(summary).toHaveTextContent('$250.00');
+
+  fireEvent.change(screen.getByRole('combobox', { name: 'Filter by year' }), { target: { value: '2026' } });
+  expect(screen.getByText('2 records')).toBeInTheDocument();
+  expect(summary).toHaveTextContent('FINANCIAL SUPPORT IN 2026$200.00');
+  expect(summary).toHaveTextContent('VOLUNTEER HOURS IN 20263');
+  expect(screen.getByRole('button', { name: 'Move Packed meals up' })).toBeDisabled();
+
+  fireEvent.click(screen.getByRole('button', { name: /Volunteering/, pressed: false }));
+  expect(screen.getByText('1 record')).toBeInTheDocument();
+  expect(screen.queryByText('Red Cross')).not.toBeInTheDocument();
+
+  fireEvent.change(screen.getByRole('combobox', { name: 'Filter by year' }), { target: { value: 'All' } });
+  fireEvent.click(screen.getByRole('button', { name: 'All types' }));
+  // Search also looks at notes.
+  fireEvent.change(screen.getByRole('searchbox', { name: 'Search charity records' }), { target: { value: 'winter' } });
+  expect(screen.getByText('1 record')).toBeInTheDocument();
+  expect(screen.getByText('Shelter')).toBeInTheDocument();
 });

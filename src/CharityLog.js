@@ -1,12 +1,16 @@
 import { useEffect, useMemo, useState } from 'react';
 import './CharityLog.css';
+import './Giving.css';
 import { API_URL, apiJson } from './api';
 import useGivingFamilyMembers from './useGivingFamilyMembers';
 import FormDialog from './FormDialog';
 import { formatDate, localDateString as getLocalDateString } from './dates';
-import { totalAmountsByCurrency } from './amounts';
+import { downloadCsv } from './csv';
+import { WORK_TYPES, searchText, workType, yearsOf } from './giving';
+import MemberChipPicker from './MemberChipPicker';
 import { memberFullName } from './members';
-import { AddIcon } from './icons';
+import { CurrencyField, formatMoney, formatTotals, lastUsedCurrency, rememberCurrency } from './money';
+import { AddIcon, DownloadIcon } from './icons';
 
 const CHARITY_ENDPOINT = `${API_URL}/api/charity-records`;
 
@@ -30,11 +34,16 @@ function sortRecords(records) {
   );
 }
 
-function summarizeAmounts(records) {
-  const totals = totalAmountsByCurrency(records).map(
-    ({ currency, amount }) => `${amount}${currency ? ` ${currency}` : ''}`
-  );
-  return totals.length ? totals.join(' · ') : 'No amounts recorded';
+function memberNames(ids, familyMembers) {
+  return (ids || []).map((id) => {
+    const member = familyMembers.find((item) => item.id === id);
+    return member ? memberFullName(member) : 'Linked family member';
+  });
+}
+
+function formatHours(hours) {
+  const value = Number(hours);
+  return `${value.toLocaleString(undefined, { maximumFractionDigits: 2 })} ${value === 1 ? 'hour' : 'hours'}`;
 }
 
 function CharityRecordEntry({
@@ -49,92 +58,77 @@ function CharityRecordEntry({
   canReorder,
   isBusy,
 }) {
+  const type = workType(record.workType);
+  const members = memberNames(record.familyMemberIds, familyMembers);
   return (
     <article className="charity-record">
-      <header className="charity-record-top">
-        <div>
-          <time dateTime={record.datePerformed}>{formatDate(record.datePerformed)}</time>
-          <span className="charity-record-type">{record.workType}</span>
-        </div>
-        <div className="charity-record-actions">
-          <button
-            className="member-move-button"
-            type="button"
-            disabled={isBusy || !canReorder || index === 0}
-            aria-label={`Move ${record.activity} up`}
-            title={canReorder ? 'Move record up' : 'Clear search to reorder records'}
-            onClick={onMoveUp}
-          >
-            ↑
-          </button>
-          <button
-            className="member-move-button"
-            type="button"
-            disabled={isBusy || !canReorder || index === recordCount - 1}
-            aria-label={`Move ${record.activity} down`}
-            title={canReorder ? 'Move record down' : 'Clear search to reorder records'}
-            onClick={onMoveDown}
-          >
-            ↓
-          </button>
-          <button
-            className="charity-edit-button"
-            type="button"
-            disabled={isBusy}
-            aria-label={`Edit ${record.activity} at ${record.organization}`}
-            onClick={onEdit}
-          >
-            Edit
-          </button>
-          <button
-            className="charity-delete-button"
-            type="button"
-            disabled={isBusy}
-            aria-label={`Delete ${record.activity} at ${record.organization}`}
-            onClick={onDelete}
-          >
-            Delete
-          </button>
-        </div>
-      </header>
-      <h3 className="charity-record-organization">{record.organization}</h3>
-      <p className="charity-record-activity">
-        <strong>Activity:</strong> {record.activity}
-      </p>
-      {(record.familyMemberIds || []).length > 0 && (
-        <p className="charity-record-member">
-          <strong>Family members:</strong>{' '}
-          {record.familyMemberIds.map((id) => {
-            const member = familyMembers.find((item) => item.id === id);
-            return member
-              ? memberFullName(member)
-              : 'Linked family member';
-          }).join(', ')}
-        </p>
-      )}
-      {record.notes && (
-        <p className="charity-record-notes">
-          <strong>Notes:</strong> {record.notes}
-        </p>
-      )}
-      {(record.amount || record.volunteerHours) && (
-        <div className="charity-record-metrics">
-          {record.amount && (
-            <span>
-              <strong>Amount:</strong>{' '}
-              {record.amount}
-              {record.currency ? ` ${record.currency}` : ''}
-            </span>
-          )}
-          {record.volunteerHours && (
-            <span>
-              <strong>Volunteer hours:</strong>{' '}
-              {record.volunteerHours}{' '}
-              {Number(record.volunteerHours) === 1 ? 'hour' : 'hours'}
-            </span>
-          )}
-        </div>
-      )}
+      <span className={`charity-record-icon icon-badge icon-badge-${type.color}`} aria-hidden="true">{type.icon}</span>
+      <div className="charity-record-body">
+        <header className="charity-record-top">
+          <div>
+            <h3 className="charity-record-organization">{record.organization}</h3>
+            <div className="charity-record-meta">
+              <time dateTime={record.datePerformed}>{formatDate(record.datePerformed)}</time>
+              <span className="charity-record-type">{record.workType}</span>
+            </div>
+          </div>
+          <div className="charity-record-actions">
+            <button
+              className="member-move-button"
+              type="button"
+              disabled={isBusy || !canReorder || index === 0}
+              aria-label={`Move ${record.activity} up`}
+              title={canReorder ? 'Move record up' : 'Clear search and filters to reorder records'}
+              onClick={onMoveUp}
+            >
+              ↑
+            </button>
+            <button
+              className="member-move-button"
+              type="button"
+              disabled={isBusy || !canReorder || index === recordCount - 1}
+              aria-label={`Move ${record.activity} down`}
+              title={canReorder ? 'Move record down' : 'Clear search and filters to reorder records'}
+              onClick={onMoveDown}
+            >
+              ↓
+            </button>
+            <button
+              className="charity-edit-button"
+              type="button"
+              disabled={isBusy}
+              aria-label={`Edit ${record.activity} at ${record.organization}`}
+              onClick={onEdit}
+            >
+              Edit
+            </button>
+            <button
+              className="charity-delete-button"
+              type="button"
+              disabled={isBusy}
+              aria-label={`Delete ${record.activity} at ${record.organization}`}
+              onClick={onDelete}
+            >
+              Delete
+            </button>
+          </div>
+        </header>
+        <p className="charity-record-activity">{record.activity}</p>
+        {(record.amount || record.volunteerHours || members.length > 0) && (
+          <div className="charity-record-metrics">
+            {record.amount && (
+              <span><span className="charity-metric-icon" aria-hidden="true">💰</span>{formatMoney(record.amount, record.currency)}</span>
+            )}
+            {record.volunteerHours && (
+              <span><span className="charity-metric-icon" aria-hidden="true">⏱</span>{formatHours(record.volunteerHours)}</span>
+            )}
+            {members.length > 0 && (
+              <span><span className="charity-metric-icon" aria-hidden="true">👪</span>{members.join(', ')}</span>
+            )}
+          </div>
+        )}
+        {record.notes && <p className="charity-record-notes">{record.notes}</p>}
+      </div>
     </article>
   );
 }
@@ -150,6 +144,8 @@ function CharityLog({
   const [isFormOpen, setIsFormOpen] = useState(false);
   const [selectedFamilyMemberIds, setSelectedFamilyMemberIds] = useState([]);
   const [search, setSearch] = useState('');
+  const [yearFilter, setYearFilter] = useState('All');
+  const [typeFilter, setTypeFilter] = useState('All');
   const [isLoading, setIsLoading] = useState(true);
   const [isSaving, setIsSaving] = useState(false);
   const [isReordering, setIsReordering] = useState(false);
@@ -212,6 +208,7 @@ function CharityLog({
       volunteerHours: formData.get('volunteerHours') || '',
       notes: String(formData.get('notes') || '').trim(),
     };
+    rememberCurrency(record.currency);
     if (
       selectedFamilyMemberIds.length !== (editingRecord?.familyMemberIds || []).length ||
       selectedFamilyMemberIds.some((id) => !(editingRecord?.familyMemberIds || []).includes(id))
@@ -291,7 +288,7 @@ function CharityLog({
     const targetIndex = index + offset;
     if (
       isReordering ||
-      search.trim() ||
+      isFiltered ||
       targetIndex < 0 ||
       targetIndex >= records.length
     ) {
@@ -326,44 +323,55 @@ function CharityLog({
     }
   }
 
-  const totalVolunteerHours = useMemo(
-    () =>
-      records.reduce((total, record) => {
-        const hours = Number(record.volunteerHours);
-        return Number.isFinite(hours) && hours > 0 ? total + hours : total;
-      }, 0),
-    [records]
-  );
-  const visibleRecords = useMemo(() => {
-    const normalizedSearch = search.trim().toLocaleLowerCase();
-    return records.filter((record) =>
-      [record.organization, record.activity, record.workType]
-        .join(' ')
-        .toLocaleLowerCase()
-        .includes(normalizedSearch)
-    );
-  }, [records, search]);
+  const normalizedSearch = search.trim().toLocaleLowerCase();
+  const isFiltered = Boolean(normalizedSearch) || yearFilter !== 'All' || typeFilter !== 'All';
+  const years = useMemo(() => yearsOf(records, 'datePerformed'), [records]);
+  const visibleRecords = useMemo(() => records.filter((record) =>
+    (yearFilter === 'All' || record.datePerformed?.startsWith(yearFilter))
+    && (typeFilter === 'All' || record.workType === typeFilter)
+    && (!normalizedSearch || searchText(
+      record.organization, record.activity, record.workType, record.notes,
+      ...memberNames(record.familyMemberIds, charityFamilyMembers)
+    ).includes(normalizedSearch))
+  ), [records, yearFilter, typeFilter, normalizedSearch, charityFamilyMembers]);
+  const totalVolunteerHours = visibleRecords.reduce((total, record) => {
+    const hours = Number(record.volunteerHours);
+    return Number.isFinite(hours) && hours > 0 ? total + hours : total;
+  }, 0);
+  const busy = isSaving || isReordering || deletingRecordId !== null;
+  const scope = yearFilter === 'All' ? '' : ` IN ${yearFilter}`;
+
+  function exportRecords() {
+    downloadCsv(`charity-${yearFilter === 'All' ? 'all' : yearFilter}-${getLocalDateString()}.csv`,
+      ['Date', 'Organization', 'Activity', 'Work type', 'Amount', 'Currency', 'Volunteer hours', 'Family members', 'Notes'],
+      visibleRecords.map((record) => [
+        record.datePerformed, record.organization, record.activity, record.workType, record.amount,
+        record.currency, record.volunteerHours,
+        memberNames(record.familyMemberIds, charityFamilyMembers).join('; '), record.notes,
+      ]));
+  }
+
   return (
     <section className="charity-page" aria-label="Charity" hidden={hidden}>
       <div className="charity-summary">
         <div>
           <span className="charity-summary-icon icon-badge icon-badge-rose" aria-hidden="true">♡</span>
           <div>
-            <span className="summary-label">RECORDS SAVED</span>
-            <strong>{records.length}</strong>
+            <span className="summary-label">{`RECORDS${scope || ' SAVED'}`}</span>
+            <strong>{visibleRecords.length}</strong>
           </div>
         </div>
         <div>
           <span className="charity-summary-icon icon-badge icon-badge-amber" aria-hidden="true">✦</span>
           <div>
-            <span className="summary-label">FINANCIAL SUPPORT</span>
-            <strong>{summarizeAmounts(records)}</strong>
+            <span className="summary-label">{`FINANCIAL SUPPORT${scope}`}</span>
+            <strong>{formatTotals(visibleRecords) || 'No amounts recorded'}</strong>
           </div>
         </div>
         <div>
           <span className="charity-summary-icon icon-badge icon-badge-blue" aria-hidden="true">◷</span>
           <div>
-            <span className="summary-label">VOLUNTEER HOURS</span>
+            <span className="summary-label">{`VOLUNTEER HOURS${scope}`}</span>
             <strong>{totalVolunteerHours.toLocaleString(undefined, { maximumFractionDigits: 2 })}</strong>
           </div>
         </div>
@@ -391,17 +399,25 @@ function CharityLog({
           <div className="charity-form-grid">
             <h3 className="charity-form-section-heading charity-form-full">Contribution details</h3>
             <label className="charity-form-full">
-              Organization / charity <span className="required-mark">*</span>
+              <span>Organization / charity <span className="required-mark">*</span></span>
               <input
                 name="organization"
                 required
                 maxLength="150"
                 placeholder="Who did your family support?"
+                list={records.length ? 'charity-organizations' : undefined}
                 defaultValue={editingRecord?.organization || ''}
               />
+              {records.length > 0 && (
+                <datalist id="charity-organizations">
+                  {[...new Set(records.map((record) => record.organization))].map((name) => (
+                    <option key={name} value={name} />
+                  ))}
+                </datalist>
+              )}
             </label>
             <label className="charity-form-full">
-              Activity / work done <span className="required-mark">*</span>
+              <span>Activity / work done <span className="required-mark">*</span></span>
               <input
                 name="activity"
                 required
@@ -411,17 +427,13 @@ function CharityLog({
               />
             </label>
             <label>
-              Work type <span className="required-mark">*</span>
+              <span>Work type <span className="required-mark">*</span></span>
               <select name="workType" required defaultValue={editingRecord?.workType || 'Donation'}>
-                <option>Donation</option>
-                <option>Goods donation</option>
-                <option>Volunteering</option>
-                <option>Fundraising</option>
-                <option>Other</option>
+                {WORK_TYPES.map((type) => <option key={type.value}>{type.value}</option>)}
               </select>
             </label>
             <label>
-              Date <span className="required-mark">*</span>
+              <span>Date <span className="required-mark">*</span></span>
               <input
                 name="datePerformed"
                 type="date"
@@ -434,7 +446,7 @@ function CharityLog({
               Additional details <span>Optional</span>
             </h3>
             <label>
-              Amount
+              <span>Amount</span>
               <input
                 name="amount"
                 type="number"
@@ -445,18 +457,10 @@ function CharityLog({
                 defaultValue={editingRecord?.amount || ''}
               />
             </label>
+            <CurrencyField id="charity-currency"
+              defaultValue={editingRecord ? editingRecord.currency || '' : lastUsedCurrency()} />
             <label>
-              Currency
-              <input
-                name="currency"
-                maxLength="3"
-                placeholder="USD / INR"
-                aria-label="Currency code"
-                defaultValue={editingRecord?.currency || ''}
-              />
-            </label>
-            <label>
-              Volunteer hours
+              <span>Volunteer hours</span>
               <input
                 name="volunteerHours"
                 type="number"
@@ -468,7 +472,7 @@ function CharityLog({
               />
             </label>
             <label className="charity-form-full">
-              Notes
+              <span>Notes</span>
               <textarea
                 name="notes"
                 rows="3"
@@ -477,34 +481,16 @@ function CharityLog({
                 defaultValue={editingRecord?.notes || ''}
               />
             </label>
-            <fieldset className="charity-member-link charity-form-full">
-              <legend>Family members for this charity record</legend>
-              <p id="charity-family-member-help">
-                Select family members to share this record with people who have
-                Charity access and access to any selected member. When no
-                members are linked, people with Charity access in this workspace
-                can see it.
-              </p>
-              {editingRecord?.hasOtherFamilyMembers && (
-                <p>Additional family members you cannot access will remain selected.</p>
-              )}
-              <div className="charity-member-options" aria-describedby="charity-family-member-help">
-                {charityFamilyMembers.length ? charityFamilyMembers.map((member) => (
-                  <label key={member.id}>
-                    <input
-                      type="checkbox"
-                      checked={selectedFamilyMemberIds.includes(member.id)}
-                      onChange={(event) => setSelectedFamilyMemberIds((current) =>
-                        event.target.checked
-                          ? [...current, member.id]
-                          : current.filter((id) => id !== member.id)
-                      )}
-                    />
-                    {member.firstName} {member.lastName || ''}
-                  </label>
-                )) : <p>No family members available to select.</p>}
-              </div>
-            </fieldset>
+            <MemberChipPicker
+              className="charity-form-full"
+              legend="Family members for this charity record"
+              help={`Linked members share this record with people who have Charity access and can see any of them. With no members linked, everyone with Charity access in this workspace can see it.${
+                editingRecord?.hasOtherFamilyMembers ? ' Members you cannot access stay linked.' : ''}`}
+              addLabel="Add a family member"
+              members={charityFamilyMembers}
+              value={selectedFamilyMemberIds}
+              onChange={setSelectedFamilyMemberIds}
+            />
           </div>
 
           {error && !isLoadError && (
@@ -517,7 +503,7 @@ function CharityLog({
                 <button
                   className="cancel-button"
                   type="button"
-                  disabled={isSaving || isReordering || deletingRecordId !== null}
+                  disabled={busy}
                   onClick={closeCharityForm}
                 >
                   Cancel
@@ -525,7 +511,7 @@ function CharityLog({
               <button
                 className="primary-button"
                 type="submit"
-                disabled={isSaving || isReordering || deletingRecordId !== null}
+                disabled={busy}
               >
                 {isSaving
                   ? 'Saving…'
@@ -545,32 +531,54 @@ function CharityLog({
               <h2 id="charity-history-heading">All charity records</h2>
               <p>Every saved entry in your chosen order.</p>
             </div>
-            <button aria-label="Record charity"
-              className="primary-button"
-              type="button"
-              disabled={isSaving || isReordering || deletingRecordId !== null}
-              onClick={() => {
-                closeCharityForm();
-                setIsFormOpen(true);
-              }}
-            >
-              <AddIcon />Charity
-            </button>
+            <div className="giving-heading-actions">
+              <button className="secondary-button" type="button" aria-label="Export charity records as CSV"
+                disabled={!visibleRecords.length} onClick={exportRecords}>
+                <DownloadIcon />Export
+              </button>
+              <button aria-label="Record charity"
+                className="primary-button"
+                type="button"
+                disabled={busy}
+                onClick={() => {
+                  closeCharityForm();
+                  setIsFormOpen(true);
+                }}
+              >
+                <AddIcon />Charity
+              </button>
+            </div>
           </div>
-          <div className="member-toolbar">
+          <div className="member-toolbar giving-toolbar">
             <label className="search-box">
               <span className="search-icon" aria-hidden="true">⌕</span>
               <span className="visually-hidden">Search charity records</span>
               <input
                 type="search"
-                placeholder="Search organization or activity…"
+                placeholder="Search organization, activity, notes…"
                 value={search}
                 onChange={(event) => setSearch(event.target.value)}
               />
             </label>
+            <div className="giving-filters">
+              <select className="giving-select" aria-label="Filter by year" value={yearFilter}
+                onChange={(event) => setYearFilter(event.target.value)}>
+                <option value="All">All years</option>
+                {years.map((year) => <option key={year} value={year}>{year}</option>)}
+              </select>
+            </div>
             <span className="member-count">
               {visibleRecords.length} {visibleRecords.length === 1 ? 'record' : 'records'}
             </span>
+          </div>
+          <div className="giving-chips giving-type-chips" role="group" aria-label="Filter by work type">
+            {[{ value: 'All', icon: '' }, ...WORK_TYPES].map((type) => (
+              <button type="button" key={type.value} aria-pressed={typeFilter === type.value}
+                className={`giving-chip${typeFilter === type.value ? ' giving-chip-active' : ''}`}
+                onClick={() => setTypeFilter(type.value)}>
+                {type.icon && <span aria-hidden="true">{type.icon} </span>}{type.value === 'All' ? 'All types' : type.value}
+              </button>
+            ))}
           </div>
 
           {error && isLoadError && (
@@ -599,38 +607,36 @@ function CharityLog({
               <p>Your family’s contributions will be saved here.</p>
             </div>
           ) : (
-            <>
-              <div className="charity-record-list">
-                {visibleRecords.length > 0 ? (
-                  visibleRecords.map((record, index) => (
-                    <CharityRecordEntry
-                      key={record.id}
-                      record={record}
-                      familyMembers={charityFamilyMembers}
-                      index={index}
-                      recordCount={visibleRecords.length}
-                      canReorder={!search.trim()}
-                      isBusy={isSaving || isReordering || deletingRecordId !== null}
-                      onMoveUp={() => moveRecord(index, -1)}
-                      onMoveDown={() => moveRecord(index, 1)}
-                      onEdit={() => {
-                        setEditingRecord(record);
-                        setSelectedFamilyMemberIds(record.familyMemberIds || []);
-                        setError('');
-                        setIsFormOpen(true);
-                      }}
-                      onDelete={() => deleteRecord(record)}
-                    />
-                  ))
-                ) : (
-                  <div className="charity-empty-state">
-                    <span className="charity-empty-icon icon-badge icon-badge-gray" aria-hidden="true">⌕</span>
-                    <h3>No matching records</h3>
-                    <p>Try a different organization or activity.</p>
-                  </div>
-                )}
-              </div>
-            </>
+            <div className="charity-record-list">
+              {visibleRecords.length > 0 ? (
+                visibleRecords.map((record, index) => (
+                  <CharityRecordEntry
+                    key={record.id}
+                    record={record}
+                    familyMembers={charityFamilyMembers}
+                    index={index}
+                    recordCount={visibleRecords.length}
+                    canReorder={!isFiltered}
+                    isBusy={busy}
+                    onMoveUp={() => moveRecord(index, -1)}
+                    onMoveDown={() => moveRecord(index, 1)}
+                    onEdit={() => {
+                      setEditingRecord(record);
+                      setSelectedFamilyMemberIds(record.familyMemberIds || []);
+                      setError('');
+                      setIsFormOpen(true);
+                    }}
+                    onDelete={() => deleteRecord(record)}
+                  />
+                ))
+              ) : (
+                <div className="charity-empty-state">
+                  <span className="charity-empty-icon icon-badge icon-badge-gray" aria-hidden="true">⌕</span>
+                  <h3>No matching records</h3>
+                  <p>Try a different search, or clear the filters.</p>
+                </div>
+              )}
+            </div>
           )}
         </section>
       </div>

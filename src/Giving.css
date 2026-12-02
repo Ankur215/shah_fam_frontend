@@ -1,0 +1,207 @@
+/* Shared by the Gifts and Charity pages: toolbar filters, export button,
+   icon cards, and the shared form pieces. */
+.giving-heading-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.giving-heading-actions .secondary-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.giving-toolbar {
+  flex-wrap: wrap;
+}
+
+.giving-filters {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-right: auto;
+}
+
+.giving-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.giving-type-chips {
+  padding: 10px 0 2px;
+}
+
+.giving-chip {
+  min-height: 28px;
+  padding: 0 11px;
+  border: 1px solid var(--family-border);
+  border-radius: 999px;
+  background: #fff;
+  color: #5e6a61;
+  font: inherit;
+  font-size: 10px;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.giving-chip:hover {
+  border-color: var(--family-primary);
+}
+
+.giving-chip-active {
+  border-color: var(--family-primary);
+  background: var(--family-primary);
+  color: #fff;
+}
+
+.giving-chip:focus-visible,
+.giving-select:focus-visible {
+  outline: 2px solid var(--family-focus);
+  outline-offset: 2px;
+}
+
+.giving-select {
+  height: 30px;
+  padding: 0 8px;
+  border: 1px solid var(--family-border);
+  border-radius: 6px;
+  background: #fff;
+  color: var(--family-text);
+  font: inherit;
+  font-size: 10px;
+}
+
+/* Gift cards: occasion icon beside the details. */
+.gift-record {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+}
+
+.gift-record-icon {
+  display: grid;
+  width: 32px;
+  height: 32px;
+  flex: 0 0 auto;
+  place-items: center;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 1px 4px rgba(57, 78, 60, 0.12);
+  font-size: 16px;
+}
+
+.gift-record-body {
+  min-width: 0;
+  flex: 1;
+}
+
+.gift-record-heading {
+  display: grid;
+  min-width: 0;
+  gap: 2px;
+}
+
+.gift-record-heading h4 {
+  margin: 0;
+}
+
+.gift-record-details .gift-record-occasion {
+  background: #fff;
+  color: #6a5a3c;
+}
+
+.gift-record-details .gift-record-members {
+  background: transparent;
+  color: #7d877f;
+}
+
+.gift-group-records-single:not([hidden]) {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.gift-group-avatar.icon-badge {
+  font-family: Georgia, 'Times New Roman', serif;
+  font-size: 15px;
+}
+
+/* Charity cards: work-type icon beside the details. */
+.charity-record {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+}
+
+.charity-record-icon {
+  width: 36px;
+  height: 36px;
+  flex: 0 0 auto;
+  font-size: 16px;
+}
+
+.charity-record-body {
+  min-width: 0;
+  flex: 1;
+}
+
+.charity-record-top > div:first-child {
+  display: grid;
+  gap: 4px;
+}
+
+.charity-record-meta {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 9px;
+}
+
+.charity-record-metrics {
+  justify-content: flex-start;
+}
+
+/* Shared form pieces inside the gift and charity dialogs. */
+.gift-form-grid .member-link-chosen select,
+.charity-form-grid .member-link-chosen select {
+  width: auto;
+  min-width: 170px;
+  max-width: 100%;
+}
+
+@media (max-width: 480px) {
+  .giving-heading-actions {
+    width: 100%;
+  }
+
+  .giving-filters {
+    width: 100%;
+  }
+
+  .gift-record-icon {
+    width: 28px;
+    height: 28px;
+    font-size: 14px;
+  }
+
+  .charity-record-icon {
+    width: 30px;
+    height: 30px;
+    font-size: 14px;
+  }
+}
+
+.charity-record-metrics > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.charity-record-metrics .charity-metric-icon {
+  padding: 0;
+  border: 0;
+  font-size: 11px;
+}

@@ -14,6 +14,13 @@ afterEach(() => {
   jest.restoreAllMocks();
 });
 
+// Picks a family member in the gift form's "Add a family member" menu.
+function addMember(name) {
+  const menu = screen.getByRole('combobox', { name: 'Add a family member' });
+  const option = within(menu).getByRole('option', { name });
+  fireEvent.change(menu, { target: { value: option.value } });
+}
+
 test('loads gift history from the API', async () => {
   global.fetch = jest.fn().mockResolvedValue(
     apiResponse([
@@ -39,11 +46,11 @@ test('loads gift history from the API', async () => {
   expect(await screen.findByText(/Handmade photo album/)).toBeInTheDocument();
   expect(screen.getByText('Maya Patel')).toBeInTheDocument();
   expect(screen.getByText('A memory from our trip.')).toBeInTheDocument();
-  expect(container.querySelector('.gift-record h4')).toHaveTextContent('Birthday');
-  expect(container.querySelector('.gift-record-gift')).toHaveTextContent(
-    'Gift: Handmade photo album'
-  );
-  expect(container.querySelector('.gift-record-amount')).toHaveTextContent('35.50 USD');
+  // The gift is the headline; the occasion, amount, and icon sit with it.
+  expect(container.querySelector('.gift-record h4')).toHaveTextContent('Handmade photo album');
+  expect(container.querySelector('.gift-record-occasion')).toHaveTextContent('Birthday');
+  expect(container.querySelector('.gift-record-amount')).toHaveTextContent('$35.50');
+  expect(container.querySelector('.gift-record-icon')).toHaveTextContent('🎂');
   expect(global.fetch).toHaveBeenCalledWith('/api/gifts');
 });
 
@@ -60,14 +67,14 @@ test('shows the number of people matching the recipient search', async () => {
   const panel = within(screen.getByRole('region', { name: 'Gifts by person' }));
   expect(panel.getByText('2 people')).toBeInTheDocument();
 
-  fireEvent.change(panel.getByRole('searchbox', { name: 'Search recipients' }), {
+  fireEvent.change(panel.getByRole('searchbox', { name: 'Search gifts' }), {
     target: { value: 'MAYA' },
   });
   expect(panel.getByText('1 person')).toBeInTheDocument();
   expect(panel.queryByRole('button', { name: /Rohan Shah/ })).not.toBeInTheDocument();
   fireEvent.change(panel.getByRole('searchbox'), { target: { value: 'missing' } });
   expect(panel.getByText('0 people')).toBeInTheDocument();
-  expect(panel.getByText('No people found')).toBeInTheDocument();
+  expect(panel.getByText('No gifts found')).toBeInTheDocument();
 });
 
 test('opens the gift dialog and returns focus on Escape', async () => {
@@ -138,7 +145,7 @@ test('saves a gift and displays the saved entry', async () => {
   fireEvent.change(screen.getByPlaceholderText('Birthday, wedding, just because…'), {
     target: { value: 'Just because' },
   });
-  fireEvent.click(screen.getByRole('checkbox', { name: 'Asha Shah' }));
+  addMember('Asha Shah');
   fireEvent.click(screen.getByRole('button', { name: 'Save gift' }));
 
   await waitFor(() => expect(global.fetch).toHaveBeenCalledTimes(2));
@@ -181,17 +188,17 @@ test('shares a gift with multiple family members and edits the selection', async
   fireEvent.change(screen.getByLabelText('They’re my'), { target: { value: 'Friend' } });
   fireEvent.change(screen.getByLabelText('To *'), { target: { value: 'A friend' } });
   fireEvent.change(screen.getByLabelText('Gift *'), { target: { value: 'A book' } });
-  fireEvent.click(screen.getByRole('checkbox', { name: 'Asha Shah' }));
-  fireEvent.click(screen.getByRole('checkbox', { name: 'Maya Shah' }));
+  addMember('Asha Shah');
+  addMember('Maya Shah');
   fireEvent.click(screen.getByRole('button', { name: 'Save gift' }));
   await waitFor(() => expect(global.fetch).toHaveBeenCalledTimes(2));
   expect(JSON.parse(global.fetch.mock.calls[1][1].body)).toMatchObject({
     recipientName: 'A friend', familyMemberIds: [5, 6],
   });
   fireEvent.click(await screen.findByRole('button', { name: 'Edit A book gift for A friend' }));
-  expect(screen.getByRole('checkbox', { name: 'Asha Shah' })).toBeChecked();
-  expect(screen.getByRole('checkbox', { name: 'Maya Shah' })).toBeChecked();
-  fireEvent.click(screen.getByRole('checkbox', { name: 'Asha Shah' }));
+  expect(screen.getByRole('button', { name: /Remove Asha Shah/ })).toBeInTheDocument();
+  expect(screen.getByRole('button', { name: /Remove Maya Shah/ })).toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button', { name: /Remove Asha Shah/ }));
   fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
   await waitFor(() => expect(global.fetch).toHaveBeenCalledTimes(3));
   expect(JSON.parse(global.fetch.mock.calls[2][1].body).familyMemberIds).toEqual([6]);
@@ -318,11 +325,11 @@ test('groups gifts by recipient and reveals all of their entries', async () => {
   expect(within(givenSection).queryByText(/Writing board/)).not.toBeInTheDocument();
   expect(within(receivedSection).getByText(/Writing board/)).toBeInTheDocument();
   expect(within(receivedSection).getByText(/Siya - 2 year bday/)).toBeInTheDocument();
-  expect(within(givenSection).getByText('Total: 12.50 CAD · 40.00 USD')).toBeInTheDocument();
-  expect(within(receivedSection).getByText('Total: 50.00 USD')).toBeInTheDocument();
+  expect(within(givenSection).getByText('Total: CA$12.50 · $40.00')).toBeInTheDocument();
+  expect(within(receivedSection).getByText('Total: $50.00')).toBeInTheDocument();
 
   const givenAccordion = within(givenSection).getByRole('button', {
-    name: /Given.*2 gifts.*Total: 12.50 CAD · 40.00 USD/,
+    name: /Given.*2 gifts.*Total: CA\$12\.50 · \$40\.00/,
   });
   fireEvent.click(givenAccordion);
   expect(givenAccordion).toHaveAttribute('aria-expanded', 'false');
@@ -543,4 +550,56 @@ test('moves a gift within its direction and saves the reordered sequence', async
     );
     expect(names).toEqual(['Second gift', 'First gift']);
   });
+});
+
+test('filters gifts by direction, who they are, and gift details, and exports them', async () => {
+  const base = { recipientType: 'Family', occasion: '', amount: '', currency: '', notes: '' };
+  global.fetch = jest.fn().mockResolvedValueOnce(apiResponse([
+    { ...base, id: 1, recipientName: 'Asha Shah', direction: 'Given', giftName: 'Watch', occasion: 'Birthday', dateGiven: '2025-03-01', amount: '100', currency: 'USD' },
+    { ...base, id: 2, recipientName: 'Asha Shah', direction: 'Received', giftName: 'Scarf', dateGiven: '2025-04-01', amount: '20', currency: 'USD' },
+    { ...base, id: 3, recipientName: 'Maya Patel', recipientType: 'Friend', direction: 'Given', giftName: 'Vase', occasion: 'Wedding', dateGiven: '2024-06-01' },
+  ]));
+  render(<GiftLog />);
+  const panel = within(await screen.findByRole('region', { name: 'Gifts by person' }));
+  await panel.findByText('2 people');
+
+  // Stats show what was given and received, with totals.
+  const stats = document.querySelector('.gift-stats');
+  expect(stats).toHaveTextContent('GIVEN2$100.00');
+  expect(stats).toHaveTextContent('RECEIVED1$20.00');
+
+  fireEvent.click(panel.getByRole('button', { name: '↙ Received' }));
+  expect(panel.getByText('1 person')).toBeInTheDocument();
+  // Filtering opens the matching people and shows only that direction.
+  expect(panel.getByText('Scarf')).toBeVisible();
+  expect(panel.queryByRole('heading', { name: 'Given' })).not.toBeInTheDocument();
+  fireEvent.click(panel.getByRole('button', { name: 'All' }));
+
+  fireEvent.change(panel.getByRole('combobox', { name: 'Filter by who they are' }), { target: { value: 'Friend' } });
+  expect(panel.getByText('1 person')).toBeInTheDocument();
+  expect(panel.getByText('Vase')).toBeVisible();
+  fireEvent.change(panel.getByRole('combobox', { name: 'Filter by who they are' }), { target: { value: 'All' } });
+
+  // Search matches gifts and occasions, not only names.
+  fireEvent.change(panel.getByRole('searchbox', { name: 'Search gifts' }), { target: { value: 'wedding' } });
+  expect(panel.getByText('1 person')).toBeInTheDocument();
+  expect(panel.getByText('Vase')).toBeVisible();
+  // Reordering waits until the search is cleared.
+  expect(panel.getByRole('button', { name: 'Move Wedding gift for Maya Patel up' })).toBeDisabled();
+
+  const createObjectURL = jest.fn(() => 'blob:gifts');
+  const revokeObjectURL = jest.fn();
+  Object.assign(URL, { createObjectURL, revokeObjectURL });
+  const click = jest.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
+  fireEvent.click(panel.getByRole('button', { name: 'Export gifts as CSV' }));
+  expect(click).toHaveBeenCalled();
+  const csv = await new Promise((resolve) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(reader.result);
+    reader.readAsText(createObjectURL.mock.calls[0][0]);
+  });
+  expect(csv).toContain('Date,Direction,Person,They are my,Gift,Occasion,Amount,Currency,Family members,Notes');
+  expect(csv).toContain('2024-06-01,Given,Maya Patel,Friend,Vase,Wedding');
+  expect(csv).not.toContain('Watch');
+  click.mockRestore();
 });
