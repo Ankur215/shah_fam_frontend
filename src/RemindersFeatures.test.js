@@ -359,3 +359,26 @@ test('the last line of a list adds at the end of the list', async () => {
   fireEvent.keyDown(line, { key: 'Enter' });
   await waitFor(() => expect(server.reminders.find((item) => item.title === 'Butter')).toEqual(expect.objectContaining({ after_id: 2 })));
 });
+
+test('searching in the Reminder Calendar narrows the calendar to matching reminders', async () => {
+  const today = dayOffset(0);
+  fakeServer({ reminders: [
+    { id: 1, title: 'Dentist visit', due_date: today },
+    { id: 2, title: 'Buy flowers', due_date: today },
+    { id: 3, title: 'Undated dentist forms' },
+  ] });
+  render(<NotesReminders />);
+  await waitForLoad();
+  fireEvent.click(mainTab('Reminders'));
+  fireEvent.click(await screen.findByRole('button', { name: 'Reminder Calendar' }));
+  const search = await screen.findByPlaceholderText('Search the calendar...');
+  expect(await screen.findByRole('heading', { name: 'Buy flowers' })).toBeInTheDocument();
+  fireEvent.change(search, { target: { value: 'dentist' } });
+  // Stays in the calendar: only the matching dated reminder is shown.
+  expect(screen.getByRole('heading', { name: 'Dentist visit' })).toBeInTheDocument();
+  expect(screen.queryByRole('heading', { name: 'Buy flowers' })).not.toBeInTheDocument();
+  expect(screen.queryByRole('heading', { name: 'Search results' })).not.toBeInTheDocument();
+  expect(screen.getByText('1 result')).toBeInTheDocument();
+  fireEvent.change(search, { target: { value: 'zzz' } });
+  expect(screen.getByText('No matching reminders on this date.')).toBeInTheDocument();
+});

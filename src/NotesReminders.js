@@ -72,29 +72,6 @@ function matchesSearch(values, search) {
   return values.some((value) => String(value || '').toLowerCase().includes(search));
 }
 
-function FormattedText({ text, onChecklistToggle }) {
-  return <div className="nr-formatted">{notePreview(text).split('\n').map((line, index) => {
-    const heading = line.match(/^(#{1,6})\s+(.+)$/);
-    const checklist = line.match(/^[-*]\s+\[([ xX])\]\s*(.*)$/);
-    const bullet = !checklist && line.match(/^[-*]\s+(.+)$/);
-    const numbered = line.match(/^(\d+)\.\s+(.+)$/);
-    const content = heading ? heading[2] : checklist ? checklist[2] : bullet ? bullet[1] : numbered ? numbered[2] : line;
-    const parts = content.split(/(\*\*[^*]+\*\*)/g).map((part, partIndex) =>
-      part.startsWith('**') && part.endsWith('**')
-        ? <strong key={partIndex}>{part.slice(2, -2)}</strong> : part
-    );
-    if (checklist) return <label className="nr-checklist-item" key={index}>
-      <input type="checkbox" checked={checklist[1].toLowerCase() === 'x'} disabled={!onChecklistToggle}
-        onChange={(event) => onChecklistToggle(index, event.target.checked)} />
-      <span>{parts}</span>
-    </label>;
-    return <div className={heading ? 'nr-text-heading' : bullet || numbered ? 'nr-text-bullet' : ''}
-      key={index}>{bullet ? '• ' : numbered ? `${numbered[1]}. ` : ''}{parts}{!line && '\u00a0'}</div>;
-  })}</div>;
-}
-
-// `startOnFirstTab` opens Notes › Notes instead of the tab used last time
-// (the app passes it when the page is opened from the side navigation).
 const NotesReminders = forwardRef(function NotesReminders({ startOnFirstTab = false }, ref) {
   const [view, setView] = usePersistentState('notes.view', 'Notes',
     (value) => MAIN_VIEWS.includes(value) || Object.values(SUB_VIEWS).some((views) => views.includes(value)),
@@ -131,14 +108,12 @@ const NotesReminders = forwardRef(function NotesReminders({ startOnFirstTab = fa
   const [loadError, setLoadError] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
-  const [noteEditor, setNoteEditor] = useState(null);
   const [selection, setSelection] = useState(null);
   const [showNoteDetail, setShowNoteDetail] = useState(false);
   const [switchingNote, setSwitchingNote] = useState(false);
   const [activeEditor, setActiveEditor] = useState(null);
   const [metadataEdit, setMetadataEdit] = useState(null);
   const inlineEditor = useRef(null);
-  const dialogEditor = useRef(null);
   const selectionCounter = useRef(0);
   const switching = useRef(false);
   const [reminderEditor, setReminderEditor] = useState(null);
@@ -163,7 +138,6 @@ const NotesReminders = forwardRef(function NotesReminders({ startOnFirstTab = fa
       switching.current = true;
       setSwitchingNote(true);
       try {
-        if (dialogEditor.current && !(await dialogEditor.current.flush())) return false;
         return !inlineEditor.current || await inlineEditor.current.flush();
       } finally {
         switching.current = false;
@@ -278,25 +252,6 @@ const NotesReminders = forwardRef(function NotesReminders({ startOnFirstTab = fa
       setSelection(note ? { note, key: ++selectionCounter.current } : null);
       setShowNoteDetail(showDetail);
       return true;
-    } finally {
-      switching.current = false;
-      setSwitchingNote(false);
-    }
-  }
-
-  async function openNoteDialog(note) {
-    if (note.is_locked) {
-      // Locked notes open in the notes list, behind their lock screen.
-      await switchView('Notes');
-      await changeSelection({ ...note });
-      return;
-    }
-    if (switching.current) return;
-    switching.current = true;
-    setSwitchingNote(true);
-    try {
-      if (inlineEditor.current && !(await inlineEditor.current.flush())) return;
-      setNoteEditor({ ...note });
     } finally {
       switching.current = false;
       setSwitchingNote(false);
@@ -761,74 +716,28 @@ const NotesReminders = forwardRef(function NotesReminders({ startOnFirstTab = fa
     ...(note.tags || []), ...(note.tags || []).map((tag) => `#${tag}`),
   ], query));
   const pinnedNotes = notes.filter((note) => note.is_pinned);
-  const matchingReminders = reminders.filter((reminder) =>
-    matchesSearch([reminder.title, reminder.description, reminder.priority, reminder.recurrence], query));
-  const matchingLists = reminderLists.filter((list) =>
-    matchesSearch([list.name, list.group_name, ...(list.tags || [])], query));
 
-  const noteList = (items, empty = 'No notes yet. Create one to get started!') => items.length
-    ? <div className="nr-note-grid">{items.map((note) => (
-      <article className="nr-card" key={note.id}>
-        <div className="nr-card-top"><h3>{note.title}</h3>{note.is_pinned && <span className="nr-badge">Pinned</span>}</div>
-        {note.group_name && <span className="nr-card-group">{note.group_name}</span>}
-        {note.is_locked ? <p className="nr-help">🔒 Locked note</p> : <FormattedText text={note.content} />}
-        {!!note.tags?.length && <div className="nr-tags">{note.tags.map((tag) => <span key={tag}>{tag}</span>)}</div>}
-        <div className="nr-card-footer">
-          <span>Updated {new Date(note.updated_at).toLocaleDateString()}</span>
-          <div className="nr-actions">
-            <button type="button" disabled={busy} onClick={() => mutate(`${NOTES_ENDPOINT}/${note.id}`, {
-              method: 'PUT', body: JSON.stringify({ is_pinned: !note.is_pinned }),
-            }, 'Could not update note')}>{note.is_pinned ? 'Unpin' : 'Pin'}</button>
-            <button type="button" onClick={() => openNoteDialog(note)}>Edit</button>
-            <button type="button" disabled={busy} onClick={() => moveToTrash('note', note)}>Trash</button>
-          </div>
-        </div>
-      </article>
-    ))}</div> : <EmptyState icon="✎" color="blue" title={empty} compact />;
-
-  // Completed reminders always come last; the sort keeps the order within each part.
-  // `readOnly` (the Reminder Calendar) shows reminders without any actions.
-  const reminderList = (items, empty = 'No reminders here yet.', readOnly = false) => items.length
+  // The Reminder Calendar's day list: read-only, completed reminders last.
+  const calendarList = (items, empty) => items.length
     ? <div className="nr-list">{[...items].sort((a, b) => Number(a.is_completed) - Number(b.is_completed)).map((item) => {
-      const effective = reminderDate(item);
-      const snoozed = Boolean(item.snoozed_until);
       const overdue = isReminderOverdue(item, now);
       const dueDay = item.due_date === localDate(now) ? 'today' : formatDay(item.due_date);
       return <article className={`nr-reminder${overdue ? ' nr-reminder-overdue' : ''}`} key={item.id}>
         <div className="nr-reminder-main">
-          {readOnly
-            ? <span className="nr-check nr-check-placeholder" aria-hidden="true">{item.is_completed ? '✓' : ''}</span>
-            : <button type="button" className="nr-check" disabled={busy} aria-pressed={item.is_completed}
-              aria-label={`${item.is_completed ? 'Reopen' : 'Complete'} ${item.title}`}
-              onClick={() => updateReminder(item, { is_completed: !item.is_completed })}>
-              {item.is_completed ? '✓' : ''}
-            </button>}
+          <span className="nr-check nr-check-placeholder" aria-hidden="true">{item.is_completed ? '✓' : ''}</span>
           <div><h3>{item.title}</h3>{item.description && <p>{item.description}</p>}
             <div className="nr-meta">
-              {readOnly && item.is_completed && <span>Completed</span>}
+              {item.is_completed && <span>Completed</span>}
               {overdue && <span className="nr-overdue">Overdue</span>}
-              <span>{snoozed ? `Snoozed until ${effective.toLocaleString()}` : item.due_date ? `Due ${dueDay}${item.due_time ? ` · ${item.due_time.slice(0, 5)}` : ''}` : 'No due date'}</span>
+              <span>{item.snoozed_until ? `Snoozed until ${reminderDate(item).toLocaleString()}` : `Due ${dueDay}${item.due_time ? ` · ${item.due_time.slice(0, 5)}` : ''}`}</span>
               {item.priority && item.priority !== 'None' && <span className={`nr-priority nr-priority-${item.priority.toLowerCase()}`}>{item.priority}</span>}
               {item.recurrence && <span>{describeRepeat(item)}</span>}
               {item.is_flagged && <span>Flagged</span>}
             </div>
           </div>
         </div>
-        {!readOnly && <div className="nr-actions">
-          {!item.is_completed && <>
-            <button type="button" disabled={busy} onClick={() => updateReminder(item, { snoozed_until: new Date(Date.now() + 3600000).toISOString() })}>Snooze 1h</button>
-            <button type="button" disabled={busy} onClick={() => updateReminder(item, { snoozed_until: new Date(Date.now() + 86400000).toISOString() })}>Snooze 1d</button>
-          </>}
-          <button type="button" onClick={() => setReminderEditor({ ...item })}>Edit</button>
-          <button type="button" disabled={busy} onClick={() => moveToTrash('reminder', item)}>Trash</button>
-        </div>}
       </article>;
     })}</div> : <EmptyState icon="◷" color="purple" title={empty} compact />;
-
-  const section = (title, items, render, empty) => <section className="members-panel nr-section">
-    <div className="panel-heading"><h2>{title}</h2><span className="member-count">{items.length}</span></div>
-    {render(items, empty)}
-  </section>;
 
   const groupNames = [...new Set(notes.map((note) => note.group_name).filter(Boolean))].sort((a, b) => a.localeCompare(b));
   const isNoteListView = NOTE_LIST_VIEWS.includes(view);
@@ -860,7 +769,11 @@ const NotesReminders = forwardRef(function NotesReminders({ startOnFirstTab = fa
 
   const firstDay = new Date(month.getFullYear(), month.getMonth(), 1).getDay();
   const daysInMonth = new Date(month.getFullYear(), month.getMonth() + 1, 0).getDate();
-  const selectedReminders = reminders.filter((item) => reminderDate(item) && localDate(reminderDate(item)) === selectedDate);
+  // Searching in the Reminder Calendar narrows the calendar itself to matching reminders.
+  const searchingCalendar = Boolean(query) && view === 'Reminder Calendar';
+  const calendarReminders = reminders.filter((item) => reminderDate(item)
+    && (!searchingCalendar || matchesReminderSearch(item, query, reminderLists)));
+  const selectedReminders = calendarReminders.filter((item) => localDate(reminderDate(item)) === selectedDate);
   const changeMonth = (offset) => {
     const next = new Date(month.getFullYear(), month.getMonth() + offset, 1);
     setMonth(next);
@@ -868,15 +781,20 @@ const NotesReminders = forwardRef(function NotesReminders({ startOnFirstTab = fa
   };
   const activeMainView = Object.keys(SUB_VIEWS).find((main) =>
     SUB_VIEWS[main].includes(view)) || view;
+  const isTrash = view === 'Notes Trash' || view === 'Reminders Trash';
   // Searching from the Reminders tab shows results in the reminders workspace.
-  const searchingReminders = Boolean(query) && activeMainView === 'Reminders';
+  const searchingReminders = Boolean(query) && activeMainView === 'Reminders' && !isTrash && view !== 'Reminder Calendar';
   const reminderResultCount = searchingReminders
     ? reminders.filter((item) => matchesReminderSearch(item, query, reminderLists)).length : 0;
-  const isTrash = view === 'Notes Trash' || view === 'Reminders Trash';
   const trashItems = view === 'Notes Trash'
     ? trashNotes.map((item) => ({ ...item, type: 'note' }))
     : [...trashReminders.map((item) => ({ ...item, type: 'reminder' })),
       ...trashReminderLists.map((item) => ({ ...item, type: 'list', title: item.name }))];
+  // Searching in a Trash view looks only through that Trash (a locked note by title only).
+  const shownTrash = isTrash && query ? trashItems.filter((item) => matchesSearch([
+    item.title, item.group_name, ...(item.tags || []), ...(item.tags || []).map((tag) => `#${tag}`),
+    item.type === 'note' ? (item.is_locked ? '' : notePreview(item.content)) : item.description,
+  ], query)) : trashItems;
 
   // Counts on the main tabs: reminders overdue or due today, and habits still to do today.
   const endOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
@@ -916,16 +834,13 @@ const NotesReminders = forwardRef(function NotesReminders({ startOnFirstTab = fa
       </nav>}
     </div>
     <SearchToolbar hidden={activeMainView === 'Habits'} label="Search notes and reminders"
-      placeholder={isNoteListView ? 'Search notes...' : activeMainView === 'Reminders' ? 'Search reminders...' : 'Search notes and reminders...'}
+      placeholder={view === 'Notes Trash' ? 'Search notes in Trash...' : view === 'Reminders Trash' ? 'Search reminders in Trash...'
+        : view === 'Reminder Calendar' ? 'Search the calendar...' : activeMainView === 'Reminders' ? 'Search reminders...' : 'Search notes...'}
       value={search} disabled={!hasLoaded} onChange={setSearch}
-      resultCount={query && hasLoaded && !loading ? (searchingNoteList ? visibleNotes.length : searchingReminders ? reminderResultCount
-        : matchingNotes.length + matchingReminders.length + matchingLists.length) : null}>
+      resultCount={query && hasLoaded && !loading ? (isTrash ? shownTrash.length : searchingCalendar ? calendarReminders.length
+        : searchingReminders ? reminderResultCount : visibleNotes.length) : null}>
       {activeMainView !== 'Reminders' && !isTrash && <button type="button" className="primary-button" disabled={!hasLoaded || loading || switchingNote} onClick={async () => {
-        if (activeMainView === 'Notes' && (!query || isNoteListView)) {
-          if (await changeSelection({})) { setView('Notes'); setSearch(''); setMetadataEdit('title'); }
-        } else {
-          openNoteDialog({});
-        }
+        if (await changeSelection({})) { setView('Notes'); setSearch(''); setMetadataEdit('title'); }
       }}><AddIcon />Note</button>}
       {activeMainView === 'Reminders' && <NotificationButtons turnOnLabel="Turn on reminder notifications" />}
       {activeMainView === 'Reminders' && !isTrash && view !== 'Reminder Calendar' && <button type="button" className="primary-button" disabled={!hasLoaded || loading || busy}
@@ -938,19 +853,7 @@ const NotesReminders = forwardRef(function NotesReminders({ startOnFirstTab = fa
         {refreshing ? 'Retrying…' : 'Retry loading'}
       </button>
     </div>}
-    {activeMainView === 'Habits' ? <HabitTracker view={view} onHabitsChange={setBadgeHabits} /> : loading ? <p className="nr-empty">Loading notes and reminders...</p> : !hasLoaded ? null : query && !searchingNoteList && !searchingReminders ? <>
-      {section('Notes', matchingNotes, noteList, 'No matching notes.')}
-      {section('Reminders', matchingReminders, reminderList, 'No matching reminders.')}
-      {section('Reminder lists', matchingLists, (lists, empty) => lists.length
-        ? <div className="nr-list">{lists.map((list) => <button type="button" className="nr-search-list"
-          key={list.id} onClick={async () => {
-            if (inlineEditor.current && !(await inlineEditor.current.flush())) return;
-            setSelectedListId(list.id);
-            setView('Reminders');
-            setSearch('');
-          }}><strong>{list.name}</strong></button>)}</div>
-        : <p className="nr-empty">{empty}</p>, 'No matching reminder lists.')}
-    </> : isNoteListView || view === 'Reminders' || searchingReminders ? null
+    {activeMainView === 'Habits' ? <HabitTracker view={view} onHabitsChange={setBadgeHabits} /> : loading ? <p className="nr-empty">Loading notes and reminders...</p> : !hasLoaded ? null : isNoteListView || view === 'Reminders' || searchingReminders ? null
       : view === 'Reminder Calendar' ? <div className="nr-calendar-layout">
         <section className="members-panel nr-calendar">
           <div className="nr-calendar-header"><button type="button" aria-label="Previous month" onClick={() => changeMonth(-1)}>‹</button>
@@ -961,7 +864,7 @@ const NotesReminders = forwardRef(function NotesReminders({ startOnFirstTab = fa
             {Array.from({ length: firstDay }, (_, index) => <span key={`blank-${index}`} />)}
             {Array.from({ length: daysInMonth }, (_, index) => {
               const dateValue = localDate(new Date(month.getFullYear(), month.getMonth(), index + 1));
-              const count = reminders.filter((item) => reminderDate(item) && localDate(reminderDate(item)) === dateValue).length;
+              const count = calendarReminders.filter((item) => localDate(reminderDate(item)) === dateValue).length;
               return <button type="button" key={dateValue} aria-label={`${formatDay(dateValue)}${count ? `, ${count} reminders` : ''}`}
                 aria-pressed={selectedDate === dateValue} className={selectedDate === dateValue ? 'nr-date-selected' : ''}
                 onClick={() => setSelectedDate(dateValue)}><span>{index + 1}</span>{count > 0 && <small>{count}</small>}</button>;
@@ -969,11 +872,12 @@ const NotesReminders = forwardRef(function NotesReminders({ startOnFirstTab = fa
           </div>
         </section>
         <section className="members-panel nr-section"><div className="panel-heading"><h2>{formatDay(selectedDate)}</h2></div>
-          {reminderList(selectedReminders, 'No reminders on this date.', true)}</section>
+          {calendarList(selectedReminders, searchingCalendar ? 'No matching reminders on this date.' : 'No reminders on this date.')}</section>
       </div> : <section className="members-panel nr-section"><div className="panel-heading"><h2>Trash</h2></div>
         <p className="nr-help">Restore an item or permanently delete it.</p>
-        {!trashItems.length ? <EmptyState icon="✓" color="brand" title="Trash is empty.">Deleted items stay here until you delete them permanently.</EmptyState> :
-          <div className="nr-list">{trashItems.map((item) =>
+        {!trashItems.length ? <EmptyState icon="✓" color="brand" title="Trash is empty.">Deleted items stay here until you delete them permanently.</EmptyState>
+          : !shownTrash.length ? <EmptyState icon="⌕" title="Nothing in Trash matches your search." /> :
+          <div className="nr-list">{shownTrash.map((item) =>
             <article className="nr-reminder" key={`${item.type}-${item.id}`}><div><h3>{item.title}</h3><span className="nr-help">{item.type === 'note' ? 'Note' : item.type === 'list' ? 'Reminder list and its items' : 'Reminder'}</span></div>
               <div className="nr-actions"><button type="button" disabled={busy} onClick={() => restore(item.type, item)}>Restore</button>
                 <button type="button" disabled={busy} onClick={() => permanentlyDelete(item.type, item)}>Delete permanently</button></div></article>)}</div>}
@@ -1049,7 +953,6 @@ const NotesReminders = forwardRef(function NotesReminders({ startOnFirstTab = fa
         </> : <p className="nr-note-detail-empty">Choose a note to read and edit it.</p>}
       </section>
     </div>
-    {noteEditor && <NoteEditor ref={dialogEditor} disabled={switchingNote} note={noteEditor} groupNames={groupNames} onSave={saveNote} onRefresh={loadNotes} onClose={() => setNoteEditor(null)} />}
     {listMeta && <GroupTagsDialog item={listMeta.list} field={listMeta.field}
       groupNames={[...new Set(reminderLists.map((list) => list.group_name).filter(Boolean))].sort((a, b) => a.localeCompare(b))}
       busy={busy} error={error} onClose={() => setListMeta(null)}

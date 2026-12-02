@@ -4,7 +4,6 @@
   color: var(--family-text);
 }
 
-.nr-card-top, .nr-card-footer,
 .nr-reminder, .nr-reminder-main, .nr-actions,
 .nr-calendar-header, .nr-form-footer {
   display: flex;
@@ -61,34 +60,10 @@
   font: inherit;
   font-size: 13px;
 }
-.nr-search-list { display: grid; gap: 5px; width: 100%; padding: 17px; border: 1px solid var(--family-border); border-radius: 10px; background: #fff; color: var(--family-heading); text-align: left; }
 .notes-reminders-container :focus-visible { outline: 2px solid var(--family-focus); outline-offset: 2px; }
 .nr-section, .nr-calendar { min-width: 0; padding-bottom: 22px; }
 .nr-calendar h2 { margin: 0; color: var(--family-heading); font: 500 19px Georgia, serif; }
-.nr-note-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr)); gap: 13px; }
-.nr-card {
-  min-width: 0;
-  padding: 19px;
-  border: 1px solid var(--family-border);
-  border-radius: 10px;
-  background: #fff;
-}
-.nr-card { display: grid; align-content: start; gap: 12px; }
-.nr-card-group { color: var(--family-muted-accent); font-size: 11px; font-weight: 600; overflow-wrap: anywhere; }
-.nr-card h3, .nr-reminder h3 { margin: 0; color: var(--family-heading); font-size: 15px; overflow-wrap: anywhere; }
-.nr-badge, .nr-tags span {
-  padding: 4px 8px;
-  border-radius: 20px;
-  background: var(--family-tint);
-  color: var(--family-primary-strong);
-  font-size: 10px;
-  font-weight: 600;
-}
-.nr-formatted { max-height: 112px; overflow: hidden; color: #718078; font-size: 12px; line-height: 1.6; overflow-wrap: anywhere; }
-.nr-text-heading { color: var(--family-heading); font-size: 14px; font-weight: 700; }
-.nr-text-bullet { padding-left: 6px; }
-.nr-checklist-item { display: flex; align-items: flex-start; gap: 7px; }
-.nr-checklist-item input { flex: 0 0 auto; margin: 3px 0 0; accent-color: var(--family-primary); }
+.nr-reminder h3 { margin: 0; color: var(--family-heading); font-size: 15px; overflow-wrap: anywhere; }
 .nr-note-workspace {
   display: grid;
   grid-template-columns: minmax(210px, 30%) minmax(0, 1fr);
@@ -224,8 +199,6 @@
   padding: 0;
   accent-color: var(--family-primary);
 }
-.nr-tags { display: flex; flex-wrap: wrap; gap: 5px; }
-.nr-card-footer { align-items: flex-end; flex-wrap: wrap; color: #9aa59d; font-size: 10px; }
 .nr-actions { justify-content: flex-start; flex-wrap: wrap; gap: 6px; }
 .nr-actions button, .nr-format button, .nr-link, .nr-calendar-header button {
   padding: 5px 7px;
