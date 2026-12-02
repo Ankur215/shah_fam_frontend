@@ -158,8 +158,8 @@ export default function NoteSidebar({
                   if (selecting && note.access !== 'view') toggleChecked(note.id);
                   else onSelect(note);
                 }}>
-                <strong>{note.title}</strong>
-                <span>{noteListText(note.content) || 'No additional text'}</span>
+                <strong>{note.is_locked && <span className="nr-note-lock-mark" aria-hidden="true">🔒 </span>}{note.title}</strong>
+                <span>{note.is_locked ? 'Locked' : noteListText(note.content) || 'No additional text'}</span>
                 <small>
                   {formatNoteDate(note.updated_at, now)}{note.is_pinned ? ' · Pinned' : ''}
                   {note.tags?.length > 0 && <span className="nr-note-tag-mark"> · {note.tags.map((tag) => `#${tag}`).join(' ')}</span>}

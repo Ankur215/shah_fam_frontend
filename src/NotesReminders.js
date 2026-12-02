@@ -2,6 +2,10 @@ import { forwardRef, useCallback, useEffect, useImperativeHandle, useRef, useSta
 import HabitTracker from './HabitTracker';
 import { NoteEditor, NoteFormatting } from './NoteEditor';
 import { NoteInfoBar, NoteMoreMenu } from './NoteDetailBar';
+import { NoteLockDialog, NoteLockScreen } from './NoteLockViews';
+import {
+  WrongPasswordError, canLockNotes, createLockSession, encryptWithSession, unlockContent,
+} from './noteLock';
 import NoteSidebar from './NoteSidebar';
 import {
   GroupTagsDialog, ReminderListEditor, ReminderWorkspace, formatDay, isReminderOverdue, isSmartViewKey, reminderDate,
@@ -22,6 +26,8 @@ import {
 import './NotesReminders.css';
 
 const NOTES_ENDPOINT = `${API_URL}/api/notes`;
+// Unlocked notes lock again after this long without being opened or edited.
+const NOTE_AUTO_LOCK_MS = 10 * 60000;
 
 const REMINDERS_ENDPOINT = `${API_URL}/api/reminders`;
 
@@ -76,9 +82,12 @@ function FormattedText({ text, onChecklistToggle }) {
   })}</div>;
 }
 
-const NotesReminders = forwardRef(function NotesReminders(props, ref) {
+// `startOnFirstTab` opens Notes › Notes instead of the tab used last time
+// (the app passes it when the page is opened from the side navigation).
+const NotesReminders = forwardRef(function NotesReminders({ startOnFirstTab = false }, ref) {
   const [view, setView] = usePersistentState('notes.view', 'Notes',
-    (value) => MAIN_VIEWS.includes(value) || Object.values(SUB_VIEWS).some((views) => views.includes(value)));
+    (value) => MAIN_VIEWS.includes(value) || Object.values(SUB_VIEWS).some((views) => views.includes(value)),
+    startOnFirstTab);
   const [notes, setNotes] = useState([]);
   const [reminders, setReminders] = useState([]);
   const [reminderLists, setReminderLists] = useState([]);
@@ -88,6 +97,14 @@ const NotesReminders = forwardRef(function NotesReminders(props, ref) {
   // A smart list (Today, Scheduled, ...) shown instead of the selected list, or null.
   const [smartView, setSmartView] = usePersistentState('reminders.smartView', null, isSmartViewKey);
   const [notificationSettingsOpen, setNotificationSettingsOpen] = useState(false);
+  // Unlocked notes, by id: { session, plaintext }. Kept only in memory, so
+  // reloading the page locks every note again.
+  const unlockedNotes = useRef(new Map());
+  const lastLockActivity = useRef(0);
+  const [, setLockVersion] = useState(0);
+  const [lockDialog, setLockDialog] = useState(null);
+  const [lockBusy, setLockBusy] = useState(false);
+  const notesRef = useRef([]);
   const [listEditor, setListEditor] = useState(null);
   const [noteShare, setNoteShare] = useState(null);
   const [noteGroupTab, setNoteGroupTab] = useState('__all__');
@@ -189,6 +206,11 @@ const NotesReminders = forwardRef(function NotesReminders(props, ref) {
     return () => clearInterval(timer);
   }, []);
 
+  // Unlocked notes lock again after a while without use.
+  useEffect(() => {
+    if (unlockedNotes.current.size && now - lastLockActivity.current > NOTE_AUTO_LOCK_MS) lockNotes();
+  }, [now]); // eslint-disable-line react-hooks/exhaustive-deps
+
   useEffect(() => {
     let active = true;
     apiJson(HABITS_ENDPOINT).then((habits) => {
@@ -254,6 +276,12 @@ const NotesReminders = forwardRef(function NotesReminders(props, ref) {
   }
 
   async function openNoteDialog(note) {
+    if (note.is_locked) {
+      // Locked notes open in the notes list, behind their lock screen.
+      await switchView('Notes');
+      await changeSelection({ ...note });
+      return;
+    }
     if (switching.current) return;
     switching.current = true;
     setSwitchingNote(true);
@@ -290,6 +318,15 @@ const NotesReminders = forwardRef(function NotesReminders(props, ref) {
   }
 
   async function saveNote(id, draft) {
+    const open = id && unlockedNotes.current.get(id);
+    if (open) {
+      // A locked note's text is encrypted before it leaves the browser.
+      lastLockActivity.current = Date.now();
+      unlockedNotes.current.set(id, { ...open, plaintext: draft.content });
+      draft = { ...draft, content: await encryptWithSession(draft.content, open.session) };
+    } else if (id && notesRef.current.find((item) => item.id === id)?.is_locked) {
+      throw new Error('This note is locked. Unlock it to keep editing.');
+    }
     const saved = await apiJson(id ? `${NOTES_ENDPOINT}/${id}` : NOTES_ENDPOINT, {
       method: id ? 'PUT' : 'POST',
       body: JSON.stringify(draft),
@@ -341,7 +378,106 @@ const NotesReminders = forwardRef(function NotesReminders(props, ref) {
   // The note as it is being edited, including changes not saved yet.
   function liveNote(note) {
     const draft = note.id && note.id === selection?.note.id ? inlineEditor.current?.draft() : null;
-    return draft ? { ...note, title: draft.title.trim() || note.title, content: draft.content } : note;
+    if (draft) return { ...note, title: draft.title.trim() || note.title, content: draft.content };
+    const open = unlockedNotes.current.get(note.id);
+    return open ? { ...note, content: open.plaintext } : note;
+  }
+
+  const isNoteLocked = (note) => Boolean(note?.is_locked && !unlockedNotes.current.has(note.id));
+
+  // Copying, exporting, or duplicating a locked note needs it unlocked first.
+  function requireUnlocked(note) {
+    if (!isNoteLocked(note)) return true;
+    setError(`Unlock “${note.title}” first.`);
+    return false;
+  }
+
+  function bumpLocks() {
+    setLockVersion((version) => version + 1);
+  }
+
+  async function unlockNote(note, password) {
+    try {
+      const { plaintext, session } = await unlockContent(note.content, password);
+      unlockedNotes.current.set(note.id, { session, plaintext });
+      lastLockActivity.current = Date.now();
+      bumpLocks();
+      // Remount the editor with the readable text.
+      setSelection((current) => current?.note.id === note.id
+        ? { note: { ...current.note, ...note, content: plaintext }, key: ++selectionCounter.current } : current);
+      return null;
+    } catch (err) {
+      return err instanceof WrongPasswordError ? 'Wrong password. Try again.' : err.message;
+    }
+  }
+
+  // Saves any edits, then forgets the passwords of every unlocked note (or one).
+  async function lockNotes(noteId = null) {
+    const ids = noteId ? [noteId] : [...unlockedNotes.current.keys()];
+    if (!ids.length) return true;
+    if (ids.includes(selection?.note.id) && inlineEditor.current && !(await inlineEditor.current.flush())) return false;
+    ids.forEach((id) => unlockedNotes.current.delete(id));
+    bumpLocks();
+    setSelection((current) => current && ids.includes(current.note.id)
+      ? { note: notesRef.current.find((item) => item.id === current.note.id) || current.note, key: ++selectionCounter.current }
+      : current);
+    return true;
+  }
+
+  // Adds, changes, or removes a note's lock. Returns an error message or null.
+  async function submitLock(mode, note, { current, password, hint }) {
+    setLockBusy(true);
+    try {
+      if (note.id === selection?.note.id && inlineEditor.current && !(await inlineEditor.current.flush())) {
+        return 'Could not save the note first. Try again.';
+      }
+      const stored = notesRef.current.find((item) => item.id === note.id) || note;
+      let plaintext = liveNote(stored).content || '';
+      if (mode !== 'set') {
+        try {
+          const opened = await unlockContent(stored.content, current);
+          if (!unlockedNotes.current.has(note.id)) plaintext = opened.plaintext;
+        } catch (err) {
+          return err instanceof WrongPasswordError ? 'The current password is wrong.' : err.message;
+        }
+      }
+      let changes;
+      let session = null;
+      if (mode === 'remove') {
+        changes = { content: plaintext, is_locked: false, lock_hint: null };
+      } else {
+        session = await createLockSession(password);
+        changes = { content: await encryptWithSession(plaintext, session), is_locked: true, lock_hint: hint };
+      }
+      await apiJson(`${NOTES_ENDPOINT}/${note.id}`, { method: 'PUT', body: JSON.stringify(changes) });
+      if (mode === 'change' && unlockedNotes.current.has(note.id)) {
+        unlockedNotes.current.set(note.id, { session, plaintext });
+      } else {
+        unlockedNotes.current.delete(note.id);
+      }
+      bumpLocks();
+      await refreshAfterChange();
+      const updated = { ...stored, ...changes, content: mode === 'remove' ? plaintext : changes.content };
+      if (mode !== 'change') {
+        setSelection((currentSelection) => currentSelection?.note.id === note.id
+          ? { note: updated, key: ++selectionCounter.current } : currentSelection);
+      }
+      setLockDialog(null);
+      showNotice({ set: `Locked “${note.title}”.`, change: 'Changed the note password.', remove: `Removed the lock from “${note.title}”.` }[mode]);
+      return null;
+    } catch (err) {
+      return `Could not update the lock: ${err.message}`;
+    } finally {
+      setLockBusy(false);
+    }
+  }
+
+  function openLockDialog(mode, note) {
+    if (mode === 'set' && !canLockNotes()) {
+      setError('Locking notes needs a secure (https) connection to this app.');
+      return;
+    }
+    setLockDialog({ mode, note });
   }
 
   async function createNote(fields) {
@@ -370,13 +506,17 @@ const NotesReminders = forwardRef(function NotesReminders(props, ref) {
     return createNote({ title: template.title(new Date()), content: template.content, tags: [], group_name: group });
   }
 
-  function duplicateNote(note) {
+  async function duplicateNote(note) {
+    if (!requireUnlocked(note)) return false;
     const source = liveNote(note);
+    const open = unlockedNotes.current.get(note.id);
+    // A copy of a locked note is locked with the same password.
     return createNote({
       title: duplicateTitle(source.title, notes.map((item) => item.title)),
-      content: source.content || '',
+      content: open ? await encryptWithSession(source.content || '', open.session) : source.content || '',
       tags: note.tags || [],
       group_name: note.group_name || null,
+      ...(open ? { is_locked: true, lock_hint: note.lock_hint || null } : {}),
     });
   }
 
@@ -434,6 +574,7 @@ const NotesReminders = forwardRef(function NotesReminders(props, ref) {
   }
 
   async function copyNote(note) {
+    if (!requireUnlocked(note)) return;
     try {
       await navigator.clipboard.writeText(noteExportText(liveNote(note)));
       showNotice('Copied the note text.');
@@ -443,6 +584,7 @@ const NotesReminders = forwardRef(function NotesReminders(props, ref) {
   }
 
   function exportNote(note) {
+    if (!requireUnlocked(note)) return;
     const source = liveNote(note);
     if (typeof URL.createObjectURL !== 'function') {
       setError('Could not export the note: this browser cannot save files.');
@@ -460,6 +602,7 @@ const NotesReminders = forwardRef(function NotesReminders(props, ref) {
   }
 
   async function sendNote(note) {
+    if (!requireUnlocked(note)) return;
     const source = liveNote(note);
     try {
       await navigator.share({ title: source.title, text: noteExportText(source) });
@@ -579,7 +722,7 @@ const NotesReminders = forwardRef(function NotesReminders(props, ref) {
 
   const query = search.trim().toLowerCase();
   const matchingNotes = notes.filter((note) => matchesSearch([
-    note.title, notePreview(note.content), note.group_name,
+    note.title, note.is_locked ? '' : notePreview(note.content), note.group_name,
     ...(note.tags || []), ...(note.tags || []).map((tag) => `#${tag}`),
   ], query));
   const pinnedNotes = notes.filter((note) => note.is_pinned);
@@ -593,7 +736,7 @@ const NotesReminders = forwardRef(function NotesReminders(props, ref) {
       <article className="nr-card" key={note.id}>
         <div className="nr-card-top"><h3>{note.title}</h3>{note.is_pinned && <span className="nr-badge">Pinned</span>}</div>
         {note.group_name && <span className="nr-card-group">{note.group_name}</span>}
-        <FormattedText text={note.content} />
+        {note.is_locked ? <p className="nr-help">🔒 Locked note</p> : <FormattedText text={note.content} />}
         {!!note.tags?.length && <div className="nr-tags">{note.tags.map((tag) => <span key={tag}>{tag}</span>)}</div>}
         <div className="nr-card-footer">
           <span>Updated {new Date(note.updated_at).toLocaleDateString()}</span>
@@ -655,6 +798,9 @@ const NotesReminders = forwardRef(function NotesReminders(props, ref) {
   const groupNames = [...new Set(notes.map((note) => note.group_name).filter(Boolean))].sort((a, b) => a.localeCompare(b));
   const isNoteListView = NOTE_LIST_VIEWS.includes(view);
   const notesById = new Map(notes.map((note) => [note.id, note]));
+  notesRef.current = notes;
+  const selectedLockedNote = notesById.get(selection?.note.id);
+  const selectedLocked = isNoteLocked(selectedLockedNote);
   const listedNotes = sortNotes(view === 'Pinned' ? pinnedNotes : notes, noteSort, view !== 'Pinned');
   // Searching from a note list narrows the list in place instead of opening a results page.
   const searchingNoteList = Boolean(query) && isNoteListView;
@@ -846,15 +992,20 @@ const NotesReminders = forwardRef(function NotesReminders(props, ref) {
             {selection && <button type="button" className="nr-note-back" onClick={async () => {
               if (!inlineEditor.current || await inlineEditor.current.flush()) setShowNoteDetail(false);
             }}>‹ Notes</button>}
-            <NoteFormatting editor={selectedEditor} disabled={!selection || switchingNote} />
+            <NoteFormatting editor={selectedEditor} disabled={!selection || switchingNote || selectedLocked} />
             {selectedNote?.id && <div className="nr-actions">
+              {selectedNote.is_locked && !selectedLocked && <button type="button" disabled={busy || switchingNote}
+                title="Lock this note again" onClick={() => lockNotes(selectedNote.id)}>Lock now</button>}
               {selectedNote.access !== 'view' && <button type="button" disabled={busy || switchingNote}
                 onClick={() => editNoteMetadata(selectedNote, 'title')}>Rename</button>}
               {selectedNote.is_owner !== false && <button type="button" disabled={busy}
                 onClick={() => setNoteShare(selectedNote)}>Share</button>}
               {selectedNote.access !== 'view' && <button type="button" disabled={busy}
                 onClick={() => trashNote(selectedNote)}>Trash</button>}
-              <NoteMoreMenu note={selectedNote} disabled={busy || switchingNote}
+              <NoteMoreMenu note={selectedNote} disabled={busy || switchingNote} locked={selectedLocked}
+                onLock={() => openLockDialog('set', selectedNote)}
+                onChangePassword={() => openLockDialog('change', selectedNote)}
+                onRemoveLock={() => openLockDialog('remove', selectedNote)}
                 onTogglePin={() => togglePin(selectedNote)}
                 onDuplicate={() => duplicateNote(selectedNote)}
                 onCopy={() => copyNote(selectedNote)}
@@ -869,7 +1020,9 @@ const NotesReminders = forwardRef(function NotesReminders(props, ref) {
           reminders={reminders.filter((item) => item.note_id === selectedNote.id && !item.is_completed)}
           onOpenReminder={(item) => setReminderEditor({ ...item })}
           onEditTags={() => editNoteMetadata(selectedNote, 'tags')} />}
-        {selection ? <>
+        {selection && selectedLocked ? <NoteLockScreen key={selectedNote.id} note={selectedNote}
+          onUnlock={(password) => unlockNote(selectedNote, password)} />
+        : selection ? <>
           <fieldset className="nr-note-editor-fields" disabled={switchingNote}>
             <NoteEditor key={selection.key} ref={inlineEditor} inline disabled={switchingNote} note={selection.note} groupNames={groupNames}
               visible={!loading && isNoteListView}
@@ -896,6 +1049,9 @@ const NotesReminders = forwardRef(function NotesReminders(props, ref) {
       onClose={() => setReminderEditor(null)} />}
     {notificationSettingsOpen && <NotificationSettingsDialog onClose={() => setNotificationSettingsOpen(false)}
       onPermissionChange={setNotificationPermission} />}
+    {lockDialog && <NoteLockDialog mode={lockDialog.mode} note={lockDialog.note} busy={lockBusy}
+      onSubmit={(values) => submitLock(lockDialog.mode, lockDialog.note, values)}
+      onClose={() => setLockDialog(null)} />}
     {noteShare && <ShareDialog module="note" itemType="item" item={noteShare}
       title={`Share ${noteShare.title}`} onClose={() => { setNoteShare(null); refreshAfterChange(); }} />}
     {listEditor && <ReminderListEditor list={listEditor} busy={busy} error={error} onSave={saveReminderList} onClose={() => setListEditor(null)} />}

@@ -40,15 +40,23 @@ export function NoteInfoBar({ note, editor, onEditTags, reminders = [], onOpenRe
   </div>;
 }
 
-export function NoteMoreMenu({ note, disabled, onTogglePin, onDuplicate, onCopy, onExport, onSend, onEditGroup, onEditTags, onRemind }) {
+// `locked` is true while a locked note has not been unlocked: then only
+// actions that do not need its text are offered.
+export function NoteMoreMenu({
+  note, disabled, locked = false, onTogglePin, onDuplicate, onCopy, onExport, onSend, onEditGroup, onEditTags, onRemind,
+  onLock, onChangePassword, onRemoveLock,
+}) {
   const editable = note.access !== 'view';
   return <MoreMenu disabled={disabled} label="More note actions" items={[
     editable && [note.is_pinned ? 'Unpin note' : 'Pin note', onTogglePin],
     onRemind && ['Remind me about this note…', onRemind],
-    ['Duplicate note', onDuplicate],
-    ['Copy text', onCopy],
-    ['Export as text file', onExport],
-    onSend && ['Send a copy…', onSend],
+    !locked && ['Duplicate note', onDuplicate],
+    !locked && ['Copy text', onCopy],
+    !locked && ['Export as text file', onExport],
+    !locked && onSend && ['Send a copy…', onSend],
+    editable && !note.is_locked && onLock && ['Lock note…', onLock],
+    editable && note.is_locked && !locked && onChangePassword && ['Change password…', onChangePassword],
+    editable && note.is_locked && !locked && onRemoveLock && ['Remove lock…', onRemoveLock],
     editable && ['Move to group', onEditGroup],
     editable && ['Edit tags', onEditTags],
   ]} />;

@@ -6,8 +6,11 @@ const PREFIX = 'shahFamily.';
 // Use it only for display preferences (open tab, selected list, hide completed):
 // storage can be unavailable (private windows, blocked site data), and then the
 // value simply is not remembered. `isValid` rejects stale or malformed values.
-export default function usePersistentState(key, initialValue, isValid = () => true) {
+// With `startFresh`, the remembered value is ignored at first (but the value is
+// still remembered from then on).
+export default function usePersistentState(key, initialValue, isValid = () => true, startFresh = false) {
   const [value, setValue] = useState(() => {
+    if (startFresh) return initialValue;
     try {
       const stored = window.localStorage.getItem(PREFIX + key);
       if (stored !== null) {

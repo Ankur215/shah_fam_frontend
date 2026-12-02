@@ -473,3 +473,14 @@
 /* Lists whose name matches the search, shown above the results. */
 .nr-search-lists { margin: -6px 0 18px; }
 .nr-search-lists .nr-chip { display: inline-flex; align-items: center; }
+
+/* ---- Locked notes ---- */
+.nr-lock-screen { display: grid; justify-items: center; gap: 10px; max-width: 360px; margin: 70px auto; text-align: center; }
+.nr-lock-screen h3 { margin: 4px 0 0; color: var(--family-heading); font: 500 20px Georgia, serif; }
+.nr-lock-icon { --icon-badge-size: 52px; }
+.nr-lock-row { display: flex; width: 100%; gap: 8px; }
+.nr-lock-row input { flex: 1; min-width: 0; padding: 10px 12px; border: 1px solid var(--family-border); border-radius: 8px; background: #fff; color: var(--family-text); font: inherit; font-size: 14px; }
+.nr-lock-row input:focus { outline: 2px solid var(--family-focus); outline-offset: 1px; }
+.nr-lock-screen .nr-error { width: 100%; }
+.nr-lock-warning { padding: 10px 12px; border-radius: 8px; background: #fdf6e7; color: #6f5a2c; }
+.nr-note-lock-mark { font-size: 11px; }

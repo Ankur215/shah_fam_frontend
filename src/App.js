@@ -1115,6 +1115,7 @@ function App() {
         ) : activePage === 'notes' && hasNotesPageAccess ? (
           <NotesReminders
             ref={notesModuleRef}
+            startOnFirstTab
             key={authUser.currentWorkspaceId || authUser.workspaceId}
           />
         ) : (

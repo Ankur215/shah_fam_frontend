@@ -1446,3 +1446,36 @@ test('requires a country when a phone number is entered', async () => {
   ).toBeInTheDocument();
   expect(global.fetch).toHaveBeenCalledTimes(2);
 });
+
+test('each side navigation item opens its first section', async () => {
+  render(<App />);
+  const nav = await screen.findByRole('navigation', { name: 'Main navigation' });
+  const go = (name) => fireEvent.click(within(nav).getByRole('button', { name }));
+
+  // Notes, Reminders, Habits: leave it on Reminders, visit another page, come back.
+  go('Notes, Reminders, Habits');
+  fireEvent.click(await findNotesMainTab('Reminders'));
+  expect(await findNotesMainTab('Reminders')).toHaveAttribute('aria-current', 'page');
+  go('Family');
+  await screen.findByRole('button', { name: 'Family members' });
+  go('Notes, Reminders, Habits');
+  expect(await findNotesMainTab('Notes')).toHaveAttribute('aria-current', 'page');
+  // Clicking it again while there also returns to the first section.
+  fireEvent.click(await findNotesMainTab('Habits'));
+  go('Notes, Reminders, Habits');
+  await waitFor(async () => expect(await findNotesMainTab('Notes')).toHaveAttribute('aria-current', 'page'));
+
+  // Family: Important dates, then back to Family members.
+  go('Family');
+  await screen.findByRole('button', { name: 'Family members' });
+  fireEvent.click(await screen.findByRole('button', { name: 'Important dates' }));
+  go('Family');
+  expect(screen.getByRole('button', { name: 'Family members' })).toHaveAttribute('aria-pressed', 'true');
+
+  // Gifts & Giving: Charity, then back to Gift.
+  go('Gifts & Giving');
+  fireEvent.click(await screen.findByRole('button', { name: 'Charity' }));
+  expect(screen.getByRole('button', { name: 'Charity' })).toHaveAttribute('aria-pressed', 'true');
+  go('Gifts & Giving');
+  expect(screen.getByRole('button', { name: 'Gift' })).toHaveAttribute('aria-pressed', 'true');
+});

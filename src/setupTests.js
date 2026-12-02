@@ -12,3 +12,12 @@ Range.prototype.getBoundingClientRect = () => ({ left: 0, right: 0, top: 0, bott
 afterEach(() => {
   window.localStorage.clear();
 });
+
+// Note locks use Web Crypto, which jsdom does not provide; use Node's.
+const { webcrypto } = require('crypto');
+const { TextEncoder: NodeTextEncoder, TextDecoder: NodeTextDecoder } = require('util');
+if (!global.TextEncoder) global.TextEncoder = NodeTextEncoder;
+if (!global.TextDecoder) global.TextDecoder = NodeTextDecoder;
+if (!window.crypto?.subtle) {
+  Object.defineProperty(window, 'crypto', { configurable: true, value: webcrypto });
+}
