@@ -63,14 +63,20 @@ function ReminderActionsMenu({ item, now, snoozeTime, busy, onUpdate, onSkip }) 
   </div>;
 }
 
+// Date, repeat, and list under a reminder. Only the word "Overdue" is red,
+// so overdue reminders stand out without the whole line shouting.
 function LineMeta({ item, now, listName }) {
+  const overdue = isReminderOverdue(item, now);
   const parts = [];
-  if (isReminderOverdue(item, now)) parts.push('Overdue');
   if (item.snoozed_until) parts.push(`Snoozed until ${reminderDate(item).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })}`);
   else if (item.due_date) parts.push(dueLabel(item, now));
   if (item.recurrence) parts.push(describeRepeat(item));
   if (listName) parts.push(listName);
-  return parts.length ? <small className="nr-line-meta">{parts.join(' · ')}</small> : null;
+  if (!overdue && !parts.length) return null;
+  return <small className="nr-line-meta">
+    {overdue && <><span className="nr-overdue">Overdue</span>{parts.length ? ' · ' : ''}</>}
+    {parts.join(' · ')}
+  </small>;
 }
 
 // Enter or leaving the title saves it (Enter then moves to the new-reminder

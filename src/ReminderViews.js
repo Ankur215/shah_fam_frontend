@@ -206,7 +206,8 @@ export function ReminderWorkspace({
 
   const renderSections = (list, label, inList) => list.map((section) => <section key={section.key} className="nr-smart-section"
     aria-label={section.title || label}>
-    {section.title && section.title !== label && <h3 className={`nr-smart-heading${section.key === 'overdue' ? ' nr-overdue' : ''}`}>{section.title}</h3>}
+    {/* A group's heading is left out only when it is the only group and repeats the page title. */}
+    {section.title && !(list.length === 1 && section.title === label) && <h3 className={`nr-smart-heading${section.key === 'overdue' ? ' nr-overdue' : ''}`}>{section.title}</h3>}
     <ul className="nr-lines" aria-label={`${section.title || label} reminders`}>
       {section.items.map((item) => <Fragment key={item.id}>
         <ReminderLine {...lineProps(item, { inList })} />
@@ -327,7 +328,10 @@ export function ReminderWorkspace({
               selected.access !== 'view' && ['Edit tags', () => onEditMeta(selected, 'tags')],
             ]} />
           </div>
-          {selected.is_owner === false && <p className="nr-help">Shared with you{selected.access === 'view' ? ' (view only)' : ''}.</p>}
+          {/* The default list belongs to the whole family, not to one person. */}
+          {selected.is_default
+            ? <p className="nr-help">Everyone in your family can see this list.</p>
+            : selected.is_owner === false && <p className="nr-help">Shared with you{selected.access === 'view' ? ' (view only)' : ''}.</p>}
           {sharingList && <ShareDialog module="reminder" itemType="list" item={selected}
             title={`Share ${selected.name}`} onClose={() => setSharingList(false)} />}
         </div>

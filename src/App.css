@@ -813,12 +813,6 @@ button {
   background: var(--family-primary-dark);
 }
 
-.primary-button span,
-.secondary-button span {
-  font-size: 15px;
-  line-height: 1;
-}
-
 .member-toolbar {
   display: flex;
   align-items: center;
@@ -1759,3 +1753,12 @@ button {
 }
 .empty-state-icon { --icon-badge-size: 40px; margin-bottom: 10px; }
 .storage-note span.storage-note-icon { --icon-badge-size: 16px; color: #fff; font-family: Georgia, serif; font-size: 10px; }
+
+/* Phones: the section navigation shows icons only, so all sections fit
+   without scrolling (labels stay available to screen readers and tooltips). */
+@media (max-width: 740px) {
+  .sidebar nav { max-width: none; overflow-x: visible; gap: 6px; }
+  .nav-item { justify-content: center; min-width: 40px; min-height: 40px; padding: 0 8px; }
+  .nav-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  .nav-icon { --icon-badge-size: 26px; }
+}

@@ -316,7 +316,7 @@
 .nr-line-text::placeholder { color: #a3aea6; }
 .nr-line-meta { padding: 0 4px; color: #77857b; font-size: 12px; overflow-wrap: anywhere; }
 .nr-line-meta.nr-priority-high { color: #a74d48; }
-.nr-line-overdue .nr-line-meta, .nr-overdue { color: #b42318; font-weight: 600; }
+.nr-overdue { color: #b42318; font-weight: 600; }
 .nr-tab-badge { display: inline-block; min-width: 20px; margin-left: 6px; padding: 1px 6px; border-radius: 10px; background: #b42318; color: #fff; font-size: 11px; font-weight: 700; line-height: 18px; text-align: center; vertical-align: middle; }
 .undo-toast { position: fixed; left: 50%; bottom: 24px; z-index: 50; display: flex; align-items: center; gap: 16px; max-width: calc(100vw - 32px); padding: 12px 16px; border-radius: 10px; background: #26322b; color: #fff; box-shadow: 0 8px 24px rgba(0, 0, 0, 0.2); transform: translateX(-50%); font-size: 14px; }
 .undo-toast button { border: 0; background: transparent; color: #9fd8b0; font-weight: 700; cursor: pointer; }
@@ -467,3 +467,42 @@
 .nr-nav button { display: inline-flex; align-items: center; }
 .nr-tab-icon { font-size: 12px; }
 .nr-tab-icon[data-icon='◷'] { font-size: 16px; }
+
+/* The open note's title, editable in place above its text. */
+.nr-form .nr-note-title-input { width: 100%; margin: 0 0 10px; padding: 4px 2px; border: 0; border-bottom: 1px solid transparent; background: transparent; color: var(--family-heading); font: 500 26px Georgia, 'Times New Roman', serif; }
+.nr-form .nr-note-title-input::placeholder { color: #b3bdb6; }
+.nr-form .nr-note-title-input:hover:not([readonly]) { border-bottom-color: var(--family-border); }
+.nr-form .nr-note-title-input:focus { outline: none; border-bottom-color: var(--family-focus); }
+
+/* Phones: the toolbar keeps the search box and its buttons on one row, with
+   the buttons shown as icons (their labels stay readable to screen readers). */
+@media (max-width: 700px) {
+  .member-toolbar.nr-search-toolbar { flex-direction: row; align-items: center; }
+  .nr-search-toolbar .search-box { flex: 1; min-width: 0; width: auto; }
+  .nr-search-toolbar .nr-search-actions { width: auto; flex-wrap: nowrap; gap: 6px; }
+  .nr-search-actions .button-label {
+    position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap;
+  }
+  .nr-search-actions .primary-button { min-width: 40px; min-height: 40px; padding: 0 10px; }
+  .nr-search-actions .button-icon { width: 16px; height: 16px; }
+}
+
+/* Note toolbar: note actions on top, formatting on its own row below. */
+.nr-note-detail-toolbar .nr-note-back { order: 0; }
+.nr-note-detail-toolbar > .nr-actions { order: 1; margin-left: auto; }
+.nr-note-detail-toolbar > .nr-format { order: 2; flex-basis: 100%; }
+.nr-format-glyph { display: none; }
+@media (max-width: 700px) {
+  /* Outdent and Indent shrink to arrows so formatting fits on one row. */
+  .nr-format-glyph { display: inline; font-size: 15px; }
+  .nr-format-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  .nr-note-detail-toolbar > .nr-format { gap: 4px; }
+  .nr-note-detail-toolbar .nr-format-menu summary { padding: 5px 8px; }
+}
+
+/* Notes list tools (template, sort, Select) fit on one row. */
+.nr-note-sidebar-tools { gap: 4px; }
+.nr-template-menu summary { padding: 5px 8px; white-space: nowrap; }
+.nr-note-sort select { max-width: 112px; padding: 5px 6px; }
+.nr-template-menu summary { display: inline-flex; align-items: center; }
+.nr-template-menu .button-icon { width: 12px; height: 12px; margin-right: 4px; }

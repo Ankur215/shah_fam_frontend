@@ -114,7 +114,7 @@ test('searching keeps the notes screen and narrows the list to matching notes', 
 test('creates a note from a template and opens it with working checklists', async () => {
   const server = fakeServer([]);
   await openNotes();
-  fireEvent.click(screen.getByText('New from template'));
+  fireEvent.click(screen.getByLabelText('New from template'));
   fireEvent.click(screen.getByRole('button', { name: 'Task list' }));
   const content = await screen.findByRole('textbox', { name: 'Note content' });
   await waitFor(() => expect(within(content).getAllByRole('checkbox')).toHaveLength(3));

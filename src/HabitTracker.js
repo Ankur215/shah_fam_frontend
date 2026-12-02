@@ -556,11 +556,11 @@ function HabitTracker({ view, onHabitsChange }) {
       showSearch={searchable} resultCount={searchable && query ? resultCount : null}>
       <NotificationButtons turnOnLabel="Turn on habit reminders" />
       {view === 'Today' && <button type="button" className="primary-button" disabled={busy}
-        onClick={openNewHabit}><AddIcon />Habit</button>}
+        onClick={openNewHabit} title="New habit"><AddIcon /><span className="button-label">Habit</span></button>}
       {view === 'All Habits' && <button type="button" className="primary-button" disabled={busy}
-        onClick={() => { setListError(''); setListDialog({}); }}><AddIcon />Habit List</button>}
+        onClick={() => { setListError(''); setListDialog({}); }} title="New habit list"><AddIcon /><span className="button-label">Habit List</span></button>}
       {view === 'Vacations' && <button type="button" className="primary-button" disabled={busy}
-        onClick={() => { setFormError(''); setVacationEditor({}); }}><AddIcon />Vacation</button>}
+        onClick={() => { setFormError(''); setVacationEditor({}); }} title="Add vacation"><AddIcon /><span className="button-label">Vacation</span></button>}
     </SearchToolbar>
     {error && <p className="nr-error" role="alert">{error}</p>}
     {content}

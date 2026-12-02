@@ -566,6 +566,7 @@ function App() {
         <nav aria-label="Main navigation">
           {['admin', 'super_admin'].includes(authUser.role) && (
             <button
+              title="User accounts"
               className={`nav-item ${activePage === 'accounts' ? 'nav-item-active' : ''}`}
               type="button"
               aria-current={activePage === 'accounts' ? 'page' : undefined}
@@ -575,7 +576,7 @@ function App() {
               }}
             >
               <span className="nav-icon icon-badge icon-badge-gray" aria-hidden="true">♙</span>
-              User accounts
+              <span className="nav-label">User accounts</span>
             </button>
           )}
           {(['admin', 'super_admin'].includes(authUser.role) || hasFamilyPageAccess || hasMedicalPageAccess) && (
@@ -584,13 +585,14 @@ function App() {
           {SECTIONS.filter((section) => hasSectionAccess(section, accessPages)).map((section) => (
             <button
               key={section.id}
+              title={section.label}
               className={`nav-item ${section.pages.includes(activePage) ? 'nav-item-active' : ''}`}
               type="button"
               aria-current={section.pages.includes(activePage) ? 'page' : undefined}
               onClick={() => openSection(section)}
             >
               <span className={`nav-icon icon-badge icon-badge-${section.color}`} aria-hidden="true">{section.icon}</span>
-              {section.label}
+              <span className="nav-label">{section.label}</span>
             </button>
           ))}
         </nav>

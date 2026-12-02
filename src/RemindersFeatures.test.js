@@ -382,3 +382,26 @@ test('searching in the Reminder Calendar narrows the calendar to matching remind
   fireEvent.change(search, { target: { value: 'zzz' } });
   expect(screen.getByText('No matching reminders on this date.')).toBeInTheDocument();
 });
+
+test('the family default list is not labelled as shared with you', async () => {
+  fakeServer({ lists: [{ ...defaultList, is_owner: false }, { id: 11, name: 'From Mom', is_owner: false, access: 'edit' }] });
+  await openReminders();
+  expect(await screen.findByText('Everyone in your family can see this list.')).toBeInTheDocument();
+  expect(screen.queryByText(/Shared with you/)).not.toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button', { name: /^From Mom/ }));
+  expect(await screen.findByText('Shared with you.')).toBeInTheDocument();
+});
+
+test('Today labels both its groups when there are overdue reminders', async () => {
+  fakeServer({ reminders: [
+    { id: 1, title: 'Late one', due_date: dayOffset(-2) },
+    { id: 2, title: 'Due now', due_date: dayOffset(0) },
+  ] });
+  const smart = within(await openReminders());
+  fireEvent.click(smart.getByRole('button', { name: 'Today, 2' }));
+  const detail = within(screen.getByLabelText('Reminder list detail'));
+  expect(detail.getAllByRole('heading', { level: 3 }).map((heading) => heading.textContent)).toEqual(['Overdue', 'Today']);
+  // With nothing overdue, the only group does not repeat the page title.
+  fireEvent.click(detail.getByRole('button', { name: 'Complete Late one' }));
+  await waitFor(() => expect(detail.queryAllByRole('heading', { level: 3 })).toHaveLength(0));
+});

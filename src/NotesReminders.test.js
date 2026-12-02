@@ -408,7 +408,7 @@ test('asks for a title when creating a note in the notes workspace', async () =>
   expect(within(screen.getByLabelText('Note editor')).getByRole('textbox', { name: 'Note content' })).toBeInTheDocument();
 });
 
-test('allows an untitled draft to reopen the title editor', async () => {
+test('an untitled draft can be named from the title above the note', async () => {
   global.fetch = jest.fn(() => Promise.resolve(response([])));
   render(<NotesReminders />);
   await waitForLoad();
@@ -417,8 +417,13 @@ test('allows an untitled draft to reopen the title editor', async () => {
   const dialog = await screen.findByRole('dialog', { name: 'Rename note' });
   fireEvent.click(within(dialog).getByRole('button', { name: 'Done' }));
   await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Rename note' })).not.toBeInTheDocument());
-  fireEvent.click(screen.getByRole('button', { name: 'Add title' }));
-  expect(await screen.findByRole('dialog', { name: 'Rename note' })).toBeInTheDocument();
+  const title = screen.getByRole('textbox', { name: 'Note title' });
+  expect(title).toHaveValue('');
+  expect(title).toHaveAttribute('placeholder', 'Add a title');
+  fireEvent.change(title, { target: { value: 'Groceries' } });
+  await waitFor(() => expect(global.fetch).toHaveBeenCalledWith('/api/notes', expect.objectContaining({
+    method: 'POST', body: expect.stringContaining('"title":"Groceries"'),
+  })), { timeout: 3000 });
 });
 
 test('saves edits before switching notes and keeps the editor open on failure', async () => {

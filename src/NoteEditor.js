@@ -7,7 +7,7 @@ import { expandNoteSections } from './NoteSections';
 import { checklistToBullets, moveCheckedToBottom, parseTags, transformNoteDocument } from './noteActions';
 import { HEADING_LEVELS, NOTE_EXTENSIONS, RICH_DOCUMENT_PREFIX, RICH_MARKDOWN_PREFIX, currentList, hasMixedLists, hasNestedList, hasStyledList, hasUnderline, richDocument, validDocument } from './noteDocument';
 
-export const NoteEditor = forwardRef(function NoteEditor({ note, groupNames, onSave, onRefresh, onClose, onPersisted, onEditorReady, editorKey, metadataEdit, onEditTitle, onCloseMetadata, inline = false, disabled = false, visible = true }, ref) {
+export const NoteEditor = forwardRef(function NoteEditor({ note, groupNames, onSave, onRefresh, onClose, onPersisted, onEditorReady, editorKey, metadataEdit, onCloseMetadata, inline = false, disabled = false, visible = true }, ref) {
   const storedDocument = useMemo(() => richDocument(note.content || ''), [note.content]);
   const invalidContent = useMemo(() => storedDocument === false
     || (storedDocument && !validDocument(storedDocument.document)), [storedDocument]);
@@ -189,7 +189,16 @@ export const NoteEditor = forwardRef(function NoteEditor({ note, groupNames, onS
 
   const form = <form className={`nr-form${inline ? ' nr-inline-editor' : ''}`} onSubmit={(event) => event.preventDefault()}>
       {!inline && <NoteFormatting editor={editor} disabled={disabled || invalidContent} />}
-      {inline ? !title.trim() && <button className="nr-link" type="button" onClick={onEditTitle}>Add title</button> : titleField}
+      {/* In the notes list the title sits above the text, editable in place; Enter moves into the note. */}
+      {inline ? <input className="nr-note-title-input" aria-label="Note title" placeholder="Add a title" maxLength={255}
+        value={title} readOnly={disabled || note.access === 'view'}
+        onChange={(event) => update('title', event.target.value)}
+        onKeyDown={(event) => {
+          if (event.key === 'Enter') {
+            event.preventDefault();
+            editor?.commands.focus('start');
+          }
+        }} /> : titleField}
       {!inline && <label htmlFor={contentId}>Note</label>}
       {invalidContent && <p className="nr-error" role="alert">This note has an invalid saved format and cannot be edited.</p>}
       <EditorContent editor={editor} className="nr-rich-editor" />
@@ -408,7 +417,8 @@ export function NoteFormatting({ editor, disabled }) {
         const type = currentList(editor)?.type.name === 'taskList' ? 'taskItem' : 'listItem';
         if (label === 'Indent') indentList(editor, type);
         else outdentList(editor, type);
-      }}>{label}</button>)}
+      }}><span className="nr-format-glyph" aria-hidden="true">{label === 'Indent' ? '⇥' : '⇤'}</span>
+      <span className="nr-format-label">{label}</span></button>)}
     {linkDraft !== null && editor && <div className="nr-link-editor" role="group" aria-label="Edit link">
       <input autoFocus type="text" inputMode="url" aria-label="Link address" placeholder="example.com"
         value={linkDraft} onChange={(event) => { setLinkDraft(event.target.value); setLinkError(''); }}

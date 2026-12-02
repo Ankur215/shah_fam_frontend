@@ -841,10 +841,10 @@ const NotesReminders = forwardRef(function NotesReminders({ startOnFirstTab = fa
         : searchingReminders ? reminderResultCount : visibleNotes.length) : null}>
       {activeMainView !== 'Reminders' && !isTrash && <button type="button" className="primary-button" disabled={!hasLoaded || loading || switchingNote} onClick={async () => {
         if (await changeSelection({})) { setView('Notes'); setSearch(''); setMetadataEdit('title'); }
-      }}><AddIcon />Note</button>}
+      }} title="New note"><AddIcon /><span className="button-label">Note</span></button>}
       {activeMainView === 'Reminders' && <NotificationButtons turnOnLabel="Turn on reminder notifications" />}
       {activeMainView === 'Reminders' && !isTrash && view !== 'Reminder Calendar' && <button type="button" className="primary-button" disabled={!hasLoaded || loading || busy}
-        onClick={() => setListEditor({})}><AddIcon />Reminder List</button>}
+        onClick={() => setListEditor({})} title="New reminder list"><AddIcon /><span className="button-label">Reminder List</span></button>}
     </SearchToolbar>
     {error && <p className="nr-error" role="alert">{error}</p>}
     {loadError && <div className="nr-load-error" role="alert">
@@ -945,7 +945,6 @@ const NotesReminders = forwardRef(function NotesReminders({ startOnFirstTab = fa
             <NoteEditor key={selection.key} ref={inlineEditor} inline disabled={switchingNote} note={selection.note} groupNames={groupNames}
               visible={!loading && isNoteListView}
               editorKey={selection.key} onEditorReady={setActiveEditor} metadataEdit={metadataEdit}
-              onEditTitle={() => setMetadataEdit('title')}
               onCloseMetadata={() => setMetadataEdit(null)}
               onSave={saveNote} onRefresh={loadNotes} onPersisted={(id) => setSelection((current) =>
                 current?.key === selection.key ? { ...current, note: { ...current.note, id } } : current)} />

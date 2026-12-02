@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { NOTE_SORTS, NOTE_TEMPLATES, formatNoteDate } from './noteActions';
 import { noteListText } from './noteDocument';
+import { AddIcon } from './icons';
 
 function noteCount(count) {
   return `${count} ${count === 1 ? 'note' : 'notes'}`;
@@ -88,9 +89,9 @@ export default function NoteSidebar({
     </div>
     <div className="nr-note-sidebar-tools">
       <details className="nr-format-menu nr-template-menu" ref={templates}>
-        <summary aria-disabled={switching || busy} onClick={(event) => {
+        <summary aria-disabled={switching || busy} aria-label="New from template" title="New from template" onClick={(event) => {
           if (switching || busy) event.preventDefault();
-        }}>New from template</summary>
+        }}><AddIcon />Template</summary>
         <div className="nr-format-options" aria-label="Note templates">
           {NOTE_TEMPLATES.map((template) => <button type="button" key={template.key} disabled={switching || busy}
             onClick={() => {

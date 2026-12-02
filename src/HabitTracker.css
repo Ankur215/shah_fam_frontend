@@ -187,3 +187,18 @@
 .habit-vacation-now .habit-tag { background: var(--family-primary); color: #fff; }
 .habit-tracker .habit-card, .habit-tracker .habit-vacation-card { display: flex; gap: 14px; }
 .habit-vacation-card .habit-card-main { gap: 6px; }
+
+/* Today rows on phones: name, streak, and check on the first line; the
+   amount stepper (count and duration habits) on a second line. */
+@media (max-width: 700px) {
+  .habit-row-card.habit-row-card-day {
+    display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto;
+    grid-template-areas: "icon text streak check" ". stepper stepper stepper";
+    align-items: center; column-gap: 10px; row-gap: 8px;
+  }
+  .habit-row-card-day > .habit-icon { grid-area: icon; }
+  .habit-row-card-day > .habit-row-text { grid-area: text; }
+  .habit-row-card-day > .habit-streak-chip { grid-area: streak; }
+  .habit-row-card-day > .habit-check { grid-area: check; }
+  .habit-row-card-day > .habit-stepper { grid-area: stepper; justify-self: end; }
+}

@@ -1,7 +1,7 @@
 // The Today dashboard: today's progress, a week strip to look back and ahead,
 // and the habits scheduled for the chosen day, completed with one tap.
 import { useState } from 'react';
-import { HabitDayControl, HabitIcon, ProgressRing } from './HabitControls';
+import { HabitCheck, HabitIcon, HabitStepper, ProgressRing } from './HabitControls';
 import EmptyState from './EmptyState';
 import {
   addDays, daySummary, describeGoal, describeSchedule, formatHabitDay, habitProgress, habitStreaks,
@@ -40,7 +40,10 @@ function DashboardRow({ habit, day, today, vacations, busy, onUpdate, onDetails 
   const done = isDoneOn(habit, day);
   const progress = isMeasured(habit) ? habitProgress(habit, day) : null;
   const meta = [progress?.text || describeGoal(habit), describeSchedule(habit), habit.category].filter(Boolean);
-  return <li className={`habit-row-card${done ? ' habit-row-card-done' : ''}`}>
+  const locked = habit.access === 'view';
+  // The stepper and the check are separate so on phones the check stays on the
+  // habit's first line and the stepper takes a second line.
+  return <li className={`habit-row-card habit-row-card-day${done ? ' habit-row-card-done' : ''}`}>
     <HabitIcon habit={habit} />
     <div className="habit-row-text">
       <button type="button" className="habit-row-name" onClick={onDetails} aria-label={`Details for ${habit.name}`}>{habit.name}</button>
@@ -48,7 +51,10 @@ function DashboardRow({ habit, day, today, vacations, busy, onUpdate, onDetails 
       {progress && <span className="habit-progress-bar" aria-hidden="true"><span style={{ width: `${progress.percent}%` }} /></span>}
     </div>
     {current > 0 && <span className="habit-streak-chip" title={`${current} in a row`} aria-label={`Streak: ${current} in a row`}>🔥 {current}</span>}
-    <HabitDayControl habit={habit} day={day} today={today} busy={busy} disabled={habit.access === 'view'} onUpdate={onUpdate} />
+    {progress && <HabitStepper habit={habit} day={day} today={today} busy={busy} disabled={locked}
+      onSetValue={(value) => onUpdate({ value })} />}
+    <HabitCheck habit={habit} day={day} today={today} busy={busy} disabled={locked}
+      onToggle={(completed) => onUpdate({ completed })} />
   </li>;
 }
 
