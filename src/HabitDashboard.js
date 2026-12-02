@@ -2,6 +2,7 @@
 // and the habits scheduled for the chosen day, completed with one tap.
 import { useState } from 'react';
 import { HabitDayControl, HabitIcon, ProgressRing } from './HabitControls';
+import EmptyState from './EmptyState';
 import {
   addDays, daySummary, describeGoal, describeSchedule, formatHabitDay, habitProgress, habitStreaks,
   isDoneOn, isMeasured, pauseOn, percent, vacationOn, weekStart,
@@ -93,10 +94,11 @@ export default function HabitDashboard({ habits, today, vacations, busy, onUpdat
       {vacation && <p className="habit-vacation-note" role="status">
         Vacation until {formatHabitDay(vacation.end_date, RANGE)} — habits are excused, enjoy!</p>}
       {day > today && <p className="nr-help">Coming up: these can be checked off on the day.</p>}
-      {!active.length ? <div className="habit-empty">
-        <p>No habits yet. Start small: one habit you can do every day.</p>
-        <button type="button" className="primary-button" onClick={onNewHabit}>Create your first habit</button>
-      </div> : doneLast.length === 0 ? <p className="nr-empty">{vacation ? 'Enjoy your break.' : 'Nothing scheduled for this day.'}</p>
+      {!active.length ? <EmptyState icon="✓" color="brand" title="No habits yet."
+        action={<button type="button" className="primary-button" onClick={onNewHabit}>Create your first habit</button>}>
+        Start small: one habit you can do every day.</EmptyState>
+        : doneLast.length === 0 ? <EmptyState compact icon={vacation ? '✈' : '☀'} color={vacation ? 'blue' : 'gray'}
+          title={vacation ? 'Enjoy your break.' : 'Nothing scheduled for this day.'} />
         : <ul className="habit-row-list">
           {doneLast.map((habit) => <DashboardRow key={habit.id} habit={habit} day={day} today={today} vacations={vacations}
             busy={busy} onUpdate={(changes) => onUpdateDay(habit, day, changes)} onDetails={() => onDetails(habit)} />)}

@@ -63,3 +63,12 @@ span.icon-badge, i.icon-badge {
 .icon-badge-rose { --icon-badge-color: #c2416b; }
 .icon-badge-purple { --icon-badge-color: #7c4dcc; }
 .icon-badge-gray { --icon-badge-color: #6b7570; }
+
+/* Shared empty state (see EmptyState.js). */
+.empty-panel { display: grid; justify-items: center; gap: 6px; padding: 34px 16px; text-align: center; }
+.empty-panel-compact { padding: 18px 12px; }
+.empty-panel-icon { --icon-badge-size: 44px; margin-bottom: 4px; }
+.empty-panel-compact .empty-panel-icon { --icon-badge-size: 34px; }
+.empty-panel-title { margin: 0; color: var(--family-heading); font: 500 16px Georgia, 'Times New Roman', serif; }
+.empty-panel-text { max-width: 360px; margin: 0; color: #77857b; font-size: 12px; line-height: 1.5; }
+.empty-panel .primary-button, .empty-panel .secondary-button { margin-top: 8px; }

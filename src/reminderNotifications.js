@@ -4,7 +4,7 @@
 // with the app is open (in the foreground or background). Closed tabs get
 // nothing; the next time the app opens, an optional summary lists what was
 // missed. Settings are kept per browser, like the notification permission.
-import { useEffect, useRef } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { API_URL, apiJson } from './api';
 import { parseLocalDate, reminderDate } from './reminderDates';
 import { localDateString } from './dates';
@@ -75,6 +75,19 @@ export function saveNotificationSettings(settings) {
 
 export function notificationPermission() {
   return typeof Notification === 'undefined' ? 'unsupported' : Notification.permission;
+}
+
+// The browser's notification permission and a function that asks for it.
+// Shared by Reminders, Habits, and the notification settings dialog.
+export function useNotificationPermission() {
+  const [permission, setPermission] = useState(notificationPermission);
+  const request = useCallback(async () => {
+    if (typeof Notification === 'undefined') return 'unsupported';
+    const result = await Notification.requestPermission();
+    setPermission(result);
+    return result;
+  }, []);
+  return [permission, request, setPermission];
 }
 
 // The moment a reminder should alert: its snooze end, its due time, or for an

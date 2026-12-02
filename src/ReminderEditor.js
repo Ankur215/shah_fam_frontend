@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import FormDialog from './FormDialog';
 import {
-  DEFAULT_NOTIFICATION_SETTINGS, isValidTime, notificationPermission, readNotificationSettings, saveNotificationSettings,
+  DEFAULT_NOTIFICATION_SETTINGS, isValidTime, readNotificationSettings, saveNotificationSettings, useNotificationPermission,
 } from './reminderNotifications';
 import {
   PRIORITIES, REPEAT_UNITS, WEEKDAY_NAMES, dateShortcuts, describeRepeat, formatDay, parseLocalDate,
@@ -202,13 +202,11 @@ const PERMISSION_TEXT = {
 
 export function NotificationSettingsDialog({ onClose, onPermissionChange }) {
   const [settings, setSettings] = useState(readNotificationSettings);
-  const [permission, setPermission] = useState(notificationPermission);
+  const [permission, request] = useNotificationPermission();
   const update = (changes) => setSettings((current) => ({ ...current, ...changes }));
 
   async function requestPermission() {
-    const result = await Notification.requestPermission();
-    setPermission(result);
-    onPermissionChange?.(result);
+    onPermissionChange?.(await request());
   }
 
   return <FormDialog title="Reminder notifications" onClose={onClose}>
@@ -236,4 +234,19 @@ export function NotificationSettingsDialog({ onClose, onPermissionChange }) {
         <button type="submit" className="nr-button nr-button-primary">Save settings</button></div>
     </form>
   </FormDialog>;
+}
+
+// "Turn on notifications" (while the browser has not been asked), a note when
+// they are blocked, and "Notification settings". Reminders and Habits share
+// these, because both use the same notifications.
+export function NotificationButtons({ turnOnLabel = 'Turn on notifications' }) {
+  const [permission, request, setPermission] = useNotificationPermission();
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  return <>
+    {permission === 'default' && <button type="button" className="secondary-button" onClick={request}>{turnOnLabel}</button>}
+    {permission === 'denied' && <span className="nr-help">Browser notifications are blocked.{' '}
+      {!readNotificationSettings().inApp && 'Turn on in-app alerts in Notification settings.'}</span>}
+    <button type="button" className="secondary-button" onClick={() => setSettingsOpen(true)}>Notification settings</button>
+    {settingsOpen && <NotificationSettingsDialog onClose={() => setSettingsOpen(false)} onPermissionChange={setPermission} />}
+  </>;
 }

@@ -23,6 +23,8 @@ import { HabitDetail, PauseDialog } from './HabitDetail';
 import { HabitEditor } from './HabitEditor';
 import { HabitCheck, HabitIcon } from './HabitControls';
 import HabitInsights from './HabitInsights';
+import EmptyState from './EmptyState';
+import { NotificationButtons } from './ReminderEditor';
 import ShareDialog, { habitGroupShareApi } from './Sharing';
 import UndoToast from './UndoToast';
 import usePersistentState from './persistentState';
@@ -48,6 +50,12 @@ const NEW_HABIT_SCHEDULES = {
     schedule: (today) => ({ schedule_type: 'weekly', schedule_days: [weekdayOf(today)] }),
   },
 };
+
+// Current vacations first, then upcoming, then past.
+function vacationRank(vacation) {
+  const today = localDate();
+  return vacation.end_date < today ? 2 : vacation.start_date > today ? 1 : 0;
+}
 
 function habitListName(habit) {
   return habit.group_name || DEFAULT_HABIT_LIST;
@@ -88,9 +96,6 @@ function HabitTracker({ view, onHabitsChange }) {
   const [listError, setListError] = useState('');
   const [undo, setUndo] = useState(null);
   const undoCounter = useRef(0);
-  const [notificationPermission, setNotificationPermission] = useState(() =>
-    typeof Notification === 'undefined' ? 'unsupported' : Notification.permission
-  );
 
   const today = localDate();
   // Manual order (sort_order); new habits get the lowest value, so they start at the top.
@@ -339,12 +344,9 @@ function HabitTracker({ view, onHabitsChange }) {
     }
   }
 
-  async function enableReminders() {
-    setNotificationPermission(await Notification.requestPermission());
-  }
-
   function renderHabitCard(habit, actions, progress = null) {
     return <article className="members-panel nr-section habit-item habit-card" key={habit.id}>
+      <HabitIcon habit={habit} />
       <div className="habit-card-main">
         <h3>{habit.name}</h3>
         <span className="nr-help">{describeSchedule(habit)} · {habitListName(habit)}</span>
@@ -484,7 +486,7 @@ function HabitTracker({ view, onHabitsChange }) {
         <span className="member-count">{archivedHabits.length}</span></div>
       <p className="nr-help">Archived habits keep their history and stop appearing in Today.</p>
       {archivedHabits.length === 0
-        ? <p className="nr-empty">No archived habits.</p>
+        ? <EmptyState icon="▣" title="No archived habits.">Archive a habit you have finished; its history is kept here.</EmptyState>
         : <div className="nr-list">{archivedHabits.map((habit) => renderHabitCard(habit, <>
           <button type="button" onClick={() => changeHabit(habit, { is_archived: false })}>Restore</button>
           <button type="button" onClick={() => deleteHabit(habit)}>Delete permanently</button>
@@ -497,18 +499,24 @@ function HabitTracker({ view, onHabitsChange }) {
       <div className="panel-heading"><h2 id="habit-vacation-heading">Vacations</h2>
         <button type="button" className="primary-button" disabled={busy}
           onClick={() => { setFormError(''); setVacationEditor({}); }}>+ Add vacation</button></div>
-      <p className="nr-help">Habit notifications are skipped for every day of a vacation.</p>
+      <p className="nr-help">Vacation days are excused for every habit: no reminders, nothing counted as missed, and streaks keep going.</p>
       {vacations.length === 0
-        ? <p className="nr-empty">No vacations planned.</p>
-        : <div className="nr-list">{vacations.map((vacation) => <article className="members-panel nr-section habit-item" key={vacation.id}>
+        ? <EmptyState icon="✈" color="blue" title="No vacations planned.">Add one before a trip so your streaks are safe.</EmptyState>
+        : <div className="nr-list">{[...vacations].sort((a, b) => vacationRank(a) - vacationRank(b) || a.start_date.localeCompare(b.start_date)).map((vacation) => {
+          const status = vacation.end_date < today ? 'Past' : vacation.start_date > today ? 'Upcoming' : 'Now';
+          const days = Math.round((parseLocalDate(vacation.end_date) - parseLocalDate(vacation.start_date)) / 86400000) + 1;
+          return <article className={`members-panel nr-section habit-item habit-vacation-card habit-vacation-${status.toLowerCase()}`} key={vacation.id}>
+          <span className={`habit-icon icon-badge icon-badge-${status === 'Past' ? 'gray' : 'blue'}`} aria-hidden="true">✈</span>
           <div className="habit-card-main">
             <h3>{formatHabitDay(vacation.start_date, FORMAT_RANGE)} – {formatHabitDay(vacation.end_date, FORMAT_RANGE)}</h3>
+            <span className="nr-help"><span className="habit-tag">{status}</span> {days} {days === 1 ? 'day' : 'days'}</span>
           </div>
           <div className="nr-actions">
             <button type="button" disabled={busy} onClick={() => { setFormError(''); setVacationEditor(vacation); }}>Edit</button>
             <button type="button" disabled={busy} onClick={() => deleteVacation(vacation)}>Delete</button>
           </div>
-        </article>)}</div>}
+        </article>;
+        })}</div>}
     </section>;
   }
 
@@ -531,8 +539,7 @@ function HabitTracker({ view, onHabitsChange }) {
     </div>}
     <div className="habit-toolbar">
       <div className="habit-toolbar-reminders">
-        {notificationPermission === 'default' && <button type="button" className="secondary-button" onClick={enableReminders}>Turn on habit reminders</button>}
-        {notificationPermission === 'denied' && <span className="nr-help">Browser notifications are blocked for reminders.</span>}
+        <NotificationButtons turnOnLabel="Turn on habit reminders" />
       </div>
       {view === 'All Habits' && <button type="button" className="primary-button" disabled={busy}
         onClick={() => { setListError(''); setListDialog({}); }}>+ New Habit List</button>}

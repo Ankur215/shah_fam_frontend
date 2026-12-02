@@ -1,6 +1,7 @@
 // A short, readable summary of consistency. Rates count only the days a habit
 // was scheduled (paused and vacation days are excused).
 import { HabitIcon, ProgressRing } from './HabitControls';
+import EmptyState from './EmptyState';
 import {
   addDays, combinedStats, formatHabitDay, habitStreaks, monthRange, percent, rankHabits, weekStart,
 } from './habits';
@@ -29,7 +30,11 @@ function HabitRankList({ title, items, empty }) {
 
 export default function HabitInsights({ habits, today, vacations }) {
   const active = habits.filter((habit) => !habit.is_archived);
-  if (!active.length) return <section className="members-panel nr-section"><p className="nr-empty">Add a habit to see insights.</p></section>;
+  if (!active.length) {
+    return <section className="members-panel nr-section">
+      <EmptyState icon="▥" color="purple" title="No insights yet.">Add a habit and check it off for a few days to see your progress here.</EmptyState>
+    </section>;
+  }
   const month = monthRange(today);
   const ranked = rankHabits(active, today, vacations, 30);
   const best = ranked.slice(0, 3);

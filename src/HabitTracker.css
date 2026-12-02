@@ -106,7 +106,6 @@
 .habit-stepper input::-webkit-outer-spin-button, .habit-stepper input::-webkit-inner-spin-button { margin: 0; -webkit-appearance: none; }
 .habit-stepper-target { padding-right: 4px; color: #77857b; font-size: 12px; white-space: nowrap; }
 .habit-stepper-done { border-color: var(--family-primary); }
-.habit-empty { display: grid; justify-items: center; gap: 10px; padding: 30px 10px; color: #66766b; text-align: center; }
 .habit-paused-note { margin: 0; padding: 10px 12px; border-radius: 8px; background: var(--family-soft); color: var(--family-heading); font-size: 13px; }
 
 .habit-detail-tags { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; }
@@ -183,3 +182,12 @@
 @media (prefers-reduced-motion: reduce) { .habit-progress-bar span { transition: none; } }
 /* Compact day cells in the habit detail calendar. */
 .habit-month-grid button { aspect-ratio: auto; height: 36px; min-height: 0; }
+
+/* Archived and vacation cards with an icon. */
+.habit-tracker .habit-card, .habit-tracker .habit-vacation-card { align-items: center; }
+.habit-card > .habit-icon, .habit-vacation-card > .habit-icon { flex: 0 0 auto; }
+.habit-card .habit-card-main, .habit-vacation-card .habit-card-main { flex: 1; }
+.habit-vacation-past { opacity: .7; }
+.habit-vacation-now .habit-tag { background: var(--family-primary); color: #fff; }
+.habit-tracker .habit-card, .habit-tracker .habit-vacation-card { display: flex; gap: 14px; }
+.habit-vacation-card .habit-card-main { gap: 6px; }

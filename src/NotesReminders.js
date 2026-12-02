@@ -10,7 +10,8 @@ import NoteSidebar from './NoteSidebar';
 import {
   GroupTagsDialog, ReminderListEditor, ReminderWorkspace, formatDay, isReminderOverdue, isSmartViewKey, reminderDate,
 } from './ReminderViews';
-import { NotificationSettingsDialog, ReminderEditor } from './ReminderEditor';
+import { NotificationButtons, ReminderEditor } from './ReminderEditor';
+import EmptyState from './EmptyState';
 import { describeRepeat, dueLabel, matchesReminderSearch } from './reminderDates';
 import { readNotificationSettings } from './reminderNotifications';
 import ShareDialog from './Sharing';
@@ -41,6 +42,14 @@ const MAIN_VIEW_DESCRIPTIONS = {
   Notes: 'Notes are for writing things down to keep: ideas, recipes, plans, and family information.',
   Reminders: 'Reminders are tasks to get done, organized into lists, with optional due dates and repeats.',
   Habits: 'Habits are routines you want to keep up, checked off day by day to build streaks.',
+};
+
+// Tab icons match the section colors used across the app. The glyph is drawn
+// with CSS (data-icon), so it never becomes part of the tab's text.
+const MAIN_VIEW_ICONS = {
+  Notes: { icon: '✎', color: 'blue' },
+  Reminders: { icon: '◷', color: 'red' },
+  Habits: { icon: '✓', color: 'brand' },
 };
 
 const SUB_VIEWS = {
@@ -96,7 +105,6 @@ const NotesReminders = forwardRef(function NotesReminders({ startOnFirstTab = fa
     (value) => value === null || Number.isInteger(value));
   // A smart list (Today, Scheduled, ...) shown instead of the selected list, or null.
   const [smartView, setSmartView] = usePersistentState('reminders.smartView', null, isSmartViewKey);
-  const [notificationSettingsOpen, setNotificationSettingsOpen] = useState(false);
   // Unlocked notes, by id: { session, plaintext }. Kept only in memory, so
   // reloading the page locks every note again.
   const unlockedNotes = useRef(new Map());
@@ -140,9 +148,6 @@ const NotesReminders = forwardRef(function NotesReminders({ startOnFirstTab = fa
   const [badgeHabits, setBadgeHabits] = useState([]);
   const [undo, setUndo] = useState(null);
   const undoCounter = useRef(0);
-  const [notificationPermission, setNotificationPermission] = useState(() =>
-    typeof Notification === 'undefined' ? 'unsupported' : Notification.permission
-  );
   const [selectedDate, setSelectedDate] = useState(localDate());
   const [month, setMonth] = useState(() => {
     const now = new Date();
@@ -729,9 +734,6 @@ const NotesReminders = forwardRef(function NotesReminders({ startOnFirstTab = fa
     }
   }
 
-  async function enableNotifications() {
-    setNotificationPermission(await Notification.requestPermission());
-  }
 
   const query = search.trim().toLowerCase();
   const matchingNotes = notes.filter((note) => matchesSearch([
@@ -762,7 +764,7 @@ const NotesReminders = forwardRef(function NotesReminders({ startOnFirstTab = fa
           </div>
         </div>
       </article>
-    ))}</div> : <p className="nr-empty">{empty}</p>;
+    ))}</div> : <EmptyState icon="✎" color="blue" title={empty} compact />;
 
   // Completed reminders always come last; the sort keeps the order within each part.
   // `readOnly` (the Reminder Calendar) shows reminders without any actions.
@@ -801,7 +803,7 @@ const NotesReminders = forwardRef(function NotesReminders({ startOnFirstTab = fa
           <button type="button" disabled={busy} onClick={() => moveToTrash('reminder', item)}>Trash</button>
         </div>}
       </article>;
-    })}</div> : <p className="nr-empty">{empty}</p>;
+    })}</div> : <EmptyState icon="◷" color="red" title={empty} compact />;
 
   const section = (title, items, render, empty) => <section className="members-panel nr-section">
     <div className="panel-heading"><h2>{title}</h2><span className="member-count">{items.length}</span></div>
@@ -880,6 +882,7 @@ const NotesReminders = forwardRef(function NotesReminders({ startOnFirstTab = fa
           return <button key={item} type="button" aria-current={activeMainView === item ? 'page' : undefined}
             aria-describedby={describedBy || undefined}
             className={activeMainView === item ? 'active' : ''} onClick={() => switchView(item === 'Habits' ? SUB_VIEWS.Habits[0] : item)}>
+            <span className={`nr-tab-icon icon-badge icon-badge-${MAIN_VIEW_ICONS[item].color}`} data-icon={MAIN_VIEW_ICONS[item].icon} aria-hidden="true" />
             {item}{count > 0 && <span className="nr-tab-badge" aria-hidden="true">{count}</span>}
           </button>;
         })}
@@ -912,13 +915,7 @@ const NotesReminders = forwardRef(function NotesReminders({ startOnFirstTab = fa
               openNoteDialog({});
             }
           }}>+ New Note</button>}
-          {activeMainView === 'Reminders' && notificationPermission === 'default' && <button type="button" className="secondary-button"
-            onClick={enableNotifications}>Turn on reminder notifications</button>}
-          {activeMainView === 'Reminders' && notificationPermission === 'denied' && <span className="nr-help">
-            Browser notifications are blocked for reminders.{' '}
-            {!readNotificationSettings().inApp && 'Turn on in-app alerts in Notification settings.'}</span>}
-          {activeMainView === 'Reminders' && <button type="button" className="secondary-button"
-            onClick={() => setNotificationSettingsOpen(true)}>Notification settings</button>}
+          {activeMainView === 'Reminders' && <NotificationButtons turnOnLabel="Turn on reminder notifications" />}
           {activeMainView === 'Reminders' && !isTrash && view !== 'Reminder Calendar' && <button type="button" className="primary-button" disabled={!hasLoaded || loading || busy}
             onClick={() => setListEditor({})}>+ New Reminder List</button>}
         </div>
@@ -965,7 +962,7 @@ const NotesReminders = forwardRef(function NotesReminders({ startOnFirstTab = fa
           {reminderList(selectedReminders, 'No reminders on this date.', true)}</section>
       </div> : <section className="members-panel nr-section"><div className="panel-heading"><h2>Trash</h2></div>
         <p className="nr-help">Restore an item or permanently delete it.</p>
-        {!trashItems.length ? <p className="nr-empty">Trash is empty.</p> :
+        {!trashItems.length ? <EmptyState icon="✓" color="brand" title="Trash is empty.">Deleted items stay here until you delete them permanently.</EmptyState> :
           <div className="nr-list">{trashItems.map((item) =>
             <article className="nr-reminder" key={`${item.type}-${item.id}`}><div><h3>{item.title}</h3><span className="nr-help">{item.type === 'note' ? 'Note' : item.type === 'list' ? 'Reminder list and its items' : 'Reminder'}</span></div>
               <div className="nr-actions"><button type="button" disabled={busy} onClick={() => restore(item.type, item)}>Restore</button>
@@ -1056,8 +1053,6 @@ const NotesReminders = forwardRef(function NotesReminders({ startOnFirstTab = fa
     {reminderEditor && <ReminderEditor reminder={reminderEditor} lists={reminderLists.filter((list) => list.access !== 'view')}
       now={now} busy={busy} error={error} onSave={saveReminder}
       onClose={() => setReminderEditor(null)} />}
-    {notificationSettingsOpen && <NotificationSettingsDialog onClose={() => setNotificationSettingsOpen(false)}
-      onPermissionChange={setNotificationPermission} />}
     {newRecoveryKey && <RecoveryKeyDialog noteTitle={newRecoveryKey.noteTitle} recoveryKey={newRecoveryKey.recoveryKey}
       onClose={() => setNewRecoveryKey(null)} />}
     {lockDialog && <NoteLockDialog mode={lockDialog.mode} note={lockDialog.note} busy={lockBusy}

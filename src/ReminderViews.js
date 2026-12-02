@@ -4,6 +4,7 @@ import { useId, useRef, useState } from 'react';
 import FormDialog from './FormDialog';
 import ShareDialog from './Sharing';
 import usePersistentState from './persistentState';
+import EmptyState from './EmptyState';
 import MoreMenu from './MoreMenu';
 import { NewReminderLine, ReminderLine } from './ReminderLine';
 import {
@@ -19,6 +20,7 @@ const NO_FILTERS = { text: '', tag: '', priority: '', listId: null, status: '' }
 const SMART_VIEW_KEYS = SMART_VIEWS.map((view) => view.key);
 export const isSmartViewKey = (value) => value === null || SMART_VIEW_KEYS.includes(value);
 
+const SMART_COLORS = { today: 'blue', scheduled: 'red', all: 'gray', flagged: 'orange', overdue: 'red', completed: 'brand' };
 const SMART_EMPTY = {
   today: 'Nothing due today.',
   scheduled: 'No reminders with a date.',
@@ -261,7 +263,7 @@ export function ReminderWorkspace({
         </div>}
         {filterUi}
         {renderSections(searchSections, 'Search results', true)}
-        {!searchSections.length && <p className="nr-note-list-empty nr-smart-empty">No matching reminders.</p>}
+        {!searchSections.length && <EmptyState icon="⌕" title="No matching reminders.">Try another word, or clear the filters.</EmptyState>}
       </> : currentView ? <>
         <div className="nr-note-detail-toolbar">
           <button type="button" className="nr-note-back" onClick={() => setShowDetail(false)}>‹ Lists</button>
@@ -275,7 +277,8 @@ export function ReminderWorkspace({
         </div>
         {filterUi}
         {renderSections(sections, currentView.label, smartView === 'all')}
-        {!sections.length && <p className="nr-note-list-empty nr-smart-empty">{activeFilterCount ? 'No reminders match these filters.' : SMART_EMPTY[smartView]}</p>}
+        {!sections.length && <EmptyState icon={activeFilterCount ? '⌕' : currentView.icon} color={activeFilterCount ? 'gray' : SMART_COLORS[smartView]}
+          title={activeFilterCount ? 'No reminders match these filters.' : SMART_EMPTY[smartView]} />}
         {canAddInSmart && <ul className="nr-lines" aria-label="Add a reminder">
           <NewReminderLine inputRef={newLine} busy={busy} now={now} defaults={smartDefaults[smartView]}
             placeholder={`New reminder in ${listsById.get(defaultId).name}`}

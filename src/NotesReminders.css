@@ -374,7 +374,6 @@
 .nr-sidebar-subheading { margin: 0 10px 10px; color: var(--family-heading); font-size: 13px; font-weight: 700; }
 .nr-smart-section + .nr-smart-section { margin-top: 18px; }
 .nr-smart-heading { margin: 0 0 4px; padding: 0 4px; color: var(--family-heading); font-size: 13px; font-weight: 700; }
-.nr-smart-empty { margin: 36px 0; text-align: center; }
 
 .nr-list-dot { display: inline-block; width: 10px; height: 10px; margin-right: 7px; border-radius: 50%; background: var(--nr-list-color); vertical-align: 0; }
 .nr-list-color-green { --nr-list-color: #3f8f5a; }
@@ -488,3 +487,10 @@
   .form-dialog-panel, .form-dialog-panel * { visibility: visible; }
   .form-dialog-panel button, .form-dialog-panel .nr-check-label, .form-dialog-panel .nr-chip-row { display: none; }
 }
+
+/* Icons on the Notes / Reminders / Habits tabs (glyph drawn from data-icon). */
+.nr-tab-icon { --icon-badge-size: 22px; margin-right: 7px; vertical-align: -5px; font-size: 11px; }
+.nr-tab-icon::before { content: attr(data-icon); }
+.nr-nav button { display: inline-flex; align-items: center; }
+.nr-tab-icon { font-size: 12px; }
+.nr-tab-icon[data-icon='◷'] { font-size: 16px; }
