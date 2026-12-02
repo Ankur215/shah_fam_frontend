@@ -20,7 +20,7 @@ const NO_FILTERS = { text: '', tag: '', priority: '', listId: null, status: '' }
 const SMART_VIEW_KEYS = SMART_VIEWS.map((view) => view.key);
 export const isSmartViewKey = (value) => value === null || SMART_VIEW_KEYS.includes(value);
 
-const SMART_COLORS = { today: 'blue', scheduled: 'red', all: 'gray', flagged: 'orange', overdue: 'red', completed: 'brand' };
+const SMART_COLORS = { today: 'blue', scheduled: 'red', all: 'gray', flagged: 'orange', overdue: 'red', completed: 'green' };
 const SMART_EMPTY = {
   today: 'Nothing due today.',
   scheduled: 'No reminders with a date.',

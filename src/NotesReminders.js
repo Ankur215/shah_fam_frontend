@@ -51,7 +51,7 @@ const MAIN_VIEW_DESCRIPTIONS = {
 const MAIN_VIEW_ICONS = {
   Notes: { icon: '✎', color: 'blue' },
   Reminders: { icon: '◷', color: 'purple' },
-  Habits: { icon: '✓', color: 'brand' },
+  Habits: { icon: '✓', color: 'green' },
 };
 
 const SUB_VIEWS = {
@@ -875,7 +875,7 @@ const NotesReminders = forwardRef(function NotesReminders({ startOnFirstTab = fa
           {calendarList(selectedReminders, searchingCalendar ? 'No matching reminders on this date.' : 'No reminders on this date.')}</section>
       </div> : <section className="members-panel nr-section"><div className="panel-heading"><h2>Trash</h2></div>
         <p className="nr-help">Restore an item or permanently delete it.</p>
-        {!trashItems.length ? <EmptyState icon="✓" color="brand" title="Trash is empty.">Deleted items stay here until you delete them permanently.</EmptyState>
+        {!trashItems.length ? <EmptyState icon="✓" color="green" title="Trash is empty.">Deleted items stay here until you delete them permanently.</EmptyState>
           : !shownTrash.length ? <EmptyState icon="⌕" title="Nothing in Trash matches your search." /> :
           <div className="nr-list">{shownTrash.map((item) =>
             <article className="nr-reminder" key={`${item.type}-${item.id}`}><div><h3>{item.title}</h3><span className="nr-help">{item.type === 'note' ? 'Note' : item.type === 'list' ? 'Reminder list and its items' : 'Reminder'}</span></div>

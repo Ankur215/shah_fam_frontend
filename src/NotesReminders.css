@@ -343,7 +343,7 @@
 .nr-smart-all { --nr-smart-color: #4f5b55; }
 .nr-smart-flagged { --nr-smart-color: #d97706; }
 .nr-smart-overdue { --nr-smart-color: #b42318; }
-.nr-smart-completed { --nr-smart-color: var(--family-primary); }
+.nr-smart-completed { --nr-smart-color: #3f8f5a; }
 .nr-sidebar-subheading { margin: 0 10px 10px; color: var(--family-heading); font-size: 13px; font-weight: 700; }
 .nr-smart-section + .nr-smart-section { margin-top: 18px; }
 .nr-smart-heading { margin: 0 0 4px; padding: 0 4px; color: var(--family-heading); font-size: 13px; font-weight: 700; }

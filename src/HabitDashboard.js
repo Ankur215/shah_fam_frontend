@@ -92,7 +92,7 @@ export default function HabitDashboard({ habits, today, vacations, busy, query =
       {vacation && <p className="habit-vacation-note" role="status">
         Vacation until {formatHabitDay(vacation.end_date, RANGE)} — habits are excused, enjoy!</p>}
       {day > today && <p className="nr-help">Coming up: these can be checked off on the day.</p>}
-      {!active.length ? <EmptyState icon="✓" color="brand" title="No habits yet."
+      {!active.length ? <EmptyState icon="✓" color="green" title="No habits yet."
         action={<button type="button" className="primary-button" onClick={onNewHabit}>Create your first habit</button>}>
         Start small: one habit you can do every day.</EmptyState>
         : doneLast.length === 0 ? (query

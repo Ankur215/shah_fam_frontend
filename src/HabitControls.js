@@ -8,7 +8,7 @@ const DAY_LABEL = { weekday: 'long', month: 'short', day: 'numeric' };
 
 export function HabitIcon({ habit, size = 'normal' }) {
   return <span aria-hidden="true"
-    className={`habit-icon icon-badge icon-badge-${habit.color || 'brand'}${size === 'small' ? ' habit-icon-small' : ''}`}>
+    className={`habit-icon icon-badge icon-badge-${habit.color || 'green'}${size === 'small' ? ' habit-icon-small' : ''}`}>
     {habit.icon || habit.name.trim().charAt(0).toUpperCase() || '•'}
   </span>;
 }

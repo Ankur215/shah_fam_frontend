@@ -319,7 +319,7 @@ function GiftLog({
           </div>
         </div>
         <div className="gift-stat-card">
-          <span className="gift-stat-icon icon-badge icon-badge-brand" aria-hidden="true">♧</span>
+          <span className="gift-stat-icon icon-badge icon-badge-teal" aria-hidden="true">♧</span>
           <div>
             <span className="summary-label">FAMILY</span>
             <strong>{familyGiftCount}</strong>

@@ -57,6 +57,13 @@ span.icon-badge, i.icon-badge {
   text-align: center;
 }
 .icon-badge-brand { --icon-badge-color: var(--family-primary); }
+.icon-badge-green { --icon-badge-color: #3f8f5a; }
+.icon-badge-teal { --icon-badge-color: #0f8585; }
+.icon-badge-indigo { --icon-badge-color: #4f46e5; }
+.icon-badge-amber { --icon-badge-color: #a16207; }
+/* Habit colors chosen in the editor (see HABIT_COLORS in habits.js). */
+.icon-badge-yellow { --icon-badge-color: #b8930b; }
+.icon-badge-brown { --icon-badge-color: #8a6a4a; }
 .icon-badge-blue { --icon-badge-color: #2f6fd6; }
 .icon-badge-red { --icon-badge-color: #c2412d; }
 .icon-badge-orange { --icon-badge-color: #d97706; }

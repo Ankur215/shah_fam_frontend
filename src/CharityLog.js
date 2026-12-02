@@ -354,7 +354,7 @@ function CharityLog({
           </div>
         </div>
         <div>
-          <span className="charity-summary-icon icon-badge icon-badge-brand" aria-hidden="true">✦</span>
+          <span className="charity-summary-icon icon-badge icon-badge-amber" aria-hidden="true">✦</span>
           <div>
             <span className="summary-label">FINANCIAL SUPPORT</span>
             <strong>{summarizeAmounts(records)}</strong>

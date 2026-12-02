@@ -25,7 +25,7 @@ const MODULES = [
     name: 'Family members & tree',
     description: 'View family profiles, important dates, and family relationships.',
     icon: '⌂',
-    color: 'brand',
+    color: 'teal',
   },
   {
     id: 'notes',
@@ -614,7 +614,7 @@ function App() {
               aria-current={activePage === 'members' ? 'page' : undefined}
               onClick={() => navigateTo('members', { resetFamily: true })}
             >
-              <span className="nav-icon icon-badge icon-badge-brand" aria-hidden="true">⌂</span>
+              <span className="nav-icon icon-badge icon-badge-teal" aria-hidden="true">⌂</span>
               Family
             </button>
           )}
@@ -657,7 +657,7 @@ function App() {
         </nav>
 
         <div className="sidebar-note">
-          <span className="sidebar-note-icon icon-badge icon-badge-brand" aria-hidden="true">✳</span>
+          <span className="sidebar-note-icon icon-badge icon-badge-amber" aria-hidden="true">✳</span>
           <strong>Made for your family</strong>
           <p>A special place to keep the people and moments you cherish.</p>
         </div>
@@ -786,7 +786,7 @@ function App() {
             </section>
 
             <aside className="introduction-permission-note">
-              <span className="introduction-permission-icon icon-badge icon-badge-brand" aria-hidden="true">i</span>
+              <span className="introduction-permission-icon icon-badge icon-badge-indigo" aria-hidden="true">i</span>
               <div>
                 <h2>Need another section?</h2>
                 <p>
@@ -1082,7 +1082,7 @@ function App() {
             )}
 
             <p className="storage-note">
-              <span className="storage-note-icon icon-badge icon-badge-brand" aria-hidden="true">i</span>
+              <span className="storage-note-icon icon-badge icon-badge-indigo" aria-hidden="true">i</span>
               Family information is saved to your connected database.
             </p>
           </section>
