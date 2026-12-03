@@ -4,7 +4,7 @@
 import { Fragment, useMemo, useState } from 'react';
 import { formatDate } from './dates';
 import { eventsForSeries, formatDelta, rangeChanged, rangeFlag, reportTrends } from './medicalReadings';
-import { TrendChart } from './MedicalReadingsView';
+import { RangeGauge, Sparkline, TrendChart } from './MedicalCharts';
 
 export function FlagBadge({ reading }) {
   const flag = rangeFlag(reading);
@@ -57,11 +57,15 @@ export function TrendsTable({
           </span>
         </th>
         {cells}
+        {!compact && <td className="med-trend-cell">
+          <Sparkline series={row.series} />
+          <RangeGauge reading={row.reading} />
+        </td>}
         <td>{delta || (row.previous
           ? <span className="med-help">{row.comparison.reason}</span>
           : <span className="med-help">First result</span>)}</td>
       </tr>
-      {isOpen && <tr className="med-detail-row"><td colSpan={columns.length + 2}>
+      {isOpen && <tr className="med-detail-row"><td colSpan={columns.length + (compact ? 2 : 3)}>
         {row.series.otherNames.length > 0 && <p className="med-help">Also recorded as {row.series.otherNames.join(', ')}.</p>}
         <TrendChart series={row.series} onOpenReport={onOpenReport} events={eventsForSeries(events, row.series)} />
         {canAddNote && <button type="button" className="med-link-button" onClick={() => onAddNote(row.series)}>
@@ -81,6 +85,7 @@ export function TrendsTable({
             {column.date ? formatDate(column.date) : 'No date'}
             {column.isThisReport && <span className="med-trends-tag">This report</span>}
           </th>)}
+          {!compact && <th scope="col">Trend <span className="med-help">· latest in range</span></th>}
           <th scope="col">Change <span className="med-help">(since previous)</span></th>
         </tr></thead>
         <tbody>{body}</tbody>

@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import MedicalReports from './MedicalReports';
 
 function respond(data, status = 200) {
@@ -289,4 +289,39 @@ test('reading a file again replaces confirmed readings only after asking', async
   fireEvent.click(screen.getByRole('button', { name: 'Read again' }));
   await waitFor(() => expect(processCalls()).toHaveLength(1));
   expect(processCalls()[0].url).toMatch(/\/reports\/10\/process\?replace=1$/);
+});
+
+test('the health map opens a panel, and tests can be compared on one chart', async () => {
+  mockApi();
+  render(<MedicalReports />);
+  const map = await screen.findByRole('region', { name: 'Health map' });
+  const tile = within(map).getByRole('button', { name: /Blood count \(CBC\)/ });
+  expect(tile).toHaveTextContent('All latest results in range');
+  fireEvent.click(tile);
+  expect(screen.getByRole('button', { name: 'By panel' })).toHaveAttribute('aria-pressed', 'true');
+  const cbc = screen.getByRole('table', { name: 'Blood count (CBC): results over time' });
+  expect(within(cbc).getByRole('img', { name: /Hemoglobin: 2 results from Jan 5, 2023 \(12\.9\) to Mar 12, 2024 \(13\.5\)/ })).toBeInTheDocument();
+  expect(within(cbc).getByRole('img', { name: '13.5 g/dL is within the range 13.0 - 17.0' })).toBeInTheDocument();
+
+  fireEvent.click(screen.getByRole('button', { name: 'Compare tests' }));
+  fireEvent.click(screen.getByRole('button', { name: /^Hemoglobin/ }));
+  expect(screen.getByRole('img', { name: 'Hemoglobin as a percentage of each report’s normal range' })).toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button', { name: 'Show as table' }));
+  const table = screen.getByRole('table', { name: 'Results as a percentage of each report’s normal range' });
+  expect(within(table).getByText('13.5 g/dL')).toBeInTheDocument();
+  expect(within(table).getByText('13% of range')).toBeInTheDocument();
+});
+
+test('trend chart points can be stepped through with the keyboard', async () => {
+  mockApi();
+  render(<MedicalReports />);
+  await screen.findByRole('list', { name: 'Summary' });
+  fireEvent.click(screen.getByRole('button', { name: 'Health readings' }));
+  const cbc = screen.getByRole('table', { name: 'Blood count (CBC): results over time' });
+  fireEvent.click(within(cbc).getByRole('button', { name: /Hemoglobin/ }));
+  const latest = screen.getByRole('button', { name: '13.5 g/dL on Mar 12, 2024' });
+  act(() => latest.focus());
+  fireEvent.keyDown(latest, { key: 'ArrowLeft' });
+  expect(document.querySelector('.med-chart-selected')).toHaveTextContent('12.9 g/dL on Jan 5, 2023');
+  expect(document.activeElement).toHaveAttribute('aria-label', '12.9 g/dL on Jan 5, 2023');
 });

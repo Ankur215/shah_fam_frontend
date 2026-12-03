@@ -8,12 +8,15 @@ import EmptyState from './EmptyState';
 import UndoToast from './UndoToast';
 import usePersistentState from './persistentState';
 import { AddIcon } from './icons';
-import { formatDate } from './dates';
+import { formatDate, localDateString } from './dates';
 import { medicalApi, uploadFile } from './medicalApi';
-import { categoryIcon, formatDelta, formatReadingDate, groupReadings, readingValue } from './medicalReadings';
+import {
+  categoryIcon, formatDelta, formatReadingDate, groupReadings, panelSummaries, readingValue,
+} from './medicalReadings';
 import MedicalReadingsView from './MedicalReadingsView';
 import MedicalInsights from './MedicalInsights';
 import MedicalSummary from './MedicalSummary';
+import { HealthMap } from './MedicalCharts';
 import { FlagBadge } from './MedicalReportTrends';
 import MedicalReportsList, { MedicalTimeline, ReportCard } from './MedicalReportsList';
 import MedicalReportViewer from './MedicalReportViewer';
@@ -28,8 +31,11 @@ const TABS = [
   { id: 'sharing', label: 'Sharing', ownOnly: true },
 ];
 
-function Overview({ reports, readings, shares, isOwn, canUseReminders, onOpen, onTab, onFilterCategory, onNotice }) {
+function Overview({
+  reports, readings, shares, isOwn, canUseReminders, onOpen, onTab, onFilterCategory, onNotice, onOpenPanel,
+}) {
   const series = useMemo(() => groupReadings(readings), [readings]);
+  const summaries = useMemo(() => panelSummaries(series), [series]);
   const latest = [...series].sort((a, b) => (b.latest.date || '').localeCompare(a.latest.date || '')).slice(0, 6);
   const needsReview = reports.filter((report) => ['review_required', 'failed', 'uploaded'].includes(report.status));
   const pinned = reports.filter((report) => report.isPinned);
@@ -69,6 +75,8 @@ function Overview({ reports, readings, shares, isOwn, canUseReminders, onOpen, o
         <p>Check automatically read results against the original before relying on them.</p></div></div>
       <div className="med-report-list">{needsReview.slice(0, 4).map((report) => <ReportCard key={report.id} report={report} onOpen={onOpen} />)}</div>
     </section>}
+
+    <HealthMap summaries={summaries} today={localDateString()} onOpenPanel={onOpenPanel} />
 
     <MedicalInsights series={series} reports={reports} isOwn={isOwn} canUseReminders={canUseReminders}
       onOpen={onOpen} onNotice={onNotice} />
@@ -122,6 +130,7 @@ export default function MedicalReports({ canUseReminders = false }) {
   const [readings, setReadings] = useState([]);
   const [events, setEvents] = useState([]);
   const [showSummary, setShowSummary] = useState(false);
+  const [panelFocus, setPanelFocus] = useState(null);
   const [shares, setShares] = useState([]);
   const [categoryData, setCategoryData] = useState({ defaults: [], custom: [] });
   const [familyMembers, setFamilyMembers] = useState([]);
@@ -421,10 +430,11 @@ export default function MedicalReports({ canUseReminders = false }) {
       {isLoading && !reports.length ? <p className="med-help" role="status">Loading medical records…</p> : <>
         {activeTab === 'overview' && <Overview reports={reports} readings={readings} shares={shares} isOwn={isOwn}
           canUseReminders={canUseReminders} onNotice={(message) => { say(message); refreshAll(); }}
+          onOpenPanel={(panelId) => { setTab('readings'); setPanelFocus({ panelId, at: Date.now() }); }}
           onOpen={openReport} onTab={setTab} onFilterCategory={(name) => { setCategoryFilter(name); setTab('reports'); }} />}
         <MedicalReadingsView hidden={activeTab !== 'readings'} readings={readings} onOpenReport={openReport}
           canShare={isOwn} onShareTest={(testKey) => openShare({ scope: 'test', testKey })}
-          events={events} canAddNote={isOwn} onAddEvent={addEvent} onDeleteEvent={deleteEvent} />
+          events={events} canAddNote={isOwn} onAddEvent={addEvent} onDeleteEvent={deleteEvent} focus={panelFocus} />
         <MedicalReportsList hidden={activeTab !== 'reports'} reports={reports} trashReports={trashReports} readings={readings}
           categories={categories} isOwn={isOwn} initialCategory={categoryFilter} onOpen={openReport}
           showTrash={showTrash} onShowTrash={setShowTrash} onTidy={tidyReports}

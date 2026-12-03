@@ -546,3 +546,67 @@ export function healthInsights(series, today) {
     || (second.months - first.months)
     || first.series.testName.localeCompare(second.series.testName));
 }
+
+// Where a result sits in its own report's normal range: 0 at the bottom of
+// the range, 1 at the top (below 0 or above 1 when outside). A range with
+// only an upper limit ("<200") starts at 0; one with only a lower limit
+// (">39") has no top, so it cannot be placed.
+export function rangePosition(reading) {
+  if (typeof reading.valueNum !== 'number' || typeof reading.refHigh !== 'number') return null;
+  const low = typeof reading.refLow === 'number' ? reading.refLow : 0;
+  if (reading.refHigh <= low) return null;
+  return (reading.valueNum - low) / (reading.refHigh - low);
+}
+
+// Dated, plotted points of a series inside a time window measured back from
+// its latest result ('all', or a number of years).
+export function pointsInWindow(points, years) {
+  if (years === 'all' || !points.length) return points;
+  const last = points[points.length - 1].time;
+  const from = last - years * 365.25 * 24 * 3600 * 1000;
+  return points.filter((point) => point.time >= from);
+}
+
+// One tile per panel for the overview's health map: how many tests, how
+// many latest results are outside their printed range, when it was last
+// tested, and the series to draw as its sparkline.
+export function panelSummaries(seriesList) {
+  return panelTrends(seriesList).map(({ panel, rows }) => {
+    const series = rows.map((row) => row.series);
+    const flags = series.map((item) => rangeFlag(item.latest)).filter((flag) => flag && flag.tone !== 'other');
+    const lastDate = series.map((item) => item.latest.date).filter(Boolean).sort().pop() || null;
+    const plotted = series.map((item) => ({ item, count: trendPoints(item).points.length })).filter((entry) => entry.count >= 2);
+    const order = (item) => {
+      const index = (panel.keys || []).findIndex((id) => comparisonKey(item.testKey || item.testName) === `syn:${id}`);
+      return index === -1 ? 99 : index;
+    };
+    // The sparkline shows a test whose latest result is outside its range,
+    // else the panel's lead test (cholesterol for lipids), else the one with
+    // the most results.
+    const outside = (item) => (['high', 'low'].includes(rangeFlag(item.latest)?.tone) ? 0 : 1);
+    const headline = plotted.sort((first, second) => outside(first.item) - outside(second.item)
+      || order(first.item) - order(second.item) || second.count - first.count)[0]?.item || null;
+    // With nothing to draw, the tile names one result instead (an
+    // out-of-range one first).
+    const single = headline ? null
+      : series.find((item) => ['high', 'low'].includes(rangeFlag(item.latest)?.tone)) || series[0] || null;
+    return {
+      panel, series, testCount: series.length, lastDate, headline, single,
+      high: flags.filter((flag) => flag.tone === 'high').length,
+      low: flags.filter((flag) => flag.tone === 'low').length,
+    };
+  });
+}
+
+// Lines for the compare chart: each result as a percentage of its own
+// report's normal range (0% = bottom, 100% = top), so tests in different
+// units share one axis. Ranges with no top (">39") cannot be placed.
+export function compareLines(seriesList) {
+  return seriesList.map((series) => {
+    const points = trendPoints(series).points
+      .map((point) => ({ ...point, position: rangePosition(point.reading) }))
+      .filter((point) => point.position !== null)
+      .map((point) => ({ ...point, percent: point.position * 100 }));
+    return { series, points };
+  });
+}

@@ -1,6 +1,6 @@
 // Health readings: every test from every report in one table, with the
 // latest and previous result, history, and a trend chart per test.
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import EmptyState from './EmptyState';
 import {
   eventsForSeries,
@@ -10,11 +10,14 @@ import {
   panelTrends,
   inDateRange,
   readingValue,
-  sharedReferenceRange,
-  trendPoints,
+  rangePosition,
+  testPanel,
 } from './medicalReadings';
-import { formatDate, localDateString } from './dates';
+import { localDateString } from './dates';
 import { TrendsTable } from './MedicalReportTrends';
+import { CompareChart, COMPARE_SLOTS, TrendChart } from './MedicalCharts';
+
+export { TrendChart };
 
 function ReadingBadges({ reading }) {
   return <>
@@ -25,7 +28,6 @@ function ReadingBadges({ reading }) {
   </>;
 }
 
-const CHART = { width: 640, height: 230, left: 52, right: 18, top: 16, bottom: 34 };
 
 // A dated note on the timeline ("Started vitamin D"), for adding or editing.
 export function EventForm({ series, onSave, onCancel }) {
@@ -59,83 +61,6 @@ export function EventForm({ series, onSave, onCancel }) {
   </form>;
 }
 
-export function TrendChart({ series, onOpenReport, events = [], onDeleteEvent }) {
-  const { points, skipped } = trendPoints(series);
-  const [selectedId, setSelectedId] = useState(null);
-  if (points.length < 2) {
-    return <p className="med-help">{points.length === 1
-      ? 'Only one dated result so far — a trend appears once there are two.'
-      : 'No dated numeric results to chart.'}</p>;
-  }
-  const band = sharedReferenceRange(points);
-  const values = points.map((point) => point.value);
-  let min = Math.min(...values, band?.low ?? Infinity);
-  let max = Math.max(...values, band?.high ?? -Infinity);
-  if (min === max) { min -= 1; max += 1; }
-  const pad = (max - min) * 0.12;
-  min -= pad; max += pad;
-  const firstTime = points[0].time;
-  const lastTime = points[points.length - 1].time;
-  const span = Math.max(lastTime - firstTime, 1);
-  const plotWidth = CHART.width - CHART.left - CHART.right;
-  const plotHeight = CHART.height - CHART.top - CHART.bottom;
-  const x = (time) => CHART.left + ((time - firstTime) / span) * plotWidth;
-  const y = (value) => CHART.top + (1 - (value - min) / (max - min)) * plotHeight;
-  const ticks = [0, 0.5, 1].map((fraction) => min + (max - min) * fraction);
-  const selected = points.find((point) => point.reading.id === selectedId) || points[points.length - 1];
-  const unit = series.unit ? ` ${series.unit}` : '';
-  const sortedEvents = [...events].sort((first, second) => first.date.localeCompare(second.date));
-  const markers = sortedEvents.map((event, index) => ({ event, number: index + 1, time: Date.parse(`${event.date}T00:00:00Z`) }))
-    .filter((marker) => marker.time >= firstTime && marker.time <= lastTime);
-
-  return <figure className="med-chart">
-    <svg viewBox={`0 0 ${CHART.width} ${CHART.height}`} role="img"
-      aria-label={`${series.testName} results over time, in ${series.unit || 'no unit'}`}>
-      {band && <rect className="med-chart-band" x={CHART.left} width={plotWidth}
-        y={y(band.high ?? max)} height={Math.max(0, y(band.low ?? min) - y(band.high ?? max))} />}
-      {ticks.map((tick) => <g key={tick}>
-        <line className="med-chart-grid" x1={CHART.left} x2={CHART.width - CHART.right} y1={y(tick)} y2={y(tick)} />
-        <text className="med-chart-label" x={CHART.left - 8} y={y(tick) + 4} textAnchor="end">{Number(tick.toPrecision(3))}</text>
-      </g>)}
-      <text className="med-chart-label" x={CHART.left} y={CHART.height - 10}>{formatDate(points[0].date)}</text>
-      <text className="med-chart-label" x={CHART.width - CHART.right} y={CHART.height - 10} textAnchor="end">
-        {formatDate(points[points.length - 1].date)}</text>
-      {markers.map((marker) => <g key={marker.event.id} className="med-chart-event">
-        <line x1={x(marker.time)} x2={x(marker.time)} y1={CHART.top} y2={CHART.height - CHART.bottom} />
-        <text x={x(marker.time) + 4} y={CHART.top + 10}>{marker.number}</text>
-      </g>)}
-      <polyline className="med-chart-line" points={points.map((point) => `${x(point.time)},${y(point.value)}`).join(' ')} />
-      {points.map((point) => <circle key={point.reading.id} tabIndex={0} role="button"
-        className={`med-chart-point${point === selected ? ' med-chart-point-selected' : ''}`}
-        cx={x(point.time)} cy={y(point.value)} r={point === selected ? 7 : 5}
-        aria-label={`${point.reading.value}${unit} on ${formatDate(point.date)}`}
-        onClick={() => setSelectedId(point.reading.id)} onFocus={() => setSelectedId(point.reading.id)}
-        onKeyDown={(event) => { if (event.key === 'Enter') setSelectedId(point.reading.id); }} />)}
-    </svg>
-    <figcaption>
-      <p className="med-chart-selected" aria-live="polite">
-        <strong>{readingValue(selected.reading)}</strong> on {formatDate(selected.date)}
-        {selected.reading.referenceRange && <> · range on that report: {selected.reading.referenceRange}</>}
-        {selected.reading.reportId && onOpenReport && <> · <button type="button" className="med-link-button"
-          onClick={() => onOpenReport(selected.reading.reportId)}>{selected.reading.reportTitle || 'Open report'}</button></>}
-      </p>
-      <p className="med-help">
-        Points are spaced by date; gaps between tests are left as they are.
-        {band ? ' The shaded band is the reference range printed on these reports.' : ' No shaded band: the reports give different or no reference ranges.'}
-        {skipped > 0 && ` ${skipped} result${skipped === 1 ? '' : 's'} without a date or plain number ${skipped === 1 ? 'is' : 'are'} listed below but not plotted.`}
-      </p>
-      {sortedEvents.length > 0 && <ol className="med-event-list" aria-label="Notes on this chart">
-        {sortedEvents.map((event) => <li key={event.id}>
-          <span className="med-help">{formatDate(event.date)}</span> {event.text}
-          {!event.testKey && <span className="med-help"> · all tests</span>}
-          {event.isOwner && onDeleteEvent && <button type="button" className="med-link-button med-danger-link"
-            aria-label={`Remove note: ${event.text}`}
-            onClick={() => window.confirm('Remove this note?') && onDeleteEvent(event.id)}>Remove</button>}
-        </li>)}
-      </ol>}
-    </figcaption>
-  </figure>;
-}
 
 function SeriesDetail({ series, onOpenReport, canShare, onShareTest, events, canAddNote, onAddEvent, onDeleteEvent }) {
   const [view, setView] = useState('chart');
@@ -179,11 +104,69 @@ function SeriesDetail({ series, onOpenReport, canShare, onShareTest, events, can
   </div>;
 }
 
-function PanelsView({ series, onOpenReport, events, canAddNote, onAddEvent }) {
+// Tests that can go on the compare chart: plotted results with a range that
+// has an upper limit.
+function comparable(series) {
+  return series.readings.some((reading) => reading.date && rangePosition(reading) !== null);
+}
+
+function ComparePanel({ series, events, initial }) {
+  const candidates = useMemo(() => series.filter(comparable), [series]);
+  const [picked, setPicked] = useState(() => initial || []);  // [{ id, slot }]
+  const [query, setQuery] = useState('');
+  const byId = new Map(candidates.map((item) => [item.id, item]));
+  const items = picked.filter((entry) => byId.has(entry.id)).map((entry) => ({ series: byId.get(entry.id), slot: entry.slot }));
+  const toggle = (id) => setPicked((current) => {
+    if (current.some((entry) => entry.id === id)) return current.filter((entry) => entry.id !== id);
+    if (current.length >= COMPARE_SLOTS.length) return current;
+    const slot = [0, 1, 2, 3].find((index) => !current.some((entry) => entry.slot === index));
+    return [...current, { id, slot }];
+  });
+  const presets = useMemo(() => {
+    const groups = new Map();
+    for (const item of candidates) {
+      const panel = testPanel(item.testKey || item.testName);
+      if (!groups.has(panel.id)) groups.set(panel.id, { panel, items: [] });
+      groups.get(panel.id).items.push(item);
+    }
+    return [...groups.values()].filter((group) => group.items.length >= 2);
+  }, [candidates]);
+  const shownChips = candidates.filter((item) => !query.trim() || item.testName.toLowerCase().includes(query.trim().toLowerCase()));
+
+  return <div className="med-compare-panel">
+    <p className="med-help">Pick up to four tests to see them on one chart. Quick picks:
+      {presets.map(({ panel, items: group }) => <button type="button" key={panel.id} className="med-chip"
+        onClick={() => setPicked(group.slice(0, 4).map((item, index) => ({ id: item.id, slot: index })))}>{panel.name}</button>)}
+    </p>
+    <div className="med-compare-picker">
+      <label className="search-box med-compare-search">
+        <span className="search-icon" aria-hidden="true">⌕</span>
+        <input type="search" aria-label="Find a test to compare" placeholder="Find a test" value={query}
+          onChange={(event) => setQuery(event.target.value)} />
+      </label>
+      <div className="med-chip-row" role="group" aria-label="Tests to compare">
+        {shownChips.map((item) => {
+          const entry = picked.find((pick) => pick.id === item.id);
+          const isFull = !entry && picked.length >= COMPARE_SLOTS.length;
+          return <button type="button" key={item.id} className="med-chip" aria-pressed={Boolean(entry)} disabled={isFull}
+            title={isFull ? 'Up to four tests at a time — remove one first' : undefined} onClick={() => toggle(item.id)}>
+            {entry && <span className="med-chip-swatch" style={{ background: COMPARE_SLOTS[entry.slot].color }} aria-hidden="true" />}
+            {item.testName}{item.unit && <span className="med-help"> · {item.unit}</span>}
+          </button>;
+        })}
+      </div>
+    </div>
+    {items.length === 0 ? <p className="med-help med-compare-empty">Choose tests above, or a quick pick, to draw them together.</p>
+      : <CompareChart items={items} events={events.filter((event) => !event.testKey)} />}
+  </div>;
+}
+
+function PanelsView({ series, onOpenReport, events, canAddNote, onAddEvent, highlight }) {
   const panels = useMemo(() => panelTrends(series), [series]);
   const [noteFor, setNoteFor] = useState(null);
   return <div className="med-panels">{panels.map(({ panel, rows, columns }) => <section key={panel.id}
-    className="med-panel-group" aria-labelledby={`med-panel-${panel.id}`}>
+    id={`med-panel-section-${panel.id}`}
+    className={`med-panel-group${highlight === panel.id ? ' med-panel-group-focus' : ''}`} aria-labelledby={`med-panel-${panel.id}`}>
     <h3 id={`med-panel-${panel.id}`}>{panel.name} <span className="med-help">· {rows.length} test{rows.length === 1 ? '' : 's'}</span></h3>
     {noteFor && rows.some((row) => row.series.id === noteFor.id) && <EventForm series={noteFor}
       onCancel={() => setNoteFor(null)} onSave={async (event) => { await onAddEvent(event); setNoteFor(null); }} />}
@@ -193,9 +176,10 @@ function PanelsView({ series, onOpenReport, events, canAddNote, onAddEvent }) {
 }
 
 export default function MedicalReadingsView({
-  readings, onOpenReport, canShare, onShareTest, hidden, events = [], canAddNote, onAddEvent, onDeleteEvent,
+  readings, onOpenReport, canShare, onShareTest, hidden, events = [], canAddNote, onAddEvent, onDeleteEvent, focus,
 }) {
   const [layout, setLayout] = useState('panels');
+  const [highlight, setHighlight] = useState(null);
   const [search, setSearch] = useState('');
   const [category, setCategory] = useState('');
   const [provider, setProvider] = useState('');
@@ -216,6 +200,20 @@ export default function MedicalReadingsView({
   const providers = [...new Set(readings.map((reading) => reading.provider).filter(Boolean))].sort();
   const filtersActive = Boolean(search || category || provider || source || from || to);
 
+  // Opening a panel from the overview's health map: show all panels, then
+  // bring that one into view and mark it briefly.
+  useEffect(() => {
+    if (!focus?.panelId) return undefined;
+    setLayout('panels');
+    setSearch(''); setCategory(''); setProvider(''); setSource(''); setFrom(''); setTo('');
+    setHighlight(focus.panelId);
+    const scroll = window.setTimeout(() => {
+      document.getElementById(`med-panel-section-${focus.panelId}`)?.scrollIntoView?.({ behavior: 'smooth', block: 'start' });
+    }, 50);
+    const clear = window.setTimeout(() => setHighlight(null), 2500);
+    return () => { window.clearTimeout(scroll); window.clearTimeout(clear); };
+  }, [focus]);
+
   return <section className="med-panel" aria-labelledby="med-readings-heading" hidden={hidden}>
     <div className="panel-heading">
       <div>
@@ -226,6 +224,7 @@ export default function MedicalReadingsView({
       <div className="med-segmented" role="group" aria-label="Arrange tests">
         <button type="button" aria-pressed={layout === 'panels'} onClick={() => setLayout('panels')}>By panel</button>
         <button type="button" aria-pressed={layout === 'list'} onClick={() => setLayout('list')}>A–Z list</button>
+        <button type="button" aria-pressed={layout === 'compare'} onClick={() => setLayout('compare')}>Compare tests</button>
       </div>
     </div>
     <div className="med-filters">
@@ -256,8 +255,9 @@ export default function MedicalReadingsView({
     {readings.length === 0 ? <EmptyState icon="∿" color="red" title="No readings yet">
       Upload a lab report or add readings by hand, and the results will be gathered here.
     </EmptyState> : series.length === 0 ? <EmptyState compact icon="⌕" title="No tests match these filters" />
+      : layout === 'compare' ? <ComparePanel series={series} events={events} />
       : layout === 'panels' ? <PanelsView series={series} onOpenReport={onOpenReport} events={events}
-        canAddNote={canAddNote} onAddEvent={onAddEvent} />
+        canAddNote={canAddNote} onAddEvent={onAddEvent} highlight={highlight} />
       : <div className="med-table-wrap">
         <table className="med-table med-readings-table">
           <caption className="visually-hidden">Latest health readings</caption>

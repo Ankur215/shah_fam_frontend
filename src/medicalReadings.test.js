@@ -1,11 +1,16 @@
 import {
+  trendPoints as trendPointsFor,
   compareReports,
   compareValues,
   comparisonKey,
   fileProblem,
   formatDelta,
   groupReadings,
+  compareLines,
   healthInsights,
+  panelSummaries,
+  pointsInWindow,
+  rangePosition,
   isFileNameTitle,
   panelTrends,
   rangeChanged,
@@ -289,4 +294,46 @@ test('older lab names and mEq/L results line up with newer reports', () => {
   expect(formatDelta(sodium.comparison, 'mmol/L')).toBe('−2 mmol/L');
   // Calcium carries two charges: mEq/L and mmol/L are different numbers.
   expect(series.filter((item) => /calcium/i.test(item.testName))).toHaveLength(2);
+});
+
+test('places a result within its own normal range', () => {
+  expect(rangePosition(reading({ valueNum: 15, refLow: 13, refHigh: 17 }))).toBe(0.5);
+  expect(rangePosition(reading({ valueNum: 229, refLow: null, refHigh: 199 }))).toBeCloseTo(1.15, 2);
+  expect(rangePosition(reading({ valueNum: 41, refLow: 39, refHigh: null }))).toBeNull();
+  expect(rangePosition(reading({ valueNum: null, value: '<0.2' }))).toBeNull();
+});
+
+test('time windows count back from the latest result', () => {
+  const series = groupReadings(['2017-04-28', '2023-10-09', '2024-11-18', '2026-11-04'].map((date, index) =>
+    reading({ value: String(10 + index), valueNum: 10 + index, date })));
+  const { points } = trendPointsFor(series[0]);
+  expect(pointsInWindow(points, 'all')).toHaveLength(4);
+  expect(pointsInWindow(points, 3).map((point) => point.date)).toEqual(['2024-11-18', '2026-11-04']);
+  expect(pointsInWindow(points, 5).map((point) => point.date)).toEqual(['2023-10-09', '2024-11-18', '2026-11-04']);
+  expect(pointsInWindow(points, 1).map((point) => point.date)).toEqual(['2026-11-04']);
+});
+
+test('health map summarises each panel and picks an out-of-range test to draw', () => {
+  const lipid = (key, name, values, refHigh) => values.map(([date, value]) =>
+    reading({ testKey: key, testName: name, unit: 'mg/dL', value: String(value), valueNum: value, refLow: null, refHigh, date }));
+  const series = groupReadings([
+    ...lipid('cholesterol', 'Cholesterol', [['2023-10-09', 151], ['2026-11-04', 229]], 199),
+    ...lipid('triglycerides', 'Triglycerides', [['2023-10-09', 86], ['2026-11-04', 122]], 149),
+    reading({ testKey: 'tsh', testName: 'TSH', unit: 'uIU/mL', value: '2.1', valueNum: 2.1, refLow: 0.45, refHigh: 4.5, date: '2024-11-18' }),
+  ]);
+  const [lipids, thyroid] = panelSummaries(series);
+  expect(lipids).toMatchObject({ testCount: 2, high: 1, low: 0, lastDate: '2026-11-04' });
+  expect(lipids.headline.testName).toBe('Cholesterol');
+  expect(thyroid).toMatchObject({ testCount: 1, high: 0, low: 0, headline: null });
+});
+
+test('compare lines place every result as a percentage of its range', () => {
+  const series = groupReadings([
+    reading({ testKey: 'ldl', testName: 'LDL', unit: 'mg/dL', value: '150', valueNum: 150, refLow: null, refHigh: 100, date: '2024-11-18' }),
+    reading({ testKey: 'ldl', testName: 'LDL', unit: 'mg/dL', value: '89', valueNum: 89, refLow: 0, refHigh: 99, date: '2023-10-09' }),
+    reading({ testKey: 'hdl', testName: 'HDL', unit: 'mg/dL', value: '42', valueNum: 42, refLow: 39, refHigh: null, date: '2023-10-09' }),
+  ]);
+  const [hdl, ldl] = compareLines(series);
+  expect(ldl.points.map((point) => Math.round(point.percent))).toEqual([90, 150]);
+  expect(hdl.points).toHaveLength(0);
 });

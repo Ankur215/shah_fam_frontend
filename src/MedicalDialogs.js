@@ -88,7 +88,7 @@ export function UploadDialog({ categories, familyMembers, defaultMemberId = '', 
         })}
       </ul>}
       <p className="med-help">Text in PDFs is read on this server to find test results — nothing is sent to an outside service.
-        Photos and scanned PDFs are kept as they are; you can add their readings by hand.</p>
+        Photos and scanned PDFs are read the same way with OCR; check those readings closely, as scans can be misread.</p>
       <div className="med-form-row">
         <PersonField value={memberId} onChange={setMemberId} familyMembers={familyMembers} />
         <CategoryField value={category} onChange={setCategory} categories={categories} />
