@@ -206,58 +206,6 @@ button {
   color: var(--family-primary-strong);
 }
 
-.medical-report-card {
-  padding: 22px;
-  border: 1px solid var(--family-border);
-  border-radius: 12px;
-  background: #fff;
-  box-shadow: 0 8px 24px rgb(39 53 47 / 4%);
-}
-
-.medical-report-header {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 16px;
-}
-
-.medical-report-header h2 {
-  margin: 7px 0 0;
-  color: var(--family-heading);
-  font-family: Georgia, 'Times New Roman', serif;
-  font-size: 20px;
-  font-weight: 500;
-}
-
-.medical-report-caption {
-  margin: 6px 0 0;
-  color: #7a877c;
-  font-size: 11px;
-  line-height: 1.5;
-}
-
-.medical-report-header time {
-  color: #7a877c;
-  font-size: 12px;
-  white-space: nowrap;
-}
-
-.medical-report-result {
-  margin: 20px 0;
-  color: var(--family-primary-strong);
-  font-size: 15px;
-  font-weight: 600;
-}
-
-.medical-report-note {
-  margin: 0;
-  padding: 12px 14px;
-  border-radius: 8px;
-  background: var(--family-tint);
-  color: #707b72;
-  font-size: 11px;
-  line-height: 1.6;
-}
 
 .nav-icon {
   width: 17px;

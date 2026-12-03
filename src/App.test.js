@@ -778,7 +778,7 @@ test('records gifts and charity from their respective panels', async () => {
   expect(screen.getByRole('dialog', { name: 'Record a gift' })).toBeInTheDocument();
 });
 
-test('opens medical reports and displays only the redacted summary', async () => {
+test('opens the medical reports dashboard without any sample health data', async () => {
   render(<App />);
 
   fireEvent.click(await screen.findByRole('button', { name: /medical reports/i }));
@@ -786,10 +786,10 @@ test('opens medical reports and displays only the redacted summary', async () =>
   expect(
     await screen.findByRole('heading', { name: 'Medical reports' })
   ).toBeInTheDocument();
-  expect(screen.getByText('Normal spirometry. No significant bronchodilator response.'))
-    .toBeInTheDocument();
-  expect(screen.getByText(/numerical measurements were omitted/i)).toBeInTheDocument();
-  expect(screen.queryByText(/patient code|date of birth/i)).not.toBeInTheDocument();
+  expect(screen.getByLabelText('Showing records for')).toBeInTheDocument();
+  expect(screen.getByText(/not medical advice/i)).toBeInTheDocument();
+  await waitFor(() => expect(screen.queryByText('Loading medical records…')).not.toBeInTheDocument());
+  expect(screen.queryByText(/spirometry|bronchodilator/i)).not.toBeInTheDocument();
 });
 
 test('shows connected family members by generation in the family graph', async () => {

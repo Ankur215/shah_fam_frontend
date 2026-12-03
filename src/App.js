@@ -6,6 +6,7 @@ import GiftLog from './GiftLog';
 import UpcomingEventCard, { useCurrentTime } from './UpcomingEventCard';
 import ImportantDates from './ImportantDates';
 import NotesReminders from './NotesReminders';
+import MedicalReports from './MedicalReports';
 import AccountManagement from './AccountManagement';
 import AuthPage from './AuthPage';
 import { API_URL, apiFetch, readApiResponse } from './api';
@@ -103,35 +104,6 @@ export function UpcomingEvent({ members }) {
       now={now}
       emptyMessage="Add a birthday or wedding anniversary"
     />
-  );
-}
-
-function MedicalReports() {
-  return (
-    <section
-      className="page-content medical-reports-page"
-      aria-labelledby="medical-reports-heading"
-    >
-      <h1 id="medical-reports-heading" className="visually-hidden">Medical reports</h1>
-      <article className="medical-report-card">
-        <div className="medical-report-header">
-          <div>
-            <span className="eyebrow">PULMONARY FUNCTION TEST</span>
-            <h2>Reported interpretation</h2>
-            <p className="medical-report-caption">Redacted summaries of the medical documents you choose to keep here.</p>
-          </div>
-          <time dateTime="2024-04-24">Apr 24, 2024</time>
-        </div>
-        <p className="medical-report-result">
-          Normal spirometry. No significant bronchodilator response.
-        </p>
-        <p className="medical-report-note" role="note">
-          Redacted summary from a scanned report. Numerical measurements were
-          omitted because OCR could not read the table reliably. This summary is
-          not medical advice; confirm the report with a qualified clinician.
-        </p>
-      </article>
-    </section>
   );
 }
 
@@ -839,7 +811,10 @@ function App() {
             }}
           />
         ) : activePage === 'medical' && hasMedicalPageAccess ? (
-          <MedicalReports />
+          <MedicalReports
+            key={authUser.currentWorkspaceId || authUser.workspaceId}
+            canUseReminders={hasNotesPageAccess}
+          />
         ) : activePage === 'no-access' || !hasAnyModuleAccess ? (
           <section className="page-content">
             <h1>No pages are enabled for this account</h1>
