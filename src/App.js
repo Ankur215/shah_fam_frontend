@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { Suspense, lazy, useEffect, useMemo, useRef, useState } from 'react';
 import './App.css';
 import CharityLog from './CharityLog';
 import FamilyGraph from './FamilyGraph';
@@ -22,6 +22,9 @@ import UndoToast from './UndoToast';
 import { formatDate as formatUtcDate, localDateString as getLocalDateString } from './dates';
 import { AddIcon } from './icons';
 import { SECTIONS, hasSectionAccess } from './sections';
+
+// Loaded on first visit: it carries the map library, which other pages don't need.
+const TravelExperiences = lazy(() => import('./TravelExperiences'));
 
 const FAMILY_MEMBERS_ENDPOINT = `${API_URL}/api/family-members`;
 function getInitials(firstName, lastName) {
@@ -137,13 +140,14 @@ function App() {
   // "Show in tree" from the members list: { id } (a new object per request).
   const [graphFocus, setGraphFocus] = useState(null);
   const accessPages = authUser?.role === 'super_admin'
-    ? ['family', 'medical', 'gifts', 'charity', 'notes']
+    ? ['family', 'medical', 'gifts', 'charity', 'notes', 'travel']
     : authUser?.accessPages || ['family', 'medical'];
   const hasFamilyPageAccess = accessPages.includes('family');
   const hasMedicalPageAccess = accessPages.includes('medical');
   const hasGiftsPageAccess = accessPages.includes('gifts');
   const hasCharityPageAccess = accessPages.includes('charity');
   const hasNotesPageAccess = accessPages.includes('notes');
+  const hasTravelPageAccess = accessPages.includes('travel');
   const hasAnyModuleAccess = accessPages.length > 0;
   // Reminder notifications work on every page, not only Notes, Reminders, Habits.
   useReminderNotifications(Boolean(authUser) && hasNotesPageAccess,
@@ -158,7 +162,9 @@ function App() {
           ? 'charity'
           : hasNotesPageAccess
             ? 'notes'
-            : 'no-access';
+            : hasTravelPageAccess
+              ? 'travel'
+              : 'no-access';
 
   useEffect(() => {
     let isCurrent = true;
@@ -213,6 +219,7 @@ function App() {
       gifts: hasGiftsPageAccess,
       charity: hasCharityPageAccess,
       notes: hasNotesPageAccess,
+      travel: hasTravelPageAccess,
       intro: true,
       accounts: ['admin', 'super_admin'].includes(authUser.role),
       'no-access': !hasAnyModuleAccess,
@@ -233,6 +240,7 @@ function App() {
     hasGiftsPageAccess,
     hasMedicalPageAccess,
     hasNotesPageAccess,
+    hasTravelPageAccess,
   ]);
 
   function openMemberForm(member = null, draft = null) {
@@ -680,6 +688,8 @@ function App() {
                     ? 'Charity'
                     : activePage === 'notes'
                       ? 'Notes, Reminders, Habits'
+                    : activePage === 'travel'
+                      ? 'Travel & Experiences'
                     : activePage === 'accounts'
                       ? 'User accounts'
                       : 'Medical reports'}
@@ -815,6 +825,10 @@ function App() {
             key={authUser.currentWorkspaceId || authUser.workspaceId}
             canUseReminders={hasNotesPageAccess}
           />
+        ) : activePage === 'travel' && hasTravelPageAccess ? (
+          <Suspense fallback={<p className="page-content" role="status">Loading Travel & Experiences…</p>}>
+            <TravelExperiences key={authUser.currentWorkspaceId || authUser.workspaceId} />
+          </Suspense>
         ) : activePage === 'no-access' || !hasAnyModuleAccess ? (
           <section className="page-content">
             <h1>No pages are enabled for this account</h1>

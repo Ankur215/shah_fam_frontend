@@ -1,0 +1,345 @@
+// The restaurant journal: a filterable list of restaurants, and one
+// restaurant's page with its full visit history.
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import EmptyState from './EmptyState';
+import ShareDialog from './Sharing';
+import { ConfirmDialog } from './MedicalDialogs';
+import { AddIcon } from './icons';
+import { AddVisitDialog, EditVisitDialog, RestaurantDialog } from './RestaurantDialogs';
+import { StarDisplay } from './TravelFields';
+import { Gallery, PhotoUploadButton, Thumb, uploadSummary } from './TravelPhotos';
+import { travelApi } from './travelApi';
+import { SkeletonCards, SkeletonDetail } from './TravelSkeleton';
+import usePersistentState from './persistentState';
+import {
+  PRICE_LABELS, RATING_PARTS, SORTS, filterRestaurants, locationText, mapsLink, money, plural, shortDate, sortItems,
+  uniqueValues,
+} from './travelFormat';
+
+const EMPTY_FILTERS = {
+  query: '', city: '', state: '', country: '', cuisine: '', category: '', price: '', minRating: '',
+  favorites: false, vegetarian: false, from: '', to: '',
+};
+
+function FavoriteButton({ item, onToggle, noun }) {
+  if (item.access !== 'edit') return item.isFavorite ? <span className="tx-fav tx-fav-on" aria-label="Favorite">♥</span> : null;
+  return <button type="button" className={`tx-fav${item.isFavorite ? ' tx-fav-on' : ''}`} aria-pressed={item.isFavorite}
+    aria-label={item.isFavorite ? `Remove ${item.name} from favorite ${noun}s` : `Mark ${item.name} as a favorite ${noun}`}
+    onClick={(event) => { event.stopPropagation(); onToggle(); }}>♥</button>;
+}
+
+export function RestaurantCard({ restaurant, onOpen, onToggleFavorite, onAddVisit }) {
+  return <article className="tx-card tx-restaurant-card">
+    <button type="button" className="tx-card-open" onClick={() => onOpen(restaurant.id)} aria-label={`Open ${restaurant.name}`}>
+      <Thumb photoId={restaurant.coverPhotoId} className="tx-card-image" fallback="🍽" />
+    </button>
+    <div className="tx-card-body">
+      <div className="tx-card-title">
+        <h3><button type="button" className="tx-title-button" onClick={() => onOpen(restaurant.id)}>{restaurant.name}</button></h3>
+        <FavoriteButton item={restaurant} onToggle={onToggleFavorite} noun="restaurant" />
+      </div>
+      <p className="tx-card-meta">{[restaurant.cuisine, PRICE_LABELS[restaurant.priceRange], locationText(restaurant)].filter(Boolean).join(' · ')}</p>
+      <div className="tx-card-rating">
+        {restaurant.averageRating !== null ? <StarDisplay rating={restaurant.averageRating} label="Average rating" />
+          : <span className="tx-help">{restaurant.visitCount ? 'Not rated' : 'Not visited yet'}</span>}
+        {restaurant.visitCount > 0 && <span className="tx-help">
+          {plural(restaurant.visitCount, 'visit')} · last {shortDate(restaurant.lastVisit)}
+        </span>}
+      </div>
+      {restaurant.favoriteDishes.length > 0 && <ul className="tx-chips" aria-label="Favorite dishes">
+        {restaurant.favoriteDishes.slice(0, 3).map((dish) => <li key={dish} className="tx-chip">🍴 {dish}</li>)}
+      </ul>}
+      {restaurant.latestReview && <p className="tx-card-quote">“{restaurant.latestReview.length > 140
+        ? `${restaurant.latestReview.slice(0, 140)}…` : restaurant.latestReview}”</p>}
+      <div className="tx-card-tags">
+        {restaurant.isVegetarianFriendly && <span className="tx-tag tx-tag-green">Vegetarian-friendly</span>}
+        {!restaurant.isPrivate && <span className="tx-tag">Family</span>}
+        {!restaurant.isOwner && <span className="tx-tag">Shared with you</span>}
+      </div>
+      {onAddVisit && restaurant.access === 'edit' && <button type="button" className="secondary-button tx-card-action"
+        onClick={() => onAddVisit(restaurant)}>
+        {restaurant.visitCount ? <><span aria-hidden="true">↻ </span>Visited again</> : <><span aria-hidden="true">✓ </span>We went!</>}
+        <span className="visually-hidden"> — add a visit to {restaurant.name}</span></button>}
+    </div>
+  </article>;
+}
+
+export default function RestaurantJournal({ restaurants, isLoading, onOpen, onAdd, onAddWishlist, onToggleFavorite, hidden }) {
+  const [filters, setFilters] = useState(EMPTY_FILTERS);
+  const [sort, setSort] = usePersistentState('travel.restaurantSort', 'recent', (value) => SORTS.some((item) => item.id === value));
+  const [view, setView] = useState('journal');
+  const [showFilters, setShowFilters] = useState(false);
+  const set = (key) => (event) => setFilters((current) => ({
+    ...current, [key]: event.target.type === 'checkbox' ? event.target.checked : event.target.value,
+  }));
+  const options = useMemo(() => ({
+    city: uniqueValues(restaurants, 'city'), state: uniqueValues(restaurants, 'state'),
+    country: uniqueValues(restaurants, 'country'), cuisine: uniqueValues(restaurants, 'cuisine'),
+    category: uniqueValues(restaurants, 'category'),
+  }), [restaurants]);
+  const shown = useMemo(() => sortItems(
+    filterRestaurants(restaurants, { ...filters, view }), sort,
+    (item) => ({ name: item.name, rating: item.averageRating, date: sort === 'oldest' ? item.firstVisit : item.lastVisit }),
+  ), [restaurants, filters, view, sort]);
+  const wishlistCount = restaurants.filter((item) => item.isWishlist && !item.visitCount).length;
+  const activeFilters = Object.entries(filters).filter(([key, value]) => key !== 'query' && value).length;
+
+  return <section hidden={hidden} aria-label="Restaurant journal" className="tx-section">
+    <div className="tx-toolbar">
+      <label className="search-box tx-search">
+        <span className="search-icon" aria-hidden="true">⌕</span>
+        <input type="search" aria-label="Search restaurants" placeholder="Search restaurants, dishes, reviews…"
+          value={filters.query} onChange={set('query')} />
+      </label>
+      <div className="tx-segmented" role="group" aria-label="Which restaurants">
+        <button type="button" aria-pressed={view === 'journal'} onClick={() => setView('journal')}>Visited</button>
+        <button type="button" aria-pressed={view === 'wishlist'} onClick={() => setView('wishlist')}>Want to try{wishlistCount ? ` (${wishlistCount})` : ''}</button>
+      </div>
+      <label className="tx-inline-select">Sort
+        <select value={sort} onChange={(event) => setSort(event.target.value)}>
+          {SORTS.map((item) => <option key={item.id} value={item.id}>{item.label}</option>)}
+        </select>
+      </label>
+      <button type="button" className="secondary-button" aria-expanded={showFilters} onClick={() => setShowFilters((value) => !value)}>
+        Filters{activeFilters ? ` (${activeFilters})` : ''}
+      </button>
+      {view === 'wishlist'
+        ? <button type="button" className="primary-button" onClick={onAddWishlist}><AddIcon />Restaurant to try</button>
+        : <button type="button" className="primary-button" onClick={() => onAdd()}><AddIcon />Add visit</button>}
+    </div>
+    {showFilters && <div className="tx-filters" role="group" aria-label="Restaurant filters">
+      {['city', 'state', 'country', 'cuisine', 'category'].map((key) => <label key={key}>{key === 'category' ? 'Type' : key[0].toUpperCase() + key.slice(1)}
+        <select value={filters[key]} onChange={set(key)}>
+          <option value="">Any</option>
+          {options[key].map((value) => <option key={value} value={value}>{value}</option>)}
+        </select>
+      </label>)}
+      <label>Rating<select value={filters.minRating} onChange={set('minRating')}>
+        <option value="">Any</option>
+        {[5, 4, 3, 2].map((value) => <option key={value} value={value}>{value === 5 ? '5 stars' : `${value}+ stars`}</option>)}
+      </select></label>
+      <label>Price<select value={filters.price} onChange={set('price')}>
+        <option value="">Any</option>
+        {Object.entries(PRICE_LABELS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+      </select></label>
+      <label>Visited from<input type="date" value={filters.from} onChange={set('from')} /></label>
+      <label>to<input type="date" value={filters.to} onChange={set('to')} /></label>
+      <label className="tx-check"><input type="checkbox" checked={filters.favorites} onChange={set('favorites')} />Favorites</label>
+      <label className="tx-check"><input type="checkbox" checked={filters.vegetarian} onChange={set('vegetarian')} />Vegetarian-friendly</label>
+      <button type="button" className="tx-link-button" onClick={() => setFilters({ ...EMPTY_FILTERS, query: filters.query })}>Clear filters</button>
+    </div>}
+
+    {isLoading && !restaurants.length ? <SkeletonCards label="Loading restaurants…" />
+      : shown.length ? <>
+        <p className="tx-count" role="status">{plural(shown.length, 'restaurant')}</p>
+        <div className="tx-card-grid">
+          {shown.map((restaurant) => <RestaurantCard key={restaurant.id} restaurant={restaurant} onOpen={onOpen}
+            onToggleFavorite={() => onToggleFavorite(restaurant)} onAddVisit={onAdd} />)}
+        </div>
+      </> : restaurants.length && (filters.query || activeFilters)
+        ? <EmptyState icon="⌕" title="No restaurants match">Try clearing a filter or searching for something else.</EmptyState>
+        : view === 'wishlist'
+          ? <EmptyState icon="☆" color="orange" title="No restaurants on your list yet"
+            action={<button type="button" className="primary-button" onClick={onAddWishlist}><AddIcon />Restaurant to try</button>}>
+            Keep track of places you’ve heard about and want to try.</EmptyState>
+          : <EmptyState icon="🍽" color="orange" title="Start your restaurant journal"
+            action={<button type="button" className="primary-button" onClick={() => onAdd()}><AddIcon />Add your first visit</button>}>
+            Record where you ate, what you ordered, and how it was — then look back on your favorites.</EmptyState>}
+  </section>;
+}
+
+function RatingBars({ ratings }) {
+  const parts = [['ratingOverall', 'Overall'], ...RATING_PARTS].filter(([key]) => ratings[key] !== null);
+  if (!parts.length) return null;
+  return <dl className="tx-rating-bars">
+    {parts.map(([key, label]) => <div key={key}>
+      <dt>{label}</dt>
+      <dd>
+        <span className="tx-bar" aria-hidden="true"><span style={{ width: `${(ratings[key] / 5) * 100}%` }} /></span>
+        <span className="tx-bar-value">{Number(ratings[key]).toFixed(1)}</span>
+      </dd>
+    </div>)}
+  </dl>;
+}
+
+function CompareVisits({ visits }) {
+  const columns = [...visits].reverse();
+  const rows = [['ratingOverall', 'Overall'], ...RATING_PARTS]
+    .filter(([key]) => columns.some((visit) => visit[key] !== null));
+  return <div className="tx-table-wrap">
+    <table className="tx-table">
+      <caption className="visually-hidden">Ratings and spending for each visit, oldest first</caption>
+      <thead><tr><th scope="col">Visit</th>{columns.map((visit) => <th scope="col" key={visit.id}>
+        #{visit.visitNumber}<small>{shortDate(visit.visitDate)}</small></th>)}</tr></thead>
+      <tbody>
+        {rows.map(([key, label]) => <tr key={key}><th scope="row">{label}</th>
+          {columns.map((visit, index) => {
+            const previous = columns[index - 1]?.[key];
+            const change = visit[key] !== null && previous !== null && previous !== undefined ? visit[key] - previous : 0;
+            return <td key={visit.id}>{visit[key] ?? '—'}
+              {change !== 0 && <span className="tx-change">{change > 0 ? ` ▲${change}` : ` ▼${-change}`}</span>}</td>;
+          })}
+        </tr>)}
+        <tr><th scope="row">Spent</th>{columns.map((visit) => <td key={visit.id}>{money(visit.amountSpent, visit.currency) || '—'}</td>)}</tr>
+        <tr><th scope="row">Dishes</th>{columns.map((visit) => <td key={visit.id}>{visit.dishes.map((dish) => dish.name).join(', ') || '—'}</td>)}</tr>
+      </tbody>
+    </table>
+  </div>;
+}
+
+function VisitCard({ visit, canEdit, onEdit, onDelete, onPhotosChanged, onOpenTrip }) {
+  const parts = RATING_PARTS.filter(([key]) => visit[key] !== null);
+  return <article className="tx-visit">
+    <header>
+      <div>
+        <h3>{shortDate(visit.visitDate)}{visit.visitTime ? ` · ${visit.visitTime}` : ''}</h3>
+        <p className="tx-help">
+          <span className={`tx-tag${visit.isFirstVisit ? ' tx-tag-green' : ''}`}>{visit.isFirstVisit ? 'First visit' : `Visit #${visit.visitNumber}`}</span>
+          {visit.occasion && ` ${visit.occasion}`}
+          {visit.companions.length > 0 && ` · with ${visit.companions.join(', ')}`}
+          {visit.tripName && <> · <button type="button" className="tx-link-button" onClick={() => onOpenTrip(visit.tripId)}>{visit.tripName}</button></>}
+        </p>
+      </div>
+      <StarDisplay rating={visit.ratingOverall} label="Overall" />
+    </header>
+    {parts.length > 0 && <ul className="tx-mini-ratings">
+      {parts.map(([key, label]) => <li key={key}>{label} <strong>{visit[key]}</strong>/5</li>)}
+    </ul>}
+    {visit.dishes.length > 0 && <ul className="tx-dish-list" aria-label="Dishes">
+      {visit.dishes.map((dish) => <li key={dish.id}>
+        <span>{dish.isFavorite && <span aria-label="Favorite">♥ </span>}{dish.name}</span>
+        {dish.rating && <StarDisplay rating={dish.rating} label={dish.name} />}
+        {dish.notes && <small>{dish.notes}</small>}
+      </li>)}
+    </ul>}
+    {visit.review && <p className="tx-review">{visit.review}</p>}
+    <p className="tx-help">
+      {visit.wouldRecommend === true && 'Would recommend. '}
+      {visit.wouldRecommend === false && 'Would not recommend. '}
+      {visit.amountSpent && `Spent ${money(visit.amountSpent, visit.currency)}.`}
+    </p>
+    <Gallery photos={visit.photos} canEdit={canEdit} onChanged={onPhotosChanged} />
+    {canEdit && <div className="tx-row-actions">
+      <PhotoUploadButton target="visit" targetId={visit.id} onDone={onPhotosChanged} label="Add photos" />
+      <button type="button" className="secondary-button" onClick={onEdit}>Edit visit</button>
+      <button type="button" className="tx-danger-link" onClick={onDelete}>Delete visit</button>
+    </div>}
+  </article>;
+}
+
+export function RestaurantDetail({ restaurantId, restaurants, trips, companions, onBack, onChanged, onDeleted, onOpenTrip, notify }) {
+  const [restaurant, setRestaurant] = useState(null);
+  const [loadError, setLoadError] = useState('');
+  const [dialog, setDialog] = useState(null);
+
+  const load = useCallback(async () => {
+    try {
+      setRestaurant(await travelApi.restaurant(restaurantId));
+      setLoadError('');
+    } catch (error) {
+      setLoadError(error.message);
+    }
+  }, [restaurantId]);
+  useEffect(() => { load(); }, [load]);
+
+  async function saved(next, message) {
+    setDialog(null);
+    setRestaurant(next);
+    notify(message);
+    onChanged();
+  }
+
+  async function photosChanged(result) {
+    if (result?.uploaded !== undefined) notify(uploadSummary(result));
+    await load();
+    onChanged();
+  }
+
+  if (loadError) return <div className="tx-section"><button type="button" className="tx-back" onClick={onBack}>← Restaurants</button>
+    <p className="error-message" role="alert">{loadError}</p></div>;
+  if (!restaurant) return <SkeletonDetail label="Loading restaurant…" />;
+
+  const canEdit = restaurant.access === 'edit';
+  const link = mapsLink(restaurant);
+  return <article className="tx-section tx-detail" aria-labelledby="tx-restaurant-title">
+    <button type="button" className="tx-back" onClick={onBack}>← Restaurants</button>
+    <header className="tx-hero">
+      <Thumb photoId={restaurant.coverPhotoId} className="tx-hero-image" fallback="🍽" />
+      <div className="tx-hero-text">
+        <p className="tx-eyebrow">{[restaurant.category, restaurant.cuisine, PRICE_LABELS[restaurant.priceRange]].filter(Boolean).join(' · ') || 'Restaurant'}</p>
+        <h2 id="tx-restaurant-title">{restaurant.name}
+          {restaurant.isFavorite && <span className="tx-fav tx-fav-on" aria-label="Favorite"> ♥</span>}</h2>
+        <p>{locationText(restaurant, { withAddress: true })}</p>
+        <div className="tx-hero-stats">
+          {restaurant.averageRating !== null && <StarDisplay rating={restaurant.averageRating} label="Average rating" />}
+          <span>{restaurant.visitCount ? plural(restaurant.visitCount, 'visit') : 'Not visited yet'}</span>
+          {restaurant.firstVisit && <span>Since {shortDate(restaurant.firstVisit)}</span>}
+          {restaurant.isVegetarianFriendly && <span className="tx-tag tx-tag-green">Vegetarian-friendly</span>}
+        </div>
+        <div className="tx-hero-links">
+          {link && <a href={link} target="_blank" rel="noreferrer">Open in Maps ↗</a>}
+          {restaurant.website && <a href={restaurant.website} target="_blank" rel="noreferrer">Website ↗</a>}
+        </div>
+      </div>
+    </header>
+
+    <div className="tx-actions">
+      {canEdit && <button type="button" className="primary-button" onClick={() => setDialog({ type: 'visit' })}><AddIcon />{restaurant.visitCount ? 'Visited again' : 'Add a visit'}</button>}
+      {canEdit && <PhotoUploadButton target="restaurant" targetId={restaurant.id} onDone={photosChanged} />}
+      {canEdit && <button type="button" className="secondary-button" onClick={() => travelApi.updateRestaurant(restaurant.id, { isFavorite: !restaurant.isFavorite })
+        .then((next) => saved(next, next.isFavorite ? 'Marked as a favorite.' : 'Removed from favorites.')).catch((error) => notify(error.message))}>
+        {restaurant.isFavorite ? 'Unfavorite' : 'Favorite'}</button>}
+      {canEdit && <button type="button" className="secondary-button" onClick={() => setDialog({ type: 'edit' })}>Edit details</button>}
+      {restaurant.isOwner && <button type="button" className="secondary-button" onClick={() => setDialog({ type: 'share' })}>
+        {restaurant.isPrivate ? 'Share' : 'Sharing'}</button>}
+      {restaurant.isOwner && <button type="button" className="tx-danger-link" onClick={() => setDialog({ type: 'delete' })}>Delete</button>}
+    </div>
+    {!canEdit && <p className="med-shared-banner" role="note">Shared with you to view. Only people with edit access can change it.</p>}
+    {restaurant.notes && <p className="tx-note">{restaurant.notes}</p>}
+
+    {restaurant.visitCount > 0 && <section className="tx-panel" aria-labelledby="tx-ratings-heading">
+      <h3 id="tx-ratings-heading">Ratings across {plural(restaurant.visitCount, 'visit')}</h3>
+      <RatingBars ratings={restaurant.averageRatings} />
+      {restaurant.favoriteDishes.length > 0 && <p className="tx-help">Most loved: {restaurant.favoriteDishes.join(', ')}</p>}
+    </section>}
+
+    {restaurant.visits.length > 1 && <section className="tx-panel" aria-labelledby="tx-compare-heading">
+      <h3 id="tx-compare-heading">Compare visits</h3>
+      <CompareVisits visits={restaurant.visits} />
+    </section>}
+
+    <section aria-labelledby="tx-visits-heading" className="tx-stack">
+      <h3 id="tx-visits-heading" className="tx-section-title">Visit history</h3>
+      {restaurant.visits.length === 0 && <p className="tx-help">No visits yet. Add one when you go.</p>}
+      {restaurant.visits.map((visit) => <VisitCard key={visit.id} visit={visit} canEdit={canEdit}
+        onOpenTrip={onOpenTrip} onPhotosChanged={photosChanged}
+        onEdit={() => setDialog({ type: 'editVisit', visit })} onDelete={() => setDialog({ type: 'deleteVisit', visit })} />)}
+    </section>
+
+    {restaurant.photos.length > 0 && <section className="tx-panel" aria-labelledby="tx-restaurant-photos">
+      <h3 id="tx-restaurant-photos">All photos ({restaurant.photos.length})</h3>
+      <Gallery photos={restaurant.photos} canEdit={canEdit} onChanged={photosChanged} />
+    </section>}
+
+    {dialog?.type === 'visit' && <AddVisitDialog restaurants={restaurants} trips={trips} companions={companions}
+      presetRestaurant={restaurant} onSaved={saved} onClose={() => setDialog(null)} />}
+    {dialog?.type === 'editVisit' && <EditVisitDialog visit={dialog.visit} restaurantName={restaurant.name} trips={trips}
+      companions={companions} onSaved={saved} onClose={() => setDialog(null)} />}
+    {dialog?.type === 'edit' && <RestaurantDialog restaurant={restaurant} onSaved={saved} onClose={() => setDialog(null)} />}
+    {dialog?.type === 'share' && <ShareDialog module="restaurant" itemType="item" item={restaurant}
+      title={`Share ${restaurant.name}`} onClose={() => { setDialog(null); load(); }} />}
+    {dialog?.type === 'deleteVisit' && <ConfirmDialog title="Delete this visit?" confirmLabel="Delete visit" danger
+      onClose={() => setDialog(null)} onConfirm={async () => saved(await travelApi.deleteVisit(dialog.visit.id), 'Visit deleted.')}>
+      <p>The visit on {shortDate(dialog.visit.visitDate)}, its dishes and its {plural(dialog.visit.photos.length, 'photo')} will be deleted. This cannot be undone.</p>
+    </ConfirmDialog>}
+    {dialog?.type === 'delete' && <ConfirmDialog title={`Delete ${restaurant.name}?`} confirmLabel="Delete" danger
+      onClose={() => setDialog(null)} onConfirm={async () => {
+        await travelApi.deleteRestaurant(restaurant.id);
+        setDialog(null);
+        onDeleted(restaurant);
+      }}>
+      <p>{restaurant.name} and its {plural(restaurant.visitCount, 'visit')} will be removed from your journal, your statistics and
+        anyone you shared it with. You can undo this right after.</p>
+    </ConfirmDialog>}
+  </article>;
+}

@@ -15,9 +15,12 @@
     "@tiptap/pm": "^3.35.0",
     "@tiptap/react": "^3.35.0",
     "@tiptap/starter-kit": "^3.35.0",
+    "leaflet": "^1.9.4",
     "react": "^19.3.0",
     "react-dom": "^19.3.0",
-    "react-scripts": "5.0.1"
+    "react-scripts": "5.0.1",
+    "topojson-client": "3.1.0",
+    "world-atlas": "2.0.2"
   },
   "scripts": {
     "start": "react-scripts start",

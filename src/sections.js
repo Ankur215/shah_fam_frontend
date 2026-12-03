@@ -47,6 +47,16 @@ export const SECTIONS = [
     accessPages: ['medical'],
     pages: ['medical'],
   },
+  {
+    id: 'travel',
+    label: 'Travel & Experiences',
+    title: 'Travel & Experiences',
+    description: 'Keep a journal of trips, restaurants, dishes and favorite places, with a map and insights.',
+    icon: '✈',
+    color: 'indigo',
+    accessPages: ['travel'],
+    pages: ['travel'],
+  },
 ];
 
 export function hasSectionAccess(section, accessPages) {

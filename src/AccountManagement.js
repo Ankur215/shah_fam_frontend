@@ -11,6 +11,7 @@ const ACCESS_MODULES = {
   gifts: 'Gift',
   charity: 'Charity',
   notes: 'Notes, Reminders, Habits',
+  travel: 'Travel & Experiences',
 };
 const DEFAULT_ACCESS_PAGES = ['family', 'medical'];
 

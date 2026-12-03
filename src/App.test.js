@@ -89,13 +89,13 @@ test('orders the main sections consistently in navigation and introduction', asy
   render(<App />);
   const nav = await screen.findByRole('navigation', { name: 'Main navigation' });
   const buttons = within(nav).getAllByRole('button');
-  ['User accounts', 'Family', 'Notes, Reminders, Habits', 'Gifts & Giving', 'Medical reports']
+  ['User accounts', 'Family', 'Notes, Reminders, Habits', 'Gifts & Giving', 'Medical reports', 'Travel & Experiences']
     .forEach((name, index) => expect(buttons[index]).toHaveAccessibleName(name));
-  expect(buttons).toHaveLength(5);
+  expect(buttons).toHaveLength(6);
 
   const sections = screen.getByLabelText('Available sections');
   expect(within(sections).getAllByRole('heading', { level: 3 }).map((heading) => heading.textContent))
-    .toEqual(['Family members & tree', 'Notes, Reminders, Habits', 'Gifts & Giving', 'Medical reports']);
+    .toEqual(['Family members & tree', 'Notes, Reminders, Habits', 'Gifts & Giving', 'Medical reports', 'Travel & Experiences']);
 });
 
 test('preserves section order for accounts with limited access', async () => {
