@@ -399,7 +399,7 @@ const AccountManagement = forwardRef(function AccountManagement({
             onClick={() => setAccountSection('accounts')}
             type="button"
           >
-            <TabIcon glyph="♙" color="gray" />User accounts
+            <TabIcon glyph="♙" color="purple" />User accounts
           </button>
           <button
             aria-pressed={accountSection === 'settings'}
@@ -407,7 +407,7 @@ const AccountManagement = forwardRef(function AccountManagement({
             onClick={() => setAccountSection('settings')}
             type="button"
           >
-            <TabIcon glyph={'⚙\uFE0E'} color="brand" />Settings
+            <TabIcon glyph={'⚙\uFE0E'} color="amber" />Settings
           </button>
         </nav>
       )}
@@ -622,7 +622,7 @@ const AccountManagement = forwardRef(function AccountManagement({
         </FormDialog>
         )}
         {isLoading ? (
-          <div role="status"><EmptyState icon="♙" color="gray" title="Loading accounts…" /></div>
+          <div role="status"><EmptyState icon="♙" color="purple" title="Loading accounts…" /></div>
         ) : filteredUsers.length ? (
           <ul className="account-list">
             {filteredUsers.map((user) => (
@@ -691,7 +691,7 @@ const AccountManagement = forwardRef(function AccountManagement({
                 )}
                   <>
                     <div className="account-identity">
-                    <span className={`account-avatar icon-badge icon-badge-${user.role === 'super_admin' ? 'brand' : user.role === 'admin' ? 'indigo' : 'teal'}`}
+                    <span className={`account-avatar icon-badge icon-badge-${user.role === 'super_admin' ? 'rose' : user.role === 'admin' ? 'indigo' : 'teal'}`}
                       aria-hidden="true">{(user.email || '?').charAt(0).toUpperCase()}</span>
                     <span className={`account-role account-role-${user.role}`}>
                       {user.role === 'super_admin'
@@ -750,7 +750,7 @@ const AccountManagement = forwardRef(function AccountManagement({
             ))}
           </ul>
         ) : (
-          <EmptyState icon={searchTerm && users.length ? '⌕' : '♙'} color="gray"
+          <EmptyState icon={searchTerm && users.length ? '⌕' : '♙'} color={searchTerm && users.length ? 'gray' : 'purple'}
             title={searchTerm && users.length ? 'No accounts match your search.' : 'No accounts found.'} />
         )}
         </div>

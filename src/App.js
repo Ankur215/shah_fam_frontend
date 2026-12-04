@@ -645,7 +645,7 @@ function App() {
                 else navigateTo('accounts');
               }}
             >
-              <span className="nav-icon icon-badge icon-badge-gray" aria-hidden="true">♙</span>
+              <span className="nav-icon icon-badge icon-badge-purple" aria-hidden="true">♙</span>
               <span className="nav-label">User accounts</span>
             </button>
           )}
