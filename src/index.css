@@ -91,3 +91,12 @@ span.icon-badge, i.icon-badge {
 .section-tabs .tab-icon-large { font-size: 16px; }
 .tab-icon::before { content: attr(data-icon); }
 .tab-icon-svg .button-icon { width: 12px; height: 12px; margin: 0; }
+/* Centering inside round tab icons. A drawn (SVG) icon has no text glyph, so
+   no ::before box to push it down. A text glyph's ink sits below the middle of
+   its line box (fonts leave room for accents above), so it is lifted a little;
+   a few glyphs drawn lower in their fonts are lifted a little more. */
+.tab-icon-svg::before { content: none; }
+.tab-icon::before { display: block; transform: translateY(-0.1em); }
+.tab-icon[data-icon='⌖']::before, .tab-icon[data-icon='⌂']::before, .tab-icon[data-icon='≡']::before {
+  transform: translateY(-0.17em);
+}
