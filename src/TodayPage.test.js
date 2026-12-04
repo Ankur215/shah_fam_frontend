@@ -1,0 +1,88 @@
+import { fireEvent, render, screen, within } from '@testing-library/react';
+import TodayPage from './TodayPage';
+import { localDateString } from './dates';
+
+function respond(data, status = 200) {
+  return Promise.resolve({ ok: status < 400, status, text: () => Promise.resolve(JSON.stringify(data)), json: () => Promise.resolve(data) });
+}
+
+const shift = (days) => {
+  const date = new Date();
+  date.setDate(date.getDate() + days);
+  return localDateString(date);
+};
+const today = localDateString();
+// A date in an earlier year that falls `days` from today (for yearly events).
+const yearsAgo = (days, years = 30) => `${Number(shift(days).slice(0, 4)) - years}${shift(days).slice(4)}`;
+
+const ROUTES = {
+  '/api/important-dates': [{ id: 1, title: 'Moved into our home', date: yearsAgo(5, 3), repeatYearly: true }],
+  '/api/reminders': [
+    { id: 1, title: 'Pay electricity bill', due_date: shift(-2), is_completed: false },
+    { id: 2, title: 'Call grandma', due_date: today, is_completed: false },
+    { id: 3, title: 'Book dentist', due_date: shift(4), is_completed: false },
+    { id: 4, title: 'Done already', due_date: today, is_completed: true },
+  ],
+  '/api/habits': [
+    { id: 1, name: 'Walk', schedule_type: 'daily', start_date: shift(-30), completed_dates: [today], entries: [], is_archived: false, pauses: [] },
+    { id: 2, name: 'Read', schedule_type: 'daily', start_date: shift(-30), completed_dates: [], entries: [], is_archived: false, pauses: [] },
+    { id: 3, name: 'Old habit', schedule_type: 'daily', start_date: shift(-30), completed_dates: [], entries: [], is_archived: true, pauses: [] },
+  ],
+  '/api/notes': [{ id: 1, title: 'Grandma recipes', updated_at: `${today}T10:00:00`, is_locked: false }],
+};
+
+function mockApi(overrides = {}) {
+  global.fetch = jest.fn((url) => {
+    const path = url.split('?')[0];
+    if (path in overrides) return overrides[path];
+    return respond(ROUTES[path] || []);
+  });
+}
+
+const members = [
+  { id: 1, firstName: 'Asha', lastName: 'Patel', dateOfBirth: yearsAgo(2) },
+  { id: 2, firstName: 'Late', lastName: 'Uncle', dateOfBirth: yearsAgo(1, 80), isDeceased: true },
+];
+
+test('shows what needs attention today, from real records only', async () => {
+  mockApi();
+  const onOpen = jest.fn();
+  render(<TodayPage familyName="Patel Family" members={members} onOpen={onOpen} onOpenAccess={jest.fn()}
+    access={{ family: true, notes: true, medical: false, travel: false }} />);
+
+  expect(screen.getByRole('heading', { name: 'Today', level: 1 })).toBeInTheDocument();
+  const coming = await screen.findByRole('region', { name: 'Coming up' });
+  expect(await within(coming).findByText('Birthday: Asha Patel')).toBeInTheDocument();
+  expect(within(coming).getByText('In 2 days')).toBeInTheDocument();
+  expect(within(coming).getByText('Moved into our home')).toBeInTheDocument();
+  // No birthdays for family members who have passed away.
+  expect(within(coming).queryByText(/Late Uncle/)).not.toBeInTheDocument();
+
+  const reminders = screen.getByRole('region', { name: 'Reminders' });
+  expect(within(reminders).getByText('2 due, 1 overdue')).toBeInTheDocument();
+  expect(within(reminders).getByText('Pay electricity bill')).toBeInTheDocument();
+  expect(within(reminders).queryByText('Book dentist')).not.toBeInTheDocument();
+  expect(within(reminders).queryByText('Done already')).not.toBeInTheDocument();
+
+  const habits = screen.getByRole('region', { name: 'Habits today' });
+  expect(within(habits).getByText('1 of 2 done')).toBeInTheDocument();
+  expect(within(habits).queryByText('Old habit')).not.toBeInTheDocument();
+
+  // Sections this account cannot open are neither shown nor loaded.
+  expect(screen.queryByRole('region', { name: 'Medical' })).not.toBeInTheDocument();
+  expect(global.fetch).not.toHaveBeenCalledWith(expect.stringContaining('/api/medical'));
+
+  fireEvent.click(within(reminders).getByRole('button', { name: /Reminders ›/ }));
+  expect(onOpen).toHaveBeenCalledWith('Reminders');
+  fireEvent.click(within(screen.getByRole('region', { name: 'Recent notes' })).getByRole('button', { name: /Grandma recipes/ }));
+  expect(onOpen).toHaveBeenCalledWith('Notes', 'Grandma recipes');
+});
+
+test('says when a section has nothing today or could not be loaded', async () => {
+  mockApi({ '/api/reminders': respond([]), '/api/habits': respond({ error: 'Down' }, 503) });
+  render(<TodayPage familyName="Patel Family" members={[]} onOpen={jest.fn()} onOpenAccess={jest.fn()}
+    access={{ family: false, notes: true, medical: false, travel: false }} />);
+  expect(await within(screen.getByRole('region', { name: 'Reminders' })).findByText('Nothing due today.')).toBeInTheDocument();
+  expect(within(screen.getByRole('region', { name: 'Habits today' })).getByText('Could not load this right now.')).toBeInTheDocument();
+  expect(screen.queryByRole('region', { name: 'Coming up' })).not.toBeInTheDocument();
+});

@@ -1,8 +1,27 @@
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import App, { UpcomingEvent } from './App';
 
+// The Today page loads data from every section as soon as the app opens; it
+// has its own tests (TodayPage.test.js). Here a stand-in keeps each test's
+// planned API responses for the page it is testing.
+jest.mock('./TodayPage', () => {
+  const { createElement: h } = require('react');
+  return function TodayPageStandIn({ onOpenAccess }) {
+    return h('section', { className: 'page-content today-page', 'aria-labelledby': 'today-heading' },
+      h('header', { className: 'section-header introduction-hero today-hero' },
+        h('h1', { id: 'today-heading' }, 'Today'),
+        h('div', { className: 'welcome-art', 'aria-hidden': 'true' })),
+      h('button', { type: 'button', onClick: onOpenAccess }, 'Your access'));
+  };
+});
+
 const mainNav = () => within(screen.getByRole('navigation', { name: 'Main navigation' }));
 const sidebarButton = (name) => mainNav().getByRole('button', { name, exact: true });
+// "Your access" opens from the signed-in account at the foot of the sidebar.
+const openYourAccess = async () => {
+  fireEvent.click(within(await screen.findByRole('region', { name: 'Signed in' })).getByRole('button', { name: /your access/i }));
+  return within(await screen.findByRole('dialog', { name: 'Your access' }));
+};
 const findSidebarButton = async (name) => within(await screen.findByRole('navigation', { name: 'Main navigation' }))
   .findByRole('button', { name, exact: true });
 
@@ -83,7 +102,7 @@ async function renderOnFamilyMembers() {
 
 test('shows the family illustration on the logo introduction, not the family page', async () => {
   const { container } = render(<App />);
-  await screen.findByRole('heading', { name: 'Your family, all in one place.' });
+  await screen.findByRole('heading', { name: 'Today', level: 1 });
   expect(container.querySelector('.introduction-hero .welcome-art')).toBeInTheDocument();
   fireEvent.click(sidebarButton('Family'));
   expect(container.querySelector('.welcome-art')).not.toBeInTheDocument();
@@ -99,7 +118,8 @@ test('orders the main sections consistently in navigation and introduction', asy
     .forEach((name, index) => expect(buttons[index]).toHaveAccessibleName(name));
   expect(buttons).toHaveLength(8);
 
-  const sections = screen.getByLabelText('Available sections');
+  await openYourAccess();
+  const sections = within(screen.getByRole('dialog', { name: 'Your access' })).getByLabelText('Available sections');
   expect(within(sections).getAllByRole('heading', { level: 3 }).map((heading) => heading.textContent))
     .toEqual(['Family members & tree', 'Notes, Reminders, Habits', 'Gifts & Giving', 'Medical reports', 'Travel & Experiences']);
 });
@@ -119,7 +139,7 @@ test('preserves section order for accounts with limited access', async () => {
 
 test('modules keep accessible page titles without repeated banners', async () => {
   const { container } = render(<App />);
-  await screen.findByRole('heading', { name: 'Your family, all in one place.' });
+  await screen.findByRole('heading', { name: 'Today', level: 1 });
   for (const [button, heading] of [
     ['Family', 'Family'],
     ['Medical', 'Medical reports'],
@@ -251,7 +271,7 @@ test('shows the family member empty state after loading members from the API', a
   render(<App />);
 
   expect(
-    await screen.findByRole('heading', { name: 'Your family, all in one place.' })
+    await screen.findByRole('heading', { name: 'Today', level: 1 })
   ).toBeInTheDocument();
   fireEvent.click(sidebarButton('Family'));
   expect(
@@ -336,20 +356,22 @@ test('opens introduction from the logo and explains account module access', asyn
   fireEvent.click(await screen.findByLabelText('Patel Family introduction'));
 
   expect(
-    await screen.findByRole('heading', { name: 'Your family, all in one place.' })
+    await screen.findByRole('heading', { name: 'Today', level: 1 })
   ).toBeInTheDocument();
-  expect(screen.getByText('Family members & tree')).toBeInTheDocument();
-  expect(screen.getByText('Family members & tree').parentElement)
+  // The home page points to "Your access", which lists every section.
+  fireEvent.click(screen.getByRole('button', { name: 'Your access' }));
+  const access = within(await screen.findByRole('dialog', { name: 'Your access' }));
+  expect(access.getByText('Family members & tree').parentElement)
     .toHaveTextContent('Available');
-  expect(screen.getByText('Medical reports').parentElement)
+  expect(access.getByText('Medical reports').parentElement)
     .toHaveTextContent('Ask your super admin');
-  expect(screen.getByText('Gifts & Giving').parentElement)
+  expect(access.getByText('Gifts & Giving').parentElement)
     .toHaveTextContent('Ask your super admin');
-  expect(screen.getByText('Family members & tree').closest('.introduction-module-column'))
+  expect(access.getByText('Family members & tree').closest('.introduction-module-column'))
     .toHaveAttribute('aria-label', 'Available sections');
-  expect(screen.getByText('Medical reports').closest('.introduction-module-column'))
+  expect(access.getByText('Medical reports').closest('.introduction-module-column'))
     .toHaveAttribute('aria-label', 'Sections to request');
-  expect(screen.getByText(/Ask your super admin to enable the section you need/i))
+  expect(access.getByText(/Ask your super admin to turn on the section you need/i))
     .toBeInTheDocument();
 });
 
@@ -367,10 +389,11 @@ test('shows super admins that they manage module access themselves', async () =>
   );
   render(<App />);
 
-  expect(await screen.findByText('You manage module access for the accounts in your family tree.'))
+  const access = await openYourAccess();
+  expect(access.getByText(/You manage section access for the accounts in your family tree/))
     .toBeInTheDocument();
-  expect(screen.queryByText('Ask for access')).not.toBeInTheDocument();
-  expect(screen.queryByText('Ask your super admin')).not.toBeInTheDocument();
+  expect(access.queryByText('Ask for access')).not.toBeInTheDocument();
+  expect(access.queryByText('Ask your super admin')).not.toBeInTheDocument();
 });
 
 test('lets admins view family information without edit controls', async () => {
@@ -446,7 +469,7 @@ test('returns to sign in when the backend session expires', async () => {
   render(<App />);
 
   expect(
-    await screen.findByRole('heading', { name: 'Your family, all in one place.' })
+    await screen.findByRole('heading', { name: 'Today', level: 1 })
   ).toBeInTheDocument();
   act(() => {
     window.dispatchEvent(new Event('shah-family-session-expired'));
@@ -470,7 +493,7 @@ test('shows only pages granted to a regular user', async () => {
   render(<App />);
 
   expect(
-    await screen.findByRole('heading', { name: 'Your family, all in one place.' })
+    await screen.findByRole('heading', { name: 'Today', level: 1 })
   ).toBeInTheDocument();
   fireEvent.click(sidebarButton('Medical'));
   expect(await screen.findByRole('heading', { name: 'Medical reports' })).toBeInTheDocument();
@@ -506,7 +529,7 @@ test('shows notes navigation only when granted and opens it for a notes-only use
   );
   render(<App />);
 
-  fireEvent.click(await screen.findByRole('button', { name: 'Open your family space' }));
+  fireEvent.click(await findSidebarButton('Notes'));
   expect(await screen.findByRole('heading', { name: 'Notes, Reminders, Habits' })).toBeInTheDocument();
   expect(sidebarButton('Notes')).toBeInTheDocument();
   fireEvent.click(await findNotesMainTab('Notes'));
@@ -1726,7 +1749,7 @@ test('the introduction lists the same sections as the sidebar, in the same order
   // section; Notes, Reminders and Habits are one section with three entries).
   const navItems = within(nav).getAllByRole('button')
     .filter((button) => !['User accounts', 'Reminders', 'Habits'].includes(button.title));
-  const cards = within(screen.getByLabelText('Available sections')).getAllByRole('article');
+  const cards = within((await openYourAccess()).getByLabelText('Available sections')).getAllByRole('article');
   expect(cards).toHaveLength(navItems.length);
   const color = (element) => [...element.querySelector('.icon-badge').classList].find((name) => name.startsWith('icon-badge-'));
   cards.forEach((card, index) => {
@@ -1741,6 +1764,6 @@ test('a charity-only account sees one Gifts & Giving section in both places', as
   render(<App />);
   const nav = await screen.findByRole('navigation', { name: 'Main navigation' });
   expect(within(nav).getAllByRole('button').map((button) => button.title)).toEqual(['Gifts & Giving']);
-  expect(within(screen.getByLabelText('Available sections')).getAllByRole('heading', { level: 3 })
+  expect(within((await openYourAccess()).getByLabelText('Available sections')).getAllByRole('heading', { level: 3 })
     .map((heading) => heading.textContent)).toEqual(['Gifts & Giving']);
 });

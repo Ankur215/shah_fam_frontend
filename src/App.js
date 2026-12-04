@@ -23,6 +23,8 @@ import { formatDate as formatUtcDate, localDateString as getLocalDateString } fr
 import { AddIcon, TabIcon } from './icons';
 import EmptyState from './EmptyState';
 import GlobalSearch from './GlobalSearch';
+import YourAccess from './YourAccess';
+import TodayPage from './TodayPage';
 import { SECTIONS, hasSectionAccess } from './sections';
 
 // Loaded on first visit: it carries the map library, which other pages don't need.
@@ -127,6 +129,7 @@ function App() {
   // A search handed to a section from the search across sections:
   // { section, view?, query, at } (a new object each time, so it re-applies).
   const [searchRequest, setSearchRequest] = useState(null);
+  const [showAccess, setShowAccess] = useState(false);
   // An in-app reminder alert, shown when browser notifications are off.
   const [reminderAlert, setReminderAlert] = useState(null);
   const accountModuleRef = useRef(null);
@@ -600,6 +603,18 @@ function App() {
     }
   }
 
+  // Opens the place an item on the Today page lives.
+  function openFromToday(target, query) {
+    if (target === 'members') navigateTo('members', { resetFamily: true });
+    else if (target === 'milestones') {
+      setFamilyTab('dates');
+      navigateTo('members');
+    } else if (['Notes', 'Reminders', 'Habits'].includes(target)) {
+      if (query) openSearchResult({ section: target.toLowerCase(), query });
+      else openNotesView(target);
+    } else navigateTo(target);
+  }
+
   async function navigateTo(page, { resetFamily = false } = {}) {
     if (activePage === 'notes' && page !== 'notes' &&
         notesModuleRef.current && !(await notesModuleRef.current.flush())) return;
@@ -735,7 +750,9 @@ function App() {
 
         {/* Who is signed in, at the foot of the sidebar (on phones, at the end
             of the top row). */}
-        <div className="account-session" aria-label="Signed in">
+        <section className="account-session" aria-label="Signed in">
+          <button type="button" className="account-session-identity" onClick={() => setShowAccess(true)}
+            title="See which sections you can open">
           <span className={`account-session-avatar icon-badge icon-badge-${authUser.role === 'super_admin' ? 'rose' : authUser.role === 'admin' ? 'indigo' : 'teal'}`} aria-hidden="true">
             {(authUser.email || '?').charAt(0).toUpperCase()}
           </span>
@@ -748,12 +765,15 @@ function App() {
                   ? 'Admin'
                   : 'Normal user'}
             </span>
+            <span className="account-session-link">Your access ›</span>
           </span>
+          </button>
           <button className="sign-out-button" type="button" onClick={signOut}>
             Sign out
           </button>
-        </div>
+        </section>
       </aside>
+      {showAccess && <YourAccess role={authUser.role} accessPages={accessPages} onClose={() => setShowAccess(false)} />}
 
       <main className="main-content" id={activePage}>
         <header className="topbar">
@@ -786,99 +806,16 @@ function App() {
         )}
 
         {activePage === 'intro' ? (
-          <section className="page-content introduction-page">
-            <header className="section-header introduction-hero welcome-banner">
-              <div className="welcome-copy">
-                <h1>Your family, all in one place.</h1>
-                <p>
-                  This private space helps your family keep its story, important
-                  information, and shared moments organized and easy to find.
-                </p>
-              </div>
-              <div className="welcome-art" aria-hidden="true">
-                <span className="art-sun" />
-                <span className="art-person art-person-one">●</span>
-                <span className="art-person art-person-two">●</span>
-                <span className="art-person art-person-three">●</span>
-                <span className="art-ground" />
-                <span className="art-heart">♥</span>
-              </div>
-            </header>
-
-            <section aria-labelledby="modules-heading">
-              <div className="introduction-section-heading">
-                <div>
-                  <span className="eyebrow">YOUR ACCOUNT</span>
-                  <h2 id="modules-heading">Sections and access</h2>
-                </div>
-              </div>
-              <div className="introduction-modules">
-                {[true, false].map((hasAccess) => (
-                  <div
-                    className="introduction-module-column"
-                    key={String(hasAccess)}
-                    aria-label={
-                      hasAccess
-                        ? 'Available sections'
-                        : authUser.role === 'super_admin'
-                          ? 'Sections to manage'
-                          : 'Sections to request'
-                    }
-                  >
-                    {SECTIONS.filter((section) => hasSectionAccess(section, accessPages) === hasAccess)
-                      .map((module) => (
-                        <article
-                          className={`introduction-module ${
-                            hasAccess
-                              ? 'introduction-module-enabled'
-                              : 'introduction-module-locked'
-                          }`}
-                          key={module.id}
-                        >
-                          <span className={`introduction-module-icon icon-badge icon-badge-${hasAccess ? module.color : 'gray'}`} aria-hidden="true">
-                            {module.icon}
-                          </span>
-                          <div>
-                            <div className="introduction-module-title">
-                              <h3>{module.title}</h3>
-                              <span className="introduction-access-status">
-                                {hasAccess
-                                  ? 'Available'
-                                  : authUser.role === 'super_admin'
-                                    ? 'Manage access'
-                                    : 'Ask your super admin'}
-                              </span>
-                            </div>
-                            <p>{module.description}</p>
-                          </div>
-                        </article>
-                      ))}
-                  </div>
-                ))}
-              </div>
-            </section>
-
-            <aside className="introduction-permission-note">
-              <span className="introduction-permission-icon icon-badge icon-badge-indigo" aria-hidden="true">i</span>
-              <div>
-                <h2>Need another section?</h2>
-                <p>
-                  {authUser.role === 'super_admin'
-                    ? 'You manage module access for the accounts in your family tree.'
-                    : 'Ask your super admin to enable the section you need in your account’s module access. Only your super admin can grant additional section access.'}
-                </p>
-              </div>
-            </aside>
-            {hasAnyModuleAccess && (
-              <button
-                className="introduction-continue"
-                onClick={() => setActivePage(firstAccessiblePage)}
-                type="button"
-              >
-                Open your family space
-              </button>
-            )}
-          </section>
+          <TodayPage
+            familyName={familyName}
+            access={{
+              family: hasFamilyPageAccess, notes: hasNotesPageAccess, medical: hasMedicalPageAccess,
+              travel: hasTravelPageAccess,
+            }}
+            members={hasFamilyPageAccess ? members : []}
+            onOpenAccess={() => setShowAccess(true)}
+            onOpen={openFromToday}
+          />
         ) : activePage === 'accounts' && ['admin', 'super_admin'].includes(authUser.role) ? (
           <AccountManagement
             ref={accountModuleRef}
