@@ -310,6 +310,7 @@
 .nr-lines { display: grid; margin: 0; padding: 0; list-style: none; }
 .nr-line { display: grid; grid-template-columns: 26px minmax(0, 1fr) auto; align-items: start; gap: 10px; padding: 7px 4px; border-bottom: 1px solid var(--family-border); }
 .nr-line .nr-check { margin-top: 3px; }
+.nr-line button.nr-check { display: inline-flex; align-items: center; justify-content: center; padding: 0; }
 .nr-line-body { display: grid; gap: 2px; min-width: 0; }
 .nr-line-text { width: 100%; padding: 3px 4px; border: 0; border-radius: 5px; background: transparent; color: var(--family-heading); font: inherit; font-size: 15px; }
 .nr-line-text:focus { outline: none; background: var(--family-tint); }
