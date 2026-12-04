@@ -733,6 +733,26 @@ function App() {
           </>}
         </nav>
 
+        {/* Who is signed in, at the foot of the sidebar (on phones, at the end
+            of the top row). */}
+        <div className="account-session" aria-label="Signed in">
+          <span className={`account-session-avatar icon-badge icon-badge-${authUser.role === 'super_admin' ? 'rose' : authUser.role === 'admin' ? 'indigo' : 'teal'}`} aria-hidden="true">
+            {(authUser.email || '?').charAt(0).toUpperCase()}
+          </span>
+          <span className="account-session-details">
+            <span className="privacy-label" title={authUser.email}>{authUser.email}</span>
+            <span className={`account-role-label account-role-label-${authUser.role}`}>
+              {authUser.role === 'super_admin'
+                ? 'Super admin'
+                : authUser.role === 'admin'
+                  ? 'Admin'
+                  : 'Normal user'}
+            </span>
+          </span>
+          <button className="sign-out-button" type="button" onClick={signOut}>
+            Sign out
+          </button>
+        </div>
       </aside>
 
       <main className="main-content" id={activePage}>
@@ -758,22 +778,6 @@ function App() {
             })) : []}
             onOpen={openSearchResult}
           />
-          <div className="account-session">
-            <span className="privacy-label">
-              <span className="privacy-dot" aria-hidden="true" />
-              {authUser.email}
-            </span>
-            <span className={`account-role-label account-role-label-${authUser.role}`}>
-              {authUser.role === 'super_admin'
-                ? 'Super admin'
-                : authUser.role === 'admin'
-                  ? 'Admin'
-                  : 'Normal user'}
-            </span>
-            <button className="sign-out-button" type="button" onClick={signOut}>
-              Sign out
-            </button>
-          </div>
         </header>
         {logoutError && (
           <p className="session-error" role="alert">

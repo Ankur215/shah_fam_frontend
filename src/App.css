@@ -1986,3 +1986,33 @@ button {
   .global-search-backdrop { padding: 0; }
   .global-search-panel { width: 100%; max-height: 100vh; height: 100%; border-radius: 0; }
 }
+
+/* Signed-in account at the foot of the sidebar: who, their role, Sign out. */
+.sidebar .account-session {
+  display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 8px 10px;
+  margin-top: auto; padding: 14px 6px 0; border-top: 1px solid var(--family-border);
+}
+.account-session-avatar { --icon-badge-size: 32px; font-family: Georgia, serif; font-size: 15px !important; }
+.account-session-details { display: grid; justify-items: start; gap: 4px; min-width: 0; }
+.sidebar .privacy-label { display: block; max-width: 100%; overflow: hidden; color: var(--family-text); font-size: 13px; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
+.sidebar .account-role-label { padding: 2px 8px; font-size: 11px; }
+.sidebar .sign-out-button { grid-column: 1 / -1; width: 100%; padding: 8px 10px; font-size: 13px; font-weight: 600; }
+.topbar .global-search-trigger { margin-left: auto; }
+
+/* Phones: the sidebar is the top row (family name), so the account sits at
+   its right end: initial, role and Sign out. */
+@media (max-width: 740px) {
+  .sidebar .account-session {
+    display: flex; gap: 8px; margin: 0 0 0 auto; padding: 0; border: 0;
+  }
+  .sidebar .account-session-details { display: flex; align-items: center; }
+  .sidebar .privacy-label { display: none; }
+  .sidebar .sign-out-button { width: auto; padding: 6px 10px; font-size: 12px; }
+}
+@media (max-width: 380px) {
+  .sidebar .account-session-avatar { display: none; }
+}
+/* Very short windows: the sidebar scrolls rather than hiding the account. */
+@media (min-width: 741px) {
+  .sidebar { overflow-y: auto; }
+}
