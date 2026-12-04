@@ -2079,3 +2079,12 @@ body .form-dialog-backdrop, body .modal-backdrop, body .tx-lightbox { z-index: 4
   .today-grid { grid-template-columns: 1fr; }
   .today-card { padding: 16px; }
 }
+.your-access-group + .your-access-group { margin-top: 18px; }
+.your-access-heading {
+  display: flex; align-items: center; gap: 8px; margin: 0 0 8px; color: var(--family-heading);
+  font-size: 12px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase;
+}
+.your-access-count { padding: 1px 8px; border-radius: 999px; background: var(--family-tint); color: var(--family-primary-strong); letter-spacing: 0; }
+.your-access-modules .introduction-module-column { display: grid; gap: 8px; }
+.your-access-modules .introduction-module-title h4 { margin: 0; color: var(--family-heading); font-size: 14px; }
+.your-access-status-locked { color: #8e493b !important; }
