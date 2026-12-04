@@ -1860,3 +1860,47 @@ button {
     grid-row: 1;
   }
 }
+
+/* Family: the upcoming event next to summary cards, as in Gifts. */
+.summary-row.family-summary {
+  display: grid;
+  grid-template-columns: minmax(0, 1.6fr) repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  margin: 0 0 12px;
+}
+.family-summary .summary-card { min-height: 0; }
+.family-stat-card .summary-label { text-transform: uppercase; }
+.family-stat-card small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.family-stat-card > div { min-width: 0; }
+@media (max-width: 1100px) {
+  .summary-row.family-summary { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .family-summary > .summary-card { grid-column: 1 / -1; }
+}
+@media (max-width: 480px) {
+  .family-stat-card .gift-stat-icon { display: none; }
+}
+
+/* Delete in row actions uses the same muted red as the Gifts list. */
+.member-delete-button { color: #a45c4d; }
+.member-delete-button:hover { color: #8e3f31; }
+.family-summary .summary-card { padding: 9px 14px; border-radius: 10px; }
+.family-summary .summary-icon { --icon-badge-size: 36px; width: 36px; height: 36px; }
+
+/* Family members and Milestones: a search toolbar row (as in Notes and
+   Reminders) above the list panel, instead of a repeated title. */
+.family-list-section { display: grid; gap: 12px; }
+.family-list-section > .members-panel:last-child { padding-top: 6px; }
+@media (max-width: 740px) {
+  .family-list-toolbar .member-toolbar.nr-search-toolbar { flex-wrap: wrap; }
+  .family-list-toolbar .nr-search-toolbar .search-box { flex: 1 1 100%; width: 100%; max-width: none; }
+  .family-list-toolbar .nr-search-toolbar .nr-search-actions { width: 100%; min-width: 0; flex-wrap: wrap; justify-content: space-between; }
+  .family-list-toolbar .nr-search-actions select { max-width: 100%; min-width: 0; }
+  /* Count on the left, the add button on the right of the same row. */
+  .family-list-toolbar .member-count { order: 1; align-self: center; margin-right: auto; }
+  .family-list-toolbar .nr-search-actions .primary-button { order: 2; }
+  .family-list-toolbar .nr-search-actions > label, .family-list-toolbar .nr-search-actions > div { order: 0; flex: 1 1 100%; }
+}
+/* Milestones: the lone upcoming-event card is as compact as the members row. */
+.important-dates-summary .summary-card { min-height: 0; padding: 9px 14px; border-radius: 10px; }
+.important-dates-summary .summary-icon { --icon-badge-size: 36px; width: 36px; height: 36px; }
+.summary-row.important-dates-summary { margin: 0 0 12px; }

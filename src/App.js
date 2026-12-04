@@ -20,7 +20,9 @@ import useRelationshipLabels from './useRelationshipLabels';
 import useReminderNotifications from './reminderNotifications';
 import UndoToast from './UndoToast';
 import { formatDate as formatUtcDate, localDateString as getLocalDateString } from './dates';
-import { AddIcon } from './icons';
+import { AddIcon, TabIcon } from './icons';
+import EmptyState from './EmptyState';
+import FamilyStats from './FamilyStats';
 import { SECTIONS, hasSectionAccess } from './sections';
 
 // Loaded on first visit: it carries the map library, which other pages don't need.
@@ -838,9 +840,9 @@ function App() {
         <section className="page-content">
           <h1 className="visually-hidden">Family</h1>
           <nav className="section-tabs" aria-label="Family sections">
-            <button type="button" className={familyTab === 'members' ? 'active' : ''} aria-pressed={familyTab === 'members'} onClick={() => setFamilyTab('members')}>Family members</button>
-            <button type="button" className={familyTab === 'graph' ? 'active' : ''} aria-pressed={familyTab === 'graph'} onClick={() => { setGraphFocus(null); setFamilyTab('graph'); }}>Family graph</button>
-            <button type="button" className={familyTab === 'dates' ? 'active' : ''} aria-pressed={familyTab === 'dates'} onClick={() => setFamilyTab('dates')}>Milestones</button>
+            <button type="button" className={familyTab === 'members' ? 'active' : ''} aria-pressed={familyTab === 'members'} onClick={() => setFamilyTab('members')}><TabIcon glyph="⌂" color="teal" />Family members</button>
+            <button type="button" className={familyTab === 'graph' ? 'active' : ''} aria-pressed={familyTab === 'graph'} onClick={() => { setGraphFocus(null); setFamilyTab('graph'); }}><TabIcon glyph="❖" color="blue" />Family graph</button>
+            <button type="button" className={familyTab === 'dates' ? 'active' : ''} aria-pressed={familyTab === 'dates'} onClick={() => setFamilyTab('dates')}><TabIcon glyph="⚑" color="purple" />Milestones</button>
           </nav>
           {familyTab === 'dates' ? (
             <ImportantDates
@@ -869,48 +871,49 @@ function App() {
               focus={graphFocus}
             />
           ) : <>
-          <div className="summary-row">
+          <div className="summary-row family-summary">
             <UpcomingEvent members={members} />
+            {!isLoading && !isLoadError && <FamilyStats members={members} />}
           </div>
 
-          <section className="members-panel" aria-labelledby="members-heading">
-            <div className="panel-heading">
-              <div>
-                <h2 id="members-heading">Your people</h2>
-                <p>All the wonderful people in your family.</p>
+          <section className="family-list-section" aria-labelledby="members-heading">
+            <h2 id="members-heading" className="visually-hidden">Your people</h2>
+            <div className="members-panel nr-search-panel family-list-toolbar">
+              <div className="member-toolbar nr-search-toolbar">
+                <label className="search-box">
+                  <span className="search-icon" aria-hidden="true">⌕</span>
+                  <span className="visually-hidden">Search family members</span>
+                  <input
+                    type="search"
+                    placeholder="Search by name or relationship..."
+                    value={search}
+                    onChange={(event) => setSearch(event.target.value)}
+                  />
+                  <kbd>⌘ K</kbd>
+                </label>
+                <div className="nr-search-actions">
+                  {members.length > 1 && <PerspectivePicker members={members} meId={meId} onChange={setMeId} />}
+                  <span className="member-count">
+                    {filteredMembers.length} {filteredMembers.length === 1 ? 'person' : 'people'}
+                  </span>
+                  {authUser.role === 'super_admin' && <button aria-label="Add family member"
+                    className="primary-button"
+                    type="button"
+                    disabled={isReorderingMembers}
+                    onClick={() => openMemberForm()}
+                  >
+                    <AddIcon />Family member
+                  </button>}
+                </div>
               </div>
-              {authUser.role === 'super_admin' && <button aria-label="Add family member"
-                className="primary-button"
-                type="button"
-                disabled={isReorderingMembers}
-                onClick={() => openMemberForm()}
-              >
-                <AddIcon />Family member
-              </button>}
             </div>
+
+            <div className="members-panel">
             {authUser.role !== 'super_admin' && (
               <p className="family-readonly-note">
                 Only a super administrator can change family information.
               </p>
             )}
-
-            <div className="member-toolbar">
-              <label className="search-box">
-                <span className="search-icon" aria-hidden="true">⌕</span>
-                <span className="visually-hidden">Search family members</span>
-                <input
-                  type="search"
-                  placeholder="Search by name or relationship..."
-                  value={search}
-                  onChange={(event) => setSearch(event.target.value)}
-                />
-                <kbd>⌘ K</kbd>
-              </label>
-              {members.length > 1 && <PerspectivePicker members={members} meId={meId} onChange={setMeId} />}
-              <span className="member-count">
-                {filteredMembers.length} {filteredMembers.length === 1 ? 'person' : 'people'}
-              </span>
-            </div>
 
             {apiError && (
               <div className="error-message" role="alert">
@@ -929,15 +932,11 @@ function App() {
             {apiNotice && <p className="api-notice" role="status">{apiNotice}</p>}
 
             {isLoading ? (
-              <div className="empty-state" role="status">
-                <h3>Loading your family</h3>
-                <p>Connecting to your family database…</p>
-              </div>
+              <div role="status"><EmptyState icon="⌂" color="teal" title="Loading your family">
+                Connecting to your family database…</EmptyState></div>
             ) : isLoadError ? (
-              <div className="empty-state">
-                <h3>Family members are unavailable</h3>
-                <p>Fix the connection and try again to load your family information.</p>
-              </div>
+              <EmptyState icon="!" color="red" title="Family members are unavailable">
+                Fix the connection and try again to load your family information.</EmptyState>
             ) : filteredMembers.length > 0 ? (
               <div className="members-list">
                 {filteredMembers.map((member, index) => (
@@ -1070,7 +1069,7 @@ function App() {
                         Edit
                       </button>
                       <button
-                        className="member-edit-button"
+                        className="member-edit-button member-delete-button"
                         type="button"
                         disabled={isReorderingMembers || deletingMemberId !== null}
                         aria-label={`Delete ${memberFullName(member)}`}
@@ -1083,36 +1082,28 @@ function App() {
                 ))}
               </div>
             ) : (
-              <div className="empty-state">
-                <div className="empty-illustration" aria-hidden="true">
-                  <span className="empty-circle empty-circle-one" />
-                  <span className="empty-circle empty-circle-two" />
-                  <span className="empty-circle empty-circle-three" />
-                  <span className="empty-base" />
-                  <span className="empty-sparkle">✳</span>
-                </div>
-                <h3>{search ? 'No family members found' : 'Your family story starts here'}</h3>
-                <p>
-                  {search
-                    ? 'Try another name or relationship.'
-                    : 'Add someone special to start building your family space.'}
-                </p>
-                {!search && authUser.role === 'super_admin' && (
+              <EmptyState icon={search ? '⌕' : '⌂'} color={search ? 'gray' : 'teal'}
+                title={search ? 'No family members found' : 'Your family story starts here'}
+                action={!search && authUser.role === 'super_admin' && (
                   <button
-                    className="secondary-button"
+                    className="primary-button"
                     type="button"
                     onClick={() => openMemberForm()}
                   >
                     <AddIcon />Add your first member
                   </button>
-                )}
-              </div>
+                )}>
+                {search
+                  ? 'Try another name or relationship.'
+                  : 'Add someone special to start building your family space.'}
+              </EmptyState>
             )}
 
             <p className="storage-note">
               <span className="storage-note-icon icon-badge icon-badge-indigo" aria-hidden="true">i</span>
               Family information is saved to your connected database.
             </p>
+            </div>
           </section>
           </>}
         </section>
@@ -1121,8 +1112,8 @@ function App() {
           <section className="page-content" aria-labelledby="giving-heading">
             <h1 id="giving-heading" className="visually-hidden">Gifts &amp; Giving</h1>
             <nav className="section-tabs" aria-label="Gifts and giving sections">
-              {hasGiftsPageAccess && <button type="button" className={activePage === 'gifts' ? 'active' : ''} aria-pressed={activePage === 'gifts'} onClick={() => navigateTo('gifts')}>Gift</button>}
-              {hasCharityPageAccess && <button type="button" className={activePage === 'charity' ? 'active' : ''} aria-pressed={activePage === 'charity'} onClick={() => navigateTo('charity')}>Charity</button>}
+              {hasGiftsPageAccess && <button type="button" className={activePage === 'gifts' ? 'active' : ''} aria-pressed={activePage === 'gifts'} onClick={() => navigateTo('gifts')}><TabIcon glyph="✦" color="orange" />Gift</button>}
+              {hasCharityPageAccess && <button type="button" className={activePage === 'charity' ? 'active' : ''} aria-pressed={activePage === 'charity'} onClick={() => navigateTo('charity')}><TabIcon glyph="♡" color="rose" />Charity</button>}
             </nav>
             {hasGiftsPageAccess && (
               <GiftLog

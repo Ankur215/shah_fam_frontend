@@ -243,7 +243,7 @@ test('shows the family member empty state after loading members from the API', a
   ).toBeInTheDocument();
   fireEvent.click(screen.getByRole('button', { name: 'Family', exact: true }));
   expect(
-    await screen.findByRole('heading', { name: /your family story starts here/i })
+    await screen.findByText(/your family story starts here/i)
   ).toBeInTheDocument();
   expect(screen.queryByLabelText('Select family workspace')).not.toBeInTheDocument();
   expect(screen.getByText('Super admin')).toBeInTheDocument();
@@ -1550,7 +1550,7 @@ test('archives a family member through the API after confirmation', async () => 
   fireEvent.click(await screen.findByRole('button', { name: 'Delete Asha Shah' }));
 
   expect(
-    await screen.findByRole('heading', { name: /your family story starts here/i })
+    await screen.findByText(/your family story starts here/i)
   ).toBeInTheDocument();
   expect(screen.getByRole('status')).toHaveTextContent('Asha Shah was archived.');
   expect(window.confirm).toHaveBeenCalledWith(

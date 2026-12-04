@@ -6,6 +6,7 @@ import { formatElapsedYears } from './elapsedYears';
 import { memberFullName } from './members';
 import { formatDate as displayDate, localDateString } from './dates';
 import { AddIcon } from './icons';
+import EmptyState from './EmptyState';
 
 const endpoint = `${API_URL}/api/important-dates`;
 
@@ -155,7 +156,7 @@ function ImportantDates({ members, membersLoading, membersError, onRetryMembers,
 
   return (
     <>
-    <div className="summary-row">
+    <div className="summary-row important-dates-summary">
       <UpcomingEventCard
         date={!loading && !loadError ? upcoming?.next : undefined}
         description={upcoming && chronologicalEvents.filter((item) => item.next === upcoming.next)
@@ -166,33 +167,33 @@ function ImportantDates({ members, membersLoading, membersError, onRetryMembers,
             : 'No upcoming milestones'}
       />
     </div>
-    <section className="members-panel important-dates" aria-labelledby="important-dates-heading">
-      <div className="panel-heading">
-        <div>
-          <h2 id="important-dates-heading">Milestones</h2>
-          <p>Remember the moments that shaped your family, like buying your first home or car.</p>
+    <section className="family-list-section important-dates" aria-labelledby="important-dates-heading">
+      <h2 id="important-dates-heading" className="visually-hidden">Milestones</h2>
+      <div className="members-panel nr-search-panel family-list-toolbar">
+        <div className="member-toolbar nr-search-toolbar">
+          <label className="search-box">
+            <span className="search-icon" aria-hidden="true">⌕</span>
+            <span className="visually-hidden">Search milestones</span>
+            <input
+              type="search"
+              placeholder="Search by title, member, or date..."
+              value={search}
+              onChange={(event) => setSearch(event.target.value)}
+            />
+          </label>
+          <div className="nr-search-actions">
+            <span className="member-count">
+              {filteredEvents.length} {filteredEvents.length === 1 ? 'milestone' : 'milestones'}
+            </span>
+            {canEdit && <button aria-label="Add milestone" className="primary-button" type="button" disabled={busy || membersLoading || membersError} onClick={() => {
+              setFormError('');
+              setEditing({});
+            }}><AddIcon />Milestone</button>}
+          </div>
         </div>
-        {canEdit && <button aria-label="Add milestone" className="primary-button" type="button" disabled={busy || membersLoading || membersError} onClick={() => {
-          setFormError('');
-          setEditing({});
-        }}><AddIcon />Milestone</button>}
       </div>
+      <div className="members-panel">
       {!canEdit && <p className="family-readonly-note">Only a super administrator can change family information.</p>}
-      <div className="member-toolbar">
-        <label className="search-box">
-          <span className="search-icon" aria-hidden="true">⌕</span>
-          <span className="visually-hidden">Search milestones</span>
-          <input
-            type="search"
-            placeholder="Search by title, member, or date..."
-            value={search}
-            onChange={(event) => setSearch(event.target.value)}
-          />
-        </label>
-        <span className="member-count">
-          {filteredEvents.length} {filteredEvents.length === 1 ? 'milestone' : 'milestones'}
-        </span>
-      </div>
       {error && <div className="error-message" role="alert">
         <span>{error}</span>
         <button className="retry-button" type="button" onClick={() => setAttempt((value) => value + 1)}>Reload</button>
@@ -201,7 +202,7 @@ function ImportantDates({ members, membersLoading, membersError, onRetryMembers,
         <span>Could not load family member choices.</span>
         <button className="retry-button" type="button" onClick={onRetryMembers}>Retry</button>
       </div>}
-      {loading || membersLoading ? <div className="empty-state" role="status">Loading milestones…</div>
+      {loading || membersLoading ? <div role="status"><EmptyState icon="⚑" color="purple" title="Loading milestones…" /></div>
         : filteredEvents.length ? <div className="important-date-list">
           {filteredEvents.map((item, index) => {
             const member = members.find((person) => person.id === item.familyMemberId);
@@ -224,15 +225,16 @@ function ImportantDates({ members, membersLoading, membersError, onRetryMembers,
                 <button className="member-move-button" type="button" disabled={busy || loadError || membersError || Boolean(query) || index === 0} title={query ? 'Clear search to reorder the full list' : 'Move up'} aria-label={`Move ${item.title} up`} onClick={() => moveDate(index, -1)}>↑</button>
                 <button className="member-move-button" type="button" disabled={busy || loadError || membersError || Boolean(query) || index === events.length - 1} title={query ? 'Clear search to reorder the full list' : 'Move down'} aria-label={`Move ${item.title} down`} onClick={() => moveDate(index, 1)}>↓</button>
                 <button className="member-edit-button" type="button" disabled={busy || membersError} aria-label={`Edit ${item.title}`} onClick={() => { setFormError(''); setEditing(item); }}>Edit</button>
-                <button className="member-edit-button" type="button" disabled={busy} aria-label={`Delete ${item.title}`} onClick={() => remove(item)}>Delete</button>
+                <button className="member-edit-button member-delete-button" type="button" disabled={busy} aria-label={`Delete ${item.title}`} onClick={() => remove(item)}>Delete</button>
               </div>}
             </article>;
           })}
-        </div> : !error && !membersError && <div className="empty-state">
-          <h3>{query ? 'No milestones found' : 'No milestones yet'}</h3>
-          <p>{query ? 'Try another title, member, or date.' : 'Add a moment like moving into your home or buying your first car.'}</p>
-        </div>}
+        </div> : !error && !membersError && <EmptyState icon={query ? '⌕' : '⚑'} color={query ? 'gray' : 'purple'}
+          title={query ? 'No milestones found' : 'No milestones yet'}>
+          {query ? 'Try another title, member, or date.' : 'Add a moment like moving into your home or buying your first car.'}
+        </EmptyState>}
       <p className="storage-note">Yearly milestones on February 29 are observed on February 28 in non-leap years.</p>
+      </div>
       {editing && <FormDialog title={editing.id ? 'Edit milestone' : 'Add milestone'} onClose={() => setEditing(null)} isBusy={busy}>
         <form onSubmit={save}>
           <div className="form-grid">

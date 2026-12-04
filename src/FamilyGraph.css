@@ -1,6 +1,6 @@
 .family-graph-page {
   display: grid;
-  gap: 20px;
+  gap: 12px;
   min-width: 0;
 }
 
@@ -12,17 +12,6 @@
   gap: 12px;
 }
 
-.family-graph-header h2 {
-  margin: 0 0 4px;
-  color: var(--family-heading);
-  font: 500 20px Georgia, serif;
-}
-
-.family-graph-header p {
-  margin: 0;
-  color: #65756a;
-  font-size: 12px;
-}
 
 .family-graph-panel,
 .family-graph-state {
@@ -786,3 +775,19 @@
     flex: 0 0 auto;
   }
 }
+
+/* Header: the same search toolbar row as Notes and Reminders. */
+.family-graph-header { display: block; }
+.family-graph-instructions { flex: 1 1 260px; margin: 0; color: #8a938c; font-size: 11px; line-height: 1.5; }
+/* Phones: unlike the Reminders toolbar (icon-only buttons), this one wraps —
+   search on its own row, then the point of view and the button. */
+@media (max-width: 740px) {
+  .family-graph-header .member-toolbar.nr-search-toolbar { flex-wrap: wrap; }
+  .family-graph-header .nr-search-toolbar .family-graph-search { flex: 1 1 100%; max-width: none; }
+  .family-graph-header .nr-search-toolbar .nr-search-actions { width: 100%; min-width: 0; flex-wrap: wrap; justify-content: space-between; }
+  .family-graph-header .nr-search-actions select { max-width: 100%; min-width: 0; }
+  .family-graph-page > * { min-width: 0; }
+}
+/* Keep the graph area (and the "Not connected yet" tray) within the screen. */
+.family-graph-main { grid-template-columns: minmax(0, 1fr); }
+.family-graph-tray, .family-graph-tray-list { min-width: 0; }

@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import EmptyState from './EmptyState';
 import './FamilyGraph.css';
 import { FamilyGraphPanel, RelationPicker, birthdayText } from './FamilyGraphPanel';
 import { buildFamilyIndex, directRelatives, lineageIds, relationshipText } from './kinship';
@@ -670,23 +671,36 @@ function FamilyGraph({
   }
 
   const dragFrom = drag ? graph.memberPositions.get(drag.fromId) : null;
+  const hint = canEdit
+    ? 'Drag one person onto another to connect them, or select someone to see and change their links.'
+    : 'Select someone to see their family links.';
+  // The row under the tabs, like the Notes and Reminders toolbar: search on
+  // the left, point of view and actions on the right.
   const header = (
-    <header className="family-graph-header">
-      <div>
-        <h2 id="family-graph-title">Family graph</h2>
-        <p>{canEdit
-          ? 'Drag one person onto another to connect them, or select someone to see and change their links.'
-          : 'Select someone to see their family links.'}</p>
+    <div className="members-panel nr-search-panel family-graph-header">
+      <h2 id="family-graph-title" className="visually-hidden">Family graph</h2>
+      <div className="member-toolbar nr-search-toolbar">
+        <form className="search-box family-graph-search" role="search" onSubmit={(event) => {
+          event.preventDefault();
+          if (matches[0]) selectMember(matches[0].id);
+        }}>
+          <span className="search-icon" aria-hidden="true">⌕</span>
+          <input type="search" placeholder="Find a person…" aria-label="Find a person in the graph"
+            value={query} disabled={!members.length} onChange={(event) => setQuery(event.target.value)} />
+          {trimmedQuery && <span className="family-graph-match-count" aria-live="polite">
+            {matches.length ? `${matches.length} found` : 'No one found'}
+          </span>}
+        </form>
+        <div className="nr-search-actions family-graph-actions">
+          {onChangeMe && members.length > 1 && (
+            <PerspectivePicker members={members} meId={meId} onChange={onChangeMe} />
+          )}
+          <button className="secondary-button" type="button" onClick={onManageMembers}>
+            View family members
+          </button>
+        </div>
       </div>
-      <div className="family-graph-actions">
-        {onChangeMe && members.length > 1 && (
-          <PerspectivePicker members={members} meId={meId} onChange={onChangeMe} />
-        )}
-        <button className="secondary-button" type="button" onClick={onManageMembers}>
-          View family members
-        </button>
-      </div>
-    </header>
+    </div>
   );
 
   if (isLoading || isLoadError || members.length === 0) {
@@ -702,11 +716,12 @@ function FamilyGraph({
           </div>
         ) : (
           <div className="family-graph-state">
-            <h2>Add family members to begin</h2>
-            <p>Your graph will appear here after you add people to your family space.</p>
-            <button className="primary-button" type="button" onClick={onManageMembers}>
-              Go to family members
-            </button>
+            <EmptyState icon="❖" color="blue" title="Add family members to begin"
+              action={<button className="primary-button" type="button" onClick={onManageMembers}>
+                Go to family members
+              </button>}>
+              Your graph will appear here after you add people to your family space.
+            </EmptyState>
           </div>
         )}
       </section>
@@ -718,17 +733,7 @@ function FamilyGraph({
       {header}
       <section className="family-graph-panel" aria-label="Family relationships">
         <div className="family-graph-toolbar">
-          <form className="family-graph-search" role="search" onSubmit={(event) => {
-            event.preventDefault();
-            if (matches[0]) selectMember(matches[0].id);
-          }}>
-            <span className="search-icon" aria-hidden="true">⌕</span>
-            <input type="search" placeholder="Find a person…" aria-label="Find a person in the graph"
-              value={query} onChange={(event) => setQuery(event.target.value)} />
-            {trimmedQuery && <span className="family-graph-match-count" aria-live="polite">
-              {matches.length ? `${matches.length} found` : 'No one found'}
-            </span>}
-          </form>
+          <p className="family-graph-instructions">{hint}</p>
           {treeMembers.length > 0 && <div className="family-graph-zoom" role="group" aria-label="Zoom">
             <button type="button" aria-label="Zoom out" disabled={zoom <= ZOOM_STEPS[0]} onClick={() => zoomBy(-1)}>−</button>
             <button type="button" className="family-graph-zoom-level" aria-label="Reset zoom to 100%"
