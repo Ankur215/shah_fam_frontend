@@ -285,3 +285,31 @@
     flex-basis: 100%;
   }
 }
+
+/* User accounts: a search toolbar row (as in Notes, Reminders, Family and
+   Gifts) above the list panel, instead of a title block. */
+.account-list-section { display: grid; gap: 12px; }
+.account-panel { padding-top: 14px; }
+.account-intro { margin: 0 0 4px; }
+.account-list li { border-bottom: 1px solid var(--family-border); }
+.account-avatar { --icon-badge-size: 32px; font-family: Georgia, 'Times New Roman', serif; font-size: 14px !important; }
+.account-identity { gap: 12px; }
+.account-access { display: flex; flex-wrap: wrap; gap: 2px 6px; align-items: baseline; }
+.account-access-label {
+  color: #9ba39d; font-size: 9px; font-weight: 700; letter-spacing: 1.25px; text-transform: uppercase;
+}
+.account-actions { margin-left: auto; gap: 4px; }
+.account-form-actions { display: flex; justify-content: flex-end; gap: 10px; padding-top: 6px; }
+.account-save { justify-self: start; margin-top: 6px; }
+.account-theme-name { color: #859087; font-weight: 500; }
+@media (max-width: 740px) {
+  .account-toolbar .member-toolbar.nr-search-toolbar { flex-wrap: wrap; }
+  .account-toolbar .nr-search-toolbar .search-box { flex: 1 1 100%; width: 100%; max-width: none; }
+  .account-toolbar .nr-search-toolbar .nr-search-actions { width: 100%; min-width: 0; flex-wrap: wrap; }
+  .account-toolbar .member-count { margin-right: auto; align-self: center; }
+}
+/* Row Edit / Delete: the same text links as the Family and Gifts rows. */
+.account-actions .member-edit-button { padding: 6px 4px; border: 0; background: transparent; color: var(--family-primary); font-size: 10px; }
+.account-actions .member-delete-button { color: #a45c4d; }
+.account-actions .member-edit-button:hover { text-decoration: underline; }
+.account-intro { padding-top: 0; border-top: 0; }

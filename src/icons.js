@@ -72,7 +72,8 @@ export function TrashIcon() {
 
 // Round colored badge with a white glyph, for section tab bars (the same look
 // as the Notes, Reminders and Habits tabs).
-// The clock glyph draws small, so it gets a larger size (as in the Notes tabs).
+// Some glyphs draw small (clock, pawn, gear), so they get a larger size.
+const LARGE_GLYPHS = new Set(['◷', '♙', '⚙\uFE0E']);
 export function TabIcon({ glyph, color }) {
-  return <span className={`tab-icon icon-badge icon-badge-${color}${glyph === '◷' ? ' tab-icon-large' : ''}`} aria-hidden="true">{glyph}</span>;
+  return <span className={`tab-icon icon-badge icon-badge-${color}${LARGE_GLYPHS.has(glyph) ? ' tab-icon-large' : ''}`} aria-hidden="true">{glyph}</span>;
 }

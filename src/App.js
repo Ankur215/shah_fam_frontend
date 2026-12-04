@@ -1110,7 +1110,7 @@ function App() {
           <section className="page-content" aria-labelledby="giving-heading">
             <h1 id="giving-heading" className="visually-hidden">Gifts &amp; Giving</h1>
             <nav className="section-tabs" aria-label="Gifts and giving sections">
-              {hasGiftsPageAccess && <button type="button" className={activePage === 'gifts' ? 'active' : ''} aria-pressed={activePage === 'gifts'} onClick={() => navigateTo('gifts')}><TabIcon glyph="✦" color="orange" />Gift</button>}
+              {hasGiftsPageAccess && <button type="button" className={activePage === 'gifts' ? 'active' : ''} aria-pressed={activePage === 'gifts'} onClick={() => navigateTo('gifts')}><TabIcon glyph="▤" color="orange" />Gift</button>}
               {hasCharityPageAccess && <button type="button" className={activePage === 'charity' ? 'active' : ''} aria-pressed={activePage === 'charity'} onClick={() => navigateTo('charity')}><TabIcon glyph="♡" color="rose" />Charity</button>}
             </nav>
             {hasGiftsPageAccess && (

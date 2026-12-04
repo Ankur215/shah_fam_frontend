@@ -23,7 +23,7 @@ import { SORTS, knownCompanions, plural, shortDate, sortItems } from './travelFo
 
 const TABS = [
   { id: 'dashboard', label: 'Overview', glyph: '◎', color: 'indigo' },
-  { id: 'restaurants', label: 'Restaurants', glyph: '✦', color: 'orange' },
+  { id: 'restaurants', label: 'Restaurants', glyph: 'Ψ', color: 'orange' },
   { id: 'trips', label: 'Trips', glyph: '✈\uFE0E', color: 'blue' },
   { id: 'map', label: 'Map', glyph: '⌖', color: 'teal' },
   { id: 'insights', label: 'Insights & AI', glyph: '✧', color: 'purple' },

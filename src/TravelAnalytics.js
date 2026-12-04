@@ -17,7 +17,7 @@ const SUMMARY_TILES = [
   ['trips', 'Trips taken', '✈\uFE0E', 'indigo', 'trips'],
   ['countries', 'Countries', '◎', 'teal', 'map'],
   ['cities', 'Cities explored', '⌂', 'blue', 'map'],
-  ['restaurants', 'Restaurants', '✦', 'orange', 'restaurants'],
+  ['restaurants', 'Restaurants', 'Ψ', 'orange', 'restaurants'],
   ['attractions', 'Places & activities', '★', 'amber', 'trips'],
   ['hotels', 'Hotel stays', 'H', 'green', 'trips'],
   ['photos', 'Photos', '▣', 'rose', 'dashboard'],

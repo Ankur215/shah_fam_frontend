@@ -3,7 +3,8 @@ import './AccountManagement.css';
 import { API_URL, apiFetch, readApiResponse } from './api';
 import FAMILY_THEMES from './familyThemes';
 import FormDialog from './FormDialog';
-import { AddIcon } from './icons';
+import { AddIcon, TabIcon } from './icons';
+import EmptyState from './EmptyState';
 
 const ACCESS_MODULES = {
   family: 'Family members and family tree',
@@ -398,7 +399,7 @@ const AccountManagement = forwardRef(function AccountManagement({
             onClick={() => setAccountSection('accounts')}
             type="button"
           >
-            User accounts
+            <TabIcon glyph="♙" color="gray" />User accounts
           </button>
           <button
             aria-pressed={accountSection === 'settings'}
@@ -406,7 +407,7 @@ const AccountManagement = forwardRef(function AccountManagement({
             onClick={() => setAccountSection('settings')}
             type="button"
           >
-            Settings
+            <TabIcon glyph={'⚙\uFE0E'} color="brand" />Settings
           </button>
         </nav>
       )}
@@ -447,7 +448,7 @@ const AccountManagement = forwardRef(function AccountManagement({
                 className="account-theme-picker"
                 disabled={!isPrimaryWorkspace || isSavingAppearance}
               >
-                <legend>Color theme</legend>
+                <legend>Color theme <span className="account-theme-name">· {FAMILY_THEMES.find((theme) => theme.id === familyTheme)?.label || ''}</span></legend>
                 <div className="account-theme-options">
                   {FAMILY_THEMES.map((theme) => (
                     <label
@@ -482,7 +483,7 @@ const AccountManagement = forwardRef(function AccountManagement({
                 <p className="account-notice" role="status">{appearanceNotice}</p>
               )}
               <button
-                className="account-submit"
+                className="primary-button account-save"
                 disabled={!isPrimaryWorkspace || isSavingAppearance}
                 type="submit"
               >
@@ -493,57 +494,56 @@ const AccountManagement = forwardRef(function AccountManagement({
       )}
 
       {(!isSuperAdmin || accountSection === 'accounts') && (
-        <section className="members-panel account-panel" aria-labelledby="existing-accounts-heading">
-        <div className="panel-heading">
-          <div>
-            <h2 id="existing-accounts-heading">Existing accounts</h2>
-            <p>
-              {isSuperAdmin
-                ? 'Create admins and users within your family tenant. Promoting an admin creates an independent copy of their family data.'
-                : 'Manage users in your family workspace. Become a super admin to manage a separate copy of your family tree.'}
-            </p>
-          </div>
-          <div className="account-panel-actions">
-            {!isSuperAdmin && (
-              <button
-                className="secondary-button"
-                disabled={isPromoting}
-                onClick={handleSelfPromotion}
+        <section className="account-list-section" aria-labelledby="existing-accounts-heading">
+        <h2 id="existing-accounts-heading" className="visually-hidden">Existing accounts</h2>
+        <div className="members-panel nr-search-panel account-toolbar">
+          <div className="member-toolbar nr-search-toolbar">
+            <label className="search-box">
+              <span className="search-icon" aria-hidden="true">⌕</span>
+              <span className="visually-hidden">Search user accounts</span>
+              <input
+                type="search"
+                placeholder="Search by email or role..."
+                value={search}
+                onChange={(event) => setSearch(event.target.value)}
+              />
+            </label>
+            <div className="nr-search-actions">
+              <span className="member-count">
+                {filteredUsers.length} {filteredUsers.length === 1 ? 'account' : 'accounts'}
+              </span>
+              {!isSuperAdmin && (
+                <button
+                  className="secondary-button"
+                  disabled={isPromoting}
+                  onClick={handleSelfPromotion}
+                  type="button"
+                >
+                  {isPromoting ? 'Creating independent family copy…' : 'Become a super admin'}
+                </button>
+              )}
+              <button aria-label="Create an account"
+                className="primary-button"
                 type="button"
+                disabled={isLoading}
+                onClick={() => {
+                  setError('');
+                  setNotice('');
+                  setIsCreateOpen(true);
+                }}
               >
-                {isPromoting ? 'Creating independent family copy…' : 'Become a super admin'}
+                <AddIcon />Account
               </button>
-            )}
-            <button aria-label="Create an account"
-              className="primary-button"
-              type="button"
-              disabled={isLoading}
-              onClick={() => {
-                setError('');
-                setNotice('');
-                setIsCreateOpen(true);
-              }}
-            >
-              <AddIcon />Account
-            </button>
+            </div>
           </div>
         </div>
-        <p className="family-readonly-note">Only super admins can change family information.</p>
-        <div className="member-toolbar">
-          <label className="search-box">
-            <span className="search-icon" aria-hidden="true">⌕</span>
-            <span className="visually-hidden">Search user accounts</span>
-            <input
-              type="search"
-              placeholder="Search by email or role..."
-              value={search}
-              onChange={(event) => setSearch(event.target.value)}
-            />
-          </label>
-          <span className="member-count">
-            {filteredUsers.length} {filteredUsers.length === 1 ? 'account' : 'accounts'}
-          </span>
-        </div>
+        <div className="members-panel account-panel">
+        <p className="storage-note account-intro">
+          <span className="storage-note-icon icon-badge icon-badge-indigo" aria-hidden="true">i</span>
+          {isSuperAdmin
+            ? 'Create admins and users within your family. Promoting an admin creates an independent copy of their family data.'
+            : 'Manage users in your family workspace. Only super admins can change family information. Become a super admin to manage a separate copy of your family tree.'}
+        </p>
         {isCreateOpen && (
         <FormDialog
           title="Create an account"
@@ -622,7 +622,7 @@ const AccountManagement = forwardRef(function AccountManagement({
         </FormDialog>
         )}
         {isLoading ? (
-          <div className="empty-state" role="status">Loading accounts…</div>
+          <div role="status"><EmptyState icon="♙" color="gray" title="Loading accounts…" /></div>
         ) : filteredUsers.length ? (
           <ul className="account-list">
             {filteredUsers.map((user) => (
@@ -673,16 +673,17 @@ const AccountManagement = forwardRef(function AccountManagement({
                       value={editPassword}
                     />
                     {error && <p className="account-error" role="alert">{error}</p>}
-                    <div className="account-actions">
-                      <button disabled={isUpdating} type="submit">
-                        {isUpdating ? 'Saving…' : 'Save changes'}
-                      </button>
+                    <div className="account-form-actions">
                       <button
+                        className="cancel-button"
                         disabled={isUpdating}
                         onClick={cancelEditing}
                         type="button"
                       >
                         Cancel
+                      </button>
+                      <button className="primary-button" disabled={isUpdating} type="submit">
+                        {isUpdating ? 'Saving…' : 'Save changes'}
                       </button>
                     </div>
                   </form>
@@ -690,6 +691,8 @@ const AccountManagement = forwardRef(function AccountManagement({
                 )}
                   <>
                     <div className="account-identity">
+                    <span className={`account-avatar icon-badge icon-badge-${user.role === 'super_admin' ? 'brand' : user.role === 'admin' ? 'indigo' : 'teal'}`}
+                      aria-hidden="true">{(user.email || '?').charAt(0).toUpperCase()}</span>
                     <span className={`account-role account-role-${user.role}`}>
                       {user.role === 'super_admin'
                         ? 'Super admin'
@@ -707,9 +710,10 @@ const AccountManagement = forwardRef(function AccountManagement({
                     {(user.role === 'user' || user.role === 'admin') && (
                       <>
                         <small className="account-access">
-                          {(user.accessPages || [])
+                          <span className="account-access-label">Access</span>
+                          <span>{(user.accessPages || [])
                             .map((page) => ACCESS_MODULES[page] || page)
-                            .join(', ') || 'No page access'}
+                            .join(', ') || 'No page access'}</span>
                         </small>
                         <small className="account-access">
                           Family members: {familyMembers
@@ -721,6 +725,7 @@ const AccountManagement = forwardRef(function AccountManagement({
                           {(isSuperAdmin || user.role === 'user') && user.id !== authUser.id && (
                             <>
                               <button
+                                className="member-edit-button"
                                 disabled={deletingUserId !== null}
                                 onClick={() => startEditing(user)}
                                 type="button"
@@ -728,6 +733,7 @@ const AccountManagement = forwardRef(function AccountManagement({
                                 Edit
                               </button>
                               <button
+                                className="member-edit-button member-delete-button"
                                 disabled={deletingUserId !== null}
                                 onClick={() => handleDelete(user)}
                                 type="button"
@@ -744,11 +750,10 @@ const AccountManagement = forwardRef(function AccountManagement({
             ))}
           </ul>
         ) : (
-          <div className="empty-state">
-            <span className="empty-state-icon icon-badge icon-badge-gray" aria-hidden="true">{searchTerm && users.length ? '⌕' : '♙'}</span>
-            <span>{searchTerm && users.length ? 'No accounts match your search.' : 'No accounts found.'}</span>
-          </div>
+          <EmptyState icon={searchTerm && users.length ? '⌕' : '♙'} color="gray"
+            title={searchTerm && users.length ? 'No accounts match your search.' : 'No accounts found.'} />
         )}
+        </div>
         </section>
       )}
     </section>
