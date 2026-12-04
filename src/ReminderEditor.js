@@ -114,7 +114,7 @@ export function ReminderEditor({ reminder, lists, busy, error, onSave, onClose, 
     end: reminder.recurrence_end || '',
   });
   const [scope, setScope] = useState('occurrence');
-  const [listId, setListId] = useState(reminder.list_id ?? lists.find((list) => list.is_default)?.id ?? '');
+  const [listId, setListId] = useState(reminder.list_id ?? '');
   const hasDetails = Boolean(reminder.recurrence || (reminder.priority && reminder.priority !== 'None')
     || reminder.tags?.length || reminder.subtasks?.length);
   const ruleChanged = repeat.recurrence !== (reminder.recurrence || '')
@@ -141,7 +141,7 @@ export function ReminderEditor({ reminder, lists, busy, error, onSave, onClose, 
         recurrence_days: repeat.recurrence === 'weekly' ? repeat.days : [],
         recurrence_end: repeat.end || null,
       } : {}),
-      ...(listId ? { list_id: Number(listId) } : {}),
+      ...(listId && Number(listId) !== reminder.list_id ? { list_id: Number(listId) } : {}),
       ...(askScope ? { this_occurrence_only: scope === 'occurrence' } : {}),
     });
   }
@@ -172,7 +172,9 @@ export function ReminderEditor({ reminder, lists, busy, error, onSave, onClose, 
         <summary>More details</summary>
         <div className="nr-more-details-body">
           <div className="nr-form-row">
-            {lists.length > 0 && <label>List<select value={listId} onChange={(event) => setListId(event.target.value)}>
+            {lists.length > 0 && <label>List<select value={listId} required={!reminder.id} onChange={(event) => setListId(event.target.value)}>
+              <option value="">Choose a list</option>
+              {reminder.list_id && !lists.some((list) => list.id === reminder.list_id) && <option value={reminder.list_id}>Current list</option>}
               {lists.map((list) => <option key={list.id} value={list.id}>{list.name}</option>)}
             </select></label>}
             <label>Priority<select value={priority} onChange={(event) => setPriority(event.target.value)}>

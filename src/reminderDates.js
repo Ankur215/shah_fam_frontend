@@ -198,14 +198,13 @@ export function groupSmartView(key, items, { now = new Date(), lists = [], sort 
     // Search results include completed reminders; they come last in each list.
     const ordered = key === 'search'
       ? [...sorted].sort((a, b) => Number(a.is_completed) - Number(b.is_completed)) : sorted;
-    const defaultId = lists.find((list) => list.is_default)?.id;
     const known = new Set(lists.map((list) => list.id));
     const sections = lists.map((list) => ({
       key: `list-${list.id}`, title: list.name,
-      items: ordered.filter((item) => (item.list_id ?? defaultId) === list.id),
+      items: ordered.filter((item) => item.list_id === list.id),
     }));
     // Reminders whose list is not loaded (e.g. not shared with you) still show.
-    sections.push({ key: 'list-other', title: '', items: ordered.filter((item) => !known.has(item.list_id ?? defaultId)) });
+    sections.push({ key: 'list-other', title: '', items: ordered.filter((item) => !known.has(item.list_id)) });
     return sections.filter((section) => section.items.length);
   }
   return sorted.length ? [{ key, title: '', items: sorted }] : [];
@@ -224,10 +223,10 @@ export function tagCounts(items) {
 }
 
 // Applies the filter panel's choices: { tag, priority, listId, status }.
-export function applyReminderFilters(items, filters, defaultListId) {
+export function applyReminderFilters(items, filters) {
   return items.filter((item) => (!filters.tag || (item.tags || []).some((tag) => tag.toLowerCase() === filters.tag.toLowerCase()))
     && (!filters.priority || item.priority === filters.priority)
-    && (!filters.listId || (item.list_id ?? defaultListId) === filters.listId)
+    && (!filters.listId || item.list_id === filters.listId)
     && (!filters.status || (filters.status === 'open' ? !item.is_completed : item.is_completed)));
 }
 

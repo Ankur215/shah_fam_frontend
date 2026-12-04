@@ -80,7 +80,7 @@ test('smart lists: Today includes overdue, Scheduled groups by day, Flagged and 
 
 test('All groups by list in list order', () => {
   const lists = [{ id: 10, name: 'Reminders', is_default: true }, { id: 11, name: 'Shop' }];
-  const sections = groupSmartView('all', [item({ id: 1, list_id: 11 }), item({ id: 2, list_id: null })], { now, lists });
+  const sections = groupSmartView('all', [item({ id: 1, list_id: 11 }), item({ id: 2, list_id: 10 })], { now, lists });
   expect(sections.map((section) => section.title)).toEqual(['Reminders', 'Shop']);
 });
 

@@ -96,10 +96,10 @@ export function ReminderWorkspace({
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [filters, setFilters] = useState(NO_FILTERS);
   const [movingItem, setMovingItem] = useState(null);
+  const [smartListId, setSmartListId] = useState('');
   const newLine = useRef(null);
   // Enter on a reminder opens a new line directly below it (this reminder's id).
   const [insertAfter, setInsertAfter] = useState(null);
-  const defaultId = lists.find((list) => list.is_default)?.id;
   const listsById = new Map(lists.map((list) => [list.id, list]));
   // `search` (lowercase text from the page's search box) shows results here,
   // grouped by list, in place of the chosen list.
@@ -107,10 +107,10 @@ export function ReminderWorkspace({
   const selected = smartView || searching ? null : lists.find((list) => list.id === selectedListId);
   const query = filters.text.trim().toLowerCase();
   const activeFilterCount = [filters.text.trim(), filters.tag, filters.priority, filters.listId, filters.status].filter(Boolean).length;
-  const narrow = (items) => applyReminderFilters(items, filters, defaultId)
+  const narrow = (items) => applyReminderFilters(items, filters)
     .filter((item) => matchesReminderSearch(item, query, lists));
 
-  const listItems = selected ? reminders.filter((item) => (item.list_id ?? defaultId) === selected.id) : [];
+  const listItems = selected ? reminders.filter((item) => item.list_id === selected.id) : [];
   const completedCount = listItems.filter((item) => item.is_completed).length;
   // Completed reminders always come last; manual order (sort_order) otherwise.
   const orderedListItems = [...(listSort === 'manual' ? listItems : sortReminders(listItems, listSort))]
@@ -148,15 +148,15 @@ export function ReminderWorkspace({
     return {
       item, busy, now, snoozeTime,
       disabled: item.access === 'view',
-      listName: inList ? null : listsById.get(item.list_id ?? defaultId)?.name,
+      listName: inList ? null : listsById.get(item.list_id)?.name,
       onSave: (title) => onUpdateItem(item, { title }),
       onToggle: () => onUpdateItem(item, { is_completed: !item.is_completed }),
       onUpdate: (changes) => onUpdateItem(item, changes),
       onDetails: () => onEditItem(item),
       onTrash: () => onTrashItem(item),
       onSkip: onSkipItem ? () => onSkipItem(item) : null,
-      onEnter: () => (listsById.get(item.list_id ?? defaultId)?.access === 'view'
-        ? newLine.current?.focus() : setInsertAfter(item.id)),
+      onEnter: () => (listsById.has(item.list_id) && listsById.get(item.list_id).access !== 'view'
+        ? setInsertAfter(item.id) : newLine.current?.focus()),
     };
   }
 
@@ -175,9 +175,10 @@ export function ReminderWorkspace({
     setShowDetail(true);
   }
 
-  // Smart lists that can add reminders do so in the default list with a sensible preset.
   const smartDefaults = { today: { due_date: localDateString(now) }, all: {}, flagged: { is_flagged: true } };
-  const canAddInSmart = smartView in smartDefaults && defaultId && listsById.get(defaultId)?.access !== 'view';
+  const editableLists = lists.filter((list) => list.access !== 'view');
+  const smartList = editableLists.find((list) => list.id === Number(smartListId));
+  const canAddInSmart = smartView in smartDefaults && editableLists.length > 0;
 
   const smartLike = Boolean(smartView || searching);
   const filterUi = <>
@@ -199,7 +200,7 @@ export function ReminderWorkspace({
       inputRef={{ current: null }} label={`New reminder after ${item.title}`} placeholder="New reminder"
       onCancel={() => setInsertAfter(null)}
       onAdd={async (fields) => {
-        const created = await onAddItem({ ...fields, after_id: item.id }, item.list_id ?? defaultId);
+        const created = await onAddItem({ ...fields, after_id: item.id }, item.list_id);
         if (created) setInsertAfter(typeof created === 'number' ? created : null);
         return Boolean(created);
       }} />;
@@ -253,7 +254,7 @@ export function ReminderWorkspace({
       <section className="nr-note-list-group" aria-label={`${activeTab.label} lists`}>
         {activeTab.lists.map((list) => {
           const remaining = reminders.filter((item) =>
-            (item.list_id ?? defaultId) === list.id && !item.is_completed).length;
+            item.list_id === list.id && !item.is_completed).length;
           return <div key={list.id} className="nr-note-list-entry">
             <div className="nr-note-list-row">
               <button type="button"
@@ -306,11 +307,18 @@ export function ReminderWorkspace({
         {renderSections(sections, currentView.label, smartView === 'all')}
         {!sections.length && <EmptyState icon={activeFilterCount ? '⌕' : currentView.icon} color={activeFilterCount ? 'gray' : SMART_COLORS[smartView]}
           title={activeFilterCount ? 'No reminders match these filters.' : SMART_EMPTY[smartView]} />}
-        {canAddInSmart && <ul className="nr-lines" aria-label="Add a reminder">
-          <NewReminderLine inputRef={newLine} busy={busy} now={now} defaults={smartDefaults[smartView]}
-            placeholder={`New reminder in ${listsById.get(defaultId).name}`}
-            onAdd={(fields) => onAddItem(fields, defaultId)} />
-        </ul>}
+        {canAddInSmart && <>
+          <label>List for new reminder <select value={smartList?.id ?? ''} onChange={(event) => setSmartListId(event.target.value)}>
+            <option value="">Choose a list</option>
+            {editableLists.map((list) => <option key={list.id} value={list.id}>{list.name}</option>)}
+          </select></label>
+          {smartList && <ul className="nr-lines" aria-label="Add a reminder">
+            <NewReminderLine key={smartList.id} inputRef={newLine} busy={busy} now={now} defaults={smartDefaults[smartView]}
+              placeholder={`New reminder in ${smartList.name}`}
+              onAdd={(fields) => onAddItem(fields, smartList.id)} />
+          </ul>}
+        </>}
+        {smartView in smartDefaults && !editableLists.length && <p className="nr-help">Create a reminder list to add reminders.</p>}
       </> : selected ? <>
         <div className="nr-note-detail-toolbar">
           <button type="button" className="nr-note-back" onClick={() => setShowDetail(false)}>‹ Lists</button>
@@ -318,7 +326,7 @@ export function ReminderWorkspace({
           <div className="nr-actions">
             {selected.access !== 'view' && <button type="button" disabled={busy} onClick={() => onEditList(selected)}>Rename</button>}
             {selected.is_owner !== false && <button type="button" disabled={busy} onClick={() => setSharingList(true)}>Share</button>}
-            {selected.is_owner !== false && !selected.is_default && <ActionIconButton action="delete" disabled={busy}
+            {selected.is_owner !== false && <ActionIconButton action="delete" disabled={busy}
               label="Trash list" onClick={() => onTrashList(selected)} />}
             <MoreMenu label="More list actions" items={[
               completedCount > 0 && [`${showCompleted ? 'Hide' : 'Show'} completed (${completedCount})`,
@@ -329,10 +337,7 @@ export function ReminderWorkspace({
               selected.access !== 'view' && ['Edit tags', () => onEditMeta(selected, 'tags')],
             ]} />
           </div>
-          {/* The default list belongs to the whole family, not to one person. */}
-          {selected.is_default
-            ? <p className="nr-help">Everyone in your family can see this list.</p>
-            : selected.is_owner === false && <p className="nr-help">Shared with you{selected.access === 'view' ? ' (view only)' : ''}.</p>}
+          {selected.is_owner === false && <p className="nr-help">Shared with you{selected.access === 'view' ? ' (view only)' : ''}.</p>}
           {sharingList && <ShareDialog module="reminder" itemType="list" item={selected}
             title={`Share ${selected.name}`} onClose={() => setSharingList(false)} />}
         </div>

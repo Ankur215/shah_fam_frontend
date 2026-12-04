@@ -127,6 +127,43 @@ test('reports search includes test names and opening a report keeps the filters'
   expect(screen.getByRole('searchbox', { name: 'Search reports' })).toHaveValue('tsh');
 });
 
+test('report reminders require an editable list and use the selected list', async () => {
+  const calls = mockApi({
+    '/api/reminder-lists': [{ id: 21, name: 'Private' }, { id: 22, name: 'Read only', access: 'view' }],
+    '/api/reminders': (url, options) => options.method === 'POST' ? { id: 91 } : [],
+  });
+  render(<MedicalReports canUseReminders />);
+  await screen.findByRole('list', { name: 'Summary' });
+  fireEvent.click(screen.getAllByRole('button', { name: 'March blood work' })[0]);
+  const picker = await screen.findByLabelText('Reminder list');
+  expect(within(picker).queryByRole('option', { name: 'Read only' })).not.toBeInTheDocument();
+  const add = screen.getByRole('button', { name: 'Add reminder' });
+  expect(add).toBeDisabled();
+  fireEvent.change(picker, { target: { value: '21' } });
+  fireEvent.click(add);
+  await waitFor(() => expect(calls.some((call) => call.url === '/api/reminders' && call.method === 'POST')).toBe(true));
+  const body = JSON.parse(calls.find((call) => call.url === '/api/reminders' && call.method === 'POST').body);
+  expect(body).toEqual(expect.objectContaining({ title: 'Follow-up appointment', list_id: 21 }));
+});
+
+test('retest reminders require and use a selected list', async () => {
+  const flagged = { ...READINGS[0], value: '20', valueNum: 20 };
+  const calls = mockApi({
+    '/api/medical/readings': [flagged],
+    '/api/reminder-lists': [{ id: 21, name: 'Private' }],
+    '/api/reminders': (url, options) => options.method === 'POST' ? { id: 92 } : [],
+  });
+  render(<MedicalReports canUseReminders />);
+  fireEvent.click(await screen.findByRole('button', { name: 'Set a retest reminder' }));
+  const picker = await screen.findByLabelText('Reminder list');
+  expect(screen.getByRole('button', { name: 'Add reminder' })).toBeDisabled();
+  fireEvent.change(picker, { target: { value: '21' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Add reminder' }));
+  await waitFor(() => expect(calls.some((call) => call.url === '/api/reminders' && call.method === 'POST')).toBe(true));
+  const body = JSON.parse(calls.find((call) => call.url === '/api/reminders' && call.method === 'POST').body);
+  expect(body).toEqual(expect.objectContaining({ title: 'Repeat lab test', list_id: 21 }));
+});
+
 test('confirming an extracted reading sends a verification', async () => {
   const calls = mockApi({ '/api/medical/readings/3': (url, options) => ({ ...READINGS[2], isVerified: true, method: options.method }) });
   render(<MedicalReports />);

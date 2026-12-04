@@ -8,6 +8,7 @@ import { medicalApi } from './medicalApi';
 import { formatAge, formatDelta, healthInsights, readingValue } from './medicalReadings';
 import { FlagBadge } from './MedicalReportTrends';
 import { BellIcon } from './icons';
+import ReminderListPicker from './ReminderListPicker';
 
 function inTwoWeeks() {
   const date = new Date();
@@ -18,6 +19,7 @@ function inTwoWeeks() {
 function RetestReminder({ insight, reports, onDone }) {
   const [isOpen, setIsOpen] = useState(false);
   const [dueDate, setDueDate] = useState(inTwoWeeks);
+  const [listId, setListId] = useState('');
   const [error, setError] = useState('');
   const [isSaving, setIsSaving] = useState(false);
   if (!isOpen) {
@@ -32,7 +34,7 @@ function RetestReminder({ insight, reports, onDone }) {
       // should not reveal medical details.
       const created = await apiJson(`${API_URL}/api/reminders`, {
         method: 'POST',
-        body: JSON.stringify({ title: 'Repeat lab test', due_date: dueDate || null, description: 'Linked to a report in Medical reports.' }),
+        body: JSON.stringify({ title: 'Repeat lab test', list_id: Number(listId), due_date: dueDate || null, description: 'Linked to a report in Medical reports.' }),
       });
       const report = reports.find((item) => item.id === insight.latest.reportId);
       if (report?.isOwner) {
@@ -48,7 +50,8 @@ function RetestReminder({ insight, reports, onDone }) {
   }}>
     <input type="date" aria-label={`Retest date for ${insight.series.testName}`} value={dueDate}
       min={localDateString()} onChange={(event) => setDueDate(event.target.value)} />
-    <button type="submit" className="primary-button" disabled={isSaving}>Add reminder</button>
+    <ReminderListPicker value={listId} onChange={setListId} />
+    <button type="submit" className="primary-button" disabled={isSaving || !listId}>Add reminder</button>
     <button type="button" className="med-link-button" onClick={() => setIsOpen(false)}>Cancel</button>
     {error && <p className="med-error" role="alert">{error}</p>}
   </form>;

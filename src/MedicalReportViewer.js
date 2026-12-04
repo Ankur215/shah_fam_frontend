@@ -12,6 +12,7 @@ import MedicalReportTrends, { FlagBadge } from './MedicalReportTrends';
 import { StatusBadge } from './MedicalReportsList';
 import { ReportDetailsDialog } from './MedicalDialogs';
 import { ActionIconButton, AddIcon, BellIcon, DownloadIcon, ShareIcon } from './icons';
+import ReminderListPicker from './ReminderListPicker';
 
 function DocumentPreview({ document }) {
   const [url, setUrl] = useState(null);
@@ -132,6 +133,7 @@ function ReportReminders({ report, onLink }) {
   const [reminders, setReminders] = useState([]);
   const [type, setType] = useState(REMINDER_TYPES[0]);
   const [dueDate, setDueDate] = useState('');
+  const [listId, setListId] = useState('');
   const [error, setError] = useState('');
   const ids = report.reminderIds || [];
   const idKey = ids.join(',');
@@ -158,7 +160,7 @@ function ReportReminders({ report, onLink }) {
         // notifications, which should not show medical details.
         const created = await apiJson(`${API_URL}/api/reminders`, {
           method: 'POST',
-          body: JSON.stringify({ title: type, due_date: dueDate || null, description: 'Linked to a report in Medical reports.' }),
+          body: JSON.stringify({ title: type, list_id: Number(listId), due_date: dueDate || null, description: 'Linked to a report in Medical reports.' }),
         });
         await onLink([...ids, created.id]);
         setDueDate('');
@@ -170,7 +172,8 @@ function ReportReminders({ report, onLink }) {
         {REMINDER_TYPES.map((item) => <option key={item}>{item}</option>)}
       </select>
       <input type="date" aria-label="Reminder date" value={dueDate} min={localDateString()} onChange={(event) => setDueDate(event.target.value)} />
-      <button type="submit" className="secondary-button"><BellIcon />Add reminder</button>
+      <ReminderListPicker value={listId} onChange={setListId} />
+      <button type="submit" className="secondary-button" disabled={!listId}><BellIcon />Add reminder</button>
     </form>
     <p className="med-help">Added to your Reminders. The reminder title doesn’t include the report’s name, so notifications stay private.</p>
     {error && <p className="med-error" role="alert">{error}</p>}

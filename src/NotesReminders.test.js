@@ -23,7 +23,7 @@ const note = {
   group_name: 'Family', is_pinned: true, updated_at: '2026-01-01T12:00:00',
 };
 const reminder = {
-  id: 2, title: 'Call home', description: 'Ask about the recipe',
+  id: 2, title: 'Call home', list_id: 10, description: 'Ask about the recipe',
   due_date: '2028-01-15', due_time: '10:30:00', priority: 'High',
   is_completed: false, recurrence: null, snoozed_until: null,
 };
@@ -2102,7 +2102,7 @@ test('one button hides and shows completed reminders in a list', async () => {
   expect(await detail.findByRole('textbox', { name: 'Reminder Finished call' })).toBeInTheDocument();
   const actions = detail.getByRole('button', { name: 'Rename' }).parentElement;
   expect([...actions.children].map((child) => child.querySelector('summary')?.textContent || child.textContent))
-    .toEqual(['Rename', 'Share', 'More']);
+    .toEqual(['Rename', 'Share', '', 'More']);
   fireEvent.click(detail.getByText('More'));
   fireEvent.click(detail.getByRole('button', { name: 'Hide completed (1)' }));
   expect(detail.queryByRole('textbox', { name: 'Reminder Finished call' })).not.toBeInTheDocument();

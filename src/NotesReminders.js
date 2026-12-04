@@ -605,7 +605,7 @@ const NotesReminders = forwardRef(function NotesReminders({ startOnFirstTab = fa
     if (changes.is_completed === true) {
       offerUndo(`Completed “${item.title}”.`, () => putReminder(item, { is_completed: false }));
     } else if ('list_id' in changes) {
-      const previousListId = item.list_id ?? reminderLists.find((list) => list.is_default)?.id;
+      const previousListId = item.list_id;
       const target = reminderLists.find((list) => list.id === changes.list_id);
       if (previousListId) {
         offerUndo(`Moved “${item.title}” to ${target?.name || 'another list'}.`,

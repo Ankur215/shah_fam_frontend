@@ -104,11 +104,13 @@ test('smart lists show counts and Today includes overdue reminders but not later
   expect(detail.queryByRole('textbox', { name: 'Reminder Call home' })).not.toBeInTheDocument();
 });
 
-test('adding a reminder in Today gives it today\'s date in the default list', async () => {
+test('adding a reminder in Today requires choosing a list and gives it today\'s date', async () => {
   const server = fakeServer();
   const smart = within(await openReminders());
   fireEvent.click(smart.getByRole('button', { name: 'Today, 0' }));
   expect(screen.getByText('Nothing due today.')).toBeInTheDocument();
+  expect(screen.queryByRole('textbox', { name: 'New reminder' })).not.toBeInTheDocument();
+  fireEvent.change(screen.getByLabelText('List for new reminder'), { target: { value: '10' } });
   const line = screen.getByRole('textbox', { name: 'New reminder' });
   fireEvent.change(line, { target: { value: 'Buy milk #shopping' } });
   expect(line).toHaveAccessibleDescription(`Due Today · #shopping`);
@@ -117,6 +119,24 @@ test('adding a reminder in Today gives it today\'s date in the default list', as
   expect(server.reminders[0]).toEqual(expect.objectContaining({
     title: 'Buy milk', due_date: dayOffset(0), tags: ['shopping'], list_id: 10,
   }));
+});
+
+test('empty and view-only lists cannot be used to add reminders', async () => {
+  fakeServer({ lists: [] });
+  const { unmount } = render(<NotesReminders />);
+  await waitForLoad();
+  fireEvent.click(mainTab('Reminders'));
+  expect(screen.getByText('No reminder lists yet. Use + New Reminder List to create one.')).toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button', { name: 'Today, 0' }));
+  expect(screen.getByText('Create a reminder list to add reminders.')).toBeInTheDocument();
+  unmount();
+  window.localStorage.clear();
+
+  fakeServer({ lists: [{ id: 11, name: 'Shared', is_owner: false, access: 'view' }] });
+  const smart = within(await openReminders());
+  fireEvent.click(smart.getByRole('button', { name: 'Today, 0' }));
+  expect(screen.queryByLabelText('List for new reminder')).not.toBeInTheDocument();
+  expect(screen.queryByRole('textbox', { name: 'New reminder' })).not.toBeInTheDocument();
 });
 
 test('the actions menu flags, snoozes, reschedules, and skips', async () => {
@@ -383,10 +403,10 @@ test('searching in the Reminder Calendar narrows the calendar to matching remind
   expect(screen.getByText('No matching reminders on this date.')).toBeInTheDocument();
 });
 
-test('the family default list is not labelled as shared with you', async () => {
-  fakeServer({ lists: [{ ...defaultList, is_owner: false }, { id: 11, name: 'From Mom', is_owner: false, access: 'edit' }] });
+test('private lists are not labelled as shared with you', async () => {
+  fakeServer({ lists: [{ ...defaultList, is_owner: true }, { id: 11, name: 'From Mom', is_owner: false, access: 'edit' }] });
   await openReminders();
-  expect(await screen.findByText('Everyone in your family can see this list.')).toBeInTheDocument();
+  expect(screen.queryByText('Everyone in your family can see this list.')).not.toBeInTheDocument();
   expect(screen.queryByText(/Shared with you/)).not.toBeInTheDocument();
   fireEvent.click(screen.getByRole('button', { name: /^From Mom/ }));
   expect(await screen.findByText('Shared with you.')).toBeInTheDocument();
