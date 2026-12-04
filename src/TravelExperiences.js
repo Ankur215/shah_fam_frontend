@@ -153,7 +153,7 @@ function SearchResults({ query, results, error, loading, onOpen }) {
   </section>;
 }
 
-export default function TravelExperiences() {
+export default function TravelExperiences({ searchRequest = null }) {
   const [tab, setTab] = usePersistentState('travel.tab', 'dashboard', (value) => TABS.some((item) => item.id === value));
   const [detail, setDetail] = useState(null); // { type: 'trip' | 'restaurant', id }
   const [trips, setTrips] = useState([]);
@@ -166,6 +166,12 @@ export default function TravelExperiences() {
   const [dialog, setDialog] = useState(null);
   const [notice, setNotice] = useState(null);
   const [query, setQuery] = useState('');
+  // Opened from the search across sections: show this section's results.
+  useEffect(() => {
+    if (!searchRequest) return;
+    setDetail(null);
+    setQuery(searchRequest.query);
+  }, [searchRequest]);
   const [search, setSearch] = useState({ results: [], loading: false, error: '' });
   const scrollRef = useRef(0);
 

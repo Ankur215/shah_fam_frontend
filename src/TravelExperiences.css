@@ -569,13 +569,13 @@ button.tx-rank-row { cursor: pointer; }
   }
   .travel-page .tx-form-actions > button { flex: 1; min-height: 44px; }
 
-  .tx-add-menu { position: fixed; z-index: 18; right: 16px; bottom: calc(16px + env(safe-area-inset-bottom)); }
+  .tx-add-menu { position: fixed; z-index: 18; right: 16px; bottom: calc(84px + env(safe-area-inset-bottom)); }
   .tx-add-menu > summary {
     display: inline-flex; min-height: 52px; padding: 0 20px; border-radius: 999px; box-shadow: 0 10px 26px rgb(20 40 28 / 28%);
     font-size: 14px;
   }
   .tx-add-options { top: auto; right: 0; left: auto; bottom: calc(100% + 10px); width: min(290px, calc(100vw - 32px)); }
-  .travel-page .undo-toast { bottom: calc(84px + env(safe-area-inset-bottom)); }
+  .travel-page .undo-toast { bottom: calc(150px + env(safe-area-inset-bottom)) !important; }
   .travel-page { padding-bottom: 72px; }
 }
 @keyframes tx-sheet-up { from { transform: translateY(40px); opacity: .4; } to { transform: none; opacity: 1; } }

@@ -244,10 +244,10 @@ export function NotificationButtons({ turnOnLabel = 'Turn on notifications' }) {
   const [permission, request, setPermission] = useNotificationPermission();
   const [settingsOpen, setSettingsOpen] = useState(false);
   return <>
-    {permission === 'default' && <button type="button" className="primary-button" title={turnOnLabel} onClick={request}><BellIcon /><span className="button-label">{turnOnLabel}</span></button>}
+    {permission === 'default' && <button type="button" className="secondary-button" title={turnOnLabel} onClick={request}><BellIcon /><span className="button-label">{turnOnLabel}</span></button>}
     {permission === 'denied' && <span className="nr-help">Browser notifications are blocked.{' '}
       {!readNotificationSettings().inApp && 'Turn on in-app alerts in Notification settings.'}</span>}
-    <button type="button" className="primary-button" title="Notification settings" onClick={() => setSettingsOpen(true)}><SettingsIcon /><span className="button-label">Notification settings</span></button>
+    <button type="button" className="secondary-button nr-icon-only-button" title="Notification settings" onClick={() => setSettingsOpen(true)}><SettingsIcon /><span className="button-label">Notification settings</span></button>
     {settingsOpen && <NotificationSettingsDialog onClose={() => setSettingsOpen(false)} onPermissionChange={setPermission} />}
   </>;
 }

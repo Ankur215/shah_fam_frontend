@@ -1616,14 +1616,15 @@ test('shares the top formatting toolbar across selected notes', async () => {
   })), { timeout: 3000 });
 });
 
-test('disables the shared formatting toolbar when no note is selected', async () => {
+test('shows no formatting toolbar until a note is open, and invites a first note', async () => {
   global.fetch = jest.fn(() => Promise.resolve(response([])));
   render(<NotesReminders />);
   await waitForLoad();
   fireEvent.click(mainTab('Notes'));
-  const toolbar = screen.getByRole('toolbar', { name: 'Note formatting' });
-  ['Headings', 'Lists', 'Text styles'].forEach((group) =>
-    expect(within(toolbar).getByText(group)).toHaveAttribute('aria-disabled', 'true'));
+  expect(screen.queryByRole('toolbar', { name: 'Note formatting' })).not.toBeInTheDocument();
+  const editor = screen.getByRole('region', { name: 'Note editor' });
+  expect(within(editor).getByText('Write your first note')).toBeInTheDocument();
+  expect(within(editor).getByRole('button', { name: 'New note' })).toBeInTheDocument();
 });
 
 test('preserves legacy lines and literal angle brackets while editing another field', async () => {

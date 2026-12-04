@@ -1,5 +1,5 @@
 // The Reports tab (search, filters, compare, Trash) and the Timeline tab.
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import EmptyState from './EmptyState';
 import FormDialog from './FormDialog';
 import { formatDate } from './dates';
@@ -82,9 +82,12 @@ function CompareDialog({ reports, readings, onClose }) {
 
 export default function MedicalReportsList({
   reports, trashReports, readings, categories, isOwn, hidden, initialCategory, onOpen, onRestore, onDeleteForever,
-  onShowTrash, showTrash, onTidy,
+  onShowTrash, showTrash, onTidy, searchRequest = null,
 }) {
   const [search, setSearch] = useState('');
+  useEffect(() => {
+    if (searchRequest) setSearch(searchRequest.query);
+  }, [searchRequest]);
   const [category, setCategory] = useState(initialCategory || '');
   const [tag, setTag] = useState('');
   const [from, setFrom] = useState('');

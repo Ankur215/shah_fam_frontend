@@ -481,3 +481,7 @@
   .med-readings-table .med-detail-row td { padding: 10px; }
   .med-filters select { flex: 1 1 140px; }
 }
+
+/* The disclaimer: a quiet note at the foot of the page, not a box at the top. */
+.med-page-note { display: flex; align-items: flex-start; gap: 8px; margin: 8px 0 0; color: #66706a; font-size: 12px; line-height: 1.5; }
+.med-page-note .storage-note-icon { --icon-badge-size: 16px; flex: 0 0 auto; margin-top: 1px; color: #fff; font-family: Georgia, serif; font-size: 10px; }

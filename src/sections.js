@@ -6,10 +6,14 @@
 //                 enough; Gifts & Giving covers both "gifts" and "charity")
 //   pages       – the app pages that belong to it (used to highlight the
 //                 sidebar item while one of them is open)
+//   shortLabel  – the name under the icon in the phone navigation bar
+//   items       – separate sidebar entries for one section's tabs (Notes,
+//                 Reminders and Habits share a page but each gets an entry)
 export const SECTIONS = [
   {
     id: 'family',
     label: 'Family',
+    shortLabel: 'Family',
     title: 'Family members & tree',
     description: 'View family profiles, family relationships, and milestones.',
     icon: '⌂',
@@ -20,16 +24,23 @@ export const SECTIONS = [
   {
     id: 'notes',
     label: 'Notes, Reminders, Habits',
+    shortLabel: 'Notes',
     title: 'Notes, Reminders, Habits',
     description: 'Write notes, keep reminder lists, and track daily habits.',
     icon: '✎',
     color: 'blue',
     accessPages: ['notes'],
     pages: ['notes'],
+    items: [
+      { view: 'Notes', label: 'Notes', icon: '✎', color: 'blue' },
+      { view: 'Reminders', label: 'Reminders', icon: '◷', color: 'purple' },
+      { view: 'Habits', label: 'Habits', icon: '✓', color: 'green' },
+    ],
   },
   {
     id: 'giving',
     label: 'Gifts & Giving',
+    shortLabel: 'Gifts',
     title: 'Gifts & Giving',
     description: 'Record gifts given to or received from family and friends, and keep track of charity and contributions.',
     icon: '▤',
@@ -39,7 +50,8 @@ export const SECTIONS = [
   },
   {
     id: 'medical',
-    label: 'Medical reports',
+    label: 'Medical',
+    shortLabel: 'Medical',
     title: 'Medical reports',
     description: 'Keep track of family health information and medical reports.',
     icon: '✚',
@@ -50,6 +62,7 @@ export const SECTIONS = [
   {
     id: 'travel',
     label: 'Travel & Experiences',
+    shortLabel: 'Travel',
     title: 'Travel & Experiences',
     description: 'Keep a journal of trips, restaurants, dishes and favorite places, with a map and insights.',
     icon: '✈',

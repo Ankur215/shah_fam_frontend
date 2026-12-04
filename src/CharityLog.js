@@ -134,7 +134,7 @@ function CharityRecordEntry({
 }
 
 function CharityLog({
-  familyMembers = [], loadFamilyMembers = false, hidden = false,
+  familyMembers = [], loadFamilyMembers = false, hidden = false, searchRequest = null,
 }) {
   const [records, setRecords] = useState([]);
   const [assignedFamilyMembers, familyMemberError] = useGivingFamilyMembers(
@@ -148,6 +148,13 @@ function CharityLog({
   const [typeFilter, setTypeFilter] = useState('All');
   const [isLoading, setIsLoading] = useState(true);
   const [isSaving, setIsSaving] = useState(false);
+  // Opened from the search across sections: show that search, unfiltered.
+  useEffect(() => {
+    if (!searchRequest) return;
+    setSearch(searchRequest.query);
+    setYearFilter('All');
+    setTypeFilter('All');
+  }, [searchRequest]);
   const [isReordering, setIsReordering] = useState(false);
   const [deletingRecordId, setDeletingRecordId] = useState(null);
   const [error, setError] = useState('');

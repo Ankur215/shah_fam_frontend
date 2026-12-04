@@ -125,7 +125,7 @@ function Overview({
   </div>;
 }
 
-export default function MedicalReports({ canUseReminders = false }) {
+export default function MedicalReports({ canUseReminders = false, searchRequest = null }) {
   const [profiles, setProfiles] = useState([]);
   const [profileKey, setProfileKey] = usePersistentState('medical.profile', '', (value) => typeof value === 'string');
   const [tab, setTab] = usePersistentState('medical.tab', 'overview', (value) => TABS.some((item) => item.id === value));
@@ -142,6 +142,14 @@ export default function MedicalReports({ canUseReminders = false }) {
   const [isLoading, setIsLoading] = useState(true);
   const [loadError, setLoadError] = useState('');
   const [openReportId, setOpenReportId] = useState(null);
+  // Opened from the search across sections: the Reports tab, searched.
+  useEffect(() => {
+    if (!searchRequest) return;
+    setTab('reports');
+    setOpenReportId(null);
+    setShowSummary(false);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [searchRequest]);
   const [showTrash, setShowTrash] = useState(false);
   const [categoryFilter, setCategoryFilter] = useState('');
   const [dialog, setDialog] = useState(null);
@@ -396,9 +404,6 @@ export default function MedicalReports({ canUseReminders = false }) {
       You’re viewing <strong>{profile.name}</strong>{profile.sharedBy ? <>, shared with you by <strong>{profile.sharedBy}</strong></> : null}.
       You can see only what was shared, and can’t change it.
     </p>}
-    <p className="med-disclaimer" role="note">
-      For keeping your records organized — not medical advice. Results are shown as reported; ask a qualified clinician what they mean for you.
-    </p>
 
     {uploads.length > 0 && <section className="med-uploads" aria-label="Uploads">
       <div className="med-side-heading">
@@ -443,7 +448,7 @@ export default function MedicalReports({ canUseReminders = false }) {
         <MedicalReadingsView hidden={activeTab !== 'readings'} readings={readings} onOpenReport={openReport}
           canShare={isOwn} onShareTest={(testKey) => openShare({ scope: 'test', testKey })}
           events={events} canAddNote={isOwn} onAddEvent={addEvent} onDeleteEvent={deleteEvent} focus={panelFocus} />
-        <MedicalReportsList hidden={activeTab !== 'reports'} reports={reports} trashReports={trashReports} readings={readings}
+        <MedicalReportsList hidden={activeTab !== 'reports'} searchRequest={searchRequest} reports={reports} trashReports={trashReports} readings={readings}
           categories={categories} isOwn={isOwn} initialCategory={categoryFilter} onOpen={openReport}
           showTrash={showTrash} onShowTrash={setShowTrash} onTidy={tidyReports}
           onRestore={async (report) => {
@@ -505,6 +510,11 @@ export default function MedicalReports({ canUseReminders = false }) {
       }}>
       <p>{dialog.name} will immediately lose access to everything you shared with them.</p>
     </ConfirmDialog>}
+
+    <p className="med-page-note" role="note">
+      <span className="storage-note-icon icon-badge icon-badge-indigo" aria-hidden="true">i</span>
+      For keeping your records organized — not medical advice. Results are shown as reported; ask a qualified clinician what they mean for you.
+    </p>
 
     {notice && <UndoToast key={notice.id} message={notice.message} onDismiss={() => setNotice(null)} />}
   </section>;

@@ -1787,13 +1787,47 @@ button {
 .empty-state-icon { --icon-badge-size: 40px; margin-bottom: 10px; }
 .storage-note span.storage-note-icon { --icon-badge-size: 16px; color: #fff; font-family: Georgia, serif; font-size: 10px; }
 
-/* Phones: the section navigation shows icons only, so all sections fit
-   without scrolling (labels stay available to screen readers and tooltips). */
+/* Sidebar: the ADMIN group sits apart, below the family sections. */
+.nav-short-label { display: none; }
+.sidebar nav > .sidebar-label { margin: 18px 0 6px 12px; }
+
+/* Phones: the sections move to a bar fixed at the bottom of the screen, each
+   with its icon and a short name. It scrolls sideways when they don't fit, and
+   the page leaves room for it. */
 @media (max-width: 740px) {
-  .sidebar nav { max-width: none; overflow-x: visible; gap: 6px; }
-  .nav-item { justify-content: center; min-width: 40px; min-height: 40px; padding: 0 8px; }
-  .nav-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  .sidebar nav {
+    position: fixed; z-index: 30; left: 0; right: 0; bottom: 0;
+    display: flex; max-width: none; gap: 2px; overflow-x: auto;
+    padding: 6px 6px calc(6px + env(safe-area-inset-bottom));
+    border-top: 1px solid var(--family-border); background: rgb(255 255 255 / 97%);
+    box-shadow: 0 -4px 16px rgb(24 43 29 / 6%);
+    scrollbar-width: none;
+  }
+  .sidebar nav > .sidebar-label { display: none; }
+  .nav-item {
+    flex: 1 0 58px; flex-direction: column; justify-content: center; gap: 3px;
+    min-width: 58px; min-height: 54px; padding: 4px 2px; border-radius: 10px;
+    font-size: 11px; text-align: center;
+  }
   .nav-icon { --icon-badge-size: 26px; }
+  .nav-item-wide-only { display: none; }
+  .nav-item-section-active { background: var(--family-tint); color: var(--family-primary-strong); }
+  .nav-label { display: block; overflow: hidden; max-width: 100%; text-overflow: ellipsis; white-space: nowrap; }
+  .nav-item:has(.nav-short-label) .nav-label {
+    position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap;
+  }
+  .nav-short-label { display: block; white-space: nowrap; }
+  .main-content { padding-bottom: calc(76px + env(safe-area-inset-bottom)); }
+  /* Floating buttons and notices sit above the bar. */
+  .undo-toast { bottom: calc(86px + env(safe-area-inset-bottom)) !important; }
+
+  /* Tab bars that don't fit fade out at the right edge, showing there is more. */
+  .section-tabs {
+    padding-right: 28px;
+    -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent);
+    mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent);
+    scrollbar-width: none;
+  }
 }
 
 /* Whose point of view the automatic relationship labels use. */
@@ -1894,3 +1928,61 @@ button {
 .sign-out-button, .account-role-label { white-space: nowrap; }
 .account-session { flex: 0 0 auto; }
 .breadcrumb { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* Breadcrumb: Home › Section › Tab, each earlier step clickable. */
+.breadcrumb ol { display: flex; align-items: center; gap: 0; margin: 0; padding: 0; list-style: none; }
+.breadcrumb li { display: flex; align-items: center; min-width: 0; white-space: nowrap; }
+.breadcrumb li + li::before { margin: 0 8px; color: #9aa39c; content: '›'; }
+.breadcrumb button { padding: 2px 0; border: 0; background: none; color: #66706a; font: inherit; cursor: pointer; }
+.breadcrumb button:hover { color: var(--family-primary-strong); text-decoration: underline; }
+.breadcrumb [aria-current='page'] { overflow: hidden; color: var(--family-heading); font-weight: 600; text-overflow: ellipsis; }
+.breadcrumb button:focus-visible { outline: 2px solid var(--family-focus); outline-offset: 2px; }
+
+/* Search across all sections: a button in the top bar opens a panel. */
+.topbar { gap: 12px; }
+.global-search-trigger {
+  display: inline-flex; flex: 0 1 300px; min-width: 0; height: 36px; align-items: center; gap: 8px; margin-left: auto;
+  padding: 0 12px; border: 1px solid var(--family-border); border-radius: 8px; background: var(--family-soft);
+  color: #66706a; font-size: 13px; text-align: left; cursor: pointer;
+}
+.global-search-trigger:hover { border-color: var(--family-focus); }
+.global-search-trigger:focus-visible { outline: 2px solid var(--family-focus); outline-offset: 2px; }
+.global-search-trigger .search-icon { font-size: 18px; }
+.global-search-trigger-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.global-search-backdrop {
+  position: fixed; z-index: 60; inset: 0; display: flex; justify-content: center; align-items: flex-start;
+  padding: 72px 16px 16px; background: rgb(31 43 35 / 42%);
+}
+.global-search-panel {
+  display: flex; flex-direction: column; width: min(100%, 620px); max-height: calc(100vh - 110px); overflow: hidden;
+  border: 1px solid var(--family-border); border-radius: 12px; background: #fff; box-shadow: 0 18px 60px rgb(24 43 29 / 22%);
+}
+.global-search-input { display: flex; align-items: center; gap: 10px; padding: 12px 14px; border-bottom: 1px solid var(--family-border); }
+.global-search-input .search-icon { color: #66706a; font-size: 20px; }
+.global-search-input input { flex: 1; min-width: 0; border: 0; outline: 0; background: transparent; color: var(--family-text); font: inherit; font-size: 15px; }
+.global-search-close { padding: 6px 10px; border: 1px solid var(--family-border); border-radius: 6px; background: #fff; color: #526357; font-size: 12px; font-weight: 600; cursor: pointer; }
+.global-search-results { overflow-y: auto; padding: 8px 8px 12px; }
+.global-search-hint { margin: 14px 10px; color: #66706a; font-size: 13px; }
+.global-search-group { padding: 6px 0; }
+.global-search-group + .global-search-group { border-top: 1px solid var(--family-border); }
+.global-search-group h3 {
+  display: flex; align-items: center; gap: 8px; margin: 6px 8px; color: var(--family-heading); font-size: 12px;
+  font-weight: 700; letter-spacing: .04em; text-transform: uppercase;
+}
+.global-search-group-icon { --icon-badge-size: 20px; font-size: 10px !important; letter-spacing: 0; }
+.global-search-count { margin-left: auto; color: #66706a; font-weight: 600; letter-spacing: 0; }
+.global-search-group ul { display: grid; gap: 2px; margin: 0; padding: 0; list-style: none; }
+.global-search-group li button {
+  display: grid; width: 100%; gap: 2px; padding: 8px 10px; border: 0; border-radius: 8px; background: none;
+  color: var(--family-text); text-align: left; cursor: pointer;
+}
+.global-search-group li button:hover, .global-search-group li button:focus-visible { background: var(--family-tint); outline: none; }
+.global-search-group li strong { font-size: 14px; }
+.global-search-group li span { color: #66706a; font-size: 12px; }
+.global-search-more { margin: 4px 10px 2px; padding: 4px 0; border: 0; background: none; color: var(--family-primary-strong); font-size: 12px; font-weight: 600; cursor: pointer; }
+@media (max-width: 740px) {
+  .global-search-trigger { flex: 0 0 auto; width: 38px; padding: 0; justify-content: center; }
+  .global-search-trigger-text { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+  .global-search-backdrop { padding: 0; }
+  .global-search-panel { width: 100%; max-height: 100vh; height: 100%; border-radius: 0; }
+}

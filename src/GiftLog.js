@@ -107,7 +107,7 @@ function GiftEntry({
 }
 
 function GiftLog({
-  familyMembers = [], loadFamilyMembers = false, hidden = false,
+  familyMembers = [], loadFamilyMembers = false, hidden = false, searchRequest = null,
 }) {
   const [gifts, setGifts] = useState([]);
   const [assignedFamilyMembers, familyMemberError] = useGivingFamilyMembers(
@@ -123,6 +123,13 @@ function GiftLog({
   const [directionFilter, setDirectionFilter] = useState('All');
   const [typeFilter, setTypeFilter] = useState('All');
   const [isLoading, setIsLoading] = useState(true);
+  // Opened from the search across sections: show that search, unfiltered.
+  useEffect(() => {
+    if (!searchRequest) return;
+    setGroupSearch(searchRequest.query);
+    setDirectionFilter('All');
+    setTypeFilter('All');
+  }, [searchRequest]);
   const [isSaving, setIsSaving] = useState(false);
   const [isReordering, setIsReordering] = useState(false);
   const [deletingGiftId, setDeletingGiftId] = useState(null);
@@ -351,7 +358,7 @@ function GiftLog({
   ];
 
   return (
-    <section className="gift-page" aria-label="Gift" hidden={hidden}>
+    <section className="gift-page" aria-label="Gifts" hidden={hidden}>
       <div className="gift-stats">
         {stats.map((stat) => (
           <div className="gift-stat-card" key={stat.label}>

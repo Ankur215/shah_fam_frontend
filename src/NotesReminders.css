@@ -506,3 +506,10 @@
 .nr-note-sort select { max-width: 112px; padding: 5px 6px; }
 .nr-template-menu summary { display: inline-flex; align-items: center; }
 .nr-template-menu .button-icon { width: 12px; height: 12px; margin-right: 4px; }
+
+/* Settings is an icon-only button so the section's main action stands out. */
+.nr-icon-only-button { min-width: 37px; padding: 0 10px; }
+.nr-icon-only-button .button-label {
+  position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap;
+}
+.nr-note-detail-empty { display: grid; min-height: 280px; margin: 0; place-items: center; }

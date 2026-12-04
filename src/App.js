@@ -22,6 +22,7 @@ import UndoToast from './UndoToast';
 import { formatDate as formatUtcDate, localDateString as getLocalDateString } from './dates';
 import { AddIcon, TabIcon } from './icons';
 import EmptyState from './EmptyState';
+import GlobalSearch from './GlobalSearch';
 import { SECTIONS, hasSectionAccess } from './sections';
 
 // Loaded on first visit: it carries the map library, which other pages don't need.
@@ -120,6 +121,12 @@ function App() {
   const [activePage, setActivePage] = useState('intro');
   const [familyTab, setFamilyTab] = useState('members');
   const notesModuleRef = useRef(null);
+  // Which Notes tab is showing (for the sidebar), and which to open next.
+  const [notesView, setNotesView] = useState('Notes');
+  const [notesStartView, setNotesStartView] = useState('Notes');
+  // A search handed to a section from the search across sections:
+  // { section, view?, query, at } (a new object each time, so it re-applies).
+  const [searchRequest, setSearchRequest] = useState(null);
   // An in-app reminder alert, shown when browser notifications are off.
   const [reminderAlert, setReminderAlert] = useState(null);
   const accountModuleRef = useRef(null);
@@ -556,14 +563,41 @@ function App() {
     }
   }
 
+  // Opens Notes, Reminders or Habits from the sidebar.
+  function openNotesView(view) {
+    if (activePage === 'notes') {
+      notesModuleRef.current?.openMainView(view);
+      return;
+    }
+    setNotesStartView(view);
+    navigateTo('notes');
+  }
+
   // Opens a section from the sidebar at its first tab.
   function openSection(section) {
     if (section.id === 'family') navigateTo('members', { resetFamily: true });
-    else if (section.id === 'notes') {
-      if (activePage === 'notes') notesModuleRef.current?.openFirstTab();
-      else navigateTo('notes');
-    } else if (section.id === 'giving') navigateTo(hasGiftsPageAccess ? 'gifts' : 'charity');
+    else if (section.id === 'notes') openNotesView('Notes');
+    else if (section.id === 'giving') navigateTo(hasGiftsPageAccess ? 'gifts' : 'charity');
     else navigateTo(section.id);
+  }
+
+  // Opens a result from the search across sections, with that section's own
+  // search filled in.
+  function openSearchResult({ section, query }) {
+    const request = { section, query, at: Date.now() };
+    if (section === 'members') {
+      setFamilyTab('members');
+      setSearch(query);
+      navigateTo('members');
+    } else if (['notes', 'reminders', 'habits'].includes(section)) {
+      const view = section.charAt(0).toUpperCase() + section.slice(1);
+      setSearchRequest({ ...request, section: 'notes', view });
+      if (activePage !== 'notes') setNotesStartView(view);
+      navigateTo('notes');
+    } else {
+      setSearchRequest(request);
+      navigateTo(section);
+    }
   }
 
   async function navigateTo(page, { resetFamily = false } = {}) {
@@ -612,6 +646,20 @@ function App() {
   }
 
   const familyName = authUser.familyName?.trim() || 'Family Tree';
+  // Where the person is, for the breadcrumb: the section, and its tab when the
+  // section has tabs that the app keeps track of.
+  // Notes, Reminders and Habits each have their own sidebar entry, so the
+  // breadcrumb names the one that is open.
+  const currentSection = activePage === 'accounts'
+    ? { id: 'accounts', label: 'User accounts' }
+    : activePage === 'notes'
+      ? { id: 'notes', label: notesView }
+      : SECTIONS.find((section) => section.pages.includes(activePage)) || null;
+  const currentTab = activePage === 'members'
+    ? { members: 'Family members', graph: 'Family hierarchy', dates: 'Milestones' }[familyTab]
+    : activePage === 'gifts' ? 'Gifts'
+      : activePage === 'charity' ? 'Charity'
+        : null;
 
   return (
     <div className="app-shell" data-theme={authUser.theme || 'sage'}>
@@ -634,7 +682,40 @@ function App() {
           </span>
         </a>
         <nav aria-label="Main navigation">
-          {['admin', 'super_admin'].includes(authUser.role) && (
+          {SECTIONS.filter((section) => hasSectionAccess(section, accessPages)).flatMap((section) => (
+            section.items
+              ? section.items.map((item, index) => {
+                const isActive = activePage === 'notes' && notesView === item.view;
+                // Phones show one Notes entry (the section's tabs switch between
+                // the three), marked while any of them is open.
+                const isFirst = index === 0;
+                return <button
+                  key={`${section.id}-${item.view}`}
+                  title={item.label}
+                  className={`nav-item ${isActive ? 'nav-item-active' : ''}${!isFirst ? ' nav-item-wide-only' : ''}${isFirst && activePage === 'notes' ? ' nav-item-section-active' : ''}`}
+                  type="button"
+                  aria-current={isActive ? 'page' : undefined}
+                  onClick={() => openNotesView(item.view)}
+                >
+                  <span className={`nav-icon icon-badge icon-badge-${item.color}`} aria-hidden="true">{item.icon}</span>
+                  <span className="nav-label">{item.label}</span>
+                </button>;
+              })
+              : [<button
+                key={section.id}
+                title={section.label}
+                className={`nav-item ${section.pages.includes(activePage) ? 'nav-item-active' : ''}`}
+                type="button"
+                aria-current={section.pages.includes(activePage) ? 'page' : undefined}
+                onClick={() => openSection(section)}
+              >
+                <span className={`nav-icon icon-badge icon-badge-${section.color}`} aria-hidden="true">{section.icon}</span>
+                <span className="nav-label">{section.label}</span>
+                {section.shortLabel !== section.label && <span className="nav-short-label" aria-hidden="true">{section.shortLabel}</span>}
+              </button>]
+          ))}
+          {['admin', 'super_admin'].includes(authUser.role) && <>
+            <div className="sidebar-label">ADMIN</div>
             <button
               title="User accounts"
               className={`nav-item ${activePage === 'accounts' ? 'nav-item-active' : ''}`}
@@ -647,54 +728,36 @@ function App() {
             >
               <span className="nav-icon icon-badge icon-badge-purple" aria-hidden="true">♙</span>
               <span className="nav-label">User accounts</span>
+              <span className="nav-short-label" aria-hidden="true">Accounts</span>
             </button>
-          )}
-          {(['admin', 'super_admin'].includes(authUser.role) || hasFamilyPageAccess || hasMedicalPageAccess) && (
-            <div className="sidebar-label">FAMILY</div>
-          )}
-          {SECTIONS.filter((section) => hasSectionAccess(section, accessPages)).map((section) => (
-            <button
-              key={section.id}
-              title={section.label}
-              className={`nav-item ${section.pages.includes(activePage) ? 'nav-item-active' : ''}`}
-              type="button"
-              aria-current={section.pages.includes(activePage) ? 'page' : undefined}
-              onClick={() => openSection(section)}
-            >
-              <span className={`nav-icon icon-badge icon-badge-${section.color}`} aria-hidden="true">{section.icon}</span>
-              <span className="nav-label">{section.label}</span>
-            </button>
-          ))}
+          </>}
         </nav>
 
-        <div className="sidebar-note">
-          <span className="sidebar-note-icon icon-badge icon-badge-amber" aria-hidden="true">✳</span>
-          <strong>Made for your family</strong>
-          <p>A special place to keep the people and moments you cherish.</p>
-        </div>
-        <div className="sidebar-footer">A little closer, wherever we are.</div>
       </aside>
 
       <main className="main-content" id={activePage}>
         <header className="topbar">
-          <span className="breadcrumb">
-            Family space <span>/</span>{' '}
-            {activePage === 'intro'
-              ? 'Introduction'
-              : activePage === 'members'
-              ? familyTab === 'graph' ? 'Family hierarchy' : familyTab === 'dates' ? 'Milestones' : 'Family members'
-                : activePage === 'gifts'
-                  ? 'Gift'
-                  : activePage === 'charity'
-                    ? 'Charity'
-                    : activePage === 'notes'
-                      ? 'Notes, Reminders, Habits'
-                    : activePage === 'travel'
-                      ? 'Travel & Experiences'
-                    : activePage === 'accounts'
-                      ? 'User accounts'
-                      : 'Medical reports'}
-          </span>
+          <nav className="breadcrumb" aria-label="You are here">
+            <ol>
+              <li>{activePage === 'intro'
+                ? <span aria-current="page">Home</span>
+                : <button type="button" onClick={() => navigateTo('intro')}>Home</button>}</li>
+              {currentSection && <li>{currentTab
+                ? <button type="button" onClick={() => openSection(currentSection)}>{currentSection.label}</button>
+                : <span aria-current="page">{currentSection.label}</span>}</li>}
+              {currentTab && <li><span aria-current="page">{currentTab}</span></li>}
+            </ol>
+          </nav>
+          <GlobalSearch
+            access={{
+              family: hasFamilyPageAccess, notes: hasNotesPageAccess, gifts: hasGiftsPageAccess,
+              charity: hasCharityPageAccess, medical: hasMedicalPageAccess, travel: hasTravelPageAccess,
+            }}
+            members={hasFamilyPageAccess ? members.map((member) => ({
+              ...member, relationship: relationshipText(member, relationshipLabels),
+            })) : []}
+            onOpen={openSearchResult}
+          />
           <div className="account-session">
             <span className="privacy-label">
               <span className="privacy-dot" aria-hidden="true" />
@@ -825,10 +888,12 @@ function App() {
           <MedicalReports
             key={authUser.currentWorkspaceId || authUser.workspaceId}
             canUseReminders={hasNotesPageAccess}
+            searchRequest={searchRequest?.section === 'medical' ? searchRequest : null}
           />
         ) : activePage === 'travel' && hasTravelPageAccess ? (
           <Suspense fallback={<p className="page-content" role="status">Loading Travel & Experiences…</p>}>
-            <TravelExperiences key={authUser.currentWorkspaceId || authUser.workspaceId} />
+            <TravelExperiences key={authUser.currentWorkspaceId || authUser.workspaceId}
+              searchRequest={searchRequest?.section === 'travel' ? searchRequest : null} />
           </Suspense>
         ) : activePage === 'no-access' || !hasAnyModuleAccess ? (
           <section className="page-content">
@@ -1110,12 +1175,13 @@ function App() {
           <section className="page-content" aria-labelledby="giving-heading">
             <h1 id="giving-heading" className="visually-hidden">Gifts &amp; Giving</h1>
             <nav className="section-tabs" aria-label="Gifts and giving sections">
-              {hasGiftsPageAccess && <button type="button" className={activePage === 'gifts' ? 'active' : ''} aria-pressed={activePage === 'gifts'} onClick={() => navigateTo('gifts')}><TabIcon glyph="▤" color="orange" />Gift</button>}
+              {hasGiftsPageAccess && <button type="button" className={activePage === 'gifts' ? 'active' : ''} aria-pressed={activePage === 'gifts'} onClick={() => navigateTo('gifts')}><TabIcon glyph="▤" color="orange" />Gifts</button>}
               {hasCharityPageAccess && <button type="button" className={activePage === 'charity' ? 'active' : ''} aria-pressed={activePage === 'charity'} onClick={() => navigateTo('charity')}><TabIcon glyph="♡" color="rose" />Charity</button>}
             </nav>
             {hasGiftsPageAccess && (
               <GiftLog
                 familyMembers={members}
+                searchRequest={searchRequest?.section === 'gifts' ? searchRequest : null}
                 key={`gifts-${authUser.currentWorkspaceId || authUser.workspaceId}`}
                 loadFamilyMembers={!hasFamilyPageAccess}
                 hidden={activePage !== 'gifts'}
@@ -1124,6 +1190,7 @@ function App() {
             {hasCharityPageAccess && (
               <CharityLog
                 familyMembers={members}
+                searchRequest={searchRequest?.section === 'charity' ? searchRequest : null}
                 key={`charity-${authUser.currentWorkspaceId || authUser.workspaceId}`}
                 loadFamilyMembers={!hasFamilyPageAccess}
                 hidden={activePage !== 'charity'}
@@ -1133,7 +1200,9 @@ function App() {
         ) : activePage === 'notes' && hasNotesPageAccess ? (
           <NotesReminders
             ref={notesModuleRef}
-            startOnFirstTab
+            startView={notesStartView}
+            onMainViewChange={setNotesView}
+            searchRequest={searchRequest?.section === 'notes' ? searchRequest : null}
             key={authUser.currentWorkspaceId || authUser.workspaceId}
           />
         ) : (

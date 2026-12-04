@@ -1,6 +1,12 @@
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import App, { UpcomingEvent } from './App';
 
+const mainNav = () => within(screen.getByRole('navigation', { name: 'Main navigation' }));
+const sidebarButton = (name) => mainNav().getByRole('button', { name, exact: true });
+const findSidebarButton = async (name) => within(await screen.findByRole('navigation', { name: 'Main navigation' }))
+  .findByRole('button', { name, exact: true });
+
+
 const savedMember = {
   id: 1,
   firstName: 'Asha',
@@ -79,7 +85,7 @@ test('shows the family illustration on the logo introduction, not the family pag
   const { container } = render(<App />);
   await screen.findByRole('heading', { name: 'Your family, all in one place.' });
   expect(container.querySelector('.introduction-hero .welcome-art')).toBeInTheDocument();
-  fireEvent.click(screen.getByRole('button', { name: 'Family', exact: true }));
+  fireEvent.click(sidebarButton('Family'));
   expect(container.querySelector('.welcome-art')).not.toBeInTheDocument();
   fireEvent.click(screen.getByLabelText('Family Tree introduction'));
   expect(container.querySelector('.introduction-hero .welcome-art')).toBeInTheDocument();
@@ -89,9 +95,9 @@ test('orders the main sections consistently in navigation and introduction', asy
   render(<App />);
   const nav = await screen.findByRole('navigation', { name: 'Main navigation' });
   const buttons = within(nav).getAllByRole('button');
-  ['User accounts', 'Family', 'Notes, Reminders, Habits', 'Gifts & Giving', 'Medical reports', 'Travel & Experiences']
+  ['Family', 'Notes', 'Reminders', 'Habits', 'Gifts & Giving', 'Medical', 'Travel & Experiences', 'User accounts']
     .forEach((name, index) => expect(buttons[index]).toHaveAccessibleName(name));
-  expect(buttons).toHaveLength(6);
+  expect(buttons).toHaveLength(8);
 
   const sections = screen.getByLabelText('Available sections');
   expect(within(sections).getAllByRole('heading', { level: 3 }).map((heading) => heading.textContent))
@@ -106,8 +112,8 @@ test('preserves section order for accounts with limited access', async () => {
   render(<App />);
   const nav = await screen.findByRole('navigation', { name: 'Main navigation' });
   const buttons = within(nav).getAllByRole('button');
-  expect(buttons).toHaveLength(3);
-  ['Notes, Reminders, Habits', 'Gifts & Giving', 'Medical reports']
+  expect(buttons).toHaveLength(5);
+  ['Notes', 'Reminders', 'Habits', 'Gifts & Giving', 'Medical']
     .forEach((name, index) => expect(buttons[index]).toHaveAccessibleName(name));
 });
 
@@ -116,10 +122,10 @@ test('modules keep accessible page titles without repeated banners', async () =>
   await screen.findByRole('heading', { name: 'Your family, all in one place.' });
   for (const [button, heading] of [
     ['Family', 'Family'],
-    ['Medical reports', 'Medical reports'],
+    ['Medical', 'Medical reports'],
     ['Gifts & Giving', 'Gifts & Giving'],
     ['User accounts', 'User accounts'],
-    ['Notes, Reminders, Habits', 'Notes, Reminders, Habits'],
+    ['Notes', 'Notes, Reminders, Habits'],
   ]) {
     fireEvent.click(screen.getByRole('button', { name: button, exact: true }));
     expect(await screen.findByRole('heading', { name: heading, level: 1 })).toHaveClass('visually-hidden');
@@ -129,16 +135,22 @@ test('modules keep accessible page titles without repeated banners', async () =>
 
 test('keeps Family navigation and breadcrumb without a repeated banner', async () => {
   const { container } = await renderOnFamilyMembers();
-  expect(screen.getByRole('button', { name: 'Family', exact: true })).toHaveAttribute('aria-current', 'page');
+  expect(sidebarButton('Family')).toHaveAttribute('aria-current', 'page');
   expect(screen.getByRole('heading', { name: 'Family', level: 1 })).toHaveClass('visually-hidden');
-  expect(container.querySelector('.breadcrumb')).toHaveTextContent('Family space / Family members');
+  const crumbs = () => [...container.querySelectorAll('.breadcrumb li')].map((item) => item.textContent);
+  expect(crumbs()).toEqual(['Home', 'Family', 'Family members']);
+  expect(within(screen.getByRole('navigation', { name: 'You are here' })).getByText('Family members'))
+    .toHaveAttribute('aria-current', 'page');
   expect(container.querySelector('#members .section-header')).not.toBeInTheDocument();
 
   fireEvent.click(screen.getByRole('button', { name: 'Family hierarchy' }));
-  expect(container.querySelector('.breadcrumb')).toHaveTextContent('Family space / Family hierarchy');
+  expect(crumbs()).toEqual(['Home', 'Family', 'Family hierarchy']);
   fireEvent.click(screen.getByRole('button', { name: 'Milestones' }));
-  expect(container.querySelector('.breadcrumb')).toHaveTextContent('Family space / Milestones');
-  fireEvent.click(screen.getByRole('button', { name: 'Medical reports' }));
+  expect(crumbs()).toEqual(['Home', 'Family', 'Milestones']);
+  // The section step goes back to the section's first tab.
+  fireEvent.click(within(screen.getByRole('navigation', { name: 'You are here' })).getByRole('button', { name: 'Family' }));
+  expect(crumbs()).toEqual(['Home', 'Family', 'Family members']);
+  fireEvent.click(sidebarButton('Medical'));
   expect(screen.getByRole('heading', { name: 'Medical reports', level: 1 }))
     .toHaveClass('visually-hidden');
 });
@@ -187,14 +199,14 @@ test('sidebar opens the first tab of family, giving, accounts, and notes', async
   fireEvent.click(within(sidebar).getByRole('button', { name: 'Family', exact: true }));
   expect(screen.getByRole('button', { name: 'Family members' })).toHaveAttribute('aria-pressed', 'true');
   fireEvent.click(screen.getByRole('button', { name: 'Family hierarchy' }));
-  fireEvent.click(within(sidebar).getByRole('button', { name: 'Medical reports' }));
+  fireEvent.click(within(sidebar).getByRole('button', { name: 'Medical', exact: true }));
   fireEvent.click(within(sidebar).getByRole('button', { name: 'Family', exact: true }));
   expect(screen.getByRole('button', { name: 'Family members' })).toHaveAttribute('aria-pressed', 'true');
 
   fireEvent.click(within(sidebar).getByRole('button', { name: 'Gifts & Giving' }));
   fireEvent.click(screen.getByRole('button', { name: 'Charity', exact: true }));
   fireEvent.click(within(sidebar).getByRole('button', { name: 'Gifts & Giving' }));
-  expect(screen.getByRole('button', { name: 'Gift', exact: true })).toHaveAttribute('aria-pressed', 'true');
+  expect(screen.getByRole('button', { name: 'Gifts', exact: true })).toHaveAttribute('aria-pressed', 'true');
 
   fireEvent.click(within(sidebar).getByRole('button', { name: 'User accounts' }));
   fireEvent.click(screen.getByRole('button', { name: 'Settings' }));
@@ -202,9 +214,9 @@ test('sidebar opens the first tab of family, giving, accounts, and notes', async
   expect(within(screen.getByRole('navigation', { name: 'Account management' }))
     .getByRole('button', { name: 'User accounts' })).toHaveAttribute('aria-pressed', 'true');
 
-  fireEvent.click(within(sidebar).getByRole('button', { name: 'Notes, Reminders, Habits' }));
+  fireEvent.click(within(sidebar).getByRole('button', { name: 'Notes', exact: true }));
   fireEvent.click(await findNotesMainTab('Reminders'));
-  fireEvent.click(within(sidebar).getByRole('button', { name: 'Notes, Reminders, Habits' }));
+  fireEvent.click(within(sidebar).getByRole('button', { name: 'Notes', exact: true }));
   await waitFor(() => expect(within(screen.getByRole('navigation', { name: 'Notes and reminders navigation' }))
     .getByRole('button', { name: 'Notes' })).toHaveAttribute('aria-current', 'page'));
 });
@@ -218,7 +230,7 @@ test('sidebar reset keeps unsaved note edits when saving fails', async () => {
   ));
   render(<App />);
   const sidebar = await screen.findByRole('navigation', { name: 'Main navigation' });
-  fireEvent.click(within(sidebar).getByRole('button', { name: 'Notes, Reminders, Habits' }));
+  fireEvent.click(within(sidebar).getByRole('button', { name: 'Notes', exact: true }));
   await screen.findByText('Plans');
   fireEvent.click(await findNotesMainTab('Notes'));
   const content = await screen.findByRole('textbox', { name: 'Note content' });
@@ -228,7 +240,7 @@ test('sidebar reset keeps unsaved note edits when saving fails', async () => {
   fireEvent.click(within(sidebar).getByRole('button', { name: 'Family', exact: true }));
   expect(await screen.findByText('Failed to save note: Save failed')).toBeInTheDocument();
   expect(within(content).getByRole('heading', { name: 'Before' })).toBeInTheDocument();
-  fireEvent.click(within(sidebar).getByRole('button', { name: 'Notes, Reminders, Habits' }));
+  fireEvent.click(within(sidebar).getByRole('button', { name: 'Notes', exact: true }));
   expect(await screen.findByText('Failed to save note: Save failed')).toBeInTheDocument();
   expect(within(content).getByRole('heading', { name: 'Before' })).toBeInTheDocument();
   expect(within(screen.getByRole('navigation', { name: 'Notes and reminders navigation' }))
@@ -241,17 +253,18 @@ test('shows the family member empty state after loading members from the API', a
   expect(
     await screen.findByRole('heading', { name: 'Your family, all in one place.' })
   ).toBeInTheDocument();
-  fireEvent.click(screen.getByRole('button', { name: 'Family', exact: true }));
+  fireEvent.click(sidebarButton('Family'));
   expect(
     await screen.findByText(/your family story starts here/i)
   ).toBeInTheDocument();
   expect(screen.queryByLabelText('Select family workspace')).not.toBeInTheDocument();
   expect(screen.getByText('Super admin')).toBeInTheDocument();
   const userAccountsButton = screen.getByRole('button', { name: 'User accounts' });
-  const familyMenuButton = screen.getByRole('button', { name: 'Family', exact: true });
+  const familyMenuButton = sidebarButton('Family');
+  // User accounts is an admin tool, listed after the family sections.
   expect(
     userAccountsButton.compareDocumentPosition(familyMenuButton) &
-      Node.DOCUMENT_POSITION_FOLLOWING
+      Node.DOCUMENT_POSITION_PRECEDING
   ).toBeTruthy();
   const familyTabs = screen.getByRole('navigation', { name: 'Family sections' });
   expect(
@@ -459,13 +472,13 @@ test('shows only pages granted to a regular user', async () => {
   expect(
     await screen.findByRole('heading', { name: 'Your family, all in one place.' })
   ).toBeInTheDocument();
-  fireEvent.click(screen.getByRole('button', { name: /medical reports/i }));
+  fireEvent.click(sidebarButton('Medical'));
   expect(await screen.findByRole('heading', { name: 'Medical reports' })).toBeInTheDocument();
   expect(
     screen.queryByRole('button', { name: 'Family', exact: true })
   ).not.toBeInTheDocument();
   expect(screen.queryByRole('button', { name: 'Gifts & Giving' })).not.toBeInTheDocument();
-  expect(screen.queryByRole('button', { name: 'Notes, Reminders, Habits' })).not.toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: 'Habits' })).not.toBeInTheDocument();
   expect(global.fetch).not.toHaveBeenCalledWith('/api/family-members');
 });
 
@@ -481,7 +494,7 @@ test('opens notes for a super admin and loads its data', async () => {
   );
   render(<App />);
 
-  fireEvent.click(await screen.findByRole('button', { name: 'Notes, Reminders, Habits' }));
+  fireEvent.click(await findSidebarButton('Notes'));
   fireEvent.click(await findNotesMainTab('Notes'));
   expect(await screen.findByRole('button', { name: /^Family plans/ })).toBeInTheDocument();
 });
@@ -495,7 +508,7 @@ test('shows notes navigation only when granted and opens it for a notes-only use
 
   fireEvent.click(await screen.findByRole('button', { name: 'Open your family space' }));
   expect(await screen.findByRole('heading', { name: 'Notes, Reminders, Habits' })).toBeInTheDocument();
-  expect(screen.getByRole('button', { name: 'Notes, Reminders, Habits' })).toBeInTheDocument();
+  expect(sidebarButton('Notes')).toBeInTheDocument();
   fireEvent.click(await findNotesMainTab('Notes'));
   expect(await screen.findByText('No notes yet. Create one to get started!')).toBeInTheDocument();
 });
@@ -510,7 +523,7 @@ test('reports a failed note save instead of closing the form', async () => {
     )
   );
   render(<App />);
-  fireEvent.click(await screen.findByRole('button', { name: 'Notes, Reminders, Habits' }));
+  fireEvent.click(await findSidebarButton('Notes'));
   fireEvent.click(await findNotesMainTab('Notes'));
   await screen.findByText('No notes yet. Create one to get started!');
   fireEvent.click(screen.getByRole('button', { name: 'Note' }));
@@ -533,14 +546,14 @@ test('keeps unsaved note edits when navigating away fails', async () => {
         : url === '/api/notes' ? apiResponse([note]) : apiResponse([])
   ));
   render(<App />);
-  fireEvent.click(await screen.findByRole('button', { name: 'Notes, Reminders, Habits' }));
+  fireEvent.click(await findSidebarButton('Notes'));
   fireEvent.click(await findNotesMainTab('Notes'));
   await screen.findByRole('button', { name: /^Plans/ });
   const content = await screen.findByRole('textbox', { name: 'Note content' });
   fireEvent.click(content);
   fireEvent.click(screen.getByText('Headings'));
   fireEvent.click(screen.getByRole('button', { name: 'Heading' }));
-  fireEvent.click(screen.getByRole('button', { name: 'Family', exact: true }));
+  fireEvent.click(sidebarButton('Family'));
   expect(await screen.findByText('Failed to save note: Could not save note.')).toBeInTheDocument();
   expect(within(content).getByRole('heading', { name: 'Before' })).toBeInTheDocument();
 });
@@ -562,11 +575,11 @@ test('shows only the gifts and charity modules granted to a regular user', async
 
   const menuButton = await screen.findByRole('button', { name: /gifts & giving/i });
   fireEvent.click(menuButton);
-  expect(await screen.findByRole('button', { name: 'Gift' })).toBeInTheDocument();
+  expect(await screen.findByRole('button', { name: 'Gifts', exact: true })).toBeInTheDocument();
   expect(screen.queryByRole('button', { name: 'Charity' })).not.toBeInTheDocument();
   expect(screen.queryByRole('button', { name: /record charity/i })).not.toBeInTheDocument();
   expect(screen.queryByRole('button', { name: 'Family', exact: true })).not.toBeInTheDocument();
-  expect(await screen.findByRole('region', { name: 'Gift' })).toBeInTheDocument();
+  expect(await screen.findByRole('region', { name: 'Gifts' })).toBeInTheDocument();
   expect(global.fetch).not.toHaveBeenCalledWith('/api/charity-records');
 });
 
@@ -576,13 +589,13 @@ test('opens charity directly when it is the only giving section granted', async 
     url === '/api/auth/me' ? apiResponse({ user }) : apiResponse([])
   ));
   render(<App />);
-  fireEvent.click(await screen.findByRole('button', { name: 'Gifts & Giving' }));
+  fireEvent.click(await findSidebarButton('Gifts & Giving'));
   expect(await screen.findByRole('region', { name: 'Charity' })).toBeInTheDocument();
   expect(screen.getByRole('button', { name: 'Charity' })).toHaveAttribute('aria-pressed', 'true');
-  expect(screen.queryByRole('button', { name: 'Gift' })).not.toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: 'Gifts', exact: true })).not.toBeInTheDocument();
   expect(screen.queryByRole('button', { name: /record a gift/i })).not.toBeInTheDocument();
   expect(global.fetch).not.toHaveBeenCalledWith('/api/gifts');
-  fireEvent.click(screen.getByRole('button', { name: 'Gifts & Giving' }));
+  fireEvent.click(sidebarButton('Gifts & Giving'));
   expect(screen.getByRole('button', { name: 'Charity' })).toHaveAttribute('aria-pressed', 'true');
 });
 
@@ -701,7 +714,7 @@ test('opens gifts from the main navigation', async () => {
   expect(
     await screen.findByRole('heading', { name: 'Gifts by person' })
   ).toBeInTheDocument();
-  expect(screen.getByRole('button', { name: 'Gift' })).toHaveAttribute('aria-pressed', 'true');
+  expect(screen.getByRole('button', { name: 'Gifts', exact: true })).toHaveAttribute('aria-pressed', 'true');
   expect(global.fetch).toHaveBeenCalledWith('/api/gifts');
 });
 
@@ -740,13 +753,13 @@ test('opens the charity section from the main navigation', async () => {
   ).toBeInTheDocument();
   expect(screen.getByRole('button', { name: 'Charity' })).toHaveAttribute('aria-pressed', 'true');
   expect(global.fetch).toHaveBeenCalledWith('/api/charity-records');
-  fireEvent.click(screen.getByRole('button', { name: 'Gift' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Gifts', exact: true }));
   expect(await screen.findByRole('heading', { name: 'Gifts by person' })).toBeInTheDocument();
 });
 
 test('records gifts and charity from their respective panels', async () => {
   render(<App />);
-  fireEvent.click(await screen.findByRole('button', { name: 'Gifts & Giving' }));
+  fireEvent.click(await findSidebarButton('Gifts & Giving'));
   await screen.findByText('No gifts logged yet');
   await waitFor(() => expect(global.fetch).toHaveBeenCalledWith('/api/charity-records'));
   expect(screen.getByRole('heading', { name: 'Gifts & Giving' })).toHaveClass('visually-hidden');
@@ -771,8 +784,8 @@ test('records gifts and charity from their respective panels', async () => {
   fireEvent.keyDown(document, { key: 'Escape' });
   expect(charityButton).toHaveFocus();
 
-  fireEvent.click(screen.getByRole('button', { name: 'Gift', exact: true }));
-  expect(screen.getByRole('button', { name: 'Gift' })).toHaveAttribute('aria-pressed', 'true');
+  fireEvent.click(screen.getByRole('button', { name: 'Gifts', exact: true }));
+  expect(screen.getByRole('button', { name: 'Gifts', exact: true })).toHaveAttribute('aria-pressed', 'true');
   fireEvent.click(within(screen.getByRole('region', { name: 'Gifts by person' }))
     .getByRole('button', { name: /record a gift/i }));
   expect(screen.getByRole('dialog', { name: 'Record a gift' })).toBeInTheDocument();
@@ -781,7 +794,7 @@ test('records gifts and charity from their respective panels', async () => {
 test('opens the medical reports dashboard without any sample health data', async () => {
   render(<App />);
 
-  fireEvent.click(await screen.findByRole('button', { name: /medical reports/i }));
+  fireEvent.click(await findSidebarButton('Medical'));
 
   expect(
     await screen.findByRole('heading', { name: 'Medical reports' })
@@ -1676,18 +1689,20 @@ test('each side navigation item opens its first section', async () => {
   const nav = await screen.findByRole('navigation', { name: 'Main navigation' });
   const go = (name) => fireEvent.click(within(nav).getByRole('button', { name }));
 
-  // Notes, Reminders, Habits: leave it on Reminders, visit another page, come back.
-  go('Notes, Reminders, Habits');
-  fireEvent.click(await findNotesMainTab('Reminders'));
+  // Notes, Reminders and Habits each have their own entry, which opens that
+  // tab and is marked as the current page.
+  const goExact = (name) => fireEvent.click(within(nav).getByRole('button', { name, exact: true }));
+  goExact('Reminders');
   expect(await findNotesMainTab('Reminders')).toHaveAttribute('aria-current', 'page');
+  await waitFor(() => expect(within(nav).getByRole('button', { name: 'Reminders' })).toHaveAttribute('aria-current', 'page'));
   go('Family');
   await screen.findByRole('button', { name: 'Family members' });
-  go('Notes, Reminders, Habits');
+  goExact('Notes');
   expect(await findNotesMainTab('Notes')).toHaveAttribute('aria-current', 'page');
-  // Clicking it again while there also returns to the first section.
-  fireEvent.click(await findNotesMainTab('Habits'));
-  go('Notes, Reminders, Habits');
-  await waitFor(async () => expect(await findNotesMainTab('Notes')).toHaveAttribute('aria-current', 'page'));
+  // From inside the section, the sidebar switches tabs directly.
+  goExact('Habits');
+  await waitFor(async () => expect(await findNotesMainTab('Habits')).toHaveAttribute('aria-current', 'page'));
+  await waitFor(() => expect(within(nav).getByRole('button', { name: 'Habits' })).toHaveAttribute('aria-current', 'page'));
 
   // Family: Milestones, then back to Family members.
   go('Family');
@@ -1701,14 +1716,16 @@ test('each side navigation item opens its first section', async () => {
   fireEvent.click(await screen.findByRole('button', { name: 'Charity' }));
   expect(screen.getByRole('button', { name: 'Charity' })).toHaveAttribute('aria-pressed', 'true');
   go('Gifts & Giving');
-  expect(screen.getByRole('button', { name: 'Gift' })).toHaveAttribute('aria-pressed', 'true');
+  expect(screen.getByRole('button', { name: 'Gifts', exact: true })).toHaveAttribute('aria-pressed', 'true');
 });
 
 test('the introduction lists the same sections as the sidebar, in the same order and colors', async () => {
   render(<App />);
   const nav = await screen.findByRole('navigation', { name: 'Main navigation' });
-  // The sidebar's family sections (User accounts is an admin tool, not a family section).
-  const navItems = within(nav).getAllByRole('button').slice(1);
+  // The sidebar's family sections (User accounts is an admin tool, not a family
+  // section; Notes, Reminders and Habits are one section with three entries).
+  const navItems = within(nav).getAllByRole('button')
+    .filter((button) => !['User accounts', 'Reminders', 'Habits'].includes(button.title));
   const cards = within(screen.getByLabelText('Available sections')).getAllByRole('article');
   expect(cards).toHaveLength(navItems.length);
   const color = (element) => [...element.querySelector('.icon-badge').classList].find((name) => name.startsWith('icon-badge-'));
@@ -1723,7 +1740,7 @@ test('a charity-only account sees one Gifts & Giving section in both places', as
   global.fetch = jest.fn((url) => Promise.resolve(url === '/api/auth/me' ? apiResponse({ user }) : apiResponse([])));
   render(<App />);
   const nav = await screen.findByRole('navigation', { name: 'Main navigation' });
-  expect(within(nav).getAllByRole('button').map((button) => button.textContent)).toEqual(['▤Gifts & Giving']);
+  expect(within(nav).getAllByRole('button').map((button) => button.title)).toEqual(['Gifts & Giving']);
   expect(within(screen.getByLabelText('Available sections')).getAllByRole('heading', { level: 3 })
     .map((heading) => heading.textContent)).toEqual(['Gifts & Giving']);
 });

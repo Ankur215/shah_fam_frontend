@@ -73,10 +73,13 @@ function matchesSearch(values, search) {
   return values.some((value) => String(value || '').toLowerCase().includes(search));
 }
 
-const NotesReminders = forwardRef(function NotesReminders({ startOnFirstTab = false }, ref) {
-  const [view, setView] = usePersistentState('notes.view', 'Notes',
+// startView opens a particular tab ('Notes', 'Reminders' or 'Habits'), as the
+// sidebar does; onMainViewChange reports the tab shown, so the sidebar can
+// highlight it.
+const NotesReminders = forwardRef(function NotesReminders({ startOnFirstTab = false, startView = null, onMainViewChange, searchRequest = null }, ref) {
+  const [view, setView] = usePersistentState('notes.view', startView === 'Habits' ? SUB_VIEWS.Habits[0] : startView || 'Notes',
     (value) => MAIN_VIEWS.includes(value) || Object.values(SUB_VIEWS).some((views) => views.includes(value)),
-    startOnFirstTab);
+    startOnFirstTab || Boolean(startView));
   const [notes, setNotes] = useState([]);
   const [reminders, setReminders] = useState([]);
   const [reminderLists, setReminderLists] = useState([]);
@@ -140,6 +143,7 @@ const NotesReminders = forwardRef(function NotesReminders({ startOnFirstTab = fa
 
   useImperativeHandle(ref, () => ({
     openFirstTab: () => switchView('Notes'),
+    openMainView: (main) => switchView(main === 'Habits' ? SUB_VIEWS.Habits[0] : main),
     async flush() {
       if (switching.current) return false;
       switching.current = true;
@@ -792,6 +796,16 @@ const NotesReminders = forwardRef(function NotesReminders({ startOnFirstTab = fa
   };
   const activeMainView = Object.keys(SUB_VIEWS).find((main) =>
     SUB_VIEWS[main].includes(view)) || view;
+  useEffect(() => { onMainViewChange?.(activeMainView); }, [activeMainView, onMainViewChange]);
+  // Opened from the search across sections: that tab, with its search filled in.
+  useEffect(() => {
+    if (!searchRequest) return;
+    const main = searchRequest.view;
+    switchView(main === 'Habits' ? SUB_VIEWS.Habits[0] : main).then(() => {
+      if (main !== 'Habits') setSearch(searchRequest.query);
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [searchRequest]);
   const isTrash = view === 'Notes Trash' || view === 'Reminders Trash';
   // Searching from the Reminders tab shows results in the reminders workspace.
   const searchingReminders = Boolean(query) && activeMainView === 'Reminders' && !isTrash && view !== 'Reminder Calendar';
@@ -924,7 +938,7 @@ const NotesReminders = forwardRef(function NotesReminders({ startOnFirstTab = fa
         onTogglePin={togglePin} onDuplicate={duplicateNote} onTrashMany={trashSelectedNotes}
         onCreateFromTemplate={createFromTemplate} />}
       <section className="nr-note-detail" aria-label="Note editor">
-        <div className="nr-note-detail-toolbar">
+        {selection && <div className="nr-note-detail-toolbar">
             {selection && <button type="button" className="nr-note-back" onClick={async () => {
               if (!inlineEditor.current || await inlineEditor.current.flush()) setShowNoteDetail(false);
             }}>‹ Notes</button>}
@@ -948,7 +962,7 @@ const NotesReminders = forwardRef(function NotesReminders({ startOnFirstTab = fa
                 onEditGroup={() => editNoteMetadata(selectedNote, 'groupName')}
                 onEditTags={() => editNoteMetadata(selectedNote, 'tags')} />
             </div>}
-        </div>
+        </div>}
         {selectedNote?.id && <NoteInfoBar note={selectedNote} editor={selectedEditor}
           onEditTags={() => editNoteMetadata(selectedNote, 'tags')} />}
         {selection && selectedLocked ? <NoteLockScreen key={selectedNote.id} note={selectedNote}
@@ -963,7 +977,15 @@ const NotesReminders = forwardRef(function NotesReminders({ startOnFirstTab = fa
               onSave={saveNote} onRefresh={loadNotes} onPersisted={(id) => setSelection((current) =>
                 current?.key === selection.key ? { ...current, note: { ...current.note, id } } : current)} />
           </fieldset>
-        </> : <p className="nr-note-detail-empty">Choose a note to read and edit it.</p>}
+        </> : <div className="nr-note-detail-empty">
+          <EmptyState icon="✎" color="blue" title={notes.length ? 'Choose a note to read and edit it.' : 'Write your first note'}
+            action={!notes.length && view === 'Notes' && <button type="button" className="primary-button"
+              disabled={!hasLoaded || loading || switchingNote} onClick={async () => {
+                if (await changeSelection({})) { setSearch(''); setMetadataEdit('title'); }
+              }}><AddIcon />New note</button>}>
+            {notes.length ? '' : 'Ideas, recipes, plans and family information you want to keep.'}
+          </EmptyState>
+        </div>}
       </section>
     </div>
     {listMeta && <GroupTagsDialog item={listMeta.list} field={listMeta.field}
