@@ -3,6 +3,7 @@ import { useState } from 'react';
 import EmptyState from './EmptyState';
 import FormDialog from './FormDialog';
 import { ConfirmDialog } from './MedicalDialogs';
+import ShareDialog from './Sharing';
 import { AddIcon } from './icons';
 import { DialogActions, LocationFields, PrivacyField, SelectField, TextArea, TextField } from './TravelFields';
 import { travelApi } from './travelApi';
@@ -67,13 +68,15 @@ export default function TravelWishlist({ items, restaurants, onChanged, onPlanTr
         : <ul className="tx-wish-list">{items.map((item) => <li key={item.id}>
           <span className="tx-wish-icon" aria-hidden="true">{ICONS[item.category] || '📍'}</span>
           <div>
-            <strong>{item.name}</strong>
+            <strong>{item.name}{!item.isOwner && <span className="tx-tag tx-wish-shared">Shared with you</span>}</strong>
             <span className="tx-help">{[item.category, locationText(item)].filter(Boolean).join(' · ')}</span>
             {item.notes && <p>{item.notes}</p>}
           </div>
           <div className="tx-row-actions">
             {item.access === 'edit' && <button type="button" className="secondary-button" onClick={() => onPlanTrip(item)}><AddIcon />Plan a trip</button>}
             {mapsLink(item) && <a className="tx-link-button" href={mapsLink(item)} target="_blank" rel="noreferrer">Map ↗</a>}
+            {item.isOwner && <button type="button" className="tx-link-button" onClick={() => setDialog({ type: 'share', item })}
+              aria-label={`Share ${item.name}`}>Share</button>}
             {item.access === 'edit' && <button type="button" className="tx-link-button" onClick={() => setDialog({ type: 'edit', item })}>Edit</button>}
             {item.access === 'edit' && <button type="button" className="tx-link-button tx-danger-text" onClick={() => setDialog({ type: 'delete', item })}>Remove</button>}
           </div>
@@ -96,6 +99,8 @@ export default function TravelWishlist({ items, restaurants, onChanged, onPlanTr
         </li>)}</ul>}
     </section>
 
+    {dialog?.type === 'share' && <ShareDialog module="wishlist" itemType="item" item={dialog.item}
+      title={`Share ${dialog.item.name}`} onClose={() => { setDialog(null); onChanged(); }} />}
     {dialog?.type === 'edit' && <WishlistDialog item={dialog.item} onSaved={saved} onClose={() => setDialog(null)} />}
     {dialog?.type === 'delete' && <ConfirmDialog title={`Remove ${dialog.item.name}?`} confirmLabel="Remove" danger
       onClose={() => setDialog(null)} onConfirm={async () => { await travelApi.deleteWishlist(dialog.item.id); saved(null, 'Removed from your wishlist.'); }}>

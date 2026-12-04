@@ -48,7 +48,7 @@ function AccessGroup({ heading, label, items, status, enabled }) {
   </section>;
 }
 
-export default function YourAccess({ role, accessPages, onClose }) {
+export default function YourAccess({ role, accessPages, onClose, onOpenSharing, onOpenHelp }) {
   const isSuperAdmin = role === 'super_admin';
   const available = ACCESS_ITEMS.filter((item) => accessPages.includes(item.access));
   const missing = ACCESS_ITEMS.filter((item) => !accessPages.includes(item.access));
@@ -71,5 +71,13 @@ export default function YourAccess({ role, accessPages, onClose }) {
         </p>
       </div>
     </aside>
+    {onOpenSharing && <div className="your-access-sharing">
+      <p className="nr-help">Want family members to see what you add? Share whole sections or single items.</p>
+      <button type="button" className="secondary-button" onClick={onOpenSharing}>Manage sharing</button>
+    </div>}
+    {onOpenHelp && <div className="your-access-sharing">
+      <p className="nr-help">New here? Learn how the site works and who sees what.</p>
+      <button type="button" className="secondary-button" onClick={onOpenHelp}>How this site works</button>
+    </div>}
   </FormDialog>;
 }

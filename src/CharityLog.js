@@ -11,6 +11,8 @@ import MemberChipPicker from './MemberChipPicker';
 import { memberFullName } from './members';
 import { CurrencyField, formatMoney, formatTotals, lastUsedCurrency, rememberCurrency } from './money';
 import { AddIcon, DownloadIcon } from './icons';
+import ShareDialog from './Sharing';
+import { VisibilityField, VisibilityTag, visibilityFromForm } from './GivingSharing';
 
 const CHARITY_ENDPOINT = `${API_URL}/api/charity-records`;
 
@@ -55,6 +57,7 @@ function CharityRecordEntry({
   onMoveDown,
   onEdit,
   onDelete,
+  onShare,
   canReorder,
   isBusy,
 }) {
@@ -70,6 +73,7 @@ function CharityRecordEntry({
             <div className="charity-record-meta">
               <time dateTime={record.datePerformed}>{formatDate(record.datePerformed)}</time>
               <span className="charity-record-type">{record.workType}</span>
+              <VisibilityTag record={record} />
             </div>
           </div>
           <div className="charity-record-actions">
@@ -93,6 +97,16 @@ function CharityRecordEntry({
             >
               ↓
             </button>
+            {record.isOwner && <button
+              className="charity-edit-button"
+              type="button"
+              disabled={isBusy}
+              aria-label={`Share ${record.activity} at ${record.organization}`}
+              onClick={onShare}
+            >
+              Share
+            </button>}
+            {record.access === 'edit' && <>
             <button
               className="charity-edit-button"
               type="button"
@@ -111,6 +125,7 @@ function CharityRecordEntry({
             >
               Delete
             </button>
+            </>}
           </div>
         </header>
         <p className="charity-record-activity">{record.activity}</p>
@@ -142,6 +157,7 @@ function CharityLog({
   );
   const [editingRecord, setEditingRecord] = useState(null);
   const [isFormOpen, setIsFormOpen] = useState(false);
+  const [sharingRecord, setSharingRecord] = useState(null);
   const [selectedFamilyMemberIds, setSelectedFamilyMemberIds] = useState([]);
   const [search, setSearch] = useState('');
   const [yearFilter, setYearFilter] = useState('All');
@@ -214,6 +230,7 @@ function CharityLog({
       currency: String(formData.get('currency') || '').trim().toUpperCase(),
       volunteerHours: formData.get('volunteerHours') || '',
       notes: String(formData.get('notes') || '').trim(),
+      ...visibilityFromForm(formData),
     };
     rememberCurrency(record.currency);
     if (
@@ -488,10 +505,11 @@ function CharityLog({
                 defaultValue={editingRecord?.notes || ''}
               />
             </label>
+            <VisibilityField record={editingRecord} noun="record" className="charity-form-full" />
             <MemberChipPicker
               className="charity-form-full"
               legend="Family members for this charity record"
-              help={`Linked members share this record with people who have Charity access and can see any of them. With no members linked, everyone with Charity access in this workspace can see it.${
+              help={`Who took part. When the record is shown to the whole family, only people who can see one of these members see it.${
                 editingRecord?.hasOtherFamilyMembers ? ' Members you cannot access stay linked.' : ''}`}
               addLabel="Add a family member"
               members={charityFamilyMembers}
@@ -633,6 +651,7 @@ function CharityLog({
                       setIsFormOpen(true);
                     }}
                     onDelete={() => deleteRecord(record)}
+                    onShare={() => setSharingRecord(record)}
                   />
                 ))
               ) : (
@@ -647,6 +666,9 @@ function CharityLog({
           </div>
         </section>
       </div>
+      {sharingRecord && <ShareDialog module="charity" itemType="item" item={sharingRecord}
+        title={`Share ${sharingRecord.organization}`}
+        onClose={() => { setSharingRecord(null); setLoadAttempt((attempt) => attempt + 1); }} />}
     </section>
   );
 }

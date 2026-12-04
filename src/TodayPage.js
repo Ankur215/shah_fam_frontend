@@ -98,7 +98,7 @@ function Empty({ children }) {
   return <p className="today-empty">{children}</p>;
 }
 
-export default function TodayPage({ familyName, access, members, onOpen, onOpenAccess }) {
+export default function TodayPage({ familyName, access, members, onOpen, onOpenAccess, onOpenHelp }) {
   const { loading, data, failed } = useTodayData(access);
   const today = localDateString();
   const now = new Date();
@@ -236,7 +236,9 @@ export default function TodayPage({ familyName, access, members, onOpen, onOpenA
     <p className="introduction-access-hint today-access-hint">
       <span className="introduction-permission-icon icon-badge icon-badge-indigo" aria-hidden="true">i</span>
       <span>Missing a section? See which sections your account can open in{' '}
-        <button type="button" className="introduction-access-link" onClick={onOpenAccess}>Your access</button>.</span>
+        <button type="button" className="introduction-access-link" onClick={onOpenAccess}>Your access</button>.
+        {onOpenHelp && <>{' '}New here? Read{' '}
+          <button type="button" className="introduction-access-link" onClick={onOpenHelp}>how this site works</button>.</>}</span>
     </p>
   </section>;
 }

@@ -25,6 +25,8 @@ import EmptyState from './EmptyState';
 import GlobalSearch from './GlobalSearch';
 import YourAccess from './YourAccess';
 import TodayPage from './TodayPage';
+import HelpPage from './HelpPage';
+import SectionSharing from './SectionSharing';
 import { SECTIONS, hasSectionAccess } from './sections';
 
 // Loaded on first visit: it carries the map library, which other pages don't need.
@@ -130,6 +132,7 @@ function App() {
   // { section, view?, query, at } (a new object each time, so it re-applies).
   const [searchRequest, setSearchRequest] = useState(null);
   const [showAccess, setShowAccess] = useState(false);
+  const [showSharing, setShowSharing] = useState(false);
   // An in-app reminder alert, shown when browser notifications are off.
   const [reminderAlert, setReminderAlert] = useState(null);
   const accountModuleRef = useRef(null);
@@ -232,6 +235,7 @@ function App() {
       notes: hasNotesPageAccess,
       travel: hasTravelPageAccess,
       intro: true,
+      help: true,
       accounts: ['admin', 'super_admin'].includes(authUser.role),
       'no-access': !hasAnyModuleAccess,
     };
@@ -667,6 +671,7 @@ function App() {
   // breadcrumb names the one that is open.
   const currentSection = activePage === 'accounts'
     ? { id: 'accounts', label: 'User accounts' }
+    : activePage === 'help' ? { id: 'help', label: 'Help' }
     : activePage === 'notes'
       ? { id: 'notes', label: notesView }
       : SECTIONS.find((section) => section.pages.includes(activePage)) || null;
@@ -768,12 +773,28 @@ function App() {
             <span className="account-session-link">Your access ›</span>
           </span>
           </button>
+          <span className="account-session-links">
+            <button type="button" className="account-session-sharing" onClick={() => setShowSharing(true)}>
+              Sharing ›
+            </button>
+            <button type="button" className="account-session-sharing" onClick={() => navigateTo('help')}>
+              Help ›
+            </button>
+          </span>
           <button className="sign-out-button" type="button" onClick={signOut}>
             Sign out
           </button>
         </section>
       </aside>
-      {showAccess && <YourAccess role={authUser.role} accessPages={accessPages} onClose={() => setShowAccess(false)} />}
+      {showAccess && <YourAccess role={authUser.role} accessPages={accessPages} onClose={() => setShowAccess(false)}
+        onOpenSharing={() => { setShowAccess(false); setShowSharing(true); }}
+        onOpenHelp={() => { setShowAccess(false); navigateTo('help'); }} />}
+      {showSharing && <SectionSharing hasMedical={hasMedicalPageAccess} onClose={() => setShowSharing(false)}
+        onOpenMedicalSharing={() => {
+          setShowSharing(false);
+          setSearchRequest({ section: 'medical', tab: 'sharing', at: Date.now() });
+          navigateTo('medical');
+        }} />}
 
       <main className="main-content" id={activePage}>
         <header className="topbar">
@@ -814,7 +835,20 @@ function App() {
             }}
             members={hasFamilyPageAccess ? members : []}
             onOpenAccess={() => setShowAccess(true)}
+            onOpenHelp={() => navigateTo('help')}
             onOpen={openFromToday}
+          />
+        ) : activePage === 'help' ? (
+          <HelpPage
+            accessPages={accessPages}
+            onOpenSection={(id) => {
+              if (id === 'family') navigateTo('members', { resetFamily: true });
+              else if (id === 'giving') navigateTo(hasGiftsPageAccess ? 'gifts' : 'charity');
+              else if (['Notes', 'Reminders', 'Habits'].includes(id)) openNotesView(id);
+              else navigateTo(id);
+            }}
+            onOpenAccess={() => setShowAccess(true)}
+            onOpenSharing={() => setShowSharing(true)}
           />
         ) : activePage === 'accounts' && ['admin', 'super_admin'].includes(authUser.role) ? (
           <AccountManagement

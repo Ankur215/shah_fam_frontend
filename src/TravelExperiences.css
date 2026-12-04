@@ -661,3 +661,4 @@ button.tx-rank-row { cursor: pointer; }
   .tx-place-list li { flex-wrap: wrap; }
   .tx-place-list li > .tx-row-actions { flex-basis: 100%; padding-left: 28px; }
 }
+.tx-wish-shared { margin-left: 8px; vertical-align: middle; }

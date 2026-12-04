@@ -145,7 +145,7 @@ export default function MedicalReports({ canUseReminders = false, searchRequest 
   // Opened from the search across sections: the Reports tab, searched.
   useEffect(() => {
     if (!searchRequest) return;
-    setTab('reports');
+    setTab(searchRequest.tab || 'reports');
     setOpenReportId(null);
     setShowSummary(false);
     // eslint-disable-next-line react-hooks/exhaustive-deps

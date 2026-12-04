@@ -178,7 +178,7 @@ test('a habit can be shared from its card and added people get view access', asy
       habitFixture({ id: 7, name: 'Stretch', is_owner: true, is_private: true }),
     ]));
     if (url === '/api/habit-vacations') return Promise.resolve(response([]));
-    if (url === '/api/workspace-members') return Promise.resolve(response([{ id: 9, name: 'Mom', email: 'mom@example.com' }]));
+    if (url.startsWith('/api/workspace-members')) return Promise.resolve(response([{ id: 9, name: 'Mom', email: 'mom@example.com' }]));
     if (url.startsWith('/api/shares?')) return Promise.resolve(response([]));
     if (url === '/api/shares' && options?.method === 'POST') return Promise.resolve(response({ id: 1, permission: 'view' }, 201));
     return Promise.resolve(response([]));
@@ -298,7 +298,7 @@ test('a habit list can be shared like a reminder list', async () => {
     if (url === '/api/habits') return Promise.resolve(response([
       habitFixture({ id: 1, name: 'Walk', group_name: 'Health', is_owner: true }),
     ]));
-    if (url === '/api/workspace-members') return Promise.resolve(response([{ id: 9, name: 'Mom', email: 'mom@example.com' }]));
+    if (url.startsWith('/api/workspace-members')) return Promise.resolve(response([{ id: 9, name: 'Mom', email: 'mom@example.com' }]));
     if (url === '/api/habit-group-shares?group=Health') return Promise.resolve(response([]));
     if (url === '/api/habit-group-shares' && options?.method === 'POST') return Promise.resolve(response({ user_id: 9 }, 201));
     return Promise.resolve(response([]));

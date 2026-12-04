@@ -2088,3 +2088,63 @@ body .form-dialog-backdrop, body .modal-backdrop, body .tx-lightbox { z-index: 4
 .your-access-modules .introduction-module-column { display: grid; gap: 8px; }
 .your-access-modules .introduction-module-title h4 { margin: 0; color: var(--family-heading); font-size: 14px; }
 .your-access-status-locked { color: #8e493b !important; }
+
+/* Account panel: Sharing link. */
+.account-session-links { display: flex; grid-column: 1 / -1; gap: 4px; margin-top: -6px; padding-left: 42px; }
+.account-session-sharing {
+  padding: 2px 6px; border: 0; background: none;
+  color: var(--family-primary-strong); font-size: 12px; font-weight: 600; cursor: pointer;
+}
+.account-session-sharing:hover { text-decoration: underline; }
+@media (max-width: 740px) { .account-session-links { display: none; } }
+
+/* Help page */
+.help-page { display: grid; gap: 20px; }
+.help-contents { display: flex; flex-wrap: wrap; gap: 8px; }
+.help-contents button {
+  padding: 6px 14px; border: 1px solid var(--family-border); border-radius: 999px; background: #fff;
+  color: var(--family-primary-strong); font-size: 14px; font-weight: 600; cursor: pointer;
+}
+.help-contents button:hover { background: var(--family-tint); }
+.help-panel h2, .help-sections h2 { margin: 0 0 14px; color: var(--family-heading); font-size: 20px; }
+.help-panel, .help-sections { scroll-margin-top: 16px; }
+.help-panel { padding-bottom: 24px; }
+.help-list { display: grid; gap: 12px; margin: 0; }
+.help-list > div { display: grid; grid-template-columns: 170px 1fr; gap: 12px; }
+.help-list dt { color: var(--family-heading); font-weight: 700; }
+.help-list dd { margin: 0; color: #3f4842; line-height: 1.55; }
+.help-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr)); gap: 14px; }
+.help-card {
+  display: grid; grid-template-rows: auto 1fr auto; gap: 10px; padding: 18px; border: 1px solid var(--family-border);
+  border-radius: 14px; background: #fff;
+}
+.help-card header { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.help-card h3 { flex: 1; margin: 0; color: var(--family-heading); font-size: 17px; }
+.help-card p { margin: 0; color: #3f4842; line-height: 1.55; }
+.help-card .secondary-button { justify-self: start; }
+.help-card-icon { --icon-badge-size: 36px; }
+.help-card-locked { background: #fafaf8; }
+.help-status { padding: 2px 10px; border-radius: 999px; background: var(--family-tint); color: var(--family-primary-strong); font-size: 12px; font-weight: 700; }
+.help-status-locked { background: #f6ebe7; color: #8e493b; }
+.help-steps { display: grid; gap: 10px; margin: 0 0 18px; padding-left: 22px; color: #3f4842; line-height: 1.55; }
+.help-steps strong { color: var(--family-heading); }
+.help-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 18px; }
+.help-questions { display: grid; gap: 8px; }
+.help-questions details { border: 1px solid var(--family-border); border-radius: 10px; background: #fff; }
+.help-questions summary { padding: 12px 14px; color: var(--family-heading); font-weight: 600; cursor: pointer; }
+.help-questions details p { margin: 0; padding: 0 14px 14px; color: #3f4842; line-height: 1.55; }
+@media (max-width: 600px) {
+  .help-list > div { grid-template-columns: 1fr; gap: 2px; }
+}
+
+/* Sharing window */
+.section-sharing { display: grid; gap: 18px; }
+.section-sharing-heading { margin: 0 0 8px; color: var(--family-heading); font-size: 12px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; }
+.section-sharing-list { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.section-sharing-list li { display: flex; align-items: center; gap: 12px; padding: 10px 12px; border: 1px solid var(--family-border); border-radius: 10px; background: #fff; }
+.section-sharing-icon { --icon-badge-size: 30px; }
+.section-sharing-text { display: grid; flex: 1; min-width: 0; gap: 2px; }
+.section-sharing-text strong { color: var(--family-heading); font-size: 14px; }
+.section-sharing-text small { color: #66706a; font-size: 12px; overflow-wrap: anywhere; }
+.your-access-sharing { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; margin-top: 14px; }
+.your-access-sharing p { margin: 0; }

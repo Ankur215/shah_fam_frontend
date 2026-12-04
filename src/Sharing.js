@@ -6,6 +6,7 @@ import './Sharing.css';
 const MEMBERS_ENDPOINT = `${API_URL}/api/workspace-members`;
 const SHARES_ENDPOINT = `${API_URL}/api/shares`;
 const HABIT_GROUP_SHARES_ENDPOINT = `${API_URL}/api/habit-group-shares`;
+const SECTION_SHARES_ENDPOINT = `${API_URL}/api/section-shares`;
 const ACCESS_OPTIONS = [
   { value: 'view', label: 'Can View' },
   { value: 'edit', label: 'Can Edit' },
@@ -43,9 +44,26 @@ export function habitGroupShareApi(groupName) {
   };
 }
 
+// Sharing everything you have in one section (notes, reminders, habits,
+// gifts, charity or travel), including entries you add later.
+export function sectionShareApi(section) {
+  return {
+    key: `section:${section}`,
+    peopleUrl: `${MEMBERS_ENDPOINT}?section=${section}`,
+    list: async () => (await apiJson(SECTION_SHARES_ENDPOINT)).given
+      .filter((share) => share.section === section)
+      .map((share) => ({ id: share.id, user_id: share.userId, name: share.name, permission: share.permission })),
+    grant: (userId, permission) => apiJson(SECTION_SHARES_ENDPOINT, {
+      method: 'POST',
+      body: JSON.stringify({ section, userId, permission }),
+    }),
+    revoke: (share) => apiJson(`${SECTION_SHARES_ENDPOINT}/${share.id}`, { method: 'DELETE' }),
+  };
+}
+
 // Share sheet: people you add can view or edit, and you can change or stop each
 // person's access. Pass `api` to share something other than a single item.
-function ShareDialog({ module, itemType, item, api: customApi, title, onClose }) {
+function ShareDialog({ module, itemType, item, api: customApi, title, onClose, privateText = 'Only you can see this.' }) {
   const [people, setPeople] = useState([]);
   const [shares, setShares] = useState([]);
   const [selectedIds, setSelectedIds] = useState([]);
@@ -57,7 +75,8 @@ function ShareDialog({ module, itemType, item, api: customApi, title, onClose })
   async function load() {
     try {
       const [nextPeople, nextShares] = await Promise.all([
-        apiJson(MEMBERS_ENDPOINT),
+        // Only people who can open this section are offered.
+        apiJson(api.peopleUrl || (module ? `${MEMBERS_ENDPOINT}?module=${module}` : MEMBERS_ENDPOINT)),
         api.list(),
       ]);
       setPeople(nextPeople);
@@ -105,7 +124,7 @@ function ShareDialog({ module, itemType, item, api: customApi, title, onClose })
   const sharedIds = new Set(shares.map((share) => share.user_id));
   const available = people.filter((person) => !sharedIds.has(person.id));
 
-  return <FormDialog title={title} description={shares.length ? `Shared with ${shares.length} ${shares.length === 1 ? 'person' : 'people'}` : 'Only you can see this.'}
+  return <FormDialog title={title} description={shares.length ? `Shared with ${shares.length} ${shares.length === 1 ? 'person' : 'people'}` : privateText}
     onClose={onClose} isBusy={busy}>
     <div className="share-sheet">
       <section className="share-section" aria-label="Shared with">
@@ -132,7 +151,7 @@ function ShareDialog({ module, itemType, item, api: customApi, title, onClose })
       <section className="share-section" aria-label="Add people">
         <h3>Add people</h3>
         {people.length === 0
-          ? <p className="nr-help">No family members have a login account yet. Link a family member to an account to share with them.</p>
+          ? <p className="nr-help">No one else in your family can open this section yet. Your super admin can turn it on for them in User accounts.</p>
           : available.length === 0
             ? <p className="nr-help">Everyone in the family tree with an account already has access.</p>
             : <>

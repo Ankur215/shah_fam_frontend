@@ -30,7 +30,7 @@ test('loads gift history from the API', async () => {
         recipientType: 'Friend',
         giftName: 'Handmade photo album',
         occasion: 'Birthday',
-        dateGiven: '2025-11-12',
+        dateGiven: '2025-11-12', access: 'edit', isOwner: true, isPrivate: true,
         amount: '35.50',
         currency: 'USD',
         notes: 'A memory from our trip.',
@@ -57,7 +57,7 @@ test('loads gift history from the API', async () => {
 test('shows the number of people matching the recipient search', async () => {
   const gift = {
     id: 1, recipientName: 'Maya Patel', recipientType: 'Friend',
-    giftName: 'Photo album', dateGiven: '2025-11-12',
+    giftName: 'Photo album', dateGiven: '2025-11-12', access: 'edit', isOwner: true, isPrivate: true,
   };
   global.fetch = jest.fn().mockResolvedValue(apiResponse([
     gift, { ...gift, id: 2, recipientName: 'Rohan Shah' },
@@ -99,7 +99,7 @@ test('saves a gift and displays the saved entry', async () => {
     direction: 'Given',
     giftName: 'A book',
     occasion: 'Just because',
-    dateGiven: '2025-10-10',
+    dateGiven: '2025-10-10', access: 'edit', isOwner: true, isPrivate: true,
     amount: '',
     currency: 'USD',
     notes: '',
@@ -130,7 +130,7 @@ test('saves a gift and displays the saved entry', async () => {
       .map((field) => field.name)
   ).toEqual([
     'direction', 'recipientType', 'recipientName', 'giftName', 'dateGiven',
-    'occasion', 'amount', 'currency', 'notes', '',
+    'occasion', 'amount', 'currency', 'notes', 'visibility', '',
   ]);
 
   fireEvent.change(screen.getByPlaceholderText('Person’s name'), {
@@ -162,8 +162,7 @@ test('saves a gift and displays the saved entry', async () => {
       amount: '',
       currency: 'USD',
       notes: '',
-      familyMemberIds: [5],
-    }),
+      familyMemberIds: [5], isPrivate: true }),
   });
   expect(await screen.findByText(/A book/)).toBeInTheDocument();
   expect(screen.getByText('Asha Shah', { selector: 'strong' })).toBeInTheDocument();
@@ -176,7 +175,7 @@ test('shares a gift with multiple family members and edits the selection', async
   ];
   const gift = {
     id: 9, recipientName: 'A friend', recipientType: 'Friend', direction: 'Given',
-    giftName: 'A book', occasion: '', dateGiven: '2025-01-01',
+    giftName: 'A book', occasion: '', dateGiven: '2025-01-01', access: 'edit', isOwner: true, isPrivate: true,
     amount: '', currency: '', notes: '', familyMemberIds: [5, 6],
   };
   global.fetch = jest.fn()
@@ -212,7 +211,7 @@ test('records a received gift from the recipient group', async () => {
     direction: 'Received',
     giftName: 'Wine bottle',
     occasion: 'Home visit',
-    dateGiven: '2026-11-11',
+    dateGiven: '2026-11-11', access: 'edit', isOwner: true, isPrivate: true,
     amount: '20.00',
     currency: 'CAD',
     notes: '',
@@ -265,8 +264,7 @@ test('records a received gift from the recipient group', async () => {
       amount: '20.00',
       currency: 'CAD',
       notes: '',
-      familyMemberIds: [],
-    }),
+      familyMemberIds: [], isPrivate: true }),
   });
   expect(await screen.findByText(/Wine bottle/)).toBeInTheDocument();
   expect(screen.getByRole('button', { name: /Friend · 1 received/ }))
@@ -283,7 +281,7 @@ test('groups gifts by recipient and reveals all of their entries', async () => {
     direction: 'Given',
     giftName: 'Tummy time toy',
     occasion: 'Siya born',
-    dateGiven: '2026-11-11',
+    dateGiven: '2026-11-11', access: 'edit', isOwner: true, isPrivate: true,
     amount: '40.00',
     currency: 'USD',
     notes: '',
@@ -346,7 +344,7 @@ test('edits a saved gift and displays the updated entry', async () => {
     direction: 'Given',
     giftName: 'Photo album',
     occasion: 'Birthday',
-    dateGiven: '2025-11-12',
+    dateGiven: '2025-11-12', access: 'edit', isOwner: true, isPrivate: true,
     amount: '35.50',
     currency: 'USD',
     notes: 'An old note',
@@ -399,8 +397,7 @@ test('edits a saved gift and displays the updated entry', async () => {
       amount: '45.00',
       currency: 'USD',
       notes: 'Updated note',
-      familyMemberIds: [],
-    }),
+      familyMemberIds: [], isPrivate: true }),
   });
   expect(await screen.findByText(/Framed photo/)).toBeInTheDocument();
   expect(screen.getByText('Updated note')).toBeInTheDocument();
@@ -410,7 +407,7 @@ test('edits a saved gift and displays the updated entry', async () => {
 test('preserves an existing blank currency when editing', async () => {
   const gift = {
     id: 22, recipientName: 'Maya Patel', recipientType: 'Friend',
-    direction: 'Given', giftName: 'Book', occasion: '', dateGiven: '2025-11-12',
+    direction: 'Given', giftName: 'Book', occasion: '', dateGiven: '2025-11-12', access: 'edit', isOwner: true, isPrivate: true,
     amount: '10.00', currency: '', notes: '',
   };
   global.fetch = jest.fn().mockResolvedValue(apiResponse([gift]));
@@ -428,7 +425,7 @@ test('confirms and deletes a gift from its recipient history', async () => {
     direction: 'Given',
     giftName: 'Photo album',
     occasion: 'Birthday',
-    dateGiven: '2025-11-12',
+    dateGiven: '2025-11-12', access: 'edit', isOwner: true, isPrivate: true,
     amount: '35.50',
     currency: 'USD',
     notes: '',
@@ -463,7 +460,7 @@ test('keeps a gift when deletion is canceled', async () => {
     direction: 'Received',
     giftName: 'Flowers',
     occasion: 'Thank you',
-    dateGiven: '2025-11-12',
+    dateGiven: '2025-11-12', access: 'edit', isOwner: true, isPrivate: true,
     amount: '',
     currency: '',
     notes: '',
@@ -486,7 +483,7 @@ test('shows deletion errors when the gift form is closed', async () => {
   const gift = {
     id: 32, recipientName: 'Maya Patel', recipientType: 'Friend',
     direction: 'Received', giftName: 'Flowers', occasion: '',
-    dateGiven: '2025-11-12', amount: '', currency: '', notes: '',
+    dateGiven: '2025-11-12', access: 'edit', isOwner: true, isPrivate: true, amount: '', currency: '', notes: '',
   };
   jest.spyOn(window, 'confirm').mockReturnValue(true);
   jest.spyOn(console, 'error').mockImplementation(() => {});
@@ -521,7 +518,7 @@ test('moves a gift within its direction and saves the reordered sequence', async
     direction: 'Given',
     giftName: 'First gift',
     occasion: '',
-    dateGiven: '2025-11-12',
+    dateGiven: '2025-11-12', access: 'edit', isOwner: true, isPrivate: true,
     amount: '',
     currency: '',
     notes: '',
@@ -555,8 +552,8 @@ test('moves a gift within its direction and saves the reordered sequence', async
 test('filters gifts by direction, who they are, and gift details, and exports them', async () => {
   const base = { recipientType: 'Family', occasion: '', amount: '', currency: '', notes: '' };
   global.fetch = jest.fn().mockResolvedValueOnce(apiResponse([
-    { ...base, id: 1, recipientName: 'Asha Shah', direction: 'Given', giftName: 'Watch', occasion: 'Birthday', dateGiven: '2025-03-01', amount: '100', currency: 'USD' },
-    { ...base, id: 2, recipientName: 'Asha Shah', direction: 'Received', giftName: 'Scarf', dateGiven: '2025-04-01', amount: '20', currency: 'USD' },
+    { ...base, id: 1, recipientName: 'Asha Shah', direction: 'Given', giftName: 'Watch', occasion: 'Birthday', dateGiven: '2025-03-01', access: 'edit', isOwner: true, isPrivate: true, amount: '100', currency: 'USD' },
+    { ...base, id: 2, recipientName: 'Asha Shah', direction: 'Received', giftName: 'Scarf', dateGiven: '2025-04-01', access: 'edit', isOwner: true, isPrivate: true, amount: '20', currency: 'USD' },
     { ...base, id: 3, recipientName: 'Maya Patel', recipientType: 'Friend', direction: 'Given', giftName: 'Vase', occasion: 'Wedding', dateGiven: '2024-06-01' },
   ]));
   render(<GiftLog />);
@@ -602,4 +599,47 @@ test('filters gifts by direction, who they are, and gift details, and exports th
   expect(csv).toContain('2024-06-01,Given,Maya Patel,Friend,Vase,Wedding');
   expect(csv).not.toContain('Watch');
   click.mockRestore();
+});
+
+test('a gift shared to view has no Edit or Delete, and only owners can share', async () => {
+  const mine = { id: 1, recipientName: 'Maya Patel', recipientType: 'Friend', giftName: 'Photo album',
+    dateGiven: '2025-11-12', access: 'edit', isOwner: true, isPrivate: true, sortOrder: 0 };
+  const theirs = { ...mine, id: 2, giftName: 'Scarf', access: 'view', isOwner: false, sortOrder: 1 };
+  global.fetch = jest.fn((url) => Promise.resolve(apiResponse(
+    url.endsWith('/api/gifts') ? [mine, theirs] : [],
+  )));
+  render(<GiftLog />);
+  fireEvent.click(await screen.findByRole('button', { name: /Maya Patel/ }));
+
+  expect(await screen.findByRole('button', { name: 'Edit Photo album gift for Maya Patel' })).toBeInTheDocument();
+  expect(screen.getByRole('button', { name: 'Share Photo album gift for Maya Patel' })).toBeInTheDocument();
+  expect(screen.getByText('Only you')).toBeInTheDocument();
+
+  // Someone else's gift, shared to view: no changes, no sharing.
+  expect(screen.queryByRole('button', { name: 'Edit Scarf gift for Maya Patel' })).not.toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: 'Delete Scarf gift for Maya Patel' })).not.toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: 'Share Scarf gift for Maya Patel' })).not.toBeInTheDocument();
+  expect(screen.getByText('Shared with you')).toBeInTheDocument();
+
+  fireEvent.click(screen.getByRole('button', { name: 'Share Photo album gift for Maya Patel' }));
+  expect(await screen.findByRole('dialog', { name: 'Share Photo album' })).toBeInTheDocument();
+});
+
+test('a new gift is private unless shown to the whole family', async () => {
+  global.fetch = jest.fn((url, options) => Promise.resolve(apiResponse(
+    options?.method === 'POST' ? { id: 9, recipientName: 'A friend', recipientType: 'Friend', giftName: 'Book',
+      dateGiven: '2025-10-10', access: 'edit', isOwner: true, isPrivate: false, familyMemberIds: [] } : [],
+    options?.method === 'POST' ? 201 : 200,
+  )));
+  render(<GiftLog />);
+  fireEvent.click(await screen.findByRole('button', { name: /record a gift/i }));
+  expect(screen.getByLabelText('Who can see this')).toHaveValue('private');
+  fireEvent.change(screen.getByLabelText('Who can see this'), { target: { value: 'family' } });
+  fireEvent.change(screen.getByPlaceholderText('Person’s name'), { target: { value: 'A friend' } });
+  fireEvent.change(screen.getByPlaceholderText('What was given?'), { target: { value: 'Book' } });
+  fireEvent.change(screen.getByLabelText('Gift date *'), { target: { value: '2025-10-10' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Save gift' }));
+  await screen.findByText('Book');
+  const post = global.fetch.mock.calls.find(([, options]) => options?.method === 'POST');
+  expect(JSON.parse(post[1].body).isPrivate).toBe(false);
 });

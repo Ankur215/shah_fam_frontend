@@ -29,7 +29,7 @@ test('loads and shows every charity record newest first', async () => {
         organization: 'Community Pantry',
         workType: 'Goods donation',
         activity: 'Donated groceries',
-        datePerformed: '2025-03-10',
+        datePerformed: '2025-03-10', access: 'edit', isOwner: true, isPrivate: true,
         amount: '',
         currency: '',
         volunteerHours: '',
@@ -40,7 +40,7 @@ test('loads and shows every charity record newest first', async () => {
         organization: 'Local Shelter',
         workType: 'Volunteering',
         activity: 'Prepared dinner',
-        datePerformed: '2026-02-15',
+        datePerformed: '2026-02-15', access: 'edit', isOwner: true, isPrivate: true,
         amount: '',
         currency: '',
         volunteerHours: '2.50',
@@ -66,7 +66,7 @@ test('loads and shows every charity record newest first', async () => {
 test('shows the matching charity count and prevents reordering while searching', async () => {
   const record = {
     id: 1, organization: 'Community Pantry', workType: 'Donation',
-    activity: 'Donated groceries', datePerformed: '2025-03-10', sortOrder: 0,
+    activity: 'Donated groceries', datePerformed: '2025-03-10', sortOrder: 0, access: 'edit', isOwner: true, isPrivate: true,
   };
   global.fetch = jest.fn().mockResolvedValue(apiResponse([
     record, { ...record, id: 2, organization: 'Local Shelter', activity: 'Prepared dinner', sortOrder: 1 },
@@ -99,7 +99,7 @@ test('saves a charity record with amount, activity, and notes in order', async (
     currency: 'USD',
     volunteerHours: '2.50',
     notes: 'Family volunteer day',
-    sortOrder: 0,
+    sortOrder: 0, access: 'edit', isOwner: true, isPrivate: true,
   };
   const existingRecord = {
     id: 6,
@@ -111,7 +111,7 @@ test('saves a charity record with amount, activity, and notes in order', async (
     currency: '',
     volunteerHours: '',
     notes: '',
-    sortOrder: 0,
+    sortOrder: 0, access: 'edit', isOwner: true, isPrivate: true,
   };
   global.fetch = jest.fn()
     .mockResolvedValueOnce(apiResponse([existingRecord]))
@@ -127,7 +127,7 @@ test('saves a charity record with amount, activity, and notes in order', async (
       .map((field) => field.name)
   ).toEqual([
     'organization', 'activity', 'workType', 'datePerformed',
-    'amount', 'currency', 'volunteerHours', 'notes',
+    'amount', 'currency', 'volunteerHours', 'notes', 'visibility',
   ]);
   expect(screen.getByRole('group', { name: /family members for this charity record/i }))
     .toBeInTheDocument();
@@ -170,8 +170,7 @@ test('saves a charity record with amount, activity, and notes in order', async (
       amount: '25.50',
       currency: 'USD',
       volunteerHours: '2.5',
-      notes: 'Family volunteer day',
-    }),
+      notes: 'Family volunteer day', isPrivate: true }),
   });
   expect(await screen.findByText('Packed meal boxes')).toBeInTheDocument();
   expect(
@@ -204,7 +203,7 @@ test('selects multiple family members and preserves selections when editing', as
     organization: 'Food Bank',
     workType: 'Donation',
     activity: 'Donated meals',
-    datePerformed: '2025-01-01',
+    datePerformed: '2025-01-01', access: 'edit', isOwner: true, isPrivate: true,
     amount: '',
     currency: '',
     volunteerHours: '',
@@ -249,14 +248,14 @@ test('moves a charity record and saves the new sequence', async () => {
     currency: '',
     volunteerHours: '',
     notes: '',
-    sortOrder: 0,
+    sortOrder: 0, access: 'edit', isOwner: true, isPrivate: true,
   };
   const secondRecord = {
     ...firstRecord,
     id: 2,
     organization: 'Local Shelter',
     activity: 'Prepared dinner',
-    sortOrder: 1,
+    sortOrder: 1, access: 'edit', isOwner: true, isPrivate: true,
   };
   global.fetch = jest.fn()
     .mockResolvedValueOnce(apiResponse([firstRecord, secondRecord]))
@@ -291,7 +290,7 @@ test('edits and deletes an existing charity record', async () => {
     organization: 'Community Food Bank',
     workType: 'Donation',
     activity: 'Donated groceries',
-    datePerformed: '2026-08-20',
+    datePerformed: '2026-08-20', access: 'edit', isOwner: true, isPrivate: true,
     amount: '35.00',
     currency: 'USD',
     volunteerHours: '',
@@ -328,8 +327,7 @@ test('edits and deletes an existing charity record', async () => {
       amount: '35.00',
       currency: 'USD',
       volunteerHours: '',
-      notes: '',
-    }),
+      notes: '', isPrivate: true }),
   });
 
   fireEvent.click(
@@ -348,9 +346,9 @@ test('edits and deletes an existing charity record', async () => {
 test('filters charity by year and work type with matching totals', async () => {
   const base = { notes: '', amount: '', currency: '', volunteerHours: '', familyMemberIds: [] };
   global.fetch = jest.fn().mockResolvedValueOnce(apiResponse([
-    { ...base, id: 1, sortOrder: 0, organization: 'Red Cross', activity: 'Relief', workType: 'Donation', datePerformed: '2026-02-01', amount: '200', currency: 'USD' },
-    { ...base, id: 2, sortOrder: 1, organization: 'Food Bank', activity: 'Packed meals', workType: 'Volunteering', datePerformed: '2026-03-01', volunteerHours: '3' },
-    { ...base, id: 3, sortOrder: 2, organization: 'Shelter', activity: 'Blankets', workType: 'Donation', datePerformed: '2025-12-01', amount: '50', currency: 'USD', notes: 'winter drive' },
+    { ...base, id: 1, sortOrder: 0, access: 'edit', isOwner: true, isPrivate: true, organization: 'Red Cross', activity: 'Relief', workType: 'Donation', datePerformed: '2026-02-01', amount: '200', currency: 'USD' },
+    { ...base, id: 2, sortOrder: 1, access: 'edit', isOwner: true, isPrivate: true, organization: 'Food Bank', activity: 'Packed meals', workType: 'Volunteering', datePerformed: '2026-03-01', volunteerHours: '3' },
+    { ...base, id: 3, sortOrder: 2, access: 'edit', isOwner: true, isPrivate: true, organization: 'Shelter', activity: 'Blankets', workType: 'Donation', datePerformed: '2025-12-01', amount: '50', currency: 'USD', notes: 'winter drive' },
   ]));
   const { container } = render(<CharityLog />);
   await screen.findByText('Red Cross');

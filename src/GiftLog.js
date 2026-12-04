@@ -11,6 +11,8 @@ import MemberChipPicker from './MemberChipPicker';
 import { memberFullName } from './members';
 import { CurrencyField, formatMoney, formatTotals, lastUsedCurrency, rememberCurrency } from './money';
 import { AddIcon, DownloadIcon } from './icons';
+import ShareDialog from './Sharing';
+import { VisibilityField, VisibilityTag, visibilityFromForm } from './GivingSharing';
 
 const GIFTS_ENDPOINT = `${API_URL}/api/gifts`;
 
@@ -31,6 +33,7 @@ function GiftEntry({
   familyMembers,
   onEdit,
   onDelete,
+  onShare,
   onMoveUp,
   onMoveDown,
   canMoveUp,
@@ -51,6 +54,7 @@ function GiftEntry({
           <div className="gift-record-heading">
             <h4>{gift.giftName}</h4>
             <time dateTime={gift.dateGiven}>{formatGiftDate(gift.dateGiven)}</time>
+            <VisibilityTag record={gift} />
           </div>
           <div className="gift-record-actions">
             <button
@@ -73,6 +77,16 @@ function GiftEntry({
             >
               ↓
             </button>
+            {gift.isOwner && <button
+              className="gift-edit-button"
+              type="button"
+              disabled={isBusy}
+              aria-label={`Share ${label} gift for ${gift.recipientName}`}
+              onClick={onShare}
+            >
+              Share
+            </button>}
+            {gift.access === 'edit' && <>
             <button
               className="gift-edit-button"
               type="button"
@@ -91,6 +105,7 @@ function GiftEntry({
             >
               Delete
             </button>
+            </>}
           </div>
         </div>
         {(gift.occasion || gift.amount || members.length > 0) && <div className="gift-record-details">
@@ -115,6 +130,7 @@ function GiftLog({
   );
   const [editingGift, setEditingGift] = useState(null);
   const [isFormOpen, setIsFormOpen] = useState(false);
+  const [sharingGift, setSharingGift] = useState(null);
   const [selectedFamilyMemberIds, setSelectedFamilyMemberIds] = useState([]);
   const [giftDirection, setGiftDirection] = useState('Given');
   const [expandedGroups, setExpandedGroups] = useState({});
@@ -195,6 +211,7 @@ function GiftLog({
       currency: String(formData.get('currency') || '').trim().toUpperCase(),
       notes: String(formData.get('notes') || '').trim(),
       familyMemberIds: selectedFamilyMemberIds,
+      ...visibilityFromForm(formData),
     };
     rememberCurrency(gift.currency);
 
@@ -493,15 +510,11 @@ function GiftLog({
                 defaultValue={editingGift?.notes || ''}
               />
             </label>
+            <VisibilityField record={editingGift} noun="gift" className="gift-form-full" />
             <MemberChipPicker
               className="gift-form-full"
               legend="Family members for this gift"
-              help={`Linked members share this gift with people who have Gift access and can see any of them.${
-                editingGift?.workspaceVisible === false
-                  && !(editingGift.familyMemberIds || []).length
-                  && !editingGift.hasOtherFamilyMembers
-                  ? ' This older unlinked family gift remains visible only to the workspace super admin.'
-                  : ' With no members linked, everyone with Gift access in this workspace can see it.'}${
+              help={`Who this gift is for or from. When it is shown to the whole family, only people who can see one of these members see it.${
                 editingGift?.hasOtherFamilyMembers ? ' Members you cannot access stay linked.' : ''}`}
               addLabel="Add a family member"
               members={giftFamilyMembers}
@@ -732,6 +745,7 @@ function GiftLog({
                                         canMoveDown={index < category.gifts.length - 1}
                                         onMoveUp={() => moveGift(category.gifts, index, -1)}
                                         onMoveDown={() => moveGift(category.gifts, index, 1)}
+                                        onShare={() => setSharingGift(gift)}
                                         onEdit={() => {
                                           setEditingGift(gift);
                                           setSelectedFamilyMemberIds(gift.familyMemberIds || []);
@@ -776,6 +790,9 @@ function GiftLog({
           </div>
         </section>
       </div>
+      {sharingGift && <ShareDialog module="gift" itemType="item" item={sharingGift}
+        title={`Share ${sharingGift.giftName}`}
+        onClose={() => { setSharingGift(null); setLoadAttempt((attempt) => attempt + 1); }} />}
     </section>
   );
 }
