@@ -22,7 +22,6 @@ import UndoToast from './UndoToast';
 import { formatDate as formatUtcDate, localDateString as getLocalDateString } from './dates';
 import { AddIcon, TabIcon } from './icons';
 import EmptyState from './EmptyState';
-import FamilyStats from './FamilyStats';
 import { SECTIONS, hasSectionAccess } from './sections';
 
 // Loaded on first visit: it carries the map library, which other pages don't need.
@@ -683,7 +682,7 @@ function App() {
             {activePage === 'intro'
               ? 'Introduction'
               : activePage === 'members'
-              ? familyTab === 'graph' ? 'Family graph' : familyTab === 'dates' ? 'Milestones' : 'Family members'
+              ? familyTab === 'graph' ? 'Family hierarchy' : familyTab === 'dates' ? 'Milestones' : 'Family members'
                 : activePage === 'gifts'
                   ? 'Gift'
                   : activePage === 'charity'
@@ -841,7 +840,7 @@ function App() {
           <h1 className="visually-hidden">Family</h1>
           <nav className="section-tabs" aria-label="Family sections">
             <button type="button" className={familyTab === 'members' ? 'active' : ''} aria-pressed={familyTab === 'members'} onClick={() => setFamilyTab('members')}><TabIcon glyph="⌂" color="teal" />Family members</button>
-            <button type="button" className={familyTab === 'graph' ? 'active' : ''} aria-pressed={familyTab === 'graph'} onClick={() => { setGraphFocus(null); setFamilyTab('graph'); }}><TabIcon glyph="❖" color="blue" />Family graph</button>
+            <button type="button" className={familyTab === 'graph' ? 'active' : ''} aria-pressed={familyTab === 'graph'} onClick={() => { setGraphFocus(null); setFamilyTab('graph'); }}><TabIcon glyph="❖" color="blue" />Family hierarchy</button>
             <button type="button" className={familyTab === 'dates' ? 'active' : ''} aria-pressed={familyTab === 'dates'} onClick={() => setFamilyTab('dates')}><TabIcon glyph="⚑" color="purple" />Milestones</button>
           </nav>
           {familyTab === 'dates' ? (
@@ -873,7 +872,6 @@ function App() {
           ) : <>
           <div className="summary-row family-summary">
             <UpcomingEvent members={members} />
-            {!isLoading && !isLoadError && <FamilyStats members={members} />}
           </div>
 
           <section className="family-list-section" aria-labelledby="members-heading">

@@ -134,8 +134,8 @@ test('keeps Family navigation and breadcrumb without a repeated banner', async (
   expect(container.querySelector('.breadcrumb')).toHaveTextContent('Family space / Family members');
   expect(container.querySelector('#members .section-header')).not.toBeInTheDocument();
 
-  fireEvent.click(screen.getByRole('button', { name: 'Family graph' }));
-  expect(container.querySelector('.breadcrumb')).toHaveTextContent('Family space / Family graph');
+  fireEvent.click(screen.getByRole('button', { name: 'Family hierarchy' }));
+  expect(container.querySelector('.breadcrumb')).toHaveTextContent('Family space / Family hierarchy');
   fireEvent.click(screen.getByRole('button', { name: 'Milestones' }));
   expect(container.querySelector('.breadcrumb')).toHaveTextContent('Family space / Milestones');
   fireEvent.click(screen.getByRole('button', { name: 'Medical reports' }));
@@ -150,9 +150,9 @@ test('switches between family members, family graph, and milestones', async () =
         apiResponse([])
   ));
   await renderOnFamilyMembers();
-  fireEvent.click(screen.getByRole('button', { name: 'Family graph' }));
-  expect(screen.getByRole('button', { name: 'Family graph' })).toHaveAttribute('aria-pressed', 'true');
-  expect(screen.getByRole('region', { name: 'Family graph' })).toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button', { name: 'Family hierarchy' }));
+  expect(screen.getByRole('button', { name: 'Family hierarchy' })).toHaveAttribute('aria-pressed', 'true');
+  expect(screen.getByRole('region', { name: 'Family hierarchy' })).toBeInTheDocument();
   fireEvent.click(screen.getByRole('button', { name: 'Milestones' }));
   expect(await within(screen.getByRole('region', { name: 'Milestones' }))
     .findByText('No milestones yet')).toBeInTheDocument();
@@ -186,7 +186,7 @@ test('sidebar opens the first tab of family, giving, accounts, and notes', async
   await screen.findByRole('heading', { name: 'Milestones' });
   fireEvent.click(within(sidebar).getByRole('button', { name: 'Family', exact: true }));
   expect(screen.getByRole('button', { name: 'Family members' })).toHaveAttribute('aria-pressed', 'true');
-  fireEvent.click(screen.getByRole('button', { name: 'Family graph' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Family hierarchy' }));
   fireEvent.click(within(sidebar).getByRole('button', { name: 'Medical reports' }));
   fireEvent.click(within(sidebar).getByRole('button', { name: 'Family', exact: true }));
   expect(screen.getByRole('button', { name: 'Family members' })).toHaveAttribute('aria-pressed', 'true');
@@ -258,7 +258,7 @@ test('shows the family member empty state after loading members from the API', a
     within(familyTabs).getByRole('button', { name: 'Family members' })
   ).toBeInTheDocument();
   expect(
-    within(familyTabs).getByRole('button', { name: 'Family graph' })
+    within(familyTabs).getByRole('button', { name: 'Family hierarchy' })
   ).toBeInTheDocument();
   expect(within(familyTabs).getByRole('button', { name: 'Milestones' })).toBeInTheDocument();
   expect(
@@ -385,7 +385,7 @@ test('lets admins view family information without edit controls', async () => {
   expect(screen.queryByRole('button', { name: /add family member/i })).not.toBeInTheDocument();
   expect(screen.queryByRole('button', { name: 'Edit Asha Shah' })).not.toBeInTheDocument();
   expect(screen.queryByRole('button', { name: 'Delete Asha Shah' })).not.toBeInTheDocument();
-  fireEvent.click(screen.getByRole('button', { name: 'Family graph' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Family hierarchy' }));
   fireEvent.click(screen.getByRole('button', { name: 'View family members' }));
   expect(screen.getByRole('heading', { name: 'Your people' })).toBeInTheDocument();
   fireEvent.click(screen.getByRole('button', { name: 'Milestones' }));
@@ -823,7 +823,7 @@ test('shows connected family members by generation in the family graph', async (
   );
 
   const { container } = await renderOnFamilyMembers();
-  fireEvent.click(await screen.findByRole('button', { name: /family graph/i }));
+  fireEvent.click(await screen.findByRole('button', { name: /family hierarchy/i }));
 
   const graph = await screen.findByRole('group', { name: 'Family members arranged by generation' });
   expect(screen.getByRole('heading', { name: 'Generation 1' })).toBeInTheDocument();
@@ -878,7 +878,7 @@ describe('interactive family graph', () => {
 
   async function openGraph() {
     await renderOnFamilyMembers();
-    fireEvent.click(await screen.findByRole('button', { name: /family graph/i }));
+    fireEvent.click(await screen.findByRole('button', { name: /family hierarchy/i }));
     return screen.findByRole('region', { name: 'Family relationships' });
   }
 
@@ -984,7 +984,7 @@ describe('interactive family graph', () => {
     expect(await screen.findByRole('complementary', { name: 'Rohan Shah details' })).toBeInTheDocument();
     // Opening the graph tab by hand later does not reselect him.
     fireEvent.click(screen.getByRole('button', { name: 'Family members' }));
-    fireEvent.click(screen.getByRole('button', { name: /family graph/i }));
+    fireEvent.click(screen.getByRole('button', { name: /family hierarchy/i }));
     expect(screen.queryByRole('complementary', { name: 'Rohan Shah details' })).not.toBeInTheDocument();
   });
 
@@ -1037,7 +1037,7 @@ describe('interactive family graph', () => {
     mockApi({ 'GET /api/family-members': apiResponse([...married.slice(0, 2), { ...mira, parentIds: [1, 2] },
       { ...savedMember, id: 4, firstName: 'Neel', relationship: '' }]) });
     const graph = await openGraph();
-    fireEvent.change(screen.getByRole('searchbox', { name: 'Find a person in the graph' }), { target: { value: 'mira' } });
+    fireEvent.change(screen.getByRole('searchbox', { name: 'Find a person in the hierarchy' }), { target: { value: 'mira' } });
     expect(screen.getByText('1 found')).toBeInTheDocument();
     expect(card(graph, 'Mira Shah')).toHaveClass('family-graph-member-match');
     fireEvent.submit(screen.getByRole('search'));
@@ -1109,7 +1109,7 @@ test('orders family graph branches and members as Binal, Ankur, Palak, Akhil', a
   global.fetch.mockResolvedValueOnce(apiResponse(members));
 
   const { container } = await renderOnFamilyMembers();
-  fireEvent.click(await screen.findByRole('button', { name: /family graph/i }));
+  fireEvent.click(await screen.findByRole('button', { name: /family hierarchy/i }));
 
   const childGeneration = container.querySelectorAll('.family-graph-generation')[1];
   const names = within(childGeneration)
@@ -1210,7 +1210,7 @@ test('keeps spouse pairs adjacent and aligns parents above their children', asyn
   global.fetch.mockResolvedValueOnce(apiResponse(members));
 
   const { container } = await renderOnFamilyMembers();
-  fireEvent.click(await screen.findByRole('button', { name: /family graph/i }));
+  fireEvent.click(await screen.findByRole('button', { name: /family hierarchy/i }));
 
   const generationTwo = container.querySelectorAll('.family-graph-generation')[1];
   const names = within(generationTwo)

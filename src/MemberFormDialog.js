@@ -218,7 +218,7 @@ function MemberFormDialog({
                 <MemberLinkPicker
                   name="parentIds"
                   legend="Parents"
-                  help="This person’s parents. You can also connect people in the Family graph."
+                  help="This person’s parents. You can also connect people in the Family hierarchy."
                   addLabel="Add a parent"
                   candidates={relationshipCandidates}
                   initialIds={(editingMember || draft)?.parentIds || []}

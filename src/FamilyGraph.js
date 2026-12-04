@@ -678,14 +678,14 @@ function FamilyGraph({
   // the left, point of view and actions on the right.
   const header = (
     <div className="members-panel nr-search-panel family-graph-header">
-      <h2 id="family-graph-title" className="visually-hidden">Family graph</h2>
+      <h2 id="family-graph-title" className="visually-hidden">Family hierarchy</h2>
       <div className="member-toolbar nr-search-toolbar">
         <form className="search-box family-graph-search" role="search" onSubmit={(event) => {
           event.preventDefault();
           if (matches[0]) selectMember(matches[0].id);
         }}>
           <span className="search-icon" aria-hidden="true">⌕</span>
-          <input type="search" placeholder="Find a person…" aria-label="Find a person in the graph"
+          <input type="search" placeholder="Find a person…" aria-label="Find a person in the hierarchy"
             value={query} disabled={!members.length} onChange={(event) => setQuery(event.target.value)} />
           {trimmedQuery && <span className="family-graph-match-count" aria-live="polite">
             {matches.length ? `${matches.length} found` : 'No one found'}
@@ -708,10 +708,10 @@ function FamilyGraph({
       <section className="family-graph-page" aria-labelledby="family-graph-title">
         {header}
         {isLoading ? (
-          <div className="family-graph-state" role="status">Loading your family graph…</div>
+          <div className="family-graph-state" role="status">Loading your family hierarchy…</div>
         ) : isLoadError ? (
           <div className="family-graph-state" role="alert">
-            <p>Your family graph is unavailable because family members could not be loaded.</p>
+            <p>Your family hierarchy is unavailable because family members could not be loaded.</p>
             <button className="retry-button" type="button" onClick={onRetry}>Retry</button>
           </div>
         ) : (
@@ -720,7 +720,7 @@ function FamilyGraph({
               action={<button className="primary-button" type="button" onClick={onManageMembers}>
                 Go to family members
               </button>}>
-              Your graph will appear here after you add people to your family space.
+              Your hierarchy will appear here after you add people to your family space.
             </EmptyState>
           </div>
         )}
