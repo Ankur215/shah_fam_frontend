@@ -247,7 +247,7 @@ test('auto-saves a new note and uses its id for subsequent edits', async () => {
   })), { timeout: 3000 });
   await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent('Saved'));
   const content = screen.getByRole('textbox', { name: 'Note content' });
-  content.focus();
+  act(() => content.focus());
   userEvent.type(content, 'Remember this', { skipClick: true });
   await waitFor(() => expect(global.fetch).toHaveBeenCalledWith('/api/notes/11', expect.objectContaining({
     method: 'PUT', body: JSON.stringify({ title: 'Plans', content: 'Remember this', tags: [], group_name: null }),

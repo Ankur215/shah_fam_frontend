@@ -18,9 +18,16 @@ import { readNotificationSettings } from './reminderNotifications';
 import ShareDialog from './Sharing';
 import UndoToast from './UndoToast';
 import usePersistentState from './persistentState';
-import { API_URL, apiJson } from './api';
+import { apiJson } from './api';
 import { localDateString as localDate } from './dates';
 import { daySummary } from './habits';
+import useNotesRemindersData, {
+  HABIT_VACATIONS_ENDPOINT,
+  HABITS_ENDPOINT,
+  NOTES_ENDPOINT,
+  REMINDER_LISTS_ENDPOINT,
+  REMINDERS_ENDPOINT,
+} from './notesRemindersData';
 import { notePreview } from './noteDocument';
 import {
   NOTE_SORTS, duplicateTitle, exportFileName, noteExportText, sortNotes,
@@ -28,15 +35,8 @@ import {
 import './NotesReminders.css';
 import { AddIcon, TabIcon, TrashIcon } from './icons';
 
-const NOTES_ENDPOINT = `${API_URL}/api/notes`;
 // Unlocked notes lock again after this long without being opened or edited.
 const NOTE_AUTO_LOCK_MS = 10 * 60000;
-
-const REMINDERS_ENDPOINT = `${API_URL}/api/reminders`;
-
-const REMINDER_LISTS_ENDPOINT = `${API_URL}/api/reminder-lists`;
-const HABITS_ENDPOINT = `${API_URL}/api/habits`;
-const HABIT_VACATIONS_ENDPOINT = `${API_URL}/api/habit-vacations`;
 
 const MAIN_VIEWS = ['Notes', 'Reminders', 'Habits'];
 
@@ -88,10 +88,21 @@ const NotesReminders = forwardRef(function NotesReminders({ startOnFirstTab = fa
   const [view, setView] = usePersistentState('notes.view', startView === 'Habits' ? SUB_VIEWS.Habits[0] : startView || 'Notes',
     (value) => MAIN_VIEWS.includes(value) || Object.values(SUB_VIEWS).some((views) => views.includes(value)),
     startOnFirstTab || Boolean(startView));
-  const [notes, setNotes] = useState([]);
-  const [reminders, setReminders] = useState([]);
-  const [reminderLists, setReminderLists] = useState([]);
-  const [trashReminderLists, setTrashReminderLists] = useState([]);
+  const {
+    notes,
+    reminders,
+    reminderLists,
+    trashReminderLists,
+    trashNotes,
+    trashReminders,
+    loading,
+    hasLoaded,
+    refreshing,
+    loadError,
+    loadNotes,
+    retryLoading,
+    refreshAfterChange,
+  } = useNotesRemindersData();
   const [selectedListId, setSelectedListId] = usePersistentState('reminders.selectedListId', null,
     (value) => value === null || Number.isInteger(value));
   // A smart list (Today, Scheduled, ...) shown instead of the selected list, or null.
@@ -112,12 +123,6 @@ const NotesReminders = forwardRef(function NotesReminders({ startOnFirstTab = fa
   const [noteTagFilter, setNoteTagFilter] = useState(null);
   const [noteSort, setNoteSort] = usePersistentState('notes.sort', 'edited',
     (value) => NOTE_SORTS.some(([key]) => key === value));
-  const [trashNotes, setTrashNotes] = useState([]);
-  const [trashReminders, setTrashReminders] = useState([]);
-  const [loading, setLoading] = useState(true);
-  const [hasLoaded, setHasLoaded] = useState(false);
-  const [refreshing, setRefreshing] = useState(false);
-  const [loadError, setLoadError] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const [selection, setSelection] = useState(null);
@@ -165,44 +170,6 @@ const NotesReminders = forwardRef(function NotesReminders({ startOnFirstTab = fa
     },
   }));
 
-  const loadData = useCallback(async () => {
-    const [nextNotes, nextReminders, nextTrashNotes, nextTrashReminders, nextLists, nextTrashLists] = await Promise.all([
-      apiJson(NOTES_ENDPOINT),
-      apiJson(REMINDERS_ENDPOINT),
-      apiJson(`${NOTES_ENDPOINT}?trash=true`),
-      apiJson(`${REMINDERS_ENDPOINT}?trash=true`),
-      apiJson(REMINDER_LISTS_ENDPOINT),
-      apiJson(`${REMINDER_LISTS_ENDPOINT}?trash=true`),
-    ]);
-    setNotes(nextNotes);
-    setReminders(nextReminders);
-    setTrashNotes(nextTrashNotes);
-    setTrashReminders(nextTrashReminders);
-    setReminderLists(nextLists);
-    setTrashReminderLists(nextTrashLists);
-  }, []);
-
-  const loadNotes = useCallback(async () => {
-    try {
-      const nextNotes = await apiJson(NOTES_ENDPOINT);
-      setNotes(nextNotes);
-    } catch (err) {
-      setLoadError(`Note saved, but the list could not be refreshed: ${err.message}`);
-    }
-  }, []);
-
-  useEffect(() => {
-    let active = true;
-    loadData().then(() => {
-      if (active) setHasLoaded(true);
-    }).catch((err) => {
-      if (active) setLoadError(`Could not load notes and reminders: ${err.message}`);
-    }).finally(() => {
-      if (active) setLoading(false);
-    });
-    return () => { active = false; };
-  }, [loadData]);
-
   useEffect(() => {
     const timer = setInterval(() => setNow(new Date()), 60000);
     return () => clearInterval(timer);
@@ -224,28 +191,6 @@ const NotesReminders = forwardRef(function NotesReminders({ startOnFirstTab = fa
     }).catch(() => {});
     return () => { active = false; };
   }, []);
-
-  async function retryLoading() {
-    setRefreshing(true);
-    try {
-      await loadData();
-      setHasLoaded(true);
-      setLoadError('');
-    } catch (err) {
-      setLoadError(`Could not refresh notes and reminders: ${err.message}`);
-    } finally {
-      setRefreshing(false);
-    }
-  }
-
-  async function refreshAfterChange() {
-    try {
-      await loadData();
-      setLoadError('');
-    } catch (err) {
-      setLoadError(`Change saved, but the lists could not be refreshed: ${err.message}`);
-    }
-  }
 
   async function mutate(url, options, action) {
     setBusy(true);

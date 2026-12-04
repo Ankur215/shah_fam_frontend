@@ -54,3 +54,7 @@ export async function apiJson(url, options = {}) {
     : options;
   return readApiResponse(await apiFetch(url, requestOptions));
 }
+
+export function apiJsonMutation(url, method, payload) {
+  return apiJson(url, { method, body: JSON.stringify(payload) });
+}

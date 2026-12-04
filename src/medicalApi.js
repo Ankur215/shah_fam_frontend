@@ -1,7 +1,7 @@
 // API calls for the Medical reports section. Files are fetched with the
 // signed-in session and shown from in-memory blob URLs, so no report is ever
 // reachable through a public or guessable link.
-import { API_URL, apiFetch, apiJson } from './api';
+import { API_URL, apiFetch, apiJson, apiJsonMutation } from './api';
 
 const BASE = `${API_URL}/api/medical`;
 
@@ -16,28 +16,28 @@ export const medicalApi = {
   familyMembers: () => apiJson(`${BASE}/family-members`),
   sharePeople: () => apiJson(`${BASE}/share-people`),
   categories: () => apiJson(`${BASE}/categories`),
-  createCategory: (name) => apiJson(`${BASE}/categories`, { method: 'POST', body: JSON.stringify({ name }) }),
-  renameCategory: (id, name) => apiJson(`${BASE}/categories/${id}`, { method: 'PUT', body: JSON.stringify({ name }) }),
+  createCategory: (name) => apiJsonMutation(`${BASE}/categories`, 'POST', { name }),
+  renameCategory: (id, name) => apiJsonMutation(`${BASE}/categories/${id}`, 'PUT', { name }),
   deleteCategory: (id) => apiJson(`${BASE}/categories/${id}`, { method: 'DELETE' }),
   reports: (profile, trash = false) => apiJson(`${BASE}/reports?${profileQuery(profile)}${trash ? '&trash=true' : ''}`),
   report: (id) => apiJson(`${BASE}/reports/${id}`),
   readings: (profile) => apiJson(`${BASE}/readings?${profileQuery(profile)}`),
   events: (profile) => apiJson(`${BASE}/events?${profileQuery(profile)}`),
-  createEvent: (event) => apiJson(`${BASE}/events`, { method: 'POST', body: JSON.stringify(event) }),
-  updateEvent: (id, event) => apiJson(`${BASE}/events/${id}`, { method: 'PUT', body: JSON.stringify(event) }),
+  createEvent: (event) => apiJsonMutation(`${BASE}/events`, 'POST', event),
+  updateEvent: (id, event) => apiJsonMutation(`${BASE}/events/${id}`, 'PUT', event),
   deleteEvent: (id) => apiJson(`${BASE}/events/${id}`, { method: 'DELETE' }),
-  updateReport: (id, changes) => apiJson(`${BASE}/reports/${id}`, { method: 'PUT', body: JSON.stringify(changes) }),
+  updateReport: (id, changes) => apiJsonMutation(`${BASE}/reports/${id}`, 'PUT', changes),
   processReport: (id, replace = false) => apiJson(`${BASE}/reports/${id}/process${replace ? '?replace=1' : ''}`, { method: 'POST' }),
-  createManual: (payload) => apiJson(`${BASE}/reports/manual`, { method: 'POST', body: JSON.stringify(payload) }),
+  createManual: (payload) => apiJsonMutation(`${BASE}/reports/manual`, 'POST', payload),
   trashReport: (id) => apiJson(`${BASE}/reports/${id}`, { method: 'DELETE' }),
   restoreReport: (id) => apiJson(`${BASE}/reports/${id}/restore`, { method: 'POST' }),
   deleteForever: (id) => apiJson(`${BASE}/reports/${id}/permanent`, { method: 'DELETE' }),
-  addReading: (reportId, reading) => apiJson(`${BASE}/reports/${reportId}/readings`, { method: 'POST', body: JSON.stringify(reading) }),
-  updateReading: (id, changes) => apiJson(`${BASE}/readings/${id}`, { method: 'PUT', body: JSON.stringify(changes) }),
+  addReading: (reportId, reading) => apiJsonMutation(`${BASE}/reports/${reportId}/readings`, 'POST', reading),
+  updateReading: (id, changes) => apiJsonMutation(`${BASE}/readings/${id}`, 'PUT', changes),
   deleteReading: (id) => apiJson(`${BASE}/readings/${id}`, { method: 'DELETE' }),
   shares: () => apiJson(`${BASE}/shares`),
-  createShare: (payload) => apiJson(`${BASE}/shares`, { method: 'POST', body: JSON.stringify(payload) }),
-  updateShare: (id, allowDownload) => apiJson(`${BASE}/shares/${id}`, { method: 'PUT', body: JSON.stringify({ allowDownload }) }),
+  createShare: (payload) => apiJsonMutation(`${BASE}/shares`, 'POST', payload),
+  updateShare: (id, allowDownload) => apiJsonMutation(`${BASE}/shares/${id}`, 'PUT', { allowDownload }),
   deleteShare: (id) => apiJson(`${BASE}/shares/${id}`, { method: 'DELETE' }),
   stopSharingWith: (userId) => apiJson(`${BASE}/shares?userId=${encodeURIComponent(userId)}`, { method: 'DELETE' }),
 };

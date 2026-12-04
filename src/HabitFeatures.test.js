@@ -54,8 +54,9 @@ function fakeServer(habits, vacations = []) {
       return response({ id: target.id });
     }
     if (url === '/api/habits' && options.method === 'POST') {
-      state.habits.push({ ...habit(), ...body, id: 99, completed_dates: [], entries: [] });
-      return response({ id: 99 }, 201);
+      const id = Math.max(0, ...state.habits.map((item) => item.id)) + 1;
+      state.habits.push({ ...habit(), ...body, id, completed_dates: [], entries: [] });
+      return response({ id }, 201);
     }
     if (url === '/api/habits') return response(state.habits);
     if (url === '/api/habit-vacations') return response(vacations);

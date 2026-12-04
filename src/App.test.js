@@ -1,5 +1,6 @@
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import App, { UpcomingEvent } from './App';
+import App from './App';
+import UpcomingCelebration from './UpcomingCelebration';
 
 // The Today page loads data from every section as soon as the app opens; it
 // has its own tests (TodayPage.test.js). Here a stand-in keeps each test's
@@ -17,6 +18,12 @@ jest.mock('./TodayPage', () => {
 
 const mainNav = () => within(screen.getByRole('navigation', { name: 'Main navigation' }));
 const sidebarButton = (name) => mainNav().getByRole('button', { name, exact: true });
+async function openMedicalPage(button = sidebarButton('Medical')) {
+  fireEvent.click(button);
+  await act(async () => {
+    await new Promise((resolve) => setTimeout(resolve, 0));
+  });
+}
 // "Your access" opens from the signed-in account at the foot of the sidebar.
 const openYourAccess = async () => {
   fireEvent.click(within(await screen.findByRole('region', { name: 'Signed in' })).getByRole('button', { name: /your access/i }));
@@ -147,7 +154,8 @@ test('modules keep accessible page titles without repeated banners', async () =>
     ['User accounts', 'User accounts'],
     ['Notes', 'Notes, Reminders, Habits'],
   ]) {
-    fireEvent.click(screen.getByRole('button', { name: button, exact: true }));
+    if (button === 'Medical') await openMedicalPage(sidebarButton(button));
+    else fireEvent.click(screen.getByRole('button', { name: button, exact: true }));
     expect(await screen.findByRole('heading', { name: heading, level: 1 })).toHaveClass('visually-hidden');
     expect(container.querySelector('.page-content .section-header')).not.toBeInTheDocument();
   }
@@ -170,7 +178,7 @@ test('keeps Family navigation and breadcrumb without a repeated banner', async (
   // The section step goes back to the section's first tab.
   fireEvent.click(within(screen.getByRole('navigation', { name: 'You are here' })).getByRole('button', { name: 'Family' }));
   expect(crumbs()).toEqual(['Home', 'Family', 'Family members']);
-  fireEvent.click(sidebarButton('Medical'));
+  await openMedicalPage();
   expect(screen.getByRole('heading', { name: 'Medical reports', level: 1 }))
     .toHaveClass('visually-hidden');
 });
@@ -219,7 +227,7 @@ test('sidebar opens the first tab of family, giving, accounts, and notes', async
   fireEvent.click(within(sidebar).getByRole('button', { name: 'Family', exact: true }));
   expect(screen.getByRole('button', { name: 'Family members' })).toHaveAttribute('aria-pressed', 'true');
   fireEvent.click(screen.getByRole('button', { name: 'Family hierarchy' }));
-  fireEvent.click(within(sidebar).getByRole('button', { name: 'Medical', exact: true }));
+  await openMedicalPage(within(sidebar).getByRole('button', { name: 'Medical', exact: true }));
   fireEvent.click(within(sidebar).getByRole('button', { name: 'Family', exact: true }));
   expect(screen.getByRole('button', { name: 'Family members' })).toHaveAttribute('aria-pressed', 'true');
 
@@ -499,8 +507,9 @@ test('shows only pages granted to a regular user', async () => {
   expect(
     await screen.findByRole('heading', { name: 'Today', level: 1 })
   ).toBeInTheDocument();
-  fireEvent.click(sidebarButton('Medical'));
+  await openMedicalPage();
   expect(await screen.findByRole('heading', { name: 'Medical reports' })).toBeInTheDocument();
+  await waitFor(() => expect(screen.queryByText('Loading medical records…')).not.toBeInTheDocument());
   expect(
     screen.queryByRole('button', { name: 'Family', exact: true })
   ).not.toBeInTheDocument();
@@ -675,7 +684,7 @@ test('updates the upcoming event countdown every second', () => {
 
   try {
     render(
-      <UpcomingEvent
+      <UpcomingCelebration
         members={[{ ...savedMember, dateOfBirth: '2026-01-02' }]}
       />
     );
@@ -821,7 +830,7 @@ test('records gifts and charity from their respective panels', async () => {
 test('opens the medical reports dashboard without any sample health data', async () => {
   render(<App />);
 
-  fireEvent.click(await findSidebarButton('Medical'));
+  await openMedicalPage(await findSidebarButton('Medical'));
 
   expect(
     await screen.findByRole('heading', { name: 'Medical reports' })
