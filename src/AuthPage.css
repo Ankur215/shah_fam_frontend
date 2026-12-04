@@ -145,3 +145,10 @@
     padding: 30px 24px 25px;
   }
 }
+
+/* Signup: first and last name side by side. */
+.auth-name-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.auth-name-row > div { display: grid; gap: 6px; min-width: 0; }
+.auth-name-row input { width: 100%; box-sizing: border-box; }
+.auth-optional { color: #66706a; font-weight: 400; }
+@media (max-width: 420px) { .auth-name-row { grid-template-columns: 1fr; } }

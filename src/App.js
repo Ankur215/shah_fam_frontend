@@ -300,7 +300,7 @@ function App() {
     };
   }, [authUser, hasFamilyPageAccess, loadAttempt]);
 
-  const { meId, setMeId, labels: relationshipLabels } = useRelationshipLabels(members, authUser?.id);
+  const { meId, setMeId, labels: relationshipLabels } = useRelationshipLabels(members, authUser?.id, authUser?.email);
   const filteredMembers = useMemo(() => {
     const query = search.trim().toLowerCase();
     return members.filter((member) => {

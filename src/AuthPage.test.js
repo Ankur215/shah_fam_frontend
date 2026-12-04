@@ -47,6 +47,13 @@ test('creates a super administrator through open signup', async () => {
   fireEvent.click(screen.getByRole('button', { name: 'Super-admin sign up' }));
   expect(screen.queryByLabelText('Family name')).not.toBeInTheDocument();
   expect(screen.queryByLabelText('Color theme')).not.toBeInTheDocument();
+  // The super admin is added to the new family as its first member ("Self").
+  fireEvent.change(screen.getByLabelText('Your first name'), {
+    target: { value: ' Asha ' },
+  });
+  fireEvent.change(screen.getByLabelText(/Last name/), {
+    target: { value: 'Patel' },
+  });
   fireEvent.change(screen.getByLabelText('Email address'), {
     target: { value: 'admin@example.com' },
   });
@@ -62,6 +69,8 @@ test('creates a super administrator through open signup', async () => {
     body: JSON.stringify({
       email: 'admin@example.com',
       password: 'a-secure-admin-password',
+      firstName: 'Asha',
+      lastName: 'Patel',
     }),
   });
 });

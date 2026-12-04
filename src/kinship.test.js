@@ -101,3 +101,14 @@ test('lists direct relatives and a person’s whole line', () => {
   // ...but not side branches such as a sister, uncle, or in-laws.
   [8, 20, 22, 30, 32].forEach((id) => expect(line.has(id)).toBe(false));
 });
+
+test('"you" is the member with your email, never someone else\'s Self member', () => {
+  const members = [
+    { id: 1, firstName: 'Asha', relationship: 'Self', email: 'asha@example.com', parentIds: [], spouseIds: [] },
+    { id: 2, firstName: 'Ravi', email: 'ravi@example.com', parentIds: [], spouseIds: [] },
+  ];
+  expect(defaultPerspectiveId(members, 'ASHA@example.com')).toBe(1);
+  expect(defaultPerspectiveId(members, 'ravi@example.com')).toBe(2);
+  // Asha's Self member is not the point of view for an account with no member.
+  expect(defaultPerspectiveId(members, 'other@example.com')).toBeNull();
+});

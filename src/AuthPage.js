@@ -10,6 +10,9 @@ function AuthPage({ onAuthenticated, initialError = '' }) {
   ));
   const [mode, setMode] = useState(resetToken ? 'reset-password' : 'login');
   const [email, setEmail] = useState('');
+  // Creating a family space also adds you to it as a family member ("Self").
+  const [firstName, setFirstName] = useState('');
+  const [lastName, setLastName] = useState('');
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [error, setError] = useState(initialError);
@@ -42,7 +45,7 @@ function AuthPage({ onAuthenticated, initialError = '' }) {
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify(
             isAdminSignup
-            ? { email, password }
+            ? { email, password, firstName: firstName.trim(), lastName: lastName.trim() }
               : isForgotPassword
                 ? { email }
                 : isResetPassword
@@ -130,6 +133,20 @@ function AuthPage({ onAuthenticated, initialError = '' }) {
         </p>
 
         <form className="auth-form" onSubmit={handleSubmit}>
+          {mode === 'admin-signup' && (
+            <div className="auth-name-row">
+              <div>
+                <label htmlFor="auth-first-name">Your first name</label>
+                <input autoComplete="given-name" id="auth-first-name" maxLength={100} required
+                  onChange={(event) => setFirstName(event.target.value)} value={firstName} />
+              </div>
+              <div>
+                <label htmlFor="auth-last-name">Last name <span className="auth-optional">(optional)</span></label>
+                <input autoComplete="family-name" id="auth-last-name" maxLength={100}
+                  onChange={(event) => setLastName(event.target.value)} value={lastName} />
+              </div>
+            </div>
+          )}
           {hasEmailField && (
             <>
               <label htmlFor="auth-email">Email address</label>
@@ -182,7 +199,7 @@ function AuthPage({ onAuthenticated, initialError = '' }) {
 
           {mode === 'admin-signup' && (
             <p className="auth-hint">
-              This creates a separate family tenant. Passwords must be at least 12 characters.
+              This creates your own family space, with you added as its first family member. Passwords must be at least 12 characters.
             </p>
           )}
 

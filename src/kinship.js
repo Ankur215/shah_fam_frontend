@@ -235,9 +235,18 @@ export function computeRelationships(members, meId) {
   return labels;
 }
 
-// The member marked "Self", used as "you" until someone else is chosen.
-export function defaultPerspectiveId(members) {
-  return members.find((member) => (member.relationship || '').toLowerCase() === 'self')?.id ?? null;
+// Who "you" are until someone else is chosen: the member with the signed-in
+// account's email (a super admin's own member is created that way), else a
+// member marked "Self" that has no email of its own. Someone else's "Self"
+// member (with a different email) never becomes your point of view.
+export function defaultPerspectiveId(members, email = '') {
+  const own = String(email || '').trim().toLowerCase();
+  if (own) {
+    const match = members.find((member) => String(member.email || '').trim().toLowerCase() === own);
+    if (match) return match.id;
+  }
+  return members.find((member) => (member.relationship || '').toLowerCase() === 'self'
+    && !String(member.email || '').trim())?.id ?? null;
 }
 
 // What to show for a member: the computed label, else the hand-picked one.

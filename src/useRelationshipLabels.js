@@ -12,13 +12,13 @@ function readStored(key) {
   }
 }
 
-export default function useRelationshipLabels(members, userId) {
+export default function useRelationshipLabels(members, userId, email = '') {
   const storageKey = `family-perspective:${userId ?? 'default'}`;
   const [choice, setChoice] = useState(() => ({ key: storageKey, value: readStored(storageKey) }));
   const chosen = choice.key === storageKey ? choice.value : readStored(storageKey);
   // A stored choice wins while that member still exists; `null` means "use saved labels".
   const meId = chosen === null ? null
-    : members.some((member) => member.id === chosen) ? chosen : defaultPerspectiveId(members);
+    : members.some((member) => member.id === chosen) ? chosen : defaultPerspectiveId(members, email);
   const labels = useMemo(() => computeRelationships(members, meId), [members, meId]);
   function setMeId(id) {
     setChoice({ key: storageKey, value: id });
