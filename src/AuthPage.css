@@ -30,7 +30,7 @@
 .auth-card > .eyebrow {
   display: block;
   margin-bottom: 9px;
-  color: #78907b;
+  color: #66706a;
 }
 
 .auth-card h1 {
@@ -44,7 +44,7 @@
 
 .auth-description {
   margin: 11px 0 25px;
-  color: #78837a;
+  color: #66706a;
   font-size: 13px;
   line-height: 1.6;
 }
@@ -57,7 +57,7 @@
 .auth-form label {
   margin-top: 5px;
   color: #46564b;
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 600;
 }
 
@@ -100,27 +100,27 @@
 .auth-error {
   margin: 5px 0 0;
   color: #a63b34;
-  font-size: 12px;
+  font-size: 13px;
   line-height: 1.5;
 }
 
 .auth-notice {
   margin: 5px 0 0;
   color: var(--family-primary-dark);
-  font-size: 12px;
+  font-size: 13px;
   line-height: 1.5;
 }
 
 .auth-hint {
   margin: 0;
-  color: #859087;
-  font-size: 11px;
+  color: #66706a;
+  font-size: 12px;
 }
 
 .auth-switch {
   margin-top: 22px;
-  color: #78837a;
-  font-size: 12px;
+  color: #66706a;
+  font-size: 13px;
   text-align: center;
 }
 
@@ -135,8 +135,8 @@
 
 .auth-privacy {
   margin: 25px 0 0;
-  color: #a0a9a0;
-  font-size: 10px;
+  color: #66706a;
+  font-size: 12px;
   text-align: center;
 }
 

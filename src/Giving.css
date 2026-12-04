@@ -43,7 +43,7 @@
   background: #fff;
   color: #5e6a61;
   font: inherit;
-  font-size: 10px;
+  font-size: 12px;
   font-weight: 600;
   cursor: pointer;
   white-space: nowrap;
@@ -73,7 +73,7 @@
   background: #fff;
   color: var(--family-text);
   font: inherit;
-  font-size: 10px;
+  font-size: 12px;
 }
 
 /* Gift cards: occasion icon beside the details. */
@@ -117,7 +117,7 @@
 
 .gift-record-details .gift-record-members {
   background: transparent;
-  color: #7d877f;
+  color: #66706a;
 }
 
 .gift-group-records-single:not([hidden]) {

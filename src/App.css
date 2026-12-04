@@ -162,15 +162,15 @@ button {
 }
 
 .brand-name small {
-  color: #8d9690;
-  font-size: 11px;
+  color: #66706a;
+  font-size: 12px;
 }
 
 .sidebar-label,
 .summary-label,
 .detail-label {
-  color: #9ba39d;
-  font-size: 9px;
+  color: #66706a;
+  font-size: 11px;
   font-weight: 700;
   letter-spacing: 1.25px;
 }
@@ -194,7 +194,7 @@ button {
   border-radius: 8px;
   background: transparent;
   color: #606d65;
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 600;
   text-align: left;
   text-decoration: none;
@@ -236,21 +236,21 @@ button {
 }
 
 .sidebar-note strong {
-  font-size: 11px;
+  font-size: 12px;
 }
 
 .sidebar-note p {
   margin: 6px 0 0;
-  color: #838d86;
-  font-size: 10px;
+  color: #66706a;
+  font-size: 12px;
   line-height: 1.6;
 }
 
 .sidebar-footer {
   padding: 16px 4px 0;
-  color: #9da49f;
+  color: #66706a;
   font-family: Georgia, serif;
-  font-size: 10px;
+  font-size: 12px;
   font-style: italic;
   text-align: center;
 }
@@ -272,21 +272,21 @@ button {
 }
 
 .breadcrumb {
-  color: #818b84;
-  font-size: 11px;
+  color: #66706a;
+  font-size: 12px;
 }
 
 .breadcrumb span {
   margin: 0 8px;
-  color: #c0c6c0;
+  color: #66706a;
 }
 
 .privacy-label {
   display: flex;
   align-items: center;
   gap: 7px;
-  color: #758079;
-  font-size: 10px;
+  color: #66706a;
+  font-size: 12px;
 }
 
 .account-role-label {
@@ -294,7 +294,7 @@ button {
   border-radius: 10px;
   background: var(--family-tint);
   color: #607466;
-  font-size: 10px;
+  font-size: 12px;
   font-weight: 600;
   white-space: nowrap;
 }
@@ -316,7 +316,7 @@ button {
   border-radius: 6px;
   background: #fff;
   color: #526357;
-  font-size: 10px;
+  font-size: 12px;
   font-weight: 600;
 }
 
@@ -327,7 +327,7 @@ button {
 .session-error {
   margin: 14px var(--page-gutter) 0;
   color: #a63b34;
-  font-size: 12px;
+  font-size: 13px;
 }
 
 .privacy-dot {
@@ -448,7 +448,7 @@ button {
 .introduction-access-status {
   white-space: nowrap;
   color: var(--family-primary-strong);
-  font-size: 10px;
+  font-size: 12px;
   font-weight: 700;
 }
 
@@ -463,8 +463,8 @@ button {
 
 .introduction-module p {
   margin: 7px 0 0;
-  color: #7a877c;
-  font-size: 11px;
+  color: #66706a;
+  font-size: 12px;
   line-height: 1.55;
 }
 
@@ -500,7 +500,7 @@ button {
 .introduction-permission-note p {
   margin: 0;
   color: var(--family-muted-accent);
-  font-size: 11px;
+  font-size: 12px;
   line-height: 1.6;
 }
 
@@ -512,7 +512,7 @@ button {
   border-radius: 7px;
   background: var(--family-primary);
   color: #fff;
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 700;
 }
 
@@ -537,8 +537,8 @@ button {
 }
 
 .eyebrow {
-  color: #728570;
-  font-size: 9px;
+  color: #66706a;
+  font-size: 11px;
   font-weight: 700;
   letter-spacing: 1.25px;
 }
@@ -686,15 +686,15 @@ button {
   border-radius: 999px;
   background: var(--family-tint);
   color: var(--family-primary-strong);
-  font-size: 9px;
+  font-size: 11px;
   font-weight: 600;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
 
 .summary-caption {
-  color: #929a94;
-  font-size: 10px;
+  color: #66706a;
+  font-size: 12px;
 }
 
 .summary-event-caption {
@@ -728,14 +728,14 @@ button {
 
 .panel-heading p {
   margin: 0;
-  color: #8a938c;
-  font-size: 10px;
+  color: #66706a;
+  font-size: 12px;
 }
 
 .family-readonly-note {
   margin: 0 0 14px;
   color: #687467;
-  font-size: 12px;
+  font-size: 13px;
 }
 
 .primary-button,
@@ -750,7 +750,7 @@ button {
   border-radius: 7px;
   background: var(--family-primary);
   color: white;
-  font-size: 10px;
+  font-size: 12px;
   font-weight: 600;
   transition: background 140ms ease, transform 140ms ease;
 }
@@ -784,7 +784,7 @@ button {
 }
 
 .search-icon {
-  color: #89948c;
+  color: #66706a;
   font-size: 20px;
   line-height: 1;
   transform: rotate(-20deg);
@@ -797,11 +797,11 @@ button {
   outline: 0;
   background: transparent;
   color: var(--family-text);
-  font-size: 10px;
+  font-size: 12px;
 }
 
 .search-box input::placeholder {
-  color: #adb4ae;
+  color: #737d76;
 }
 
 .search-box kbd {
@@ -809,14 +809,14 @@ button {
   padding: 3px 5px;
   border: 1px solid var(--family-border);
   border-radius: 4px;
-  color: #a0a8a2;
+  color: #66706a;
   font-family: inherit;
   font-size: 8px;
 }
 
 .member-count {
-  color: #929b94;
-  font-size: 10px;
+  color: #66706a;
+  font-size: 12px;
 }
 
 .members-list {
@@ -866,13 +866,13 @@ button {
 
 .member-name strong {
   color: var(--family-text);
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 600;
 }
 
 .member-name span {
-  color: #99a19a;
-  font-size: 9px;
+  color: #66706a;
+  font-size: 11px;
 }
 
 .avatar-1 {
@@ -899,21 +899,21 @@ button {
   display: grid;
   gap: 5px;
   color: #59665d;
-  font-size: 10px;
+  font-size: 12px;
 }
 
 .gujarati-birthday {
-  color: #78877c;
-  font-size: 9px;
+  color: #66706a;
+  font-size: 11px;
 }
 
 .elapsed-years {
-  color: #78877c;
-  font-size: 9px;
+  color: #66706a;
+  font-size: 11px;
 }
 
 .detail-label {
-  font-size: 8px;
+  font-size: 10px;
   letter-spacing: 0.9px;
 }
 
@@ -923,14 +923,14 @@ button {
   border: 0;
   background: transparent;
   color: var(--family-primary);
-  font-size: 10px;
+  font-size: 12px;
   font-weight: 600;
 }
 
 .api-notice {
   margin: 8px 0;
   color: var(--family-primary-strong);
-  font-size: 12px;
+  font-size: 13px;
 }
 
 .member-actions {
@@ -949,7 +949,7 @@ button {
   border-radius: 5px;
   background: #fff;
   color: var(--family-primary);
-  font-size: 12px;
+  font-size: 13px;
   line-height: 1;
 }
 
@@ -1064,8 +1064,8 @@ button {
 
 .empty-state p {
   margin: 0 0 15px;
-  color: #929b94;
-  font-size: 10px;
+  color: #66706a;
+  font-size: 12px;
 }
 
 .secondary-button {
@@ -1085,13 +1085,13 @@ button {
   gap: 7px;
   margin: 0;
   border-top: 1px solid var(--family-border);
-  color: #9aa29c;
-  font-size: 9px;
+  color: #66706a;
+  font-size: 11px;
 }
 
 .storage-note span {
   color: var(--family-muted-accent);
-  font-size: 12px;
+  font-size: 13px;
 }
 
 .error-message {
@@ -1105,7 +1105,7 @@ button {
   border-radius: 6px;
   background: #fff7f4;
   color: #9c4f3e;
-  font-size: 11px;
+  font-size: 12px;
 }
 
 .retry-button {
@@ -1115,7 +1115,7 @@ button {
   border-radius: 5px;
   background: white;
   color: #8e493b;
-  font-size: 10px;
+  font-size: 12px;
   font-weight: 600;
 }
 
@@ -1164,8 +1164,8 @@ button {
 
 .modal-heading p {
   margin: 0;
-  color: #89938c;
-  font-size: 11px;
+  color: #66706a;
+  font-size: 12px;
 }
 
 .close-button {
@@ -1237,10 +1237,10 @@ button {
 }
 .important-date-label, .important-date-when { display: grid; align-content: start; gap: 5px; min-width: 0; }
 .important-date-details strong { overflow-wrap: anywhere; }
-.important-date-label strong { color: var(--family-text); font-size: 11px; font-weight: 600; }
-.important-date-label span { color: #99a19a; font-size: 9px; }
-.important-date-when strong { color: #59665d; font-size: 10px; font-weight: 400; }
-.important-date-when span { color: #78877c; font-size: 9px; }
+.important-date-label strong { color: var(--family-text); font-size: 12px; font-weight: 600; }
+.important-date-label span { color: #66706a; font-size: 11px; }
+.important-date-when strong { color: #59665d; font-size: 12px; font-weight: 400; }
+.important-date-when span { color: #66706a; font-size: 11px; }
 
 @media (max-width: 600px) {
   .important-date-row { flex-wrap: wrap; }
@@ -1258,7 +1258,7 @@ button {
   display: grid;
   gap: 6px;
   color: var(--family-text);
-  font-size: 10px;
+  font-size: 12px;
   font-weight: 600;
 }
 
@@ -1267,7 +1267,7 @@ button {
   min-width: 0;
   gap: 6px;
   color: var(--family-text);
-  font-size: 10px;
+  font-size: 12px;
   font-weight: 600;
 }
 
@@ -1284,7 +1284,7 @@ button {
 
 .field-error {
   color: #a34f3f;
-  font-size: 9px;
+  font-size: 11px;
   font-weight: 400;
   line-height: 1.4;
 }
@@ -1303,7 +1303,7 @@ button {
   outline: none;
   background: #fff;
   color: var(--family-text);
-  font-size: 11px;
+  font-size: 12px;
 }
 
 .form-grid input:focus,
@@ -1314,7 +1314,7 @@ button {
 }
 
 .form-grid input::placeholder {
-  color: #aab1ab;
+  color: #737d76;
 }
 
 .form-full-width {
@@ -1345,7 +1345,7 @@ button {
 .death-details legend {
   padding: 0 5px;
   color: #536457;
-  font-size: 10px;
+  font-size: 12px;
   font-weight: 600;
 }
 
@@ -1359,7 +1359,7 @@ button {
   display: grid;
   gap: 6px;
   color: var(--family-text);
-  font-size: 10px;
+  font-size: 12px;
   font-weight: 600;
 }
 
@@ -1374,14 +1374,14 @@ button {
 .member-link-picker legend {
   padding: 0 5px;
   color: #536457;
-  font-size: 10px;
+  font-size: 12px;
   font-weight: 600;
 }
 
 .member-link-picker > p {
   margin: 0 0 9px;
-  color: #8b968d;
-  font-size: 9px;
+  color: #66706a;
+  font-size: 11px;
   font-weight: 400;
 }
 
@@ -1401,7 +1401,7 @@ button {
   border-radius: 999px;
   background: var(--family-soft);
   color: var(--family-text);
-  font-size: 10px;
+  font-size: 12px;
   font-weight: 500;
 }
 
@@ -1423,8 +1423,8 @@ button {
 }
 
 .member-link-none {
-  color: #a0a8a2;
-  font-size: 10px;
+  color: #66706a;
+  font-size: 12px;
   font-weight: 400;
 }
 
@@ -1440,7 +1440,7 @@ button {
   align-content: start;
   gap: 6px;
   color: var(--family-text);
-  font-size: 10px;
+  font-size: 12px;
   font-weight: 600;
 }
 
@@ -1453,7 +1453,7 @@ button {
   border-radius: 6px;
   background: var(--family-soft);
   color: var(--family-primary-strong);
-  font-size: 11px;
+  font-size: 12px;
 }
 
 .gujarati-toggle {
@@ -1466,7 +1466,7 @@ button {
   align-items: center;
   gap: 7px;
   color: #536457;
-  font-size: 10px;
+  font-size: 12px;
   font-weight: 600;
 }
 
@@ -1484,7 +1484,7 @@ button {
   background: transparent;
   color: var(--family-primary);
   font: inherit;
-  font-size: 9px;
+  font-size: 11px;
   font-weight: 600;
   cursor: pointer;
 }
@@ -1509,7 +1509,7 @@ button {
   border-radius: 7px;
   background: white;
   color: #68746b;
-  font-size: 10px;
+  font-size: 12px;
   font-weight: 600;
 }
 
@@ -1600,7 +1600,7 @@ button {
     flex: 0 0 auto;
     gap: 5px;
     padding: 0 7px;
-    font-size: 9px;
+    font-size: 11px;
   }
 
   .nav-icon {
@@ -1674,7 +1674,7 @@ button {
   }
 
   .brand-name strong {
-    font-size: 12px;
+    font-size: 13px;
   }
 
   .brand-name small {
@@ -1690,7 +1690,7 @@ button {
   }
 
   .nav-item {
-    font-size: 9px;
+    font-size: 11px;
   }
 
   .page-content {
@@ -1722,7 +1722,7 @@ button {
   .panel-heading .primary-button {
     min-height: 33px;
     padding: 0 9px;
-    font-size: 9px;
+    font-size: 11px;
     white-space: nowrap;
   }
 
@@ -1755,11 +1755,11 @@ button {
   }
 
   .form-grid label {
-    font-size: 9px;
+    font-size: 11px;
   }
 
   .phone-field {
-    font-size: 9px;
+    font-size: 11px;
   }
 
   .phone-inputs {
@@ -1768,7 +1768,7 @@ button {
 
   .form-grid input,
   .form-grid select {
-    font-size: 10px;
+    font-size: 12px;
   }
 }
 
@@ -1802,13 +1802,13 @@ button {
   align-items: center;
   gap: 8px;
   margin-left: auto;
-  color: #7d877f;
-  font-size: 10px;
+  color: #66706a;
+  font-size: 12px;
   white-space: nowrap;
 }
 
 .perspective-picker select {
-  max-width: 180px;
+  max-width: 240px;
   height: 30px;
   padding: 0 8px;
   border: 1px solid var(--family-border);
@@ -1816,12 +1816,12 @@ button {
   background: #fff;
   color: var(--family-text);
   font: inherit;
-  font-size: 10px;
+  font-size: 12px;
 }
 
 .field-hint {
   color: var(--family-primary);
-  font-size: 9px;
+  font-size: 11px;
   font-weight: 500;
   line-height: 1.4;
 }
@@ -1889,3 +1889,8 @@ button {
 .important-dates-summary .summary-card { min-height: 0; padding: 9px 14px; border-radius: 10px; }
 .important-dates-summary .summary-icon { --icon-badge-size: 36px; width: 36px; height: 36px; }
 .summary-row.important-dates-summary { margin: 0 0 12px; }
+
+/* Header: keep "Sign out" and the role badge on one line on phones. */
+.sign-out-button, .account-role-label { white-space: nowrap; }
+.account-session { flex: 0 0 auto; }
+.breadcrumb { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

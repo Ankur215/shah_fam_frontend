@@ -77,7 +77,7 @@ span.icon-badge, i.icon-badge {
 .empty-panel-icon { --icon-badge-size: 44px; margin-bottom: 4px; }
 .empty-panel-compact .empty-panel-icon { --icon-badge-size: 34px; }
 .empty-panel-title { margin: 0; color: var(--family-heading); font: 500 16px Georgia, 'Times New Roman', serif; }
-.empty-panel-text { max-width: 360px; margin: 0; color: #77857b; font-size: 12px; line-height: 1.5; }
+.empty-panel-text { max-width: 360px; margin: 0; color: #66706a; font-size: 13px; line-height: 1.5; }
 .empty-panel .primary-button, .empty-panel .secondary-button { margin-top: 8px; }
 
 /* Icons inside buttons (see icons.js). */

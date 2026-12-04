@@ -18,7 +18,7 @@
 .account-form label {
   margin-top: 4px;
   color: #46564b;
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 600;
 }
 
@@ -49,7 +49,7 @@
 .account-theme-picker legend {
   margin-bottom: 9px;
   color: #46564b;
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 600;
 }
 
@@ -111,7 +111,7 @@
 .account-page-permissions legend {
   padding: 0 5px;
   color: #46564b;
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 600;
 }
 
@@ -137,14 +137,14 @@
 .account-hint,
 .account-muted {
   margin: 0;
-  color: #859087;
-  font-size: 11px;
+  color: #66706a;
+  font-size: 12px;
 }
 
 .account-error,
 .account-notice {
   margin: 4px 0;
-  font-size: 12px;
+  font-size: 13px;
 }
 
 .account-error {
@@ -162,7 +162,7 @@
   border-radius: 7px;
   background: var(--family-primary);
   color: #fff;
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 700;
 }
 
@@ -186,7 +186,7 @@
   padding: 16px 0;
   border-bottom: 1px solid var(--family-border);
   color: var(--family-text);
-  font-size: 12px;
+  font-size: 13px;
 }
 
 .account-list li:last-child {
@@ -211,7 +211,7 @@
 .account-edit-form > label {
   margin-top: 4px;
   color: #46564b;
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 600;
 }
 
@@ -236,7 +236,7 @@
   border-radius: 6px;
   background: #fff;
   color: #46564b;
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 600;
 }
 
@@ -251,7 +251,7 @@
   border-radius: 10px;
   background: var(--family-tint);
   color: var(--family-primary-strong);
-  font-size: 10px;
+  font-size: 12px;
 }
 
 .account-role-admin {
@@ -267,8 +267,8 @@
 
 .account-access {
   flex: 1 1 130px;
-  color: #859087;
-  font-size: 11px;
+  color: #66706a;
+  font-size: 12px;
   overflow-wrap: anywhere;
 }
 
@@ -296,12 +296,12 @@
 .account-identity { gap: 12px; }
 .account-access { display: flex; flex-wrap: wrap; gap: 2px 6px; align-items: baseline; }
 .account-access-label {
-  color: #9ba39d; font-size: 9px; font-weight: 700; letter-spacing: 1.25px; text-transform: uppercase;
+  color: #66706a; font-size: 11px; font-weight: 700; letter-spacing: 1.25px; text-transform: uppercase;
 }
 .account-actions { margin-left: auto; gap: 4px; }
 .account-form-actions { display: flex; justify-content: flex-end; gap: 10px; padding-top: 6px; }
 .account-save { justify-self: start; margin-top: 6px; }
-.account-theme-name { color: #859087; font-weight: 500; }
+.account-theme-name { color: #66706a; font-weight: 500; }
 @media (max-width: 740px) {
   .account-toolbar .member-toolbar.nr-search-toolbar { flex-wrap: wrap; }
   .account-toolbar .nr-search-toolbar .search-box { flex: 1 1 100%; width: 100%; max-width: none; }
@@ -309,7 +309,7 @@
   .account-toolbar .member-count { margin-right: auto; align-self: center; }
 }
 /* Row Edit / Delete: the same text links as the Family and Gifts rows. */
-.account-actions .member-edit-button { padding: 6px 4px; border: 0; background: transparent; color: var(--family-primary); font-size: 10px; }
+.account-actions .member-edit-button { padding: 6px 4px; border: 0; background: transparent; color: var(--family-primary); font-size: 12px; }
 .account-actions .member-delete-button { color: #a45c4d; }
 .account-actions .member-edit-button:hover { text-decoration: underline; }
 .account-intro { padding-top: 0; border-top: 0; }

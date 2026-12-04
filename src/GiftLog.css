@@ -14,8 +14,8 @@
 }
 
 .gift-stat-card small {
-  color: #929a94;
-  font-size: 9px;
+  color: #66706a;
+  font-size: 11px;
 }
 
 .gift-stats {
@@ -88,7 +88,7 @@
   align-content: start;
   gap: 6px;
   color: var(--family-text);
-  font-size: 10px;
+  font-size: 12px;
   font-weight: 600;
 }
 
@@ -104,7 +104,7 @@
   outline: none;
   background: #fff;
   color: var(--family-text);
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 400;
 }
 
@@ -124,7 +124,7 @@
 
 .gift-form-grid input::placeholder,
 .gift-form-grid textarea::placeholder {
-  color: #aab1ab;
+  color: #737d76;
 }
 
 .gift-form-grid input[type='date'] {
@@ -143,7 +143,7 @@
   padding-top: 12px;
   border-top: 1px solid var(--family-border);
   color: var(--family-heading);
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 600;
 }
 
@@ -154,8 +154,8 @@
 }
 
 .gift-form-section-heading span {
-  color: #748077;
-  font-size: 10px;
+  color: #66706a;
+  font-size: 12px;
   font-weight: 400;
 }
 
@@ -173,7 +173,7 @@
 .gift-member-link legend {
   padding: 0 4px;
   color: var(--family-text);
-  font-size: 10px;
+  font-size: 12px;
   font-weight: 600;
 }
 
@@ -188,7 +188,7 @@
   display: flex;
   align-items: center;
   gap: 8px;
-  font-size: 11px;
+  font-size: 12px;
 }
 
 .gift-member-options input[type='checkbox'] {
@@ -202,7 +202,7 @@
 .gift-member-link p {
   margin: 0;
   color: var(--family-text);
-  font-size: 10px;
+  font-size: 12px;
   line-height: 1.5;
 }
 
@@ -217,8 +217,8 @@
 }
 
 .gift-form-actions > span {
-  color: #98a099;
-  font-size: 9px;
+  color: #66706a;
+  font-size: 11px;
 }
 
 .gift-form-actions .primary-button {
@@ -297,15 +297,15 @@
 .gift-group-summary strong {
   overflow: hidden;
   color: var(--family-text);
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 600;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
 .gift-group-summary > span {
-  color: #929a94;
-  font-size: 9px;
+  color: #66706a;
+  font-size: 11px;
 }
 
 .gift-group-action {
@@ -314,7 +314,7 @@
   align-items: center;
   gap: 6px;
   color: var(--family-primary);
-  font-size: 9px;
+  font-size: 11px;
   font-weight: 600;
 }
 
@@ -370,7 +370,7 @@
 
 .gift-direction-title {
   color: #536457;
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 600;
 }
 
@@ -388,12 +388,12 @@
   border-radius: 12px;
   background: var(--family-tint);
   color: var(--family-muted-accent);
-  font-size: 9px;
+  font-size: 11px;
 }
 
 .gift-direction-total {
   color: var(--family-muted-accent);
-  font-size: 9px;
+  font-size: 11px;
   font-weight: 600;
   text-align: right;
   overflow-wrap: anywhere;
@@ -408,8 +408,8 @@
 .gift-direction-empty {
   margin: 0;
   padding: 10px 0 3px;
-  color: #9aa29c;
-  font-size: 11px;
+  color: #66706a;
+  font-size: 12px;
 }
 
 .gift-record {
@@ -431,8 +431,8 @@
 }
 
 .gift-record time {
-  color: #9aa29c;
-  font-size: 9px;
+  color: #66706a;
+  font-size: 11px;
 }
 
 .gift-record-actions {
@@ -449,7 +449,7 @@
   border: 0;
   border-radius: 4px;
   background: transparent;
-  font-size: 10px;
+  font-size: 12px;
   font-weight: 600;
 }
 
@@ -507,8 +507,8 @@
   padding: 4px 7px;
   border: 1px solid var(--family-border);
   border-radius: 5px;
-  color: #748077;
-  font-size: 9px;
+  color: #66706a;
+  font-size: 11px;
 }
 
 .gift-record-amount {
@@ -518,8 +518,8 @@
 
 .gift-notes {
   margin: 10px 0 0;
-  color: #7e8981;
-  font-size: 10px;
+  color: #66706a;
+  font-size: 12px;
   line-height: 1.55;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
@@ -550,8 +550,8 @@
 
 .gift-empty-state p {
   margin: 0;
-  color: #929b94;
-  font-size: 10px;
+  color: #66706a;
+  font-size: 12px;
 }
 
 @media (max-width: 1000px) {
@@ -590,13 +590,13 @@
   }
 
   .gift-form-grid label {
-    font-size: 9px;
+    font-size: 11px;
   }
 
   .gift-form-grid input,
   .gift-form-grid select,
   .gift-form-grid textarea {
-    font-size: 10px;
+    font-size: 12px;
   }
 }
 
