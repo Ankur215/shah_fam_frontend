@@ -72,7 +72,7 @@ export default function TravelWishlist({ items, restaurants, onChanged, onPlanTr
             {item.notes && <p>{item.notes}</p>}
           </div>
           <div className="tx-row-actions">
-            {item.access === 'edit' && <button type="button" className="secondary-button" onClick={() => onPlanTrip(item)}>Plan a trip</button>}
+            {item.access === 'edit' && <button type="button" className="secondary-button" onClick={() => onPlanTrip(item)}><AddIcon />Plan a trip</button>}
             {mapsLink(item) && <a className="tx-link-button" href={mapsLink(item)} target="_blank" rel="noreferrer">Map ↗</a>}
             {item.access === 'edit' && <button type="button" className="tx-link-button" onClick={() => setDialog({ type: 'edit', item })}>Edit</button>}
             {item.access === 'edit' && <button type="button" className="tx-link-button tx-danger-text" onClick={() => setDialog({ type: 'delete', item })}>Remove</button>}

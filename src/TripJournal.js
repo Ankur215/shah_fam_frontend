@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import EmptyState from './EmptyState';
 import ShareDialog from './Sharing';
 import { ConfirmDialog } from './MedicalDialogs';
-import { AddIcon } from './icons';
+import { AddIcon, EditIcon, FilterIcon, PrintIcon, ShareIcon } from './icons';
 import { AddVisitDialog, EditVisitDialog } from './RestaurantDialogs';
 import { DayDialog, HotelDialog, PlaceDialog, TripDialog } from './TripDialogs';
 import { StarDisplay } from './TravelFields';
@@ -77,7 +77,7 @@ export default function TripJournal({ trips, isLoading, onOpen, onAdd, onToggleF
         </select>
       </label>
       <button type="button" className="secondary-button" aria-expanded={showFilters} onClick={() => setShowFilters((value) => !value)}>
-        Filters{activeFilters ? ` (${activeFilters})` : ''}
+        <FilterIcon />Filters{activeFilters ? ` (${activeFilters})` : ''}
       </button>
       <button type="button" className="primary-button" onClick={onAdd}><AddIcon />Add trip</button>
     </div>
@@ -253,14 +253,14 @@ export function TripDetail({ tripId, trips, restaurants, companions, aiEnabled, 
 
     <div className="tx-actions">
       {canEdit && <button type="button" className="primary-button" onClick={() => setDialog({ type: 'day' })}><AddIcon />Add day</button>}
-      {canEdit && <button type="button" className="secondary-button" onClick={() => setDialog({ type: 'place' })}>+ Place</button>}
-      {canEdit && <button type="button" className="secondary-button" onClick={() => setDialog({ type: 'meal' })}>+ Meal</button>}
-      {canEdit && <button type="button" className="secondary-button" onClick={() => setDialog({ type: 'hotel' })}>+ Stay</button>}
+      {canEdit && <button type="button" className="secondary-button" onClick={() => setDialog({ type: 'place' })}><AddIcon />Place</button>}
+      {canEdit && <button type="button" className="secondary-button" onClick={() => setDialog({ type: 'meal' })}><AddIcon />Meal</button>}
+      {canEdit && <button type="button" className="secondary-button" onClick={() => setDialog({ type: 'hotel' })}><AddIcon />Stay</button>}
       {canEdit && <PhotoUploadButton target="trip" targetId={trip.id} onDone={(result) => refresh(uploadSummary(result))} />}
-      {canEdit && <button type="button" className="secondary-button" onClick={() => setDialog({ type: 'edit' })}>Edit trip</button>}
+      {canEdit && <button type="button" className="secondary-button" onClick={() => setDialog({ type: 'edit' })}><EditIcon />Edit trip</button>}
       {trip.isOwner && <button type="button" className="secondary-button" onClick={() => setDialog({ type: 'share' })}>
-        {trip.isPrivate ? 'Share' : 'Sharing'}</button>}
-      <button type="button" className="secondary-button" onClick={printTrip}>Print / Save as PDF</button>
+        <ShareIcon />{trip.isPrivate ? 'Share' : 'Sharing'}</button>}
+      <button type="button" className="secondary-button" onClick={printTrip}><PrintIcon />Print / Save as PDF</button>
       {trip.isOwner && <button type="button" className="tx-danger-link" onClick={() => setDialog({ type: 'delete' })}>Delete</button>}
     </div>
     {!canEdit && <p className="med-shared-banner" role="note">Shared with you to view. Only people with edit access can change it.</p>}

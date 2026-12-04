@@ -5,7 +5,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import './TravelExperiences.css';
 import FormDialog from './FormDialog';
 import UndoToast from './UndoToast';
-import { AddIcon } from './icons';
+import { AddIcon, DownloadIcon, SettingsIcon, TabIcon, UploadIcon } from './icons';
 import usePersistentState from './persistentState';
 import RestaurantJournal, { RestaurantDetail } from './RestaurantJournal';
 import { AddVisitDialog, RestaurantDialog } from './RestaurantDialogs';
@@ -22,13 +22,13 @@ import { travelApi } from './travelApi';
 import { SORTS, knownCompanions, plural, shortDate, sortItems } from './travelFormat';
 
 const TABS = [
-  { id: 'dashboard', label: 'Overview' },
-  { id: 'restaurants', label: 'Restaurants' },
-  { id: 'trips', label: 'Trips' },
-  { id: 'map', label: 'Map' },
-  { id: 'insights', label: 'Insights & AI' },
-  { id: 'review', label: 'Year in review' },
-  { id: 'wishlist', label: 'Wishlist' },
+  { id: 'dashboard', label: 'Overview', glyph: '◎', color: 'indigo' },
+  { id: 'restaurants', label: 'Restaurants', glyph: '✦', color: 'orange' },
+  { id: 'trips', label: 'Trips', glyph: '✈\uFE0E', color: 'blue' },
+  { id: 'map', label: 'Map', glyph: '⌖', color: 'teal' },
+  { id: 'insights', label: 'Insights & AI', glyph: '✧', color: 'purple' },
+  { id: 'review', label: 'Year in review', glyph: '▦', color: 'amber' },
+  { id: 'wishlist', label: 'Wishlist', glyph: '☆', color: 'rose' },
 ];
 const RESULT_TYPES = { trip: ['🧳', 'Trip'], journal: ['📖', 'Journal'], place: ['📍', 'Place'], hotel: ['🏨', 'Hotel'],
   restaurant: ['🍽', 'Restaurant'], wishlist: ['☆', 'Wishlist'] };
@@ -95,7 +95,7 @@ function SettingsDialog({ onClose, notify, onImported }) {
             link.click();
             link.remove();
             setTimeout(() => URL.revokeObjectURL(url), 1000);
-          })}>Download backup</button>
+          })}><DownloadIcon />Download backup</button>
           <input ref={fileInput} type="file" accept="application/json,.json" hidden onChange={(event) => {
             const [file] = event.target.files;
             event.target.value = '';
@@ -109,7 +109,7 @@ function SettingsDialog({ onClose, notify, onImported }) {
               onImported();
             });
           }} />
-          <button type="button" className="secondary-button" disabled={busy} onClick={() => fileInput.current.click()}>Restore from backup…</button>
+          <button type="button" className="secondary-button" disabled={busy} onClick={() => fileInput.current.click()}><UploadIcon />Restore from backup…</button>
         </div>
       </fieldset>
       {error && <p className="tx-error" role="alert">{error}</p>}
@@ -277,7 +277,7 @@ export default function TravelExperiences() {
       {TABS.map((item) => {
         const active = tab === item.id && !detail && !searching;
         return <button type="button" key={item.id} className={active ? 'active' : ''} aria-pressed={active}
-          onClick={() => showTab(item.id)}>{item.label}</button>;
+          onClick={() => showTab(item.id)}><TabIcon glyph={item.glyph} color={item.color} />{item.label}</button>;
       })}
     </nav>
 
@@ -288,7 +288,7 @@ export default function TravelExperiences() {
           value={query} onChange={(event) => setQuery(event.target.value)} />
       </label>
       <div className="tx-header-actions">
-        <button type="button" className="secondary-button" onClick={() => setDialog({ type: 'settings' })}>Settings</button>
+        <button type="button" className="secondary-button" onClick={() => setDialog({ type: 'settings' })}><SettingsIcon />Settings</button>
         <AddMenu onPick={(type) => setDialog({ type })} />
       </div>
     </div>

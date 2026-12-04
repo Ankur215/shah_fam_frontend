@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import EmptyState from './EmptyState';
 import ShareDialog from './Sharing';
 import { ConfirmDialog } from './MedicalDialogs';
-import { AddIcon } from './icons';
+import { AddIcon, EditIcon, FilterIcon, ShareIcon } from './icons';
 import { AddVisitDialog, EditVisitDialog, RestaurantDialog } from './RestaurantDialogs';
 import { StarDisplay } from './TravelFields';
 import { Gallery, PhotoUploadButton, Thumb, uploadSummary } from './TravelPhotos';
@@ -101,7 +101,7 @@ export default function RestaurantJournal({ restaurants, isLoading, onOpen, onAd
         </select>
       </label>
       <button type="button" className="secondary-button" aria-expanded={showFilters} onClick={() => setShowFilters((value) => !value)}>
-        Filters{activeFilters ? ` (${activeFilters})` : ''}
+        <FilterIcon />Filters{activeFilters ? ` (${activeFilters})` : ''}
       </button>
       {view === 'wishlist'
         ? <button type="button" className="primary-button" onClick={onAddWishlist}><AddIcon />Restaurant to try</button>
@@ -289,9 +289,9 @@ export function RestaurantDetail({ restaurantId, restaurants, trips, companions,
       {canEdit && <button type="button" className="secondary-button" onClick={() => travelApi.updateRestaurant(restaurant.id, { isFavorite: !restaurant.isFavorite })
         .then((next) => saved(next, next.isFavorite ? 'Marked as a favorite.' : 'Removed from favorites.')).catch((error) => notify(error.message))}>
         {restaurant.isFavorite ? 'Unfavorite' : 'Favorite'}</button>}
-      {canEdit && <button type="button" className="secondary-button" onClick={() => setDialog({ type: 'edit' })}>Edit details</button>}
+      {canEdit && <button type="button" className="secondary-button" onClick={() => setDialog({ type: 'edit' })}><EditIcon />Edit details</button>}
       {restaurant.isOwner && <button type="button" className="secondary-button" onClick={() => setDialog({ type: 'share' })}>
-        {restaurant.isPrivate ? 'Share' : 'Sharing'}</button>}
+        <ShareIcon />{restaurant.isPrivate ? 'Share' : 'Sharing'}</button>}
       {restaurant.isOwner && <button type="button" className="tx-danger-link" onClick={() => setDialog({ type: 'delete' })}>Delete</button>}
     </div>
     {!canEdit && <p className="med-shared-banner" role="note">Shared with you to view. Only people with edit access can change it.</p>}

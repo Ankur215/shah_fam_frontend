@@ -5,6 +5,7 @@ import { useMemo, useState } from 'react';
 import EmptyState from './EmptyState';
 import FormDialog from './FormDialog';
 import { groupReadings } from './medicalReadings';
+import { ShareIcon } from './icons';
 
 const SCOPE_LABELS = { profile: 'All records', report: 'Report', test: 'Test results' };
 
@@ -93,7 +94,7 @@ export default function MedicalSharing({ shares, error, onShare, onToggleDownloa
   return <section className="med-panel" aria-labelledby="med-sharing-heading" hidden={hidden}>
     <div className="panel-heading">
       <div><h2 id="med-sharing-heading">Sharing</h2><p>Everyone who can see part of your medical records, and what they can see.</p></div>
-      <button type="button" className="primary-button" onClick={onShare}>Share records</button>
+      <button type="button" className="primary-button" onClick={onShare}><ShareIcon />Share records</button>
     </div>
     {error && <p className="error-message" role="alert">{error}</p>}
     {byPerson.size === 0 ? <EmptyState icon="🔒" color="indigo" title="Your records are private">

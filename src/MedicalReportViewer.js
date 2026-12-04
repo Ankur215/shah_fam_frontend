@@ -11,6 +11,7 @@ import {
 import MedicalReportTrends, { FlagBadge } from './MedicalReportTrends';
 import { StatusBadge } from './MedicalReportsList';
 import { ReportDetailsDialog } from './MedicalDialogs';
+import { AddIcon, BellIcon, DownloadIcon, EditIcon, ShareIcon } from './icons';
 
 function DocumentPreview({ document }) {
   const [url, setUrl] = useState(null);
@@ -169,7 +170,7 @@ function ReportReminders({ report, onLink }) {
         {REMINDER_TYPES.map((item) => <option key={item}>{item}</option>)}
       </select>
       <input type="date" aria-label="Reminder date" value={dueDate} min={localDateString()} onChange={(event) => setDueDate(event.target.value)} />
-      <button type="submit" className="secondary-button">Add reminder</button>
+      <button type="submit" className="secondary-button"><BellIcon />Add reminder</button>
     </form>
     <p className="med-help">Added to your Reminders. The reminder title doesn’t include the report’s name, so notifications stay private.</p>
     {error && <p className="med-error" role="alert">{error}</p>}
@@ -287,7 +288,7 @@ export default function MedicalReportViewer({
       })()}
       {!isOwner && <p className="med-note">Shared with you to view. Only {report.profileName === 'Me' ? 'the owner' : 'the person who shared it'} can change it.</p>}
       <div className="med-toolbar">
-        {isOwner && <button type="button" className="secondary-button" onClick={() => setIsEditingDetails(true)}>Edit details</button>}
+        {isOwner && <button type="button" className="secondary-button" onClick={() => setIsEditingDetails(true)}><EditIcon />Edit details</button>}
         {isOwner && <button type="button" className="secondary-button" aria-pressed={report.isPinned}
           onClick={() => run(() => medicalApi.updateReport(report.id, { isPinned: !report.isPinned }))}>{report.isPinned ? 'Unpin' : 'Pin'}</button>}
         {isOwner && report.document && report.sourceType !== 'manual' && <button type="button" className="secondary-button" disabled={isBusy}
@@ -302,7 +303,7 @@ export default function MedicalReportViewer({
           }}>
           {report.status === 'failed' ? 'Try reading again' : report.status === 'uploaded' ? 'Read results' : 'Read again'}</button>}
         {report.document && report.canDownload && <button type="button" className="secondary-button"
-          onClick={() => downloadDocument(report.document).catch((failure) => setActionError(failure.message))}>Download</button>}
+          onClick={() => downloadDocument(report.document).catch((failure) => setActionError(failure.message))}><DownloadIcon />Download</button>}
         {isOwner && <label className="secondary-button med-file-button">
           {report.document ? 'Replace file' : 'Attach file'}
           <input type="file" accept={ACCEPTED_FILE_TYPES} className="visually-hidden" onChange={(event) => {
@@ -314,7 +315,7 @@ export default function MedicalReportViewer({
             run(() => uploadFile(file, {}, () => {}, `/reports/${report.id}/document`));
           }} />
         </label>}
-        {isOwner && <button type="button" className="secondary-button" onClick={() => onShare(report)}>Share</button>}
+        {isOwner && <button type="button" className="secondary-button" onClick={() => onShare(report)}><ShareIcon />Share</button>}
         {isOwner && <button type="button" className="med-link-button med-danger-link" onClick={() => onTrash(report)}>Delete</button>}
       </div>
       {actionError && <p className="error-message" role="alert">{actionError}</p>}
@@ -353,7 +354,7 @@ export default function MedicalReportViewer({
               setIsAdding(false);
               await reload();
             }} />
-            : <button type="button" className="secondary-button" onClick={() => setIsAdding(true)}>+ Add a reading by hand</button>)}
+            : <button type="button" className="secondary-button" onClick={() => setIsAdding(true)}><AddIcon />Add a reading by hand</button>)}
           {isOwner && report.status === 'review_required' && report.readings.length === 0 && <button type="button" className="med-link-button"
             onClick={() => run(() => medicalApi.updateReport(report.id, { status: 'ready' }))}>This report has no readings — mark as reviewed</button>}
           {isOwner && extractedCount > 0 && report.document && <button type="button" className="med-link-button" disabled={isBusy}

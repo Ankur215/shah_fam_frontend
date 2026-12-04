@@ -2,6 +2,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { photoUrl, travelApi, uploadPhoto } from './travelApi';
 import { shortDate } from './travelFormat';
+import { DownloadIcon, UploadIcon } from './icons';
 
 // Uploads files one at a time (keeps progress readable and server load low).
 // Returns { uploaded, failed: [{ name, error }] }.
@@ -39,6 +40,7 @@ export function PhotoUploadButton({ target, targetId, onDone, label = 'Add photo
     <input ref={input} type="file" accept="image/*" multiple hidden
       onChange={(event) => { upload([...event.target.files]); event.target.value = ''; }} />
     <button type="button" className="secondary-button" disabled={Boolean(progress)} onClick={() => input.current.click()}>
+      {!progress && !label.startsWith('+') && <UploadIcon />}
       {progress ? `Uploading ${progress.index + 1} of ${progress.count}… ${progress.percent}%` : label}
     </button>
   </>;
@@ -126,7 +128,7 @@ export function Lightbox({ photos, index, onIndex, onClose, canEdit = false, onC
         <button type="submit" className="secondary-button" disabled={busy || caption === (photo.caption || '')}>Save caption</button>
         {!photo.isCover && <button type="button" className="secondary-button" disabled={busy}
           onClick={() => run(() => travelApi.updatePhoto(photo.id, { isCover: true }))}>Make cover</button>}
-        <a className="secondary-button" href={`${photoUrl(photo.id)}?download=1`} download>Download</a>
+        <a className="secondary-button" href={`${photoUrl(photo.id)}?download=1`} download><DownloadIcon />Download</a>
         <button type="button" className="tx-danger-link" disabled={busy} onClick={() => run(async () => {
           await travelApi.deletePhoto(photo.id);
           if (photos.length === 1) onClose();

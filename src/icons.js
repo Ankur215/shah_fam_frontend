@@ -27,3 +27,52 @@ export function DownloadIcon() {
       strokeLinecap="round" strokeLinejoin="round" />
   </svg>;
 }
+
+function LineIcon({ children }) {
+  return <svg className="button-icon" viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" focusable="false"
+    fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">{children}</svg>;
+}
+
+export function UploadIcon() {
+  return <LineIcon><path d="M8 11V3M4.5 6.2 8 2.7l3.5 3.5M2.5 13.5h11" /></LineIcon>;
+}
+
+export function EditIcon() {
+  return <LineIcon><path d="M10.8 2.7a1.6 1.6 0 0 1 2.3 2.3L5.6 12.5l-3 .8.8-3 7.4-7.6Z" /><path d="M9.6 3.9l2.3 2.3" /></LineIcon>;
+}
+
+export function TagIcon() {
+  return <LineIcon><path d="M2.5 2.5h5l6 6-5 5-6-6v-5Z" /><circle cx="5.3" cy="5.3" r="1" /></LineIcon>;
+}
+
+export function DocumentIcon() {
+  return <LineIcon><path d="M4 1.8h5.2L12.5 5v9.2H4V1.8Z" /><path d="M9 1.8V5h3.5M6 8h4.5M6 10.8h4.5" /></LineIcon>;
+}
+
+export function PrintIcon() {
+  return <LineIcon><path d="M4.5 6V2h7v4M4.5 11.5H2.8V6.5h10.4v5h-1.7" /><path d="M4.5 9.5h7v4.5h-7z" /></LineIcon>;
+}
+
+export function ShareIcon() {
+  return <LineIcon><circle cx="4" cy="8" r="1.8" /><circle cx="12" cy="3.8" r="1.8" /><circle cx="12" cy="12.2" r="1.8" />
+    <path d="M5.6 7.1 10.4 4.7M5.6 8.9l4.8 2.4" /></LineIcon>;
+}
+
+export function FilterIcon() {
+  return <LineIcon><path d="M2 3h12L9.5 8.5V13l-3-1.5v-3L2 3Z" /></LineIcon>;
+}
+
+export function MapIcon() {
+  return <LineIcon><path d="M1.8 3.5 6 2l4 1.5 4.2-1.5v10.5L10 14l-4-1.5-4.2 1.5V3.5Z" /><path d="M6 2v10.5M10 3.5V14" /></LineIcon>;
+}
+
+export function TrashIcon() {
+  return <LineIcon><path d="M2.5 4h11M6 4V2.5h4V4M3.8 4l.7 9.5h7l.7-9.5M6.5 6.5v4.5M9.5 6.5v4.5" /></LineIcon>;
+}
+
+// Round colored badge with a white glyph, for section tab bars (the same look
+// as the Notes, Reminders and Habits tabs).
+// The clock glyph draws small, so it gets a larger size (as in the Notes tabs).
+export function TabIcon({ glyph, color }) {
+  return <span className={`tab-icon icon-badge icon-badge-${color}${glyph === '◷' ? ' tab-icon-large' : ''}`} aria-hidden="true">{glyph}</span>;
+}

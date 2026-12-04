@@ -10,6 +10,7 @@ import { photoUrl, travelApi } from './travelApi';
 import { SkeletonMap } from './TravelSkeleton';
 import usePersistentState from './persistentState';
 import { plural, shortDate, stars } from './travelFormat';
+import { MapIcon } from './icons';
 
 const TravelCountriesMap = lazy(() => import('./TravelCountriesMap'));
 
@@ -268,7 +269,7 @@ export default function TravelMap({ refreshKey, onOpenTrip, onOpenRestaurant }) 
           <option value="">All trips</option>{data.trips.map((trip) => <option key={trip.id} value={trip.id}>{trip.name} ({trip.year})</option>)}</select></label>
         <label className="tx-check"><input type="checkbox" checked={filters.routes}
           onChange={(event) => setFilters((current) => ({ ...current, routes: event.target.checked }))} />Trip routes</label>
-        <button type="button" className="secondary-button" onClick={fitAll}>Fit all on map</button>
+        <button type="button" className="secondary-button" onClick={fitAll}><MapIcon />Fit all on map</button>
       </div>
       <fieldset className="tx-legend">
         <legend className="visually-hidden">Show on the map</legend>

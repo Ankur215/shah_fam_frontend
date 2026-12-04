@@ -8,6 +8,7 @@ import { Thumb } from './TravelPhotos';
 import { SkeletonDashboard } from './TravelSkeleton';
 import { travelApi } from './travelApi';
 import { dateRange, plural } from './travelFormat';
+import { PrintIcon } from './icons';
 
 function useYearData(year, refreshKey) {
   const [state, setState] = useState({ data: null, error: '', loading: true });
@@ -66,7 +67,7 @@ export default function TravelYearReview({ refreshKey, onOpenTrip, onOpenRestaur
         <option value="">Choose…</option>
         {years.slice(6).map((item) => <option key={item} value={item}>{item}</option>)}
       </select></label>}
-    <button type="button" className="secondary-button" onClick={printReview} disabled={!data}>Print / Save as PDF</button>
+    <button type="button" className="secondary-button" onClick={printReview} disabled={!data}><PrintIcon />Print / Save as PDF</button>
   </div>;
 
   if (review.error) return <div className="tx-section">{header}<p className="error-message" role="alert">{review.error}</p></div>;

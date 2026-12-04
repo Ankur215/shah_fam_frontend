@@ -7,7 +7,7 @@ import './MedicalReports.css';
 import EmptyState from './EmptyState';
 import UndoToast from './UndoToast';
 import usePersistentState from './persistentState';
-import { AddIcon } from './icons';
+import { DocumentIcon, EditIcon, TabIcon, TagIcon, UploadIcon } from './icons';
 import { formatDate, localDateString } from './dates';
 import { medicalApi, uploadFile } from './medicalApi';
 import {
@@ -24,11 +24,11 @@ import MedicalSharing, { ShareDialog } from './MedicalSharing';
 import { CategoriesDialog, ConfirmDialog, ManualEntryDialog, UploadDialog } from './MedicalDialogs';
 
 const TABS = [
-  { id: 'overview', label: 'Overview' },
-  { id: 'readings', label: 'Health readings' },
-  { id: 'reports', label: 'Reports' },
-  { id: 'timeline', label: 'Timeline' },
-  { id: 'sharing', label: 'Sharing', ownOnly: true },
+  { id: 'overview', label: 'Overview', glyph: '◎', color: 'red' },
+  { id: 'readings', label: 'Health readings', glyph: '↗', color: 'teal' },
+  { id: 'reports', label: 'Reports', glyph: '▤', color: 'blue' },
+  { id: 'timeline', label: 'Timeline', glyph: '◷', color: 'purple' },
+  { id: 'sharing', label: 'Sharing', glyph: '⇄', color: 'rose', ownOnly: true },
 ];
 
 // Summary card in the same style as the other sections (Gifts, Notes):
@@ -364,7 +364,8 @@ export default function MedicalReports({ canUseReminders = false }) {
       {visibleTabs.map((item) => <button type="button" key={item.id}
         className={activeTab === item.id && !openReportId && !showSummary ? 'active' : ''}
         aria-pressed={activeTab === item.id && !openReportId && !showSummary}
-        onClick={() => { setTab(item.id); setShowTrash(false); setOpenReportId(null); setShowSummary(false); }}>{item.label}</button>)}
+        onClick={() => { setTab(item.id); setShowTrash(false); setOpenReportId(null); setShowSummary(false); }}>
+        <TabIcon glyph={item.glyph} color={item.color} />{item.label}</button>)}
     </nav>
 
     <div className="med-toolbar-panel">
@@ -383,11 +384,11 @@ export default function MedicalReports({ canUseReminders = false }) {
       </div>
       {(isOwn || readings.length > 0) && <div className="med-header-actions">
         {readings.length > 0 && <button type="button" className="secondary-button"
-          onClick={() => { setOpenReportId(null); setShowSummary(true); }}>Visit summary</button>}
+          onClick={() => { setOpenReportId(null); setShowSummary(true); }}><DocumentIcon />Visit summary</button>}
         {isOwn && <>
-          <button type="button" className="secondary-button" onClick={() => setDialog({ type: 'categories' })}>Categories</button>
-          <button type="button" className="secondary-button" onClick={() => setDialog({ type: 'manual' })}>Add readings by hand</button>
-          <button type="button" className="primary-button" onClick={() => setDialog({ type: 'upload' })}><AddIcon />Upload reports</button>
+          <button type="button" className="secondary-button" onClick={() => setDialog({ type: 'categories' })}><TagIcon />Categories</button>
+          <button type="button" className="secondary-button" onClick={() => setDialog({ type: 'manual' })}><EditIcon />Add readings by hand</button>
+          <button type="button" className="primary-button" onClick={() => setDialog({ type: 'upload' })}><UploadIcon />Upload reports</button>
         </>}
       </div>}
     </div>

@@ -7,6 +7,7 @@ import { formatDate, localDateString } from './dates';
 import { medicalApi } from './medicalApi';
 import { formatAge, formatDelta, healthInsights, readingValue } from './medicalReadings';
 import { FlagBadge } from './MedicalReportTrends';
+import { BellIcon } from './icons';
 
 function inTwoWeeks() {
   const date = new Date();
@@ -20,7 +21,7 @@ function RetestReminder({ insight, reports, onDone }) {
   const [error, setError] = useState('');
   const [isSaving, setIsSaving] = useState(false);
   if (!isOpen) {
-    return <button type="button" className="secondary-button" onClick={() => setIsOpen(true)}>Set a retest reminder</button>;
+    return <button type="button" className="secondary-button" onClick={() => setIsOpen(true)}><BellIcon />Set a retest reminder</button>;
   }
   return <form className="med-inline-form" onSubmit={async (event) => {
     event.preventDefault();

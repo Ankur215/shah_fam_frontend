@@ -6,6 +6,7 @@ import { useMemo, useRef } from 'react';
 import { formatDate, localDateString } from './dates';
 import { formatAge, formatDelta, healthInsights, panelTrends, readingValue } from './medicalReadings';
 import { TrendsTable } from './MedicalReportTrends';
+import { PrintIcon } from './icons';
 
 const RECENT_DATES = 4;
 
@@ -45,7 +46,7 @@ export default function MedicalSummary({ profileName, reports, series, events, o
   return <section className="med-panel med-summary" aria-labelledby="med-summary-heading">
     <div className="med-toolbar med-no-print">
       <button type="button" className="med-back" onClick={onClose}>← Back</button>
-      <button type="button" className="primary-button" onClick={print}>Print or save as PDF</button>
+      <button type="button" className="primary-button" onClick={print}><PrintIcon />Print or save as PDF</button>
     </div>
     <div ref={contentRef}>
       <h1 id="med-summary-heading">Health summary — {profileName}</h1>
