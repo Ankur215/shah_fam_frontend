@@ -244,6 +244,9 @@
   cursor: wait;
   opacity: 0.6;
 }
+.account-actions button.action-icon-button { border-color: transparent; background: transparent; color: var(--family-primary); }
+.account-actions button.action-icon-delete { color: #a45c4d; }
+.account-actions button.action-icon-button:hover:not(:disabled) { background: var(--family-tint); }
 
 .account-role {
   flex: 0 0 auto;
@@ -308,8 +311,4 @@
   .account-toolbar .nr-search-toolbar .nr-search-actions { width: 100%; min-width: 0; flex-wrap: wrap; }
   .account-toolbar .member-count { margin-right: auto; align-self: center; }
 }
-/* Row Edit / Delete: the same text links as the Family and Gifts rows. */
-.account-actions .member-edit-button { padding: 6px 4px; border: 0; background: transparent; color: var(--family-primary); font-size: 12px; }
-.account-actions .member-delete-button { color: #a45c4d; }
-.account-actions .member-edit-button:hover { text-decoration: underline; }
 .account-intro { padding-top: 0; border-top: 0; }

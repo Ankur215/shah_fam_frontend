@@ -35,7 +35,7 @@ import UndoToast from './UndoToast';
 import usePersistentState from './persistentState';
 import { describeHabitQuickAdd, parseHabitText } from './quickAdd';
 import './HabitTracker.css';
-import { AddIcon } from './icons';
+import { ActionIconButton, AddIcon } from './icons';
 
 const HABITS_ENDPOINT = `${API_URL}/api/habits`;
 const VACATIONS_ENDPOINT = `${API_URL}/api/habit-vacations`;
@@ -427,8 +427,8 @@ function HabitTracker({ view, onHabitsChange }) {
                 onClick={() => { setListError(''); setListDialog(selectedOwnList); }}>Rename</button>}
               {selectedGroup.habits.some((habit) => habit.is_owner) &&
                 <button type="button" disabled={busy} onClick={() => setGroupSharing(selectedGroup.label)}>Share</button>}
-              {selectedOwnList && <button type="button" disabled={busy}
-                aria-label={`Delete list ${selectedOwnList.name}`} onClick={() => deleteList(selectedOwnList)}>Delete</button>}
+              {selectedOwnList && <ActionIconButton action="delete" disabled={busy}
+                label={`Delete list ${selectedOwnList.name}`} onClick={() => deleteList(selectedOwnList)} />}
               {completedCount > 0 && renderCompletedToggle(completedCount)}
             </div>
           </div>
@@ -494,7 +494,7 @@ function HabitTracker({ view, onHabitsChange }) {
           : <EmptyState icon="▣" title="No archived habits.">Archive a habit you have finished; its history is kept here.</EmptyState>)
         : <div className="nr-list">{archivedHabits.map((habit) => renderHabitCard(habit, <>
           <button type="button" onClick={() => changeHabit(habit, { is_archived: false })}>Restore</button>
-          <button type="button" onClick={() => deleteHabit(habit)}>Delete permanently</button>
+          <ActionIconButton action="delete" label={`Delete ${habit.name} permanently`} onClick={() => deleteHabit(habit)} />
         </>))}</div>}
     </section>;
   }
@@ -517,8 +517,10 @@ function HabitTracker({ view, onHabitsChange }) {
             <span className="nr-help"><span className="habit-tag">{status}</span>{vacation.description ? ` ${range} ·` : ''} {days} {days === 1 ? 'day' : 'days'}</span>
           </div>
           <div className="nr-actions">
-            <button type="button" disabled={busy} onClick={() => { setFormError(''); setVacationEditor(vacation); }}>Edit</button>
-            <button type="button" disabled={busy} onClick={() => deleteVacation(vacation)}>Delete</button>
+            <ActionIconButton action="edit" label={`Edit vacation ${vacation.description || range}`} disabled={busy}
+              onClick={() => { setFormError(''); setVacationEditor(vacation); }} />
+            <ActionIconButton action="delete" label={`Delete vacation ${vacation.description || range}`} disabled={busy}
+              onClick={() => deleteVacation(vacation)} />
           </div>
         </article>;
         })}</div>}

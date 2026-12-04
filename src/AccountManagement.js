@@ -3,7 +3,7 @@ import './AccountManagement.css';
 import { API_URL, apiFetch, readApiResponse } from './api';
 import FAMILY_THEMES from './familyThemes';
 import FormDialog from './FormDialog';
-import { AddIcon, TabIcon } from './icons';
+import { ActionIconButton, AddIcon, TabIcon } from './icons';
 import EmptyState from './EmptyState';
 
 const ACCESS_MODULES = {
@@ -724,22 +724,19 @@ const AccountManagement = forwardRef(function AccountManagement({
                         <div className="account-actions">
                           {(isSuperAdmin || user.role === 'user') && user.id !== authUser.id && (
                             <>
-                              <button
-                                className="member-edit-button"
+                              <ActionIconButton
+                                action="edit"
+                                label={`Edit ${user.email}`}
                                 disabled={deletingUserId !== null}
                                 onClick={() => startEditing(user)}
-                                type="button"
-                              >
-                                Edit
-                              </button>
-                              <button
-                                className="member-edit-button member-delete-button"
+                              />
+                              <ActionIconButton
+                                action="delete"
+                                label={`Delete ${user.email}`}
                                 disabled={deletingUserId !== null}
+                                status={deletingUserId === user.id ? 'Deleting…' : undefined}
                                 onClick={() => handleDelete(user)}
-                                type="button"
-                              >
-                                {deletingUserId === user.id ? 'Deleting…' : 'Delete'}
-                              </button>
+                              />
                             </>
                           )}
                         </div>

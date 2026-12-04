@@ -210,6 +210,7 @@
   font-weight: 600;
 }
 .nr-actions button:hover, .nr-format button:hover, .nr-link:hover { background: var(--family-soft); }
+.nr-actions button.action-icon-delete, .nr-line-actions button.action-icon-delete { color: #a45c4d; }
 .nr-list { display: grid; gap: 8px; }
 .nr-reminder { flex-wrap: wrap; min-width: 0; padding: 16px 0; border-bottom: 1px solid var(--family-border); }
 .nr-reminder:last-child { border-bottom: 0; }
@@ -261,7 +262,6 @@
 .nr-tag-filter button[aria-pressed='true'] { border-color: var(--family-primary); background: var(--family-primary); color: #fff; }
 .nr-note-selection-bar { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin: 0 4px 8px; padding: 8px 10px; border-radius: 8px; background: var(--family-tint); color: var(--family-heading); font-size: 13px; }
 .nr-note-selection-bar span { margin-right: auto; font-weight: 600; }
-.nr-link-danger { color: #a5433f; }
 .nr-note-check { flex: 0 0 auto; width: 18px; height: 18px; margin: 0 4px 0 8px; accent-color: var(--family-primary); }
 .nr-note-list-item small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .nr-note-tag-mark { color: var(--family-muted-accent); }

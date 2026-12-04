@@ -3,6 +3,7 @@
 // page; saving happens in MedicalReports.js.
 import { useState } from 'react';
 import FormDialog from './FormDialog';
+import { ActionIconButton } from './icons';
 import { localDateString } from './dates';
 import { ACCEPTED_FILE_TYPES, fileProblem, formatFileSize } from './medicalReadings';
 
@@ -290,8 +291,8 @@ export function CategoriesDialog({ defaults, custom, onCreate, onRename, onDelet
               <span>{item.name}</span>
               <span>
                 <button type="button" className="med-link-button" onClick={() => setEditing({ id: item.id, name: item.name })}>Rename</button>
-                <button type="button" className="med-link-button med-danger-link" aria-label={`Delete ${item.name}`}
-                  onClick={() => window.confirm(`Delete “${item.name}”? Reports in it stay, without a category.`) && run(() => onDelete(item.id))}>Delete</button>
+                <ActionIconButton action="delete" label={`Delete ${item.name}`}
+                  onClick={() => window.confirm(`Delete “${item.name}”? Reports in it stay, without a category.`) && run(() => onDelete(item.id))} />
               </span>
             </>}
         </li>)}

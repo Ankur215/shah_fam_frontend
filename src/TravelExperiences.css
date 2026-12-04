@@ -326,6 +326,8 @@ button.tx-rank-row { cursor: pointer; }
 .tx-lightbox-edit { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .tx-lightbox-edit input { flex: 1 1 220px; min-height: 36px; padding: 6px 10px; border: 0; border-radius: 8px; }
 .tx-lightbox .tx-danger-link { color: #ffb4a6; }
+.tx-lightbox .action-icon-delete { color: #ffb4a6; }
+.tx-lightbox .action-icon-button:hover:not(:disabled) { background: #414141; }
 .tx-lightbox .tx-error { color: #ffb4a6; }
 .tx-lightbox-caption { margin: 0; text-align: center; }
 

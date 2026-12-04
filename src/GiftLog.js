@@ -10,7 +10,7 @@ import { RECIPIENT_TYPES, currentYear, occasionIcon, recipientColor, searchText 
 import MemberChipPicker from './MemberChipPicker';
 import { memberFullName } from './members';
 import { CurrencyField, formatMoney, formatTotals, lastUsedCurrency, rememberCurrency } from './money';
-import { AddIcon, DownloadIcon } from './icons';
+import { ActionIconButton, AddIcon, DownloadIcon } from './icons';
 import ShareDialog from './Sharing';
 import { VisibilityField, VisibilityTag, visibilityFromForm } from './GivingSharing';
 
@@ -87,24 +87,18 @@ function GiftEntry({
               Share
             </button>}
             {gift.access === 'edit' && <>
-            <button
-              className="gift-edit-button"
-              type="button"
+            <ActionIconButton
+              action="edit"
               disabled={isBusy}
-              aria-label={`Edit ${label} gift for ${gift.recipientName}`}
+              label={`Edit ${label} gift for ${gift.recipientName}`}
               onClick={onEdit}
-            >
-              Edit
-            </button>
-            <button
-              className="gift-delete-button"
-              type="button"
+            />
+            <ActionIconButton
+              action="delete"
               disabled={isBusy}
-              aria-label={`Delete ${label} gift for ${gift.recipientName}`}
+              label={`Delete ${label} gift for ${gift.recipientName}`}
               onClick={onDelete}
-            >
-              Delete
-            </button>
+            />
             </>}
           </div>
         </div>

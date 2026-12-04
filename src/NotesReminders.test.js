@@ -1693,7 +1693,7 @@ test('restores trashed items and confirms permanent deletion', async () => {
   await waitForLoad();
   fireEvent.click(mainTab('Notes'));
   fireEvent.click(within(screen.getByRole('navigation', { name: 'Notes sections' })).getByRole('button', { name: 'Trash' }));
-  fireEvent.click(screen.getByRole('button', { name: 'Delete permanently' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Delete Family recipes permanently' }));
   expect(confirm).toHaveBeenCalled();
   expect(global.fetch).not.toHaveBeenCalledWith('/api/notes/1?permanent=true', expect.anything());
   fireEvent.click(screen.getByRole('button', { name: 'Restore' }));
@@ -1900,7 +1900,7 @@ test('trashes and restores a reminder list and confirms permanent deletion', asy
   await waitFor(() => expect(screen.queryByRole('textbox', { name: 'Reminder Call home' })).not.toBeInTheDocument());
   fireEvent.click(screen.getByRole('button', { name: 'Trash', exact: true }));
   expect(await screen.findByText('Reminder list and its items')).toBeInTheDocument();
-  fireEvent.click(screen.getByRole('button', { name: 'Delete permanently' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Delete Family permanently' }));
   expect(confirm).toHaveBeenCalledWith('Permanently delete "Family" and all its items? This cannot be undone.');
   expect(global.fetch).not.toHaveBeenCalledWith('/api/reminder-lists/11?permanent=true', expect.anything());
   fireEvent.click(screen.getByRole('button', { name: 'Restore' }));

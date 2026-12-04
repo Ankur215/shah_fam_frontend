@@ -2,6 +2,7 @@
 // actions) and the dialog that asks how two people are related.
 import { useEffect, useRef, useState } from 'react';
 import FormDialog from './FormDialog';
+import { ActionIconButton } from './icons';
 import { relationshipText } from './kinship';
 import { daysUntilBirthday, memberFullName, memberInitials, memberYears } from './members';
 
@@ -139,7 +140,7 @@ export function FamilyGraphPanel({
           title={!relatives.parents.length ? 'Add a parent first' : undefined}
           aria-label={`Add a sibling of ${name}`} onClick={() => onAddRelative('sibling')}>+ Sibling</button>
       </div>
-      <button type="button" className="secondary-button" disabled={busy} onClick={onEdit}>Edit details</button>
+      <ActionIconButton action="edit" label={`Edit details for ${name}`} disabled={busy} onClick={onEdit} />
     </div>}
   </aside>;
 }

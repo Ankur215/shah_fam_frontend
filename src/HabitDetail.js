@@ -3,6 +3,7 @@
 // pause / resume. Opened from the Today dashboard and the habit lists.
 import { useEffect, useState } from 'react';
 import FormDialog from './FormDialog';
+import { ActionIconButton } from './icons';
 import { HabitDayControl, HabitIcon } from './HabitControls';
 import {
   addDays, completionStats, dayStatus, describeGoal, describeSchedule, formatHabitDay, formatReminderTime,
@@ -134,8 +135,8 @@ export function HabitDetail({
           {habit.is_archived ? 'Restore' : 'Archive'}
         </button>}
         {habit.is_owner && <button type="button" className="nr-button nr-button-secondary" disabled={busy} onClick={onShare}>Share</button>}
-        {habit.is_owner && <button type="button" className="nr-button nr-button-secondary" disabled={busy} onClick={onDelete}>Delete</button>}
-        {editable && <button type="button" className="nr-button nr-button-primary" disabled={busy} onClick={onEdit}>Edit habit</button>}
+        {habit.is_owner && <ActionIconButton action="delete" label="Delete habit" disabled={busy} onClick={onDelete} />}
+        {editable && <ActionIconButton action="edit" label="Edit habit" disabled={busy} onClick={onEdit} />}
       </div>
     </div>
   </FormDialog>;

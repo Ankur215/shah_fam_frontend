@@ -4,7 +4,7 @@ import EmptyState from './EmptyState';
 import FormDialog from './FormDialog';
 import { ConfirmDialog } from './MedicalDialogs';
 import ShareDialog from './Sharing';
-import { AddIcon } from './icons';
+import { ActionIconButton, AddIcon } from './icons';
 import { DialogActions, LocationFields, PrivacyField, SelectField, TextArea, TextField } from './TravelFields';
 import { travelApi } from './travelApi';
 import { WISHLIST_CATEGORIES, locationText, mapsLink, toPayload } from './travelFormat';
@@ -77,8 +77,9 @@ export default function TravelWishlist({ items, restaurants, onChanged, onPlanTr
             {mapsLink(item) && <a className="tx-link-button" href={mapsLink(item)} target="_blank" rel="noreferrer">Map ↗</a>}
             {item.isOwner && <button type="button" className="tx-link-button" onClick={() => setDialog({ type: 'share', item })}
               aria-label={`Share ${item.name}`}>Share</button>}
-            {item.access === 'edit' && <button type="button" className="tx-link-button" onClick={() => setDialog({ type: 'edit', item })}>Edit</button>}
-            {item.access === 'edit' && <button type="button" className="tx-link-button tx-danger-text" onClick={() => setDialog({ type: 'delete', item })}>Remove</button>}
+            {item.access === 'edit' && <ActionIconButton action="edit" label={`Edit ${item.name}`} onClick={() => setDialog({ type: 'edit', item })} />}
+            {item.access === 'edit' && <ActionIconButton action="delete" label={`Remove ${item.name} from wishlist`}
+              onClick={() => setDialog({ type: 'delete', item })} />}
           </div>
         </li>)}</ul>}
     </section>

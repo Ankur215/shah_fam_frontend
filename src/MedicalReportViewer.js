@@ -11,7 +11,7 @@ import {
 import MedicalReportTrends, { FlagBadge } from './MedicalReportTrends';
 import { StatusBadge } from './MedicalReportsList';
 import { ReportDetailsDialog } from './MedicalDialogs';
-import { AddIcon, BellIcon, DownloadIcon, EditIcon, ShareIcon } from './icons';
+import { ActionIconButton, AddIcon, BellIcon, DownloadIcon, ShareIcon } from './icons';
 
 function DocumentPreview({ document }) {
   const [url, setUrl] = useState(null);
@@ -120,8 +120,8 @@ function ReadingItem({ reading, trend, isOwner, onUpdate, onDelete }) {
         aria-label={`Confirm ${reading.testName}`} onClick={() => onUpdate(reading.id, { isVerified: true })}>Looks right</button>}
       {isOwner && <button type="button" className="med-link-button" aria-label={`Correct ${reading.testName}`}
         onClick={() => setIsEditing(true)}>Correct</button>}
-      {isOwner && <button type="button" className="med-link-button med-danger-link" aria-label={`Remove ${reading.testName}`}
-        onClick={() => window.confirm(`Remove the ${reading.testName} reading from this report? The file is not changed.`) && onDelete(reading.id)}>Remove</button>}
+      {isOwner && <ActionIconButton action="delete" label={`Remove ${reading.testName}`}
+        onClick={() => window.confirm(`Remove the ${reading.testName} reading from this report? The file is not changed.`) && onDelete(reading.id)} />}
     </div>
   </li>;
 }
@@ -288,7 +288,7 @@ export default function MedicalReportViewer({
       })()}
       {!isOwner && <p className="med-note">Shared with you to view. Only {report.profileName === 'Me' ? 'the owner' : 'the person who shared it'} can change it.</p>}
       <div className="med-toolbar">
-        {isOwner && <button type="button" className="secondary-button" onClick={() => setIsEditingDetails(true)}><EditIcon />Edit details</button>}
+        {isOwner && <ActionIconButton action="edit" label="Edit details" onClick={() => setIsEditingDetails(true)} />}
         {isOwner && <button type="button" className="secondary-button" aria-pressed={report.isPinned}
           onClick={() => run(() => medicalApi.updateReport(report.id, { isPinned: !report.isPinned }))}>{report.isPinned ? 'Unpin' : 'Pin'}</button>}
         {isOwner && report.document && report.sourceType !== 'manual' && <button type="button" className="secondary-button" disabled={isBusy}
@@ -316,7 +316,7 @@ export default function MedicalReportViewer({
           }} />
         </label>}
         {isOwner && <button type="button" className="secondary-button" onClick={() => onShare(report)}><ShareIcon />Share</button>}
-        {isOwner && <button type="button" className="med-link-button med-danger-link" onClick={() => onTrash(report)}>Delete</button>}
+        {isOwner && <ActionIconButton action="delete" label="Delete report" onClick={() => onTrash(report)} />}
       </div>
       {actionError && <p className="error-message" role="alert">{actionError}</p>}
     </header>

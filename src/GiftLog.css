@@ -443,8 +443,7 @@
   margin-left: auto;
 }
 
-.gift-edit-button,
-.gift-delete-button {
+.gift-edit-button {
   padding: 3px 5px;
   border: 0;
   border-radius: 4px;
@@ -457,16 +456,8 @@
   color: var(--family-primary);
 }
 
-.gift-delete-button {
-  color: #a45c4d;
-}
-
 .gift-edit-button:hover {
   background: var(--family-tint);
-}
-
-.gift-delete-button:hover {
-  background: #fff1ed;
 }
 
 .gift-edit-button:focus-visible {
@@ -474,13 +465,7 @@
   outline-offset: 2px;
 }
 
-.gift-delete-button:focus-visible {
-  outline: 2px solid var(--family-focus);
-  outline-offset: 2px;
-}
-
-.gift-edit-button:disabled,
-.gift-delete-button:disabled {
+.gift-edit-button:disabled {
   cursor: wait;
   opacity: 0.6;
 }

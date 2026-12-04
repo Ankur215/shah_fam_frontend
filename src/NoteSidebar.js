@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { NOTE_SORTS, NOTE_TEMPLATES, formatNoteDate } from './noteActions';
 import { noteListText } from './noteDocument';
-import { AddIcon } from './icons';
+import { ActionIconButton, AddIcon } from './icons';
 
 function noteCount(count) {
   return `${count} ${count === 1 ? 'note' : 'notes'}`;
@@ -133,10 +133,8 @@ export default function NoteSidebar({
           onClick={() => setChecked(new Set(chosen.length === selectable.length ? [] : selectable.map((note) => note.id)))}>
           {chosen.length === selectable.length && selectable.length ? 'Clear selection' : 'Select all'}
         </button>
-        <button type="button" className="nr-link nr-link-danger" disabled={!chosen.length || busy}
-          onClick={async () => { if (await onTrashMany(chosen)) stopSelecting(); }}>
-          Move to Trash
-        </button>
+        <ActionIconButton action="delete" label="Move to Trash" disabled={!chosen.length || busy}
+          onClick={async () => { if (await onTrashMany(chosen)) stopSelecting(); }} />
       </div>}
       <section className="nr-note-list-group" aria-label={`${activeTab.label} notes`}>
         {activeTab.notes.map((note) => {

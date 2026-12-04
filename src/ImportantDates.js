@@ -5,7 +5,7 @@ import UpcomingEventCard, { useCurrentTime } from './UpcomingEventCard';
 import { formatElapsedYears } from './elapsedYears';
 import { memberFullName } from './members';
 import { formatDate as displayDate, localDateString } from './dates';
-import { AddIcon } from './icons';
+import { ActionIconButton, AddIcon } from './icons';
 import EmptyState from './EmptyState';
 import ShareDialog from './Sharing';
 
@@ -239,8 +239,8 @@ function ImportantDates({ members, membersLoading, membersError, onRetryMembers,
                 <button className="member-move-button" type="button" disabled={busy || loadError || Boolean(query) || ownerIndex === 0} title={query ? 'Clear search to reorder your milestones' : 'Move up'} aria-label={`Move ${item.title} up`} onClick={() => moveDate(ownerIndex, -1)}>↑</button>
                 <button className="member-move-button" type="button" disabled={busy || loadError || Boolean(query) || ownerIndex === ownedEvents.length - 1} title={query ? 'Clear search to reorder your milestones' : 'Move down'} aria-label={`Move ${item.title} down`} onClick={() => moveDate(ownerIndex, 1)}>↓</button>
                 <button className="member-edit-button" type="button" disabled={busy} aria-label={`Share ${item.title}`} onClick={() => setSharing(item)}>Share</button>
-                <button className="member-edit-button" type="button" disabled={busy} aria-label={`Edit ${item.title}`} onClick={() => { setFormError(''); setEditing(item); }}>Edit</button>
-                <button className="member-edit-button member-delete-button" type="button" disabled={busy} aria-label={`Delete ${item.title}`} onClick={() => remove(item)}>Delete</button>
+                <ActionIconButton action="edit" label={`Edit ${item.title}`} disabled={busy} onClick={() => { setFormError(''); setEditing(item); }} />
+                <ActionIconButton action="delete" label={`Delete ${item.title}`} disabled={busy} onClick={() => remove(item)} />
               </div>}
             </article>;
           })}

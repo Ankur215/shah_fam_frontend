@@ -2,6 +2,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import EmptyState from './EmptyState';
 import FormDialog from './FormDialog';
+import { ActionIconButton } from './icons';
 import { formatDate } from './dates';
 import {
   REPORT_STATUSES,
@@ -141,7 +142,7 @@ export default function MedicalReportsList({
         {trashReports.map((report) => <ReportCard key={report.id} report={report} onOpen={() => {}} actions={
           <div className="med-card-actions">
             <button type="button" className="secondary-button" onClick={() => onRestore(report)}>Restore</button>
-            <button type="button" className="med-link-button med-danger-link" onClick={() => onDeleteForever(report)}>Delete forever</button>
+            <ActionIconButton action="delete" label={`Delete ${report.title} forever`} onClick={() => onDeleteForever(report)} />
           </div>} />)}
       </div>}
     </section>;

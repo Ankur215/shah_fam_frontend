@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import EmptyState from './EmptyState';
 import ShareDialog from './Sharing';
 import { ConfirmDialog } from './MedicalDialogs';
-import { AddIcon, EditIcon, FilterIcon, ShareIcon } from './icons';
+import { ActionIconButton, AddIcon, FilterIcon, ShareIcon } from './icons';
 import { AddVisitDialog, EditVisitDialog, RestaurantDialog } from './RestaurantDialogs';
 import { StarDisplay } from './TravelFields';
 import { Gallery, PhotoUploadButton, Thumb, uploadSummary } from './TravelPhotos';
@@ -221,8 +221,8 @@ function VisitCard({ visit, canEdit, onEdit, onDelete, onPhotosChanged, onOpenTr
     <Gallery photos={visit.photos} canEdit={canEdit} onChanged={onPhotosChanged} />
     {canEdit && <div className="tx-row-actions">
       <PhotoUploadButton target="visit" targetId={visit.id} onDone={onPhotosChanged} label="Add photos" />
-      <button type="button" className="secondary-button" onClick={onEdit}>Edit visit</button>
-      <button type="button" className="tx-danger-link" onClick={onDelete}>Delete visit</button>
+      <ActionIconButton action="edit" label={`Edit visit ${shortDate(visit.visitDate)}`} onClick={onEdit} />
+      <ActionIconButton action="delete" label={`Delete visit ${shortDate(visit.visitDate)}`} onClick={onDelete} />
     </div>}
   </article>;
 }
@@ -289,10 +289,10 @@ export function RestaurantDetail({ restaurantId, restaurants, trips, companions,
       {canEdit && <button type="button" className="secondary-button" onClick={() => travelApi.updateRestaurant(restaurant.id, { isFavorite: !restaurant.isFavorite })
         .then((next) => saved(next, next.isFavorite ? 'Marked as a favorite.' : 'Removed from favorites.')).catch((error) => notify(error.message))}>
         {restaurant.isFavorite ? 'Unfavorite' : 'Favorite'}</button>}
-      {canEdit && <button type="button" className="secondary-button" onClick={() => setDialog({ type: 'edit' })}><EditIcon />Edit details</button>}
+      {canEdit && <ActionIconButton action="edit" label="Edit details" onClick={() => setDialog({ type: 'edit' })} />}
       {restaurant.isOwner && <button type="button" className="secondary-button" onClick={() => setDialog({ type: 'share' })}>
         <ShareIcon />{restaurant.isPrivate ? 'Share' : 'Sharing'}</button>}
-      {restaurant.isOwner && <button type="button" className="tx-danger-link" onClick={() => setDialog({ type: 'delete' })}>Delete</button>}
+      {restaurant.isOwner && <ActionIconButton action="delete" label="Delete restaurant" onClick={() => setDialog({ type: 'delete' })} />}
     </div>
     {!canEdit && <p className="med-shared-banner" role="note">Shared with you to view. Only people with edit access can change it.</p>}
     {restaurant.notes && <p className="tx-note">{restaurant.notes}</p>}

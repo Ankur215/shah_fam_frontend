@@ -249,8 +249,8 @@ test('pins and unpins a note from its menu in the list, not from the More menu',
   await openNotes();
   await screen.findByRole('textbox', { name: 'Note content' });
   const actions = screen.getByRole('button', { name: 'Rename' }).parentElement;
-  expect([...actions.children].map((child) => child.querySelector('summary')?.textContent || child.textContent))
-    .toEqual(['Rename', 'Share', 'Trash', 'More']);
+  expect([...actions.children].map((child) => child.querySelector('summary')?.textContent || child.getAttribute('aria-label') || child.textContent))
+    .toEqual(['Rename', 'Share', 'Move note to Trash', 'More']);
   fireEvent.click(screen.getByText('More'));
   expect(screen.queryByRole('button', { name: /^(Pin|Unpin) note$/ })).not.toBeInTheDocument();
   expect(screen.queryByRole('button', { name: 'Duplicate note' })).not.toBeInTheDocument();

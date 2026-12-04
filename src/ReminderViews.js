@@ -2,6 +2,7 @@
 // on the left, the chosen list on the right, plus the list dialogs.
 import { Fragment, useId, useRef, useState } from 'react';
 import FormDialog from './FormDialog';
+import { ActionIconButton } from './icons';
 import ShareDialog from './Sharing';
 import usePersistentState from './persistentState';
 import EmptyState from './EmptyState';
@@ -317,8 +318,8 @@ export function ReminderWorkspace({
           <div className="nr-actions">
             {selected.access !== 'view' && <button type="button" disabled={busy} onClick={() => onEditList(selected)}>Rename</button>}
             {selected.is_owner !== false && <button type="button" disabled={busy} onClick={() => setSharingList(true)}>Share</button>}
-            {selected.is_owner !== false && !selected.is_default && <button type="button" disabled={busy}
-              aria-label="Trash list" onClick={() => onTrashList(selected)}>Trash</button>}
+            {selected.is_owner !== false && !selected.is_default && <ActionIconButton action="delete" disabled={busy}
+              label="Trash list" onClick={() => onTrashList(selected)} />}
             <MoreMenu label="More list actions" items={[
               completedCount > 0 && [`${showCompleted ? 'Hide' : 'Show'} completed (${completedCount})`,
                 () => setShowCompleted(!showCompleted)],

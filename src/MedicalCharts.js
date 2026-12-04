@@ -6,6 +6,7 @@
 // the value, date, range and source), has a text alternative, and never uses
 // color alone: High/Low marks carry a label, compared tests a marker shape.
 import { useMemo, useRef, useState } from 'react';
+import { ActionIconButton } from './icons';
 import { formatDate } from './dates';
 import {
   compareLines,
@@ -193,9 +194,8 @@ export function TrendChart({ series, onOpenReport, events = [], onDeleteEvent })
         {sortedEvents.map((event) => <li key={event.id}>
           <span className="med-help">{formatDate(event.date)}</span> {event.text}
           {!event.testKey && <span className="med-help"> · all tests</span>}
-          {event.isOwner && onDeleteEvent && <button type="button" className="med-link-button med-danger-link"
-            aria-label={`Remove note: ${event.text}`}
-            onClick={() => window.confirm('Remove this note?') && onDeleteEvent(event.id)}>Remove</button>}
+          {event.isOwner && onDeleteEvent && <ActionIconButton action="delete" label={`Remove note: ${event.text}`}
+            onClick={() => window.confirm('Remove this note?') && onDeleteEvent(event.id)} />}
         </li>)}
       </ol>}
     </figcaption>

@@ -1899,9 +1899,6 @@ button {
 .summary-row.family-summary { margin: 0 0 12px; }
 .family-summary .summary-card { min-height: 0; }
 
-/* Delete in row actions uses the same muted red as the Gifts list. */
-.member-delete-button { color: #a45c4d; }
-.member-delete-button:hover { color: #8e3f31; }
 .family-summary .summary-card { padding: 9px 14px; border-radius: 10px; }
 .family-summary .summary-icon { --icon-badge-size: 36px; width: 36px; height: 36px; }
 

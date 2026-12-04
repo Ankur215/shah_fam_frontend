@@ -20,7 +20,7 @@ import useRelationshipLabels from './useRelationshipLabels';
 import useReminderNotifications from './reminderNotifications';
 import UndoToast from './UndoToast';
 import { formatDate as formatUtcDate } from './dates';
-import { AddIcon, TabIcon } from './icons';
+import { ActionIconButton, AddIcon, TabIcon } from './icons';
 import EmptyState from './EmptyState';
 import GlobalSearch from './GlobalSearch';
 import YourAccess from './YourAccess';
@@ -1027,24 +1027,19 @@ function App() {
                       >
                         ↓
                       </button>
-                      <button
-                        className="member-edit-button"
-                        type="button"
+                      <ActionIconButton
+                        action="edit"
+                        label={`Edit ${memberFullName(member)}`}
                         disabled={isReorderingMembers || deletingMemberId !== null}
-                        aria-label={`Edit ${memberFullName(member)}`}
                         onClick={() => openMemberForm(member)}
-                      >
-                        Edit
-                      </button>
-                      <button
-                        className="member-edit-button member-delete-button"
-                        type="button"
+                      />
+                      <ActionIconButton
+                        action="delete"
+                        label={`Delete ${memberFullName(member)}`}
                         disabled={isReorderingMembers || deletingMemberId !== null}
-                        aria-label={`Delete ${memberFullName(member)}`}
+                        status={deletingMemberId === member.id ? 'Archiving…' : undefined}
                         onClick={() => deleteMember(member)}
-                      >
-                        {deletingMemberId === member.id ? 'Archiving…' : 'Delete'}
-                      </button>
+                      />
                     </div>}
                   </article>
                 ))}

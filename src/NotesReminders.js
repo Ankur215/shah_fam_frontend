@@ -33,7 +33,7 @@ import {
   NOTE_SORTS, duplicateTitle, exportFileName, noteExportText, sortNotes,
 } from './noteActions';
 import './NotesReminders.css';
-import { AddIcon, TabIcon, TrashIcon } from './icons';
+import { ActionIconButton, AddIcon, TabIcon, TrashIcon } from './icons';
 
 // Unlocked notes lock again after this long without being opened or edited.
 const NOTE_AUTO_LOCK_MS = 10 * 60000;
@@ -867,7 +867,8 @@ const NotesReminders = forwardRef(function NotesReminders({ startOnFirstTab = fa
           <div className="nr-list">{shownTrash.map((item) =>
             <article className="nr-reminder" key={`${item.type}-${item.id}`}><div><h3>{item.title}</h3><span className="nr-help">{item.type === 'note' ? 'Note' : item.type === 'list' ? 'Reminder list and its items' : 'Reminder'}</span></div>
               <div className="nr-actions"><button type="button" disabled={busy} onClick={() => restore(item.type, item)}>Restore</button>
-                <button type="button" disabled={busy} onClick={() => permanentlyDelete(item.type, item)}>Delete permanently</button></div></article>)}</div>}
+                <ActionIconButton action="delete" label={`Delete ${item.title} permanently`} disabled={busy}
+                  onClick={() => permanentlyDelete(item.type, item)} /></div></article>)}</div>}
       </section>}
     <ReminderWorkspace
       hidden={!hasLoaded || loading || (query ? !searchingReminders : view !== 'Reminders')}
@@ -909,8 +910,8 @@ const NotesReminders = forwardRef(function NotesReminders({ startOnFirstTab = fa
                 onClick={() => editNoteMetadata(selectedNote, 'title')}>Rename</button>}
               {selectedNote.is_owner !== false && <button type="button" disabled={busy}
                 onClick={() => setNoteShare(selectedNote)}>Share</button>}
-              {selectedNote.access !== 'view' && <button type="button" disabled={busy}
-                onClick={() => trashNote(selectedNote)}>Trash</button>}
+              {selectedNote.access !== 'view' && <ActionIconButton action="delete" label="Move note to Trash" disabled={busy}
+                onClick={() => trashNote(selectedNote)} />}
               <NoteMoreMenu note={selectedNote} disabled={busy || switchingNote} locked={selectedLocked}
                 onLock={() => openLockDialog('set', selectedNote)}
                 onChangePassword={() => openLockDialog('change', selectedNote)}

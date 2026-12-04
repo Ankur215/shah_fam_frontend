@@ -10,7 +10,7 @@ import { WORK_TYPES, searchText, workType, yearsOf } from './giving';
 import MemberChipPicker from './MemberChipPicker';
 import { memberFullName } from './members';
 import { CurrencyField, formatMoney, formatTotals, lastUsedCurrency, rememberCurrency } from './money';
-import { AddIcon, DownloadIcon } from './icons';
+import { ActionIconButton, AddIcon, DownloadIcon } from './icons';
 import ShareDialog from './Sharing';
 import { VisibilityField, VisibilityTag, visibilityFromForm } from './GivingSharing';
 
@@ -107,24 +107,18 @@ function CharityRecordEntry({
               Share
             </button>}
             {record.access === 'edit' && <>
-            <button
-              className="charity-edit-button"
-              type="button"
+            <ActionIconButton
+              action="edit"
               disabled={isBusy}
-              aria-label={`Edit ${record.activity} at ${record.organization}`}
+              label={`Edit ${record.activity} at ${record.organization}`}
               onClick={onEdit}
-            >
-              Edit
-            </button>
-            <button
-              className="charity-delete-button"
-              type="button"
+            />
+            <ActionIconButton
+              action="delete"
               disabled={isBusy}
-              aria-label={`Delete ${record.activity} at ${record.organization}`}
+              label={`Delete ${record.activity} at ${record.organization}`}
               onClick={onDelete}
-            >
-              Delete
-            </button>
+            />
             </>}
           </div>
         </header>

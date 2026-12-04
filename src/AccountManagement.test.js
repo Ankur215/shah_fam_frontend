@@ -472,7 +472,7 @@ test('lets an administrator update a normal user account', async () => {
 
   render(<AccountManagement />);
   const accountRow = await screen.findByText('family@example.com');
-  fireEvent.click(within(accountRow.closest('li')).getByRole('button', { name: 'Edit' }));
+  fireEvent.click(within(accountRow.closest('li')).getByRole('button', { name: 'Edit family@example.com' }));
 
   const editForm = screen.getByRole('form', { name: 'Edit family@example.com' });
   fireEvent.change(within(editForm).getByLabelText('Email address'), {
@@ -526,7 +526,7 @@ test('lets an administrator delete a normal user account after confirmation', as
   render(<AccountManagement />);
   const accountRow = await screen.findByText('family@example.com');
   fireEvent.click(
-    within(accountRow.closest('li')).getByRole('button', { name: 'Delete' })
+    within(accountRow.closest('li')).getByRole('button', { name: 'Delete family@example.com' })
   );
 
   expect(await screen.findByText('No accounts found.')).toBeInTheDocument();

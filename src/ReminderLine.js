@@ -1,6 +1,7 @@
 // One reminder as an editable line, like a checklist in a note, plus the line
 // for adding a new reminder. Used by list views and smart lists alike.
 import { useEffect, useId, useRef, useState } from 'react';
+import { ActionIconButton } from './icons';
 import { describeReminderQuickAdd, parseReminderText } from './quickAdd';
 import {
   PRIORITY_MARKS, dateShortcuts, describeRepeat, dueLabel, isReminderOverdue, reminderDate, snoozeOptions, subtaskProgress,
@@ -156,7 +157,7 @@ export function ReminderLine({
         disabled={busy} onClick={onMove}>⇄</button>}
       <ReminderActionsMenu item={item} now={now} snoozeTime={snoozeTime} busy={busy}
         onUpdate={onUpdate} onSkip={onSkip} />
-      <button type="button" aria-label={`Trash ${item.title}`} title="Move to trash" disabled={busy} onClick={onTrash}>×</button>
+      <ActionIconButton action="delete" label={`Trash ${item.title}`} disabled={busy} onClick={onTrash} />
     </div>}
   </li>;
 }

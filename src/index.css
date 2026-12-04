@@ -82,6 +82,28 @@ span.icon-badge, i.icon-badge {
 
 /* Icons inside buttons (see icons.js). */
 .button-icon { flex: 0 0 auto; margin-right: 6px; vertical-align: -2px; }
+.action-icon-button {
+  display: inline-flex;
+  min-width: 34px;
+  min-height: 34px;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  padding: 6px;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--family-primary);
+  cursor: pointer;
+}
+.action-icon-button .button-icon { width: 18px; height: 18px; margin: 0; }
+.action-icon-delete { color: #a45c4d; }
+.action-icon-button:hover:not(:disabled) { background: var(--family-tint); }
+.action-icon-button:focus-visible { outline: 2px solid var(--family-focus); outline-offset: 2px; }
+.action-icon-button:disabled { cursor: not-allowed; opacity: 0.5; }
+@media (pointer: coarse) {
+  .action-icon-button { min-width: 44px; min-height: 44px; }
+}
 /* Buttons that already space their contents with `gap` need no extra margin. */
 .primary-button .button-icon, .secondary-button .button-icon { margin-right: 0; }
 

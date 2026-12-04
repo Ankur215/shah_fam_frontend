@@ -70,6 +70,15 @@ export function TrashIcon() {
   return <LineIcon><path d="M2.5 4h11M6 4V2.5h4V4M3.8 4l.7 9.5h7l.7-9.5M6.5 6.5v4.5M9.5 6.5v4.5" /></LineIcon>;
 }
 
+export function ActionIconButton({ action, label, status, className = '', ...props }) {
+  const Icon = action === 'edit' ? EditIcon : action === 'delete' ? TrashIcon : null;
+  if (!Icon) throw new Error(`Unknown icon action: ${action}`);
+  return <button type="button" className={`action-icon-button action-icon-${action} ${className}`}
+    aria-label={label} title={label} {...props}>
+    <Icon />{status && <span role="status">{status}</span>}
+  </button>;
+}
+
 // Round colored badge with a white glyph, for section tab bars (the same look
 // as the Notes, Reminders and Habits tabs).
 // Some glyphs draw small (clock, pawn, gear), so they get a larger size.

@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import EmptyState from './EmptyState';
 import ShareDialog from './Sharing';
 import { ConfirmDialog } from './MedicalDialogs';
-import { AddIcon, EditIcon, FilterIcon, PrintIcon, ShareIcon } from './icons';
+import { ActionIconButton, AddIcon, FilterIcon, PrintIcon, ShareIcon } from './icons';
 import { AddVisitDialog, EditVisitDialog } from './RestaurantDialogs';
 import { DayDialog, HotelDialog, PlaceDialog, TripDialog } from './TripDialogs';
 import { StarDisplay } from './TravelFields';
@@ -257,11 +257,11 @@ export function TripDetail({ tripId, trips, restaurants, companions, aiEnabled, 
       {canEdit && <button type="button" className="secondary-button" onClick={() => setDialog({ type: 'meal' })}><AddIcon />Meal</button>}
       {canEdit && <button type="button" className="secondary-button" onClick={() => setDialog({ type: 'hotel' })}><AddIcon />Stay</button>}
       {canEdit && <PhotoUploadButton target="trip" targetId={trip.id} onDone={(result) => refresh(uploadSummary(result))} />}
-      {canEdit && <button type="button" className="secondary-button" onClick={() => setDialog({ type: 'edit' })}><EditIcon />Edit trip</button>}
+      {canEdit && <ActionIconButton action="edit" label="Edit trip" onClick={() => setDialog({ type: 'edit' })} />}
       {trip.isOwner && <button type="button" className="secondary-button" onClick={() => setDialog({ type: 'share' })}>
         <ShareIcon />{trip.isPrivate ? 'Share' : 'Sharing'}</button>}
       <button type="button" className="secondary-button" onClick={printTrip}><PrintIcon />Print / Save as PDF</button>
-      {trip.isOwner && <button type="button" className="tx-danger-link" onClick={() => setDialog({ type: 'delete' })}>Delete</button>}
+      {trip.isOwner && <ActionIconButton action="delete" label="Delete trip" onClick={() => setDialog({ type: 'delete' })} />}
     </div>
     {!canEdit && <p className="med-shared-banner" role="note">Shared with you to view. Only people with edit access can change it.</p>}
 
@@ -302,9 +302,9 @@ export function TripDetail({ tripId, trips, restaurants, companions, aiEnabled, 
             {day.dayDate && <span className="tx-help">{shortDate(day.dayDate)}</span>}
             {canEdit && <span className="tx-day-actions">
               <button type="button" className="tx-link-button" onClick={() => setDialog({ type: 'place', presetDayId: day.id })}>+ Place</button>
-              <button type="button" className="tx-link-button" onClick={() => setDialog({ type: 'day', day, number: day.number })}>Edit</button>
+              <ActionIconButton action="edit" label={`Edit day ${day.number}`} onClick={() => setDialog({ type: 'day', day, number: day.number })} />
               <PhotoUploadButton target="day" targetId={day.id} label="+ Photos" onDone={(result) => refresh(uploadSummary(result))} />
-              <button type="button" className="tx-link-button tx-danger-text" onClick={() => setDialog({ type: 'deleteDay', day })}>Remove</button>
+              <ActionIconButton action="delete" label={`Remove day ${day.number}`} onClick={() => setDialog({ type: 'deleteDay', day })} />
             </span>}
           </div>
           {day.journal && <p className="tx-journal">{day.journal}</p>}
@@ -337,8 +337,8 @@ export function TripDetail({ tripId, trips, restaurants, companions, aiEnabled, 
           <Gallery photos={trip.photos.filter((photo) => photo.hotelId === hotel.id)} canEdit={canEdit} onChanged={() => refresh()} />
           {canEdit && <div className="tx-row-actions">
             <PhotoUploadButton target="hotel" targetId={hotel.id} label="Add photos" onDone={(result) => refresh(uploadSummary(result))} />
-            <button type="button" className="secondary-button" onClick={() => setDialog({ type: 'hotel', hotel })}>Edit</button>
-            <button type="button" className="tx-danger-link" onClick={() => setDialog({ type: 'deleteHotel', hotel })}>Remove</button>
+            <ActionIconButton action="edit" label={`Edit stay ${hotel.name}`} onClick={() => setDialog({ type: 'hotel', hotel })} />
+            <ActionIconButton action="delete" label={`Remove stay ${hotel.name}`} onClick={() => setDialog({ type: 'deleteHotel', hotel })} />
           </div>}
         </div>)}
       </div>
@@ -358,8 +358,8 @@ export function TripDetail({ tripId, trips, restaurants, companions, aiEnabled, 
           <span className="tx-row-actions">
             {mapsLink(place) && <a className="tx-link-button" href={mapsLink(place)} target="_blank" rel="noreferrer">Map ↗</a>}
             {canEdit && <PhotoUploadButton target="place" targetId={place.id} label="+ Photos" onDone={(result) => refresh(uploadSummary(result))} />}
-            {canEdit && <button type="button" className="tx-link-button" onClick={() => setDialog({ type: 'place', place })}>Edit</button>}
-            {canEdit && <button type="button" className="tx-link-button tx-danger-text" onClick={() => setDialog({ type: 'deletePlace', place })}>Remove</button>}
+            {canEdit && <ActionIconButton action="edit" label={`Edit place ${place.name}`} onClick={() => setDialog({ type: 'place', place })} />}
+            {canEdit && <ActionIconButton action="delete" label={`Remove place ${place.name}`} onClick={() => setDialog({ type: 'deletePlace', place })} />}
           </span>
         </li>)}
       </ul>
