@@ -37,5 +37,5 @@ test('links to Sharing and Your access, and answers common questions', async () 
   expect(onOpenAccess).toHaveBeenCalled();
 
   await userEvent.click(screen.getByText('Why can’t I edit something?'));
-  expect(screen.getByText(/shared with you to view only/)).toBeVisible();
+  expect(screen.getByText(/shared with you to view only/i)).toBeVisible();
 });

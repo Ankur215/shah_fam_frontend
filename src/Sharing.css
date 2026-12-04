@@ -13,8 +13,14 @@
 .share-access .share-access-active { background: #fff; box-shadow: 0 1px 3px rgba(0, 0, 0, .12); }
 .share-remove { width: 28px; height: 28px; border: 0; border-radius: 50%; background: transparent; color: #66706a; font-size: 18px; line-height: 1; cursor: pointer; }
 .share-remove:hover { background: #fff0ef; color: #8d3935; }
-.share-field { display: grid; gap: 6px; color: var(--family-heading); font-size: 13px; font-weight: 600; }
-.share-field select { width: 100%; min-height: 120px; padding: 6px; border: 1px solid var(--family-border); border-radius: 8px; background: #fff; color: var(--family-text); font-size: 14px; }
+.share-field { min-width: 0; margin: 0; padding: 0; border: 0; color: var(--family-heading); font-size: 13px; font-weight: 600; }
+.share-field legend { margin-bottom: 6px; padding: 0; }
+.share-choices { max-height: 240px; overflow-y: auto; border: 1px solid var(--family-border); border-radius: 8px; }
+.share-choice { display: flex; min-height: 48px; align-items: center; gap: 10px; padding: 8px 12px; cursor: pointer; }
+.share-choice + .share-choice { border-top: 1px solid var(--family-border); }
+.share-choice:hover { background: var(--family-tint); }
+.share-choice input { flex: 0 0 auto; width: 18px; height: 18px; margin: 0; accent-color: var(--family-primary); }
+.share-choice:has(input:focus-visible) { outline: 2px solid var(--family-focus); outline-offset: -2px; }
 @media (max-width: 480px) {
   .share-person { grid-template-columns: 34px minmax(0, 1fr) 28px; }
   .share-person .share-access { grid-column: 2 / 3; justify-self: start; }

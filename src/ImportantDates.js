@@ -83,7 +83,7 @@ function ImportantDates({ members, canEdit, searchRequest }) {
             date: form.get('date'),
             repeatYearly: form.get('repeatYearly') === 'yearly',
             familyMemberId: editing.familyMemberId ?? null,
-            ...(editing.legacyVisibility ? { legacyVisibility: form.get('legacyVisibility') === 'on' } : {}),
+            ...(editing.isOwner && editing.legacyVisibility ? { legacyVisibility: form.get('legacyVisibility') === 'on' } : {}),
           }),
         }
       );
@@ -231,12 +231,14 @@ function ImportantDates({ members, canEdit, searchRequest }) {
                   {elapsed && <span className="elapsed-years">{elapsed}</span>}
                 </div>
               </div>
-              {canEdit && item.isOwner && <div className="member-actions">
+              {canEdit && (item.isOwner || item.access === 'edit') && <div className="member-actions">
+                {item.isOwner && <>
                 <button className="member-move-button" type="button" disabled={busy || loadError || Boolean(query) || ownerIndex === 0} title={query ? 'Clear search to reorder your milestones' : 'Move up'} aria-label={`Move ${item.title} up`} onClick={() => moveDate(ownerIndex, -1)}>↑</button>
                 <button className="member-move-button" type="button" disabled={busy || loadError || Boolean(query) || ownerIndex === ownedEvents.length - 1} title={query ? 'Clear search to reorder your milestones' : 'Move down'} aria-label={`Move ${item.title} down`} onClick={() => moveDate(ownerIndex, 1)}>↓</button>
                 <button className="member-edit-button" type="button" disabled={busy} aria-label={`Share ${item.title}`} onClick={() => setSharing(item)}>Share</button>
+                </>}
                 <ActionIconButton action="edit" label={`Edit ${item.title}`} disabled={busy} onClick={() => { setFormError(''); setEditing(item); }} />
-                <ActionIconButton action="delete" label={`Delete ${item.title}`} disabled={busy} onClick={() => remove(item)} />
+                {item.isOwner && <ActionIconButton action="delete" label={`Delete ${item.title}`} disabled={busy} onClick={() => remove(item)} />}
               </div>}
             </article>;
           })}
@@ -255,7 +257,7 @@ function ImportantDates({ members, canEdit, searchRequest }) {
               <option value="once">One-time</option><option value="yearly">Yearly</option>
             </select></label>
           </div>
-          {editing.legacyVisibility && <label>
+          {editing.isOwner && editing.legacyVisibility && <label>
             <input name="legacyVisibility" type="checkbox" defaultChecked />
             Keep the previous family visibility for this milestone
             <small>Uncheck to make it private except for people you explicitly share with. This cannot be undone.</small>
@@ -268,9 +270,9 @@ function ImportantDates({ members, canEdit, searchRequest }) {
         </form>
       </FormDialog>}
       {sharing && <ShareDialog module="milestone" itemType="item" item={sharing}
-        title={`Share ${sharing.title}`} viewOnly onClose={() => setSharing(null)}
+        title={`Share ${sharing.title}`} onClose={() => setSharing(null)}
         privateText={sharing.legacyVisibility ? 'No additional people selected.' : 'Only you can see this.'}
-        notice={sharing.legacyVisibility ? 'Previous family visibility still applies until changed in Edit.' : undefined} />}
+        notice={`Only you can delete or share this milestone.${sharing.legacyVisibility ? ' Previous family visibility still applies until changed in Edit.' : ''}`} />}
     </section>
     </>
   );

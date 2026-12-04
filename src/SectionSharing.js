@@ -44,7 +44,7 @@ export default function SectionSharing({ hasMedical, onOpenMedicalSharing, onClo
       privateText={sharing === 'milestones'
         ? 'No whole-section sharing yet; individual shares and previous family visibility may still apply.'
         : `Only you can see your ${section.noun}, unless you share single items.`}
-      notice={sharing === 'milestones' ? 'Existing individual shares and previous family visibility are unaffected when you stop sharing the section.' : undefined}
+      notice={sharing === 'milestones' ? 'Only you can delete or share your milestones. Existing individual shares and previous family visibility are unaffected when you stop sharing the section.' : undefined}
       viewOnly={section.viewOnly}
       onClose={() => { setSharing(null); load(); }} />;
   }

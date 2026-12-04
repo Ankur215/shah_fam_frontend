@@ -40,22 +40,20 @@ test('lists your sections, what others share with you, and shares a whole sectio
   // Share all gifts with Boss, who can open Gifts.
   fireEvent.click(yours.getByRole('button', { name: 'Share all your Gifts' }));
   const dialog = await screen.findByRole('dialog', { name: 'Share all your Gifts' });
-  const people = await within(dialog).findByLabelText('Family members');
-  within(people).getByRole('option', { name: /Boss/ }).selected = true;
-  fireEvent.change(people);
+  fireEvent.click(await within(dialog).findByRole('checkbox', { name: /Boss/ }));
   fireEvent.click(within(dialog).getByRole('button', { name: 'Can Edit' }));
   fireEvent.click(within(dialog).getByRole('button', { name: 'Add' }));
   await waitFor(() => expect(global.fetch).toHaveBeenCalledWith('/api/section-shares', expect.objectContaining({
     method: 'POST', body: JSON.stringify({ section: 'gifts', userId: 1, permission: 'edit' }),
   })));
-  expect(await within(dialog).findByText('Boss')).toBeInTheDocument();
+  expect(await within(dialog).findByRole('group', { name: 'Access for Boss' })).toBeInTheDocument();
 });
 
-test('displays registered sections and shares milestones for viewing only', async () => {
+test('displays registered sections and shares milestones for editing', async () => {
   const state = {
     sections: ['milestones', 'journal'],
     sectionInfo: {
-      milestones: { label: 'Milestones', icon: '⚑', color: 'purple', noun: 'milestones', viewOnly: true },
+      milestones: { label: 'Milestones', icon: '⚑', color: 'purple', noun: 'milestones', viewOnly: false },
       journal: { label: 'Journal', icon: '✎', color: 'blue', noun: 'entries', viewOnly: false },
     },
     given: [], received: [],
@@ -75,15 +73,14 @@ test('displays registered sections and shares milestones for viewing only', asyn
   expect(yours.getByText('Journal')).toBeInTheDocument();
   fireEvent.click(yours.getByRole('button', { name: 'Share all your Milestones' }));
   const dialog = await screen.findByRole('dialog', { name: 'Share all your Milestones' });
-  const people = await within(dialog).findByLabelText('Family members');
-  expect(within(dialog).queryByRole('button', { name: 'Can Edit' })).not.toBeInTheDocument();
-  within(people).getByRole('option', { name: /Ravi/ }).selected = true;
-  fireEvent.change(people);
+  const person = await within(dialog).findByRole('checkbox', { name: /Ravi/ });
+  fireEvent.click(person);
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Can Edit' }));
   fireEvent.click(within(dialog).getByRole('button', { name: 'Add' }));
   await waitFor(() => expect(global.fetch).toHaveBeenCalledWith('/api/section-shares', expect.objectContaining({
-    method: 'POST', body: JSON.stringify({ section: 'milestones', userId: 2, permission: 'view' }),
+    method: 'POST', body: JSON.stringify({ section: 'milestones', userId: 2, permission: 'edit' }),
   })));
-  expect(await within(dialog).findByText('Ravi')).toBeInTheDocument();
+  expect(await within(dialog).findByRole('group', { name: 'Access for Ravi' })).toBeInTheDocument();
 });
 
 test('reports invalid section metadata rather than hiding a section', async () => {

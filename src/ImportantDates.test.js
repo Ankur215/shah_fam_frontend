@@ -277,10 +277,10 @@ test('shows load and save errors and prevents editing for read-only accounts', a
   expect(await within(screen.getByRole('dialog')).findByRole('alert')).toHaveTextContent('Unavailable');
 });
 
-test('shows archived member names, limits shared dates to viewing, and shares owned dates view-only', async () => {
+test('shows archived names, limits view-only dates, and offers edit sharing', async () => {
   const rows = [
     { id: 1, title: 'Mine', date: '2025-01-01', repeatYearly: false, isOwner: true,
-      familyMemberId: 7, memberName: 'Asha Shah', memberArchived: true },
+      familyMemberId: 7, memberName: 'Asha Shah', memberArchived: true, legacyVisibility: true },
     { id: 2, title: 'Shared', date: '2025-02-01', repeatYearly: false, isOwner: false },
   ];
   global.fetch = jest.fn((url) => Promise.resolve(response(
@@ -297,9 +297,38 @@ test('shows archived member names, limits shared dates to viewing, and shares ow
   expect(screen.queryByLabelText(/family member/i)).not.toBeInTheDocument();
   fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
   fireEvent.click(within(mine).getByRole('button', { name: 'Share Mine' }));
-  expect(await screen.findByRole('option', { name: /Rohan/ })).toBeInTheDocument();
+  const person = await screen.findByRole('checkbox', { name: /Rohan/ });
+  expect(person).toBeVisible();
   expect(screen.getByRole('button', { name: 'Can View' })).toBeInTheDocument();
-  expect(screen.queryByRole('button', { name: 'Can Edit' })).not.toBeInTheDocument();
+  fireEvent.click(person);
+  fireEvent.click(screen.getByRole('button', { name: 'Can Edit' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Add' }));
+  await waitFor(() => expect(global.fetch).toHaveBeenCalledWith('/api/shares', expect.objectContaining({
+    method: 'POST', body: JSON.stringify({ module: 'milestone', item_type: 'item', item_id: 1, user_id: 2, permission: 'edit' }),
+  })));
+  expect(screen.getByText('Only you can delete or share this milestone. Previous family visibility still applies until changed in Edit.')).toBeInTheDocument();
+});
+
+test('lets an editor update a shared milestone without changing owner-only settings', async () => {
+  const shared = {
+    id: 2, title: 'Shared', date: '2025-02-01', repeatYearly: false, isOwner: false,
+    access: 'edit', familyMemberId: 7, memberName: 'Asha Shah', legacyVisibility: true,
+  };
+  global.fetch = jest.fn((url, options = {}) => Promise.resolve(response(
+    options.method === 'PUT' ? { ...shared, ...JSON.parse(options.body) } : [shared]
+  )));
+  render(<ImportantDates members={[]} canEdit />);
+  const row = (await screen.findByText('Shared', { selector: 'strong' })).closest('article');
+  expect(within(row).queryByRole('button', { name: /^(delete|share|move)\b/i })).not.toBeInTheDocument();
+  fireEvent.click(within(row).getByRole('button', { name: 'Edit Shared' }));
+  const dialog = within(screen.getByRole('dialog', { name: 'Edit milestone' }));
+  expect(dialog.queryByLabelText(/previous family visibility/i)).not.toBeInTheDocument();
+  fireEvent.change(dialog.getByLabelText('Title'), { target: { value: 'Shared update' } });
+  fireEvent.click(dialog.getByRole('button', { name: 'Save milestone' }));
+  expect(await screen.findByText('Shared update', { selector: 'strong' })).toBeInTheDocument();
+  const body = JSON.parse(global.fetch.mock.calls.find(([, options]) => options?.method === 'PUT')[1].body);
+  expect(body).toMatchObject({ title: 'Shared update', familyMemberId: 7 });
+  expect(body).not.toHaveProperty('legacyVisibility');
 });
 
 test('applies a search handed off from global search', async () => {

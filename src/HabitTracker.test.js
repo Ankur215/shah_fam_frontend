@@ -188,9 +188,7 @@ test('a habit can be shared from its card and added people get view access', asy
   fireEvent.click(await screen.findByRole('button', { name: 'Details for Stretch' }));
   fireEvent.click(within(screen.getByRole('dialog', { name: 'Stretch' })).getByRole('button', { name: 'Share' }));
   const dialog = screen.getByRole('dialog', { name: 'Share Stretch' });
-  const people = await within(dialog).findByLabelText('Family members');
-  within(people).getByRole('option', { name: /Mom/ }).selected = true;
-  fireEvent.change(people);
+  fireEvent.click(await within(dialog).findByRole('checkbox', { name: /Mom/ }));
   fireEvent.click(within(dialog).getByRole('button', { name: 'Add' }));
   await waitFor(() => expect(global.fetch).toHaveBeenCalledWith('/api/shares', expect.objectContaining({
     method: 'POST',
@@ -308,9 +306,7 @@ test('a habit list can be shared like a reminder list', async () => {
   await screen.findByRole('textbox', { name: 'Habit Walk' });
   fireEvent.click(within(screen.getByLabelText('Habit list detail')).getByRole('button', { name: 'Share' }));
   const dialog = screen.getByRole('dialog', { name: 'Share Health' });
-  const people = await within(dialog).findByLabelText('Family members');
-  within(people).getByRole('option', { name: /Mom/ }).selected = true;
-  fireEvent.change(people);
+  fireEvent.click(await within(dialog).findByRole('checkbox', { name: /Mom/ }));
   fireEvent.click(within(dialog).getByRole('button', { name: 'Add' }));
   await waitFor(() => expect(global.fetch).toHaveBeenCalledWith('/api/habit-group-shares', expect.objectContaining({
     method: 'POST', body: JSON.stringify({ group_name: 'Health', user_id: 9, permission: 'view' }),
