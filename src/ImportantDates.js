@@ -23,7 +23,7 @@ export function nextDate(date, yearly, today = localDateString(new Date())) {
   return thisYear < today ? occurrence(year + 1) : thisYear;
 }
 
-function ImportantDates({ members, membersLoading, membersError, onRetryMembers, canEdit, searchRequest }) {
+function ImportantDates({ members, canEdit, searchRequest }) {
   const [dates, setDates] = useState([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState(false);
@@ -82,7 +82,7 @@ function ImportantDates({ members, membersLoading, membersError, onRetryMembers,
             title,
             date: form.get('date'),
             repeatYearly: form.get('repeatYearly') === 'yearly',
-            familyMemberId: form.get('familyMemberId') ? Number(form.get('familyMemberId')) : null,
+            familyMemberId: editing.familyMemberId ?? null,
             ...(editing.legacyVisibility ? { legacyVisibility: form.get('legacyVisibility') === 'on' } : {}),
           }),
         }
@@ -208,11 +208,7 @@ function ImportantDates({ members, membersLoading, membersError, onRetryMembers,
         <span>{error}</span>
         <button className="retry-button" type="button" onClick={() => setAttempt((value) => value + 1)}>Reload</button>
       </div>}
-      {membersError && <div className="error-message" role="alert">
-        <span>Could not load family member choices.</span>
-        <button className="retry-button" type="button" onClick={onRetryMembers}>Retry</button>
-      </div>}
-      {loading || membersLoading ? <div role="status"><EmptyState icon="⚑" color="purple" title="Loading milestones…" /></div>
+      {loading ? <div role="status"><EmptyState icon="⚑" color="purple" title="Loading milestones…" /></div>
         : filteredEvents.length ? <div className="important-date-list">
           {filteredEvents.map((item) => {
             const member = members.find((person) => person.id === item.familyMemberId);
@@ -244,7 +240,7 @@ function ImportantDates({ members, membersLoading, membersError, onRetryMembers,
               </div>}
             </article>;
           })}
-        </div> : !error && !membersError && <EmptyState icon={query ? '⌕' : '⚑'} color={query ? 'gray' : 'purple'}
+        </div> : !error && <EmptyState icon={query ? '⌕' : '⚑'} color={query ? 'gray' : 'purple'}
           title={query ? 'No milestones found' : 'No milestones yet'}>
           {query ? 'Try another title, member, or date.' : 'Add a moment like moving into your home or buying your first car.'}
         </EmptyState>}
@@ -257,12 +253,6 @@ function ImportantDates({ members, membersLoading, membersError, onRetryMembers,
             <label>Date<input name="date" type="date" defaultValue={editing.date || ''} required /></label>
             <label>Repeats<select name="repeatYearly" defaultValue={editing.repeatYearly ? 'yearly' : 'once'}>
               <option value="once">One-time</option><option value="yearly">Yearly</option>
-            </select></label>
-            <label>Family member (optional)<select name="familyMemberId" defaultValue={editing.familyMemberId || ''}>
-              <option value="">No family member</option>
-              {editing.familyMemberId && !members.some((member) => member.id === editing.familyMemberId) &&
-                <option value={editing.familyMemberId}>{editing.memberName || 'Family member'}{editing.memberArchived ? ' (archived)' : ''}</option>}
-              {members.map((member) => <option key={member.id} value={member.id}>{memberFullName(member)}</option>)}
             </select></label>
           </div>
           {editing.legacyVisibility && <label>

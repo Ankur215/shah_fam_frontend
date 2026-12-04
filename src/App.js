@@ -803,9 +803,6 @@ function App() {
             <ImportantDates
               key={authUser.currentWorkspaceId || authUser.workspaceId}
               members={members}
-              membersLoading={isLoading}
-              membersError={isLoadError}
-              onRetryMembers={() => setLoadAttempt((attempt) => attempt + 1)}
               searchRequest={searchRequest?.section === 'milestones' ? searchRequest : null}
               canEdit
             />

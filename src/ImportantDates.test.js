@@ -87,18 +87,19 @@ test('counts down to the next saved date regardless of manual order and skips pa
   }
 });
 
-test('keeps explicitly saved dates visible even if members fail to load', async () => {
+test('keeps saved dates visible while members are unavailable', async () => {
   jest.useFakeTimers();
   jest.setSystemTime(new Date(2026, 0, 1, 0, 0, 0));
   global.fetch = jest.fn(() => Promise.resolve(response([
-    { id: 1, title: 'Special birthday', date: '1990-01-02', repeatYearly: true },
+    { id: 1, title: 'Special birthday', date: '1990-01-02', repeatYearly: true, familyMemberId: 1, memberName: 'Asha Shah' },
   ])));
   try {
-    render(<ImportantDates members={[]} membersError onRetryMembers={() => {}} canEdit />);
+    render(<ImportantDates members={[]} canEdit />);
     expect(await screen.findByText('Special birthday', { selector: 'strong' })).toBeInTheDocument();
-    expect(screen.getByText('Could not load family member choices.')).toBeInTheDocument();
-    expect(screen.getByText('Special birthday', { selector: 'strong' }).closest('article'))
-      .toHaveTextContent('Jan 2, 1990');
+    expect(screen.queryByText('Could not load family member choices.')).not.toBeInTheDocument();
+    const row = screen.getByText('Special birthday', { selector: 'strong' }).closest('article');
+    expect(row).toHaveTextContent('Jan 2, 1990');
+    expect(row).toHaveTextContent('Asha Shah');
     expect(screen.getByRole('button', { name: 'Add milestone' })).toBeEnabled();
   } finally {
     jest.useRealTimers();
@@ -226,10 +227,10 @@ test('does not copy family birthdays and creates, edits, and deletes dates', asy
   fireEvent.change(within(dialog).getByLabelText('Title'), { target: { value: 'Family day' } });
   fireEvent.change(within(dialog).getByLabelText('Date'), { target: { value: '2025-06-01' } });
   fireEvent.change(within(dialog).getByLabelText('Repeats'), { target: { value: 'yearly' } });
-  fireEvent.change(within(dialog).getByLabelText(/family member/i), { target: { value: '1' } });
+  expect(within(dialog).queryByLabelText(/family member/i)).not.toBeInTheDocument();
   fireEvent.click(within(dialog).getByRole('button', { name: 'Save milestone' }));
   expect(await within(dateList).findByText('Family day')).toBeInTheDocument();
-  expect(date).toEqual({ id: 2, title: 'Family day', date: '2025-06-01', repeatYearly: true, familyMemberId: 1, isOwner: true });
+  expect(date).toEqual({ id: 2, title: 'Family day', date: '2025-06-01', repeatYearly: true, familyMemberId: null, isOwner: true });
   fireEvent.click(screen.getByRole('button', { name: 'Edit Family day' }));
   fireEvent.change(screen.getByLabelText('Title'), { target: { value: 'Reunion' } });
   fireEvent.click(screen.getByRole('button', { name: 'Save milestone' }));
@@ -238,6 +239,27 @@ test('does not copy family birthdays and creates, edits, and deletes dates', asy
   await waitFor(() => expect(screen.queryByText('Reunion')).not.toBeInTheDocument());
   expect(global.fetch).toHaveBeenCalledWith('/api/important-dates/2', { method: 'DELETE' });
   window.confirm.mockRestore();
+});
+
+test.each([false, true])('preserves an existing member link when editing (archived: %s)', async (memberArchived) => {
+  const saved = {
+    id: 7, title: 'Family day', date: '2025-01-01', repeatYearly: true, isOwner: true,
+    familyMemberId: 1, memberName: 'Asha Shah', memberArchived, legacyVisibility: true,
+  };
+  global.fetch = jest.fn((url, options = {}) => Promise.resolve(response(
+    options.method === 'PUT' ? { ...saved, ...JSON.parse(options.body) } : [saved]
+  )));
+  render(<ImportantDates members={[]} canEdit />);
+  fireEvent.click(await screen.findByRole('button', { name: 'Edit Family day' }));
+  const dialog = within(screen.getByRole('dialog', { name: 'Edit milestone' }));
+  expect(dialog.queryByLabelText(/family member/i)).not.toBeInTheDocument();
+  fireEvent.change(dialog.getByLabelText('Title'), { target: { value: 'Reunion' } });
+  fireEvent.click(dialog.getByRole('button', { name: 'Save milestone' }));
+  const row = (await screen.findByText('Reunion', { selector: 'strong' })).closest('article');
+  expect(row).toHaveTextContent(`Asha Shah${memberArchived ? ' (archived)' : ''}`);
+  expect(row).toHaveTextContent('Existing family visibility');
+  expect(JSON.parse(global.fetch.mock.calls.find(([, options]) => options?.method === 'PUT')[1].body))
+    .toMatchObject({ familyMemberId: 1, legacyVisibility: true });
 });
 
 test('shows load and save errors and prevents editing for read-only accounts', async () => {
@@ -272,7 +294,7 @@ test('shows archived member names, limits shared dates to viewing, and shares ow
   expect(shared).toHaveTextContent('Shared with you');
   expect(within(shared).queryByRole('button', { name: /edit|delete|share|move/i })).not.toBeInTheDocument();
   fireEvent.click(within(mine).getByRole('button', { name: 'Edit Mine' }));
-  expect(screen.getByLabelText('Family member (optional)')).toHaveValue('7');
+  expect(screen.queryByLabelText(/family member/i)).not.toBeInTheDocument();
   fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
   fireEvent.click(within(mine).getByRole('button', { name: 'Share Mine' }));
   expect(await screen.findByRole('option', { name: /Rohan/ })).toBeInTheDocument();
