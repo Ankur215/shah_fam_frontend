@@ -537,61 +537,60 @@ function GiftLog({
         </FormDialog>
         )}
 
-        <section className="members-panel gift-history-card" aria-labelledby="gift-history-heading">
-          <div className="panel-heading">
-            <div>
-              <h2 id="gift-history-heading">Gifts by person</h2>
-              <p>Choose a name to open their gift history.</p>
-            </div>
-            <div className="giving-heading-actions">
-              <button className="secondary-button" type="button" aria-label="Export gifts as CSV"
-                disabled={!filteredGifts.length} onClick={exportGifts}>
-                <DownloadIcon />Export
-              </button>
-              <button aria-label="Record a gift"
-                className="primary-button"
-                type="button"
-                disabled={busy}
-                onClick={() => {
-                  closeGiftForm();
-                  setIsFormOpen(true);
-                }}
-              >
-                <AddIcon />Gift
-              </button>
-            </div>
-          </div>
-          <div className="member-toolbar giving-toolbar">
-            <label className="search-box">
-              <span className="search-icon" aria-hidden="true">⌕</span>
-              <span className="visually-hidden">Search gifts</span>
-              <input
-                type="search"
-                placeholder="Search people, gifts, occasions…"
-                value={groupSearch}
-                onChange={(event) => setGroupSearch(event.target.value)}
-              />
-            </label>
-            <div className="giving-filters">
-              <div className="giving-chips" role="group" aria-label="Show gifts">
-                {['All', ...DIRECTIONS].map((value) => (
-                  <button type="button" key={value} aria-pressed={directionFilter === value}
-                    className={`giving-chip${directionFilter === value ? ' giving-chip-active' : ''}`}
-                    onClick={() => setDirectionFilter(value)}>
-                    {value === 'Given' ? '↗ ' : value === 'Received' ? '↙ ' : ''}{value}
-                  </button>
-                ))}
+        <section className="giving-list-section gift-history-card" aria-labelledby="gift-history-heading">
+          <h2 id="gift-history-heading" className="visually-hidden">Gifts by person</h2>
+          <div className="members-panel nr-search-panel giving-list-toolbar">
+            <div className="member-toolbar nr-search-toolbar giving-toolbar">
+              <label className="search-box">
+                <span className="search-icon" aria-hidden="true">⌕</span>
+                <span className="visually-hidden">Search gifts</span>
+                <input
+                  type="search"
+                  placeholder="Search people, gifts, occasions…"
+                  value={groupSearch}
+                  onChange={(event) => setGroupSearch(event.target.value)}
+                />
+              </label>
+              <div className="giving-filters">
+                <div className="giving-chips" role="group" aria-label="Show gifts">
+                  {['All', ...DIRECTIONS].map((value) => (
+                    <button type="button" key={value} aria-pressed={directionFilter === value}
+                      className={`giving-chip${directionFilter === value ? ' giving-chip-active' : ''}`}
+                      onClick={() => setDirectionFilter(value)}>
+                      {value === 'Given' ? '↗ ' : value === 'Received' ? '↙ ' : ''}{value}
+                    </button>
+                  ))}
+                </div>
+                <select className="giving-select" aria-label="Filter by who they are" value={typeFilter}
+                  onChange={(event) => setTypeFilter(event.target.value)}>
+                  <option value="All">Everyone</option>
+                  {RECIPIENT_TYPES.map((type) => <option key={type.value} value={type.value}>{type.plural}</option>)}
+                </select>
               </div>
-              <select className="giving-select" aria-label="Filter by who they are" value={typeFilter}
-                onChange={(event) => setTypeFilter(event.target.value)}>
-                <option value="All">Everyone</option>
-                {RECIPIENT_TYPES.map((type) => <option key={type.value} value={type.value}>{type.plural}</option>)}
-              </select>
+              <div className="nr-search-actions">
+                <span className="member-count">
+                  {recipientGroups.length} {recipientGroups.length === 1 ? 'person' : 'people'}
+                </span>
+                <button className="secondary-button" type="button" aria-label="Export gifts as CSV"
+                  disabled={!filteredGifts.length} onClick={exportGifts}>
+                  <DownloadIcon />Export
+                </button>
+                <button aria-label="Record a gift"
+                  className="primary-button"
+                  type="button"
+                  disabled={busy}
+                  onClick={() => {
+                    closeGiftForm();
+                    setIsFormOpen(true);
+                  }}
+                >
+                  <AddIcon />Gift
+                </button>
+              </div>
             </div>
-            <span className="member-count">
-              {recipientGroups.length} {recipientGroups.length === 1 ? 'person' : 'people'}
-            </span>
           </div>
+
+          <div className="members-panel giving-list-panel">
 
           {error && isLoadError && (
             <div className="error-message" role="alert">
@@ -767,6 +766,7 @@ function GiftLog({
               <p>Your thoughtful moments will be kept here.</p>
             </div>
           )}
+          </div>
         </section>
       </div>
     </section>

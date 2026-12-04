@@ -525,61 +525,60 @@ function CharityLog({
         </FormDialog>
         )}
 
-        <section className="members-panel charity-history-card" aria-labelledby="charity-history-heading">
-          <div className="panel-heading">
-            <div>
-              <h2 id="charity-history-heading">All charity records</h2>
-              <p>Every saved entry in your chosen order.</p>
+        <section className="giving-list-section charity-history-card" aria-labelledby="charity-history-heading">
+          <h2 id="charity-history-heading" className="visually-hidden">All charity records</h2>
+          <div className="members-panel nr-search-panel giving-list-toolbar">
+            <div className="member-toolbar nr-search-toolbar giving-toolbar">
+              <label className="search-box">
+                <span className="search-icon" aria-hidden="true">⌕</span>
+                <span className="visually-hidden">Search charity records</span>
+                <input
+                  type="search"
+                  placeholder="Search organization, activity, notes…"
+                  value={search}
+                  onChange={(event) => setSearch(event.target.value)}
+                />
+              </label>
+              <div className="giving-filters">
+                <select className="giving-select" aria-label="Filter by year" value={yearFilter}
+                  onChange={(event) => setYearFilter(event.target.value)}>
+                  <option value="All">All years</option>
+                  {years.map((year) => <option key={year} value={year}>{year}</option>)}
+                </select>
+              </div>
+              <div className="nr-search-actions">
+                <span className="member-count">
+                  {visibleRecords.length} {visibleRecords.length === 1 ? 'record' : 'records'}
+                </span>
+                <button className="secondary-button" type="button" aria-label="Export charity records as CSV"
+                  disabled={!visibleRecords.length} onClick={exportRecords}>
+                  <DownloadIcon />Export
+                </button>
+                <button aria-label="Record charity"
+                  className="primary-button"
+                  type="button"
+                  disabled={busy}
+                  onClick={() => {
+                    closeCharityForm();
+                    setIsFormOpen(true);
+                  }}
+                >
+                  <AddIcon />Charity
+                </button>
+              </div>
             </div>
-            <div className="giving-heading-actions">
-              <button className="secondary-button" type="button" aria-label="Export charity records as CSV"
-                disabled={!visibleRecords.length} onClick={exportRecords}>
-                <DownloadIcon />Export
-              </button>
-              <button aria-label="Record charity"
-                className="primary-button"
-                type="button"
-                disabled={busy}
-                onClick={() => {
-                  closeCharityForm();
-                  setIsFormOpen(true);
-                }}
-              >
-                <AddIcon />Charity
-              </button>
+            <div className="giving-chips giving-type-chips" role="group" aria-label="Filter by work type">
+              {[{ value: 'All', icon: '' }, ...WORK_TYPES].map((type) => (
+                <button type="button" key={type.value} aria-pressed={typeFilter === type.value}
+                  className={`giving-chip${typeFilter === type.value ? ' giving-chip-active' : ''}`}
+                  onClick={() => setTypeFilter(type.value)}>
+                  {type.icon && <span aria-hidden="true">{type.icon} </span>}{type.value === 'All' ? 'All types' : type.value}
+                </button>
+              ))}
             </div>
           </div>
-          <div className="member-toolbar giving-toolbar">
-            <label className="search-box">
-              <span className="search-icon" aria-hidden="true">⌕</span>
-              <span className="visually-hidden">Search charity records</span>
-              <input
-                type="search"
-                placeholder="Search organization, activity, notes…"
-                value={search}
-                onChange={(event) => setSearch(event.target.value)}
-              />
-            </label>
-            <div className="giving-filters">
-              <select className="giving-select" aria-label="Filter by year" value={yearFilter}
-                onChange={(event) => setYearFilter(event.target.value)}>
-                <option value="All">All years</option>
-                {years.map((year) => <option key={year} value={year}>{year}</option>)}
-              </select>
-            </div>
-            <span className="member-count">
-              {visibleRecords.length} {visibleRecords.length === 1 ? 'record' : 'records'}
-            </span>
-          </div>
-          <div className="giving-chips giving-type-chips" role="group" aria-label="Filter by work type">
-            {[{ value: 'All', icon: '' }, ...WORK_TYPES].map((type) => (
-              <button type="button" key={type.value} aria-pressed={typeFilter === type.value}
-                className={`giving-chip${typeFilter === type.value ? ' giving-chip-active' : ''}`}
-                onClick={() => setTypeFilter(type.value)}>
-                {type.icon && <span aria-hidden="true">{type.icon} </span>}{type.value === 'All' ? 'All types' : type.value}
-              </button>
-            ))}
-          </div>
+
+          <div className="members-panel giving-list-panel">
 
           {error && isLoadError && (
             <div className="error-message" role="alert">
@@ -638,6 +637,7 @@ function CharityLog({
               )}
             </div>
           )}
+          </div>
         </section>
       </div>
     </section>

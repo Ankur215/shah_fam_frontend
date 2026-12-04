@@ -205,3 +205,17 @@
   border: 0;
   font-size: 11px;
 }
+
+/* Gifts and Charity: a search toolbar row (as in Notes, Reminders and
+   Family) above the list panel, instead of a title block. */
+.giving-list-section { display: grid; gap: 12px; }
+.giving-list-toolbar .giving-toolbar { flex-wrap: wrap; }
+.giving-list-toolbar .giving-filters { margin-right: auto; }
+.giving-list-toolbar .giving-type-chips { padding: 0 0 10px; }
+.giving-list-panel { padding-top: 6px; }
+@media (max-width: 740px) {
+  .giving-list-toolbar .member-toolbar.nr-search-toolbar { flex-wrap: wrap; }
+  .giving-list-toolbar .nr-search-toolbar .search-box { flex: 1 1 100%; width: 100%; max-width: none; }
+  .giving-list-toolbar .nr-search-toolbar .nr-search-actions { width: 100%; min-width: 0; flex-wrap: wrap; }
+  .giving-list-toolbar .member-count { margin-right: auto; align-self: center; }
+}

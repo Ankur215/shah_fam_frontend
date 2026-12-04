@@ -400,3 +400,16 @@
 .charity-summary > div > div { display: grid; min-width: 0; gap: 5px; }
 .charity-summary-icon { --icon-badge-size: 36px; }
 .charity-empty-icon { --icon-badge-size: 40px; margin-bottom: 6px; }
+
+/* Summary cards match the Gifts summary cards: same height, padding,
+   number size and spacing, and three across on phones too. */
+.charity-summary { gap: 10px; margin-bottom: 12px; }
+.charity-summary > div { min-height: 62px; gap: 13px; padding: 9px 14px; }
+.charity-summary > div > div { gap: 2px; }
+.charity-summary strong { font-size: 20px; line-height: 1.2; }
+@media (max-width: 740px) {
+  .charity-summary { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+  .charity-summary > div { min-height: 0; padding: 9px; }
+  .charity-summary-icon { display: none !important; }
+  .charity-summary strong { font-size: 15px; }
+}
