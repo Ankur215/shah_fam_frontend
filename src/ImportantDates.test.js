@@ -94,11 +94,12 @@ test('keeps explicitly saved dates visible even if members fail to load', async 
     { id: 1, title: 'Special birthday', date: '1990-01-02', repeatYearly: true },
   ])));
   try {
-    render(<ImportantDates members={[]} membersError onRetryMembers={() => {}} />);
+    render(<ImportantDates members={[]} membersError onRetryMembers={() => {}} canEdit />);
     expect(await screen.findByText('Special birthday', { selector: 'strong' })).toBeInTheDocument();
     expect(screen.getByText('Could not load family member choices.')).toBeInTheDocument();
     expect(screen.getByText('Special birthday', { selector: 'strong' }).closest('article'))
       .toHaveTextContent('Jan 2, 1990');
+    expect(screen.getByRole('button', { name: 'Add milestone' })).toBeEnabled();
   } finally {
     jest.useRealTimers();
   }
@@ -106,8 +107,8 @@ test('keeps explicitly saved dates visible even if members fail to load', async 
 
 test('searches dates by title, linked member, or date without changing the upcoming event', async () => {
   global.fetch = jest.fn(() => Promise.resolve(response([
-    { id: 1, title: 'Family reunion', date: '2099-01-02', repeatYearly: false, familyMemberId: 1 },
-    { id: 2, title: 'Graduation', date: '2099-02-01', repeatYearly: false, familyMemberId: null },
+    { id: 1, title: 'Family reunion', date: '2099-01-02', repeatYearly: false, familyMemberId: 1, isOwner: true },
+    { id: 2, title: 'Graduation', date: '2099-02-01', repeatYearly: false, familyMemberId: null, isOwner: true },
   ])));
   render(<ImportantDates members={members} canEdit />);
   const list = screen.getByRole('region', { name: 'Milestones' });
@@ -136,8 +137,8 @@ test('searches dates by title, linked member, or date without changing the upcom
 
 test('saves manual ordering of entered dates', async () => {
   let dates = [
-    { id: 1, title: 'First', date: '2099-01-01', repeatYearly: false, sortOrder: null },
-    { id: 2, title: 'Second', date: '2099-01-02', repeatYearly: false, sortOrder: null },
+    { id: 1, title: 'First', date: '2099-01-01', repeatYearly: false, sortOrder: null, isOwner: true },
+    { id: 2, title: 'Second', date: '2099-01-02', repeatYearly: false, sortOrder: null, isOwner: true },
   ];
   global.fetch = jest.fn((url, options = {}) => {
     if (options.method === 'PUT') {
@@ -175,8 +176,8 @@ test('saves manual ordering of entered dates', async () => {
 test('restores the original order and reports a failed reorder', async () => {
   global.fetch = jest.fn((url, options = {}) => Promise.resolve(response(
     options.method === 'PUT' ? { error: 'Unavailable' } : [
-      { id: 1, title: 'First', date: '2099-01-01', repeatYearly: false },
-      { id: 2, title: 'Second', date: '2099-01-02', repeatYearly: false },
+      { id: 1, title: 'First', date: '2099-01-01', repeatYearly: false, isOwner: true },
+      { id: 2, title: 'Second', date: '2099-01-02', repeatYearly: false, isOwner: true },
     ],
     options.method === 'PUT' ? 503 : 200,
   )));
@@ -205,7 +206,7 @@ test('does not copy family birthdays and creates, edits, and deletes dates', asy
   let date = null;
   global.fetch = jest.fn((url, options = {}) => {
     if (options.method === 'POST' || options.method === 'PUT') {
-      date = { id: 2, ...JSON.parse(options.body) };
+      date = { id: 2, ...JSON.parse(options.body), isOwner: true };
       return Promise.resolve(response(date));
     }
     if (options.method === 'DELETE') {
@@ -228,7 +229,7 @@ test('does not copy family birthdays and creates, edits, and deletes dates', asy
   fireEvent.change(within(dialog).getByLabelText(/family member/i), { target: { value: '1' } });
   fireEvent.click(within(dialog).getByRole('button', { name: 'Save milestone' }));
   expect(await within(dateList).findByText('Family day')).toBeInTheDocument();
-  expect(date).toEqual({ id: 2, title: 'Family day', date: '2025-06-01', repeatYearly: true, familyMemberId: 1 });
+  expect(date).toEqual({ id: 2, title: 'Family day', date: '2025-06-01', repeatYearly: true, familyMemberId: 1, isOwner: true });
   fireEvent.click(screen.getByRole('button', { name: 'Edit Family day' }));
   fireEvent.change(screen.getByLabelText('Title'), { target: { value: 'Reunion' } });
   fireEvent.click(screen.getByRole('button', { name: 'Save milestone' }));
@@ -252,4 +253,40 @@ test('shows load and save errors and prevents editing for read-only accounts', a
   fireEvent.change(screen.getByLabelText('Date'), { target: { value: '2025-06-01' } });
   fireEvent.click(screen.getByRole('button', { name: 'Save milestone' }));
   expect(await within(screen.getByRole('dialog')).findByRole('alert')).toHaveTextContent('Unavailable');
+});
+
+test('shows archived member names, limits shared dates to viewing, and shares owned dates view-only', async () => {
+  const rows = [
+    { id: 1, title: 'Mine', date: '2025-01-01', repeatYearly: false, isOwner: true,
+      familyMemberId: 7, memberName: 'Asha Shah', memberArchived: true },
+    { id: 2, title: 'Shared', date: '2025-02-01', repeatYearly: false, isOwner: false },
+  ];
+  global.fetch = jest.fn((url) => Promise.resolve(response(
+    url.startsWith('/api/workspace-members') ? [{ id: 2, name: 'Rohan', email: 'rohan@example.com' }]
+      : url.startsWith('/api/shares') ? [] : rows
+  )));
+  render(<ImportantDates members={[]} canEdit />);
+  const mine = (await screen.findByText('Mine', { selector: 'strong' })).closest('article');
+  const shared = screen.getByText('Shared', { selector: 'strong' }).closest('article');
+  expect(mine).toHaveTextContent('Asha Shah (archived)');
+  expect(shared).toHaveTextContent('Shared with you');
+  expect(within(shared).queryByRole('button', { name: /edit|delete|share|move/i })).not.toBeInTheDocument();
+  fireEvent.click(within(mine).getByRole('button', { name: 'Edit Mine' }));
+  expect(screen.getByLabelText('Family member (optional)')).toHaveValue('7');
+  fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+  fireEvent.click(within(mine).getByRole('button', { name: 'Share Mine' }));
+  expect(await screen.findByRole('option', { name: /Rohan/ })).toBeInTheDocument();
+  expect(screen.getByRole('button', { name: 'Can View' })).toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: 'Can Edit' })).not.toBeInTheDocument();
+});
+
+test('applies a search handed off from global search', async () => {
+  global.fetch = jest.fn(() => Promise.resolve(response([
+    { id: 1, title: 'Family reunion', date: '2025-01-01', repeatYearly: false },
+    { id: 2, title: 'Graduation', date: '2025-02-01', repeatYearly: false },
+  ])));
+  render(<ImportantDates members={[]} canEdit searchRequest={{ query: 'Family reunion' }} />);
+  expect(await screen.findByText('Family reunion', { selector: 'strong' })).toBeInTheDocument();
+  expect(screen.queryByText('Graduation', { selector: 'strong' })).not.toBeInTheDocument();
+  expect(screen.getByRole('searchbox', { name: 'Search milestones' })).toHaveValue('Family reunion');
 });

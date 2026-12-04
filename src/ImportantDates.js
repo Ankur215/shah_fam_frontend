@@ -7,6 +7,7 @@ import { memberFullName } from './members';
 import { formatDate as displayDate, localDateString } from './dates';
 import { AddIcon } from './icons';
 import EmptyState from './EmptyState';
+import ShareDialog from './Sharing';
 
 const endpoint = `${API_URL}/api/important-dates`;
 
@@ -22,17 +23,22 @@ export function nextDate(date, yearly, today = localDateString(new Date())) {
   return thisYear < today ? occurrence(year + 1) : thisYear;
 }
 
-function ImportantDates({ members, membersLoading, membersError, onRetryMembers, canEdit }) {
+function ImportantDates({ members, membersLoading, membersError, onRetryMembers, canEdit, searchRequest }) {
   const [dates, setDates] = useState([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState(false);
   const [error, setError] = useState('');
   const [attempt, setAttempt] = useState(0);
   const [editing, setEditing] = useState(null);
+  const [sharing, setSharing] = useState(null);
   const [search, setSearch] = useState('');
   const [busy, setBusy] = useState(false);
   const [formError, setFormError] = useState('');
   const now = useCurrentTime();
+
+  useEffect(() => {
+    if (searchRequest) setSearch(searchRequest.query);
+  }, [searchRequest]);
 
   useEffect(() => {
     let current = true;
@@ -77,6 +83,7 @@ function ImportantDates({ members, membersLoading, membersError, onRetryMembers,
             date: form.get('date'),
             repeatYearly: form.get('repeatYearly') === 'yearly',
             familyMemberId: form.get('familyMemberId') ? Number(form.get('familyMemberId')) : null,
+            ...(editing.legacyVisibility ? { legacyVisibility: form.get('legacyVisibility') === 'on' } : {}),
           }),
         }
       );
@@ -107,11 +114,12 @@ function ImportantDates({ members, membersLoading, membersError, onRetryMembers,
 
   async function moveDate(index, offset) {
     const destination = index + offset;
-    if (busy || search.trim() || destination < 0 || destination >= events.length) return;
-    const reordered = [...events];
+    if (busy || search.trim() || destination < 0 || destination >= ownedEvents.length) return;
+    const reordered = [...ownedEvents];
     [reordered[index], reordered[destination]] = [reordered[destination], reordered[index]];
     const previousDates = dates;
-    setDates(reordered.map((item, sortOrder) => ({ ...item, sortOrder })));
+    const optimistic = new Map(reordered.map((item, sortOrder) => [item.id, { ...item, sortOrder }]));
+    setDates((previous) => previous.map((item) => optimistic.get(item.id) || item));
     setBusy(true);
     setError('');
     try {
@@ -120,7 +128,8 @@ function ImportantDates({ members, membersLoading, membersError, onRetryMembers,
         body: JSON.stringify({ dateIds: reordered.map((item) => item.id) }),
       });
       if (!Array.isArray(saved)) throw new Error('Unexpected response from the server.');
-      setDates(saved);
+      const savedById = new Map(saved.map((item) => [item.id, item]));
+      setDates((previous) => previous.map((item) => savedById.get(item.id) || item));
     } catch (reorderError) {
       setDates(previousDates);
       setError(`Could not reorder milestones. ${reorderError.message}`);
@@ -145,12 +154,13 @@ function ImportantDates({ members, membersLoading, membersError, onRetryMembers,
     if (b.sortOrder == null) return -1;
     return a.sortOrder - b.sortOrder;
   });
+  const ownedEvents = events.filter((item) => item.isOwner);
   const upcoming = chronologicalEvents.find((item) => item.next >= today);
   const query = search.trim().toLowerCase();
   const filteredEvents = query ? events.filter((item) => {
     const member = members.find((person) => person.id === item.familyMemberId);
     return [
-      item.title, member?.firstName, member?.lastName, item.date, displayDate(item.date),
+      item.title, member?.firstName, member?.lastName, item.memberName, item.date, displayDate(item.date),
     ].filter(Boolean).join(' ').toLowerCase().includes(query);
   }) : events;
 
@@ -185,7 +195,7 @@ function ImportantDates({ members, membersLoading, membersError, onRetryMembers,
             <span className="member-count">
               {filteredEvents.length} {filteredEvents.length === 1 ? 'milestone' : 'milestones'}
             </span>
-            {canEdit && <button aria-label="Add milestone" className="primary-button" type="button" disabled={busy || membersLoading || membersError} onClick={() => {
+            {canEdit && <button aria-label="Add milestone" className="primary-button" type="button" disabled={busy} onClick={() => {
               setFormError('');
               setEditing({});
             }}><AddIcon />Milestone</button>}
@@ -193,7 +203,7 @@ function ImportantDates({ members, membersLoading, membersError, onRetryMembers,
         </div>
       </div>
       <div className="members-panel">
-      {!canEdit && <p className="family-readonly-note">Only a super administrator can change family information.</p>}
+      {!canEdit && <p className="family-readonly-note">Milestones are read-only.</p>}
       {error && <div className="error-message" role="alert">
         <span>{error}</span>
         <button className="retry-button" type="button" onClick={() => setAttempt((value) => value + 1)}>Reload</button>
@@ -204,8 +214,10 @@ function ImportantDates({ members, membersLoading, membersError, onRetryMembers,
       </div>}
       {loading || membersLoading ? <div role="status"><EmptyState icon="⚑" color="purple" title="Loading milestones…" /></div>
         : filteredEvents.length ? <div className="important-date-list">
-          {filteredEvents.map((item, index) => {
+          {filteredEvents.map((item) => {
             const member = members.find((person) => person.id === item.familyMemberId);
+            const memberName = item.memberName || (member && memberFullName(member));
+            const ownerIndex = ownedEvents.findIndex((date) => date.id === item.id);
             const elapsed = formatElapsedYears(item.date, 'ago', new Date(now));
             return <article className="important-date-row" key={item.id}>
               <span className="important-date-icon icon-badge icon-badge-purple" aria-hidden="true">⚑</span>
@@ -213,18 +225,21 @@ function ImportantDates({ members, membersLoading, membersError, onRetryMembers,
                 <div className="important-date-label">
                   <strong className="important-date-title">{item.title}</strong>
                   <span>{item.repeatYearly ? 'Yearly' : 'One-time'}
-                    {member && ` · ${memberFullName(member)}`}
+                    {memberName && ` · ${memberName}${item.memberArchived ? ' (archived)' : ''}`}
+                    {!item.isOwner && ' · Shared with you'}
                   </span>
+                  {item.legacyVisibility && item.isOwner && <span>Existing family visibility</span>}
                 </div>
                 <div className="important-date-when">
                   <strong>{displayDate(item.date)}</strong>
                   {elapsed && <span className="elapsed-years">{elapsed}</span>}
                 </div>
               </div>
-              {canEdit && <div className="member-actions">
-                <button className="member-move-button" type="button" disabled={busy || loadError || membersError || Boolean(query) || index === 0} title={query ? 'Clear search to reorder the full list' : 'Move up'} aria-label={`Move ${item.title} up`} onClick={() => moveDate(index, -1)}>↑</button>
-                <button className="member-move-button" type="button" disabled={busy || loadError || membersError || Boolean(query) || index === events.length - 1} title={query ? 'Clear search to reorder the full list' : 'Move down'} aria-label={`Move ${item.title} down`} onClick={() => moveDate(index, 1)}>↓</button>
-                <button className="member-edit-button" type="button" disabled={busy || membersError} aria-label={`Edit ${item.title}`} onClick={() => { setFormError(''); setEditing(item); }}>Edit</button>
+              {canEdit && item.isOwner && <div className="member-actions">
+                <button className="member-move-button" type="button" disabled={busy || loadError || Boolean(query) || ownerIndex === 0} title={query ? 'Clear search to reorder your milestones' : 'Move up'} aria-label={`Move ${item.title} up`} onClick={() => moveDate(ownerIndex, -1)}>↑</button>
+                <button className="member-move-button" type="button" disabled={busy || loadError || Boolean(query) || ownerIndex === ownedEvents.length - 1} title={query ? 'Clear search to reorder your milestones' : 'Move down'} aria-label={`Move ${item.title} down`} onClick={() => moveDate(ownerIndex, 1)}>↓</button>
+                <button className="member-edit-button" type="button" disabled={busy} aria-label={`Share ${item.title}`} onClick={() => setSharing(item)}>Share</button>
+                <button className="member-edit-button" type="button" disabled={busy} aria-label={`Edit ${item.title}`} onClick={() => { setFormError(''); setEditing(item); }}>Edit</button>
                 <button className="member-edit-button member-delete-button" type="button" disabled={busy} aria-label={`Delete ${item.title}`} onClick={() => remove(item)}>Delete</button>
               </div>}
             </article>;
@@ -244,10 +259,17 @@ function ImportantDates({ members, membersLoading, membersError, onRetryMembers,
               <option value="once">One-time</option><option value="yearly">Yearly</option>
             </select></label>
             <label>Family member (optional)<select name="familyMemberId" defaultValue={editing.familyMemberId || ''}>
-              <option value="">Entire family</option>
+              <option value="">No family member</option>
+              {editing.familyMemberId && !members.some((member) => member.id === editing.familyMemberId) &&
+                <option value={editing.familyMemberId}>{editing.memberName || 'Family member'}{editing.memberArchived ? ' (archived)' : ''}</option>}
               {members.map((member) => <option key={member.id} value={member.id}>{memberFullName(member)}</option>)}
             </select></label>
           </div>
+          {editing.legacyVisibility && <label>
+            <input name="legacyVisibility" type="checkbox" defaultChecked />
+            Keep the previous family visibility for this milestone
+            <small>Uncheck to make it private except for people you explicitly share with. This cannot be undone.</small>
+          </label>}
           {formError && <p className="error-message" role="alert">{formError}</p>}
           <div className="form-actions">
             <button type="button" className="secondary-button" disabled={busy} onClick={() => setEditing(null)}>Cancel</button>
@@ -255,6 +277,10 @@ function ImportantDates({ members, membersLoading, membersError, onRetryMembers,
           </div>
         </form>
       </FormDialog>}
+      {sharing && <ShareDialog module="milestone" itemType="item" item={sharing}
+        title={`Share ${sharing.title}`} viewOnly onClose={() => setSharing(null)}
+        privateText={sharing.legacyVisibility ? 'No additional people selected.' : 'Only you can see this.'}
+        notice={sharing.legacyVisibility ? 'Previous family visibility still applies until changed in Edit.' : undefined} />}
     </section>
     </>
   );

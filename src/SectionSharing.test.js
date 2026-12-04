@@ -8,6 +8,12 @@ function respond(data, status = 200) {
 test('lists your sections, what others share with you, and shares a whole section', async () => {
   const state = {
     sections: ['notes', 'reminders', 'habits', 'gifts'],
+    sectionInfo: {
+      notes: { label: 'Notes', icon: '✎', color: 'blue', noun: 'notes', viewOnly: false },
+      reminders: { label: 'Reminders', icon: '◷', color: 'purple', noun: 'reminders', viewOnly: false },
+      habits: { label: 'Habits', icon: '✓', color: 'green', noun: 'habits', viewOnly: false },
+      gifts: { label: 'Gifts', icon: '▤', color: 'orange', noun: 'gifts', viewOnly: false },
+    },
     given: [{ id: 1, section: 'notes', userId: 3, name: 'Mira', permission: 'view' }],
     received: [{ id: 2, section: 'gifts', userId: 4, name: 'Ravi', permission: 'edit' }],
   };
@@ -43,4 +49,47 @@ test('lists your sections, what others share with you, and shares a whole sectio
     method: 'POST', body: JSON.stringify({ section: 'gifts', userId: 1, permission: 'edit' }),
   })));
   expect(await within(dialog).findByText('Boss')).toBeInTheDocument();
+});
+
+test('displays registered sections and shares milestones for viewing only', async () => {
+  const state = {
+    sections: ['milestones', 'journal'],
+    sectionInfo: {
+      milestones: { label: 'Milestones', icon: '⚑', color: 'purple', noun: 'milestones', viewOnly: true },
+      journal: { label: 'Journal', icon: '✎', color: 'blue', noun: 'entries', viewOnly: false },
+    },
+    given: [], received: [],
+  };
+  global.fetch = jest.fn((url, options = {}) => {
+    if (url === '/api/section-shares' && options.method === 'POST') {
+      const body = JSON.parse(options.body);
+      state.given.push({ id: 1, section: body.section, userId: body.userId, name: 'Ravi', permission: body.permission });
+      return respond({ id: 1 }, 201);
+    }
+    if (url === '/api/section-shares') return respond(state);
+    if (url === '/api/workspace-members?section=milestones') return respond([{ id: 2, name: 'Ravi', email: 'ravi@example.com' }]);
+    return respond([]);
+  });
+  render(<SectionSharing onClose={jest.fn()} />);
+  const yours = within(await screen.findByRole('region', { name: 'Your sections' }));
+  expect(yours.getByText('Journal')).toBeInTheDocument();
+  fireEvent.click(yours.getByRole('button', { name: 'Share all your Milestones' }));
+  const dialog = await screen.findByRole('dialog', { name: 'Share all your Milestones' });
+  const people = await within(dialog).findByLabelText('Family members');
+  expect(within(dialog).queryByRole('button', { name: 'Can Edit' })).not.toBeInTheDocument();
+  within(people).getByRole('option', { name: /Ravi/ }).selected = true;
+  fireEvent.change(people);
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Add' }));
+  await waitFor(() => expect(global.fetch).toHaveBeenCalledWith('/api/section-shares', expect.objectContaining({
+    method: 'POST', body: JSON.stringify({ section: 'milestones', userId: 2, permission: 'view' }),
+  })));
+  expect(await within(dialog).findByText('Ravi')).toBeInTheDocument();
+});
+
+test('reports invalid section metadata rather than hiding a section', async () => {
+  global.fetch = jest.fn(() => respond({
+    sections: ['new-section'], sectionInfo: {}, given: [], received: [],
+  }));
+  render(<SectionSharing onClose={jest.fn()} />);
+  expect(await screen.findByRole('alert')).toHaveTextContent('unsupported sharing sections');
 });

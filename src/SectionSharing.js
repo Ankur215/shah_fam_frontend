@@ -6,14 +6,6 @@ import { API_URL, apiJson } from './api';
 import FormDialog from './FormDialog';
 import ShareDialog, { sectionShareApi } from './Sharing';
 
-const SECTIONS = {
-  notes: { label: 'Notes', icon: '✎', color: 'blue', noun: 'notes' },
-  reminders: { label: 'Reminders', icon: '◷', color: 'purple', noun: 'reminders and reminder lists' },
-  habits: { label: 'Habits', icon: '✓', color: 'green', noun: 'habits' },
-  gifts: { label: 'Gifts', icon: '▤', color: 'orange', noun: 'gifts' },
-  charity: { label: 'Charity', icon: '♡', color: 'rose', noun: 'charity records' },
-  travel: { label: 'Travel & Experiences', icon: '✈', color: 'indigo', noun: 'trips, restaurants and wishlist' },
-};
 const PERMISSION_TEXT = { view: 'can view', edit: 'can edit' };
 
 function listPeople(shares) {
@@ -27,7 +19,18 @@ export default function SectionSharing({ hasMedical, onOpenMedicalSharing, onClo
 
   const load = useCallback(async () => {
     try {
-      setData(await apiJson(`${API_URL}/api/section-shares`));
+      const result = await apiJson(`${API_URL}/api/section-shares`);
+      if (!Array.isArray(result.sections) || !Array.isArray(result.given) ||
+          !Array.isArray(result.received) || !result.sectionInfo ||
+          ![...result.sections, ...result.given.map((share) => share.section),
+            ...result.received.map((share) => share.section)].every((id) => {
+            const info = result.sectionInfo[id];
+            return info && ['label', 'icon', 'color', 'noun'].every((field) => typeof info[field] === 'string') &&
+              typeof info.viewOnly === 'boolean';
+          })) {
+        throw new Error('The server returned unsupported sharing sections.');
+      }
+      setData(result);
       setError('');
     } catch (err) {
       setError(`Could not load sharing. ${err.message}`);
@@ -36,9 +39,13 @@ export default function SectionSharing({ hasMedical, onOpenMedicalSharing, onClo
   useEffect(() => { load(); }, [load]);
 
   if (sharing) {
-    const section = SECTIONS[sharing];
+    const section = data.sectionInfo[sharing];
     return <ShareDialog api={sectionShareApi(sharing)} title={`Share all your ${section.label}`}
-      privateText={`Only you can see your ${section.noun}, unless you share single items.`}
+      privateText={sharing === 'milestones'
+        ? 'No whole-section sharing yet; individual shares and previous family visibility may still apply.'
+        : `Only you can see your ${section.noun}, unless you share single items.`}
+      notice={sharing === 'milestones' ? 'Existing individual shares and previous family visibility are unaffected when you stop sharing the section.' : undefined}
+      viewOnly={section.viewOnly}
       onClose={() => { setSharing(null); load(); }} />;
   }
 
@@ -52,7 +59,7 @@ export default function SectionSharing({ hasMedical, onOpenMedicalSharing, onClo
           <h3 className="section-sharing-heading">Your sections</h3>
           <ul className="section-sharing-list">
             {data.sections.map((id) => {
-              const section = SECTIONS[id];
+              const section = data.sectionInfo[id];
               const shares = data.given.filter((share) => share.section === id);
               return <li key={id}>
                 <span className={`section-sharing-icon icon-badge icon-badge-${section.color}`} aria-hidden="true">{section.icon}</span>
@@ -82,7 +89,7 @@ export default function SectionSharing({ hasMedical, onOpenMedicalSharing, onClo
             ? <p className="nr-help">No one has shared a whole section with you yet.</p>
             : <ul className="section-sharing-list">
               {data.received.map((share) => {
-                const section = SECTIONS[share.section];
+                const section = data.sectionInfo[share.section];
                 return <li key={share.id}>
                   <span className={`section-sharing-icon icon-badge icon-badge-${section.color}`} aria-hidden="true">{section.icon}</span>
                   <span className="section-sharing-text">

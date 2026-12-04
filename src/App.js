@@ -79,9 +79,10 @@ function App() {
   const [familyNotice, setFamilyNotice] = useState(null);
   // "Show in tree" from the members list: { id } (a new object per request).
   const [graphFocus, setGraphFocus] = useState(null);
-  const accessPages = authUser?.role === 'super_admin'
+  const configuredAccessPages = authUser?.role === 'super_admin'
     ? ['family', 'medical', 'gifts', 'charity', 'notes', 'travel']
     : authUser?.accessPages || ['family', 'medical'];
+  const accessPages = [...configuredAccessPages, 'milestones'];
   const hasFamilyPageAccess = accessPages.includes('family');
   const hasMedicalPageAccess = accessPages.includes('medical');
   const hasGiftsPageAccess = accessPages.includes('gifts');
@@ -104,7 +105,7 @@ function App() {
             ? 'notes'
             : hasTravelPageAccess
               ? 'travel'
-              : 'no-access';
+              : 'milestones';
 
   useEffect(() => {
     let isCurrent = true;
@@ -155,6 +156,7 @@ function App() {
     if (!authUser) return;
     const pageAccess = {
       members: hasFamilyPageAccess,
+      milestones: true,
       medical: hasMedicalPageAccess,
       gifts: hasGiftsPageAccess,
       charity: hasCharityPageAccess,
@@ -537,8 +539,7 @@ function App() {
   function openFromToday(target, query) {
     if (target === 'members') navigateTo('members', { resetFamily: true });
     else if (target === 'milestones') {
-      setFamilyTab('dates');
-      navigateTo('members');
+      navigateTo('milestones');
     } else if (['Notes', 'Reminders', 'Habits'].includes(target)) {
       if (query) openSearchResult({ section: target.toLowerCase(), query });
       else openNotesView(target);
@@ -602,7 +603,7 @@ function App() {
       ? { id: 'notes', label: notesView }
       : SECTIONS.find((section) => section.pages.includes(activePage)) || null;
   const currentTab = activePage === 'members'
-    ? { members: 'Family members', graph: 'Family hierarchy', dates: 'Milestones' }[familyTab]
+    ? { members: 'Family members', graph: 'Family hierarchy' }[familyTab]
     : activePage === 'gifts' ? 'Gifts'
       : activePage === 'charity' ? 'Charity'
         : null;
@@ -737,7 +738,7 @@ function App() {
           </nav>
           <GlobalSearch
             access={{
-              family: hasFamilyPageAccess, notes: hasNotesPageAccess, gifts: hasGiftsPageAccess,
+              family: hasFamilyPageAccess, milestones: true, notes: hasNotesPageAccess, gifts: hasGiftsPageAccess,
               charity: hasCharityPageAccess, medical: hasMedicalPageAccess, travel: hasTravelPageAccess,
             }}
             members={hasFamilyPageAccess ? members.map((member) => ({
@@ -756,7 +757,7 @@ function App() {
           <TodayPage
             familyName={familyName}
             access={{
-              family: hasFamilyPageAccess, notes: hasNotesPageAccess, medical: hasMedicalPageAccess,
+              family: hasFamilyPageAccess, milestones: true, notes: hasNotesPageAccess, medical: hasMedicalPageAccess,
               travel: hasTravelPageAccess,
             }}
             members={hasFamilyPageAccess ? members : []}
@@ -796,6 +797,19 @@ function App() {
             <TravelExperiences key={authUser.currentWorkspaceId || authUser.workspaceId}
               searchRequest={searchRequest?.section === 'travel' ? searchRequest : null} />
           </Suspense>
+        ) : activePage === 'milestones' ? (
+          <section className="page-content">
+            <h1>Milestones</h1>
+            <ImportantDates
+              key={authUser.currentWorkspaceId || authUser.workspaceId}
+              members={members}
+              membersLoading={isLoading}
+              membersError={isLoadError}
+              onRetryMembers={() => setLoadAttempt((attempt) => attempt + 1)}
+              searchRequest={searchRequest?.section === 'milestones' ? searchRequest : null}
+              canEdit
+            />
+          </section>
         ) : activePage === 'no-access' || !hasAnyModuleAccess ? (
           <section className="page-content">
             <h1>No pages are enabled for this account</h1>
@@ -807,18 +821,8 @@ function App() {
           <nav className="section-tabs" aria-label="Family sections">
             <button type="button" className={familyTab === 'members' ? 'active' : ''} aria-pressed={familyTab === 'members'} onClick={() => setFamilyTab('members')}><TabIcon glyph="⌂" color="teal" />Family members</button>
             <button type="button" className={familyTab === 'graph' ? 'active' : ''} aria-pressed={familyTab === 'graph'} onClick={() => { setGraphFocus(null); setFamilyTab('graph'); }}><TabIcon glyph="❖" color="blue" />Family hierarchy</button>
-            <button type="button" className={familyTab === 'dates' ? 'active' : ''} aria-pressed={familyTab === 'dates'} onClick={() => setFamilyTab('dates')}><TabIcon glyph="⚑" color="purple" />Milestones</button>
           </nav>
-          {familyTab === 'dates' ? (
-            <ImportantDates
-              key={authUser.currentWorkspaceId || authUser.workspaceId}
-              members={members}
-              membersLoading={isLoading}
-              membersError={isLoadError}
-              onRetryMembers={() => setLoadAttempt((attempt) => attempt + 1)}
-              canEdit={authUser.role === 'super_admin'}
-            />
-          ) : familyTab === 'graph' ? (
+          {familyTab === 'graph' ? (
             <FamilyGraph
               members={members}
               isLoading={isLoading}

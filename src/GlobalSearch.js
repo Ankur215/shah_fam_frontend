@@ -10,6 +10,7 @@ const GROUP_LIMIT = 5;
 // Sections, in sidebar order, with how to load and read their records.
 const SOURCES = [
   { id: 'members', label: 'Family members', icon: '⌂', color: 'teal', access: 'family' },
+  { id: 'milestones', label: 'Milestones', icon: '⚑', color: 'purple', access: 'milestones', url: '/api/important-dates' },
   { id: 'notes', label: 'Notes', icon: '✎', color: 'blue', access: 'notes', url: '/api/notes' },
   { id: 'reminders', label: 'Reminders', icon: '◷', color: 'purple', access: 'notes', url: '/api/reminders' },
   { id: 'habits', label: 'Habits', icon: '✓', color: 'green', access: 'notes', url: '/api/habits' },
@@ -34,6 +35,9 @@ function describe(sourceId, item) {
       // A locked note's text is encrypted, so only its title is searched.
       return { title: item.title || 'Untitled note', detail: [item.group_name, ...(item.tags || [])].filter(Boolean).join(' · '),
         text: item.is_locked ? [item.title] : [item.title, plainText(item.content), item.group_name, ...(item.tags || [])] };
+    case 'milestones':
+      return { title: item.title, detail: [item.memberName, item.date].filter(Boolean).join(' · '),
+        text: [item.title, item.memberName, item.date] };
     case 'reminders':
       return { title: item.title, detail: [item.due_date, item.is_completed ? 'Completed' : ''].filter(Boolean).join(' · '),
         text: [item.title, item.description, ...(item.tags || [])] };

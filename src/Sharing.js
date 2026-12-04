@@ -44,8 +44,7 @@ export function habitGroupShareApi(groupName) {
   };
 }
 
-// Sharing everything you have in one section (notes, reminders, habits,
-// gifts, charity or travel), including entries you add later.
+// Sharing everything you have in one section, including entries you add later.
 export function sectionShareApi(section) {
   return {
     key: `section:${section}`,
@@ -63,7 +62,7 @@ export function sectionShareApi(section) {
 
 // Share sheet: people you add can view or edit, and you can change or stop each
 // person's access. Pass `api` to share something other than a single item.
-function ShareDialog({ module, itemType, item, api: customApi, title, onClose, privateText = 'Only you can see this.' }) {
+function ShareDialog({ module, itemType, item, api: customApi, title, onClose, privateText = 'Only you can see this.', viewOnly = false, notice }) {
   const [people, setPeople] = useState([]);
   const [shares, setShares] = useState([]);
   const [selectedIds, setSelectedIds] = useState([]);
@@ -71,6 +70,7 @@ function ShareDialog({ module, itemType, item, api: customApi, title, onClose, p
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const api = customApi || itemShareApi(module, itemType, item.id);
+  const accessOptions = viewOnly ? ACCESS_OPTIONS.filter((option) => option.value === 'view') : ACCESS_OPTIONS;
 
   async function load() {
     try {
@@ -127,6 +127,7 @@ function ShareDialog({ module, itemType, item, api: customApi, title, onClose, p
   return <FormDialog title={title} description={shares.length ? `Shared with ${shares.length} ${shares.length === 1 ? 'person' : 'people'}` : privateText}
     onClose={onClose} isBusy={busy}>
     <div className="share-sheet">
+      {notice && <p className="nr-help">{notice}</p>}
       <section className="share-section" aria-label="Shared with">
         <h3>Shared with</h3>
         {shares.length === 0 && <p className="nr-help">Add people below to share.</p>}
@@ -135,7 +136,7 @@ function ShareDialog({ module, itemType, item, api: customApi, title, onClose, p
             <span className="share-avatar" aria-hidden="true">{initials(share.name)}</span>
             <span className="share-name">{share.name}<small>{share.email}</small></span>
             <div className="share-access" role="group" aria-label={`Access for ${share.name}`}>
-              {ACCESS_OPTIONS.map((option) => <button type="button" key={option.value} disabled={busy}
+              {accessOptions.map((option) => <button type="button" key={option.value} disabled={busy}
                 aria-pressed={share.permission === option.value}
                 className={share.permission === option.value ? 'share-access-active' : ''}
                 onClick={() => run(() => grant(share.user_id, option.value), 'Could not change access.')}>
@@ -151,7 +152,7 @@ function ShareDialog({ module, itemType, item, api: customApi, title, onClose, p
       <section className="share-section" aria-label="Add people">
         <h3>Add people</h3>
         {people.length === 0
-          ? <p className="nr-help">No one else in your family can open this section yet. Your super admin can turn it on for them in User accounts.</p>
+          ? <p className="nr-help">{viewOnly ? 'No other family accounts are available yet.' : 'No one else in your family can open this section yet. Your super admin can turn it on for them in User accounts.'}</p>
           : available.length === 0
             ? <p className="nr-help">Everyone in the family tree with an account already has access.</p>
             : <>
@@ -162,7 +163,7 @@ function ShareDialog({ module, itemType, item, api: customApi, title, onClose, p
                 </select>
               </label>
               <div className="share-access" role="group" aria-label="Access for new people">
-                {ACCESS_OPTIONS.map((option) => <button type="button" key={option.value}
+                {accessOptions.map((option) => <button type="button" key={option.value}
                   aria-pressed={permission === option.value}
                   className={permission === option.value ? 'share-access-active' : ''}
                   onClick={() => setPermission(option.value)}>{option.label}</button>)}

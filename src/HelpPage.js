@@ -4,7 +4,9 @@ import { useRef } from 'react';
 
 const SECTIONS = [
   { id: 'family', access: 'family', title: 'Family', icon: '⌂', color: 'teal',
-    text: 'Everyone in the family, their birthdays and anniversaries, the family hierarchy (drag one person onto another to connect them), and milestones. Only the super admin adds or changes family members.' },
+    text: 'Everyone in the family, their birthdays and anniversaries, and the family hierarchy. Only the super admin adds or changes family members.' },
+  { id: 'milestones', access: 'milestones', title: 'Milestones', icon: '⚑', color: 'purple',
+    text: 'Keep important dates private or share them with selected family accounts. Only the creator can change a milestone. Older milestones retain their previous family visibility until their owner turns it off.' },
   { id: 'Notes', access: 'notes', title: 'Notes', icon: '✎', color: 'blue',
     text: 'Write things to keep: ideas, recipes, plans and family information. Start from a template, pin the important ones, and lock a note with a password.' },
   { id: 'Reminders', access: 'notes', title: 'Reminders', icon: '◷', color: 'purple',
@@ -25,7 +27,7 @@ const QUESTIONS = [
   ['Someone shared something with me. Where is it?',
     'It appears in its own section, marked “Shared with you”. Whole sections shared with you are listed in Sharing, under “Shared with you”.'],
   ['Why can’t I edit something?',
-    'It was shared with you to view only. Ask the person who added it to give you Can Edit.'],
+    'It was shared with you to view only. For milestones, only the creator can edit; for other entries, ask the person who shared it for Can Edit.'],
   ['How do I stop sharing?',
     'Open Share on the entry, or Sharing for a whole section, and click × next to the person.'],
   ['Who can see my medical records?',
@@ -65,9 +67,9 @@ export default function HelpPage({ accessPages, onOpenSection, onOpenAccess, onO
         <div><dt>Today</dt><dd>The home page. What needs attention today: birthdays and milestones coming up, reminders due, habits to do, and more. Click the family name at the top of the menu to come back to it.</dd></div>
         <div><dt>The menu</dt><dd>Every section you can open, on the left. On a phone it is the bar at the bottom of the screen.</dd></div>
         <div><dt>Search everything</dt><dd>At the top right. Finds people, notes, reminders, gifts, reports and trips across every section you can open.</dd></div>
-        <div><dt>The path at the top</dt><dd>Shows where you are, like Home › Family › Milestones. Click an earlier step to go back.</dd></div>
+        <div><dt>The path at the top</dt><dd>Shows where you are, like Home › Milestones. Click an earlier step to go back.</dd></div>
         <div><dt>Your name</dt><dd>At the bottom of the menu (at the top on a phone). Open Your access to see which sections you can open, Sharing to share whole sections, or sign out.</dd></div>
-        <div><dt>Tabs</dt><dd>Most sections have tabs along the top, like Family members, Family hierarchy and Milestones.</dd></div>
+        <div><dt>Tabs</dt><dd>Some sections have tabs along the top, like Family members and Family hierarchy.</dd></div>
       </dl>
     </section>
 

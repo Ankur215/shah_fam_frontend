@@ -60,7 +60,7 @@ function useTodayData(access) {
   useEffect(() => {
     let current = true;
     const sources = [
-      access.family && ['milestones', '/api/important-dates'],
+      (access.milestones || access.family) && ['milestones', '/api/important-dates'],
       access.notes && ['reminders', '/api/reminders'],
       access.notes && ['habits', '/api/habits'],
       access.notes && ['notes', '/api/notes'],
@@ -79,7 +79,7 @@ function useTodayData(access) {
       setState({ loading: false, data, failed });
     });
     return () => { current = false; };
-  }, [access.family, access.notes, access.medical, access.travel]);
+  }, [access.family, access.milestones, access.notes, access.medical, access.travel]);
   return state;
 }
 
@@ -104,7 +104,7 @@ export default function TodayPage({ familyName, access, members, onOpen, onOpenA
   const now = new Date();
   const anyAccess = Object.values(access).some(Boolean);
 
-  const upcoming = access.family ? upcomingEvents(members, Array.isArray(data.milestones) ? data.milestones : [], today) : [];
+  const upcoming = upcomingEvents(members, Array.isArray(data.milestones) ? data.milestones : [], today);
   const reminders = (Array.isArray(data.reminders) ? data.reminders : [])
     .filter((item) => !item.is_completed && item.due_date && item.due_date <= today)
     .sort((a, b) => a.due_date.localeCompare(b.due_date));
@@ -143,7 +143,7 @@ export default function TodayPage({ familyName, access, members, onOpen, onOpenA
     {!anyAccess && <p className="today-empty">No sections are turned on for this account yet.</p>}
 
     <div className="today-grid">
-      {access.family && <Card icon="♡" color="rose" title="Coming up" action="Milestones" onAction={() => onOpen('milestones')}>
+      {(access.family || access.milestones) && <Card icon="♡" color="rose" title="Coming up" action="Milestones" onAction={() => onOpen('milestones')}>
         {status('milestones', upcoming.length ? <ul className="today-list">
           {upcoming.slice(0, 6).map((event) => <li key={event.key}>
             <button type="button" onClick={() => onOpen(event.kind === 'milestone' ? 'milestones' : 'members')}>

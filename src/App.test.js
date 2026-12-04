@@ -121,14 +121,14 @@ test('orders the main sections consistently in navigation and introduction', asy
   render(<App />);
   const nav = await screen.findByRole('navigation', { name: 'Main navigation' });
   const buttons = within(nav).getAllByRole('button');
-  ['Family', 'Notes', 'Reminders', 'Habits', 'Gifts & Giving', 'Medical', 'Travel & Experiences', 'User accounts']
+  ['Family', 'Milestones', 'Notes', 'Reminders', 'Habits', 'Gifts & Giving', 'Medical', 'Travel & Experiences', 'User accounts']
     .forEach((name, index) => expect(buttons[index]).toHaveAccessibleName(name));
-  expect(buttons).toHaveLength(8);
+  expect(buttons).toHaveLength(9);
 
   await openYourAccess();
   const sections = within(screen.getByRole('dialog', { name: 'Your access' })).getByLabelText('Available sections');
   expect(within(sections).getAllByRole('heading', { level: 4 }).map((heading) => heading.textContent))
-    .toEqual(['Family members & tree', 'Notes', 'Reminders', 'Habits', 'Gifts', 'Charity', 'Medical reports', 'Travel & Experiences']);
+    .toEqual(['Family members & tree', 'Milestones', 'Notes', 'Reminders', 'Habits', 'Gifts', 'Charity', 'Medical reports', 'Travel & Experiences']);
 });
 
 test('preserves section order for accounts with limited access', async () => {
@@ -139,9 +139,21 @@ test('preserves section order for accounts with limited access', async () => {
   render(<App />);
   const nav = await screen.findByRole('navigation', { name: 'Main navigation' });
   const buttons = within(nav).getAllByRole('button');
-  expect(buttons).toHaveLength(5);
-  ['Notes', 'Reminders', 'Habits', 'Gifts & Giving', 'Medical']
+  expect(buttons).toHaveLength(6);
+  ['Milestones', 'Notes', 'Reminders', 'Habits', 'Gifts & Giving', 'Medical']
     .forEach((name, index) => expect(buttons[index]).toHaveAccessibleName(name));
+});
+
+test('accounts without other section access can add milestones', async () => {
+  const user = { id: 2, role: 'user', email: 'family@example.com', accessPages: [] };
+  global.fetch = jest.fn((url) => Promise.resolve(
+    url === '/api/auth/me' ? apiResponse({ user }) : apiResponse([])
+  ));
+  render(<App />);
+  fireEvent.click(await screen.findByRole('button', { name: 'Milestones', exact: true }));
+  await screen.findByText('No milestones yet');
+  fireEvent.click(screen.getByRole('button', { name: 'Add milestone' }));
+  expect(screen.getByRole('dialog', { name: 'Add milestone' })).toBeInTheDocument();
 });
 
 test('modules keep accessible page titles without repeated banners', async () => {
@@ -174,9 +186,9 @@ test('keeps Family navigation and breadcrumb without a repeated banner', async (
   fireEvent.click(screen.getByRole('button', { name: 'Family hierarchy' }));
   expect(crumbs()).toEqual(['Home', 'Family', 'Family hierarchy']);
   fireEvent.click(screen.getByRole('button', { name: 'Milestones' }));
-  expect(crumbs()).toEqual(['Home', 'Family', 'Milestones']);
-  // The section step goes back to the section's first tab.
-  fireEvent.click(within(screen.getByRole('navigation', { name: 'You are here' })).getByRole('button', { name: 'Family' }));
+  expect(crumbs()).toEqual(['Home', 'Milestones']);
+  await screen.findByText('No milestones yet');
+  fireEvent.click(sidebarButton('Family'));
   expect(crumbs()).toEqual(['Home', 'Family', 'Family members']);
   await openMedicalPage();
   expect(screen.getByRole('heading', { name: 'Medical reports', level: 1 }))
@@ -198,7 +210,7 @@ test('switches between family members, family graph, and milestones', async () =
     .findByText('No milestones yet')).toBeInTheDocument();
   expect(screen.queryByText("Asha Shah's birthday")).not.toBeInTheDocument();
   expect(screen.getByRole('button', { name: /add milestone/i })).toBeInTheDocument();
-  fireEvent.click(screen.getByRole('button', { name: 'Family members', exact: true }));
+  fireEvent.click(sidebarButton('Family'));
   expect(screen.getByRole('heading', { name: 'Your people' })).toBeInTheDocument();
   expect(screen.getByText('Feb 29, 2000')).toBeInTheDocument();
 });
@@ -223,7 +235,7 @@ test('sidebar opens the first tab of family, giving, accounts, and notes', async
   await renderOnFamilyMembers();
   const sidebar = screen.getByRole('navigation', { name: 'Main navigation' });
   fireEvent.click(screen.getByRole('button', { name: 'Milestones' }));
-  await screen.findByRole('heading', { name: 'Milestones' });
+  await screen.findByText('No milestones yet');
   fireEvent.click(within(sidebar).getByRole('button', { name: 'Family', exact: true }));
   expect(screen.getByRole('button', { name: 'Family members' })).toHaveAttribute('aria-pressed', 'true');
   fireEvent.click(screen.getByRole('button', { name: 'Family hierarchy' }));
@@ -301,7 +313,7 @@ test('shows the family member empty state after loading members from the API', a
   expect(
     within(familyTabs).getByRole('button', { name: 'Family hierarchy' })
   ).toBeInTheDocument();
-  expect(within(familyTabs).getByRole('button', { name: 'Milestones' })).toBeInTheDocument();
+  expect(sidebarButton('Milestones')).toBeInTheDocument();
   expect(
     screen.getByRole('button', { name: /add your first member/i })
   ).toBeInTheDocument();
@@ -381,7 +393,7 @@ test('opens introduction from the logo and explains account module access', asyn
     .toHaveAttribute('aria-label', 'Available sections');
   expect(access.getByText('Medical reports').closest('.your-access-group'))
     .toHaveAttribute('aria-label', 'Sections to request');
-  expect(access.getByRole('heading', { name: /You can open\s*1/ })).toBeInTheDocument();
+  expect(access.getByRole('heading', { name: /You can open\s*2/ })).toBeInTheDocument();
   expect(access.getByRole('heading', { name: /Ask your super admin\s*7/ })).toBeInTheDocument();
   expect(access.getByText(/Ask your super admin to turn on the section you need/i))
     .toBeInTheDocument();
@@ -437,8 +449,8 @@ test('lets admins view family information without edit controls', async () => {
   fireEvent.click(screen.getByRole('button', { name: 'View family members' }));
   expect(screen.getByRole('heading', { name: 'Your people' })).toBeInTheDocument();
   fireEvent.click(screen.getByRole('button', { name: 'Milestones' }));
-  expect(await screen.findByRole('heading', { name: 'Milestones' })).toBeInTheDocument();
-  expect(screen.queryByRole('button', { name: /add milestone/i })).not.toBeInTheDocument();
+  await screen.findByText('No milestones yet');
+  expect(screen.getByRole('button', { name: /add milestone/i })).toBeInTheDocument();
 });
 
 test('requires a login before opening the family space', async () => {
@@ -1744,6 +1756,7 @@ test('each side navigation item opens its first section', async () => {
   go('Family');
   await screen.findByRole('button', { name: 'Family members' });
   fireEvent.click(await screen.findByRole('button', { name: 'Milestones' }));
+  await screen.findByText('No milestones yet');
   go('Family');
   expect(screen.getByRole('button', { name: 'Family members' })).toHaveAttribute('aria-pressed', 'true');
 
@@ -1778,7 +1791,7 @@ test('Notes, Reminders and Habits come together with Notes access', async () => 
   render(<App />);
   const access = await openYourAccess();
   expect(within(access.getByLabelText('Available sections')).getAllByRole('heading', { level: 4 })
-    .map((heading) => heading.textContent)).toEqual(['Notes', 'Reminders', 'Habits']);
+    .map((heading) => heading.textContent)).toEqual(['Milestones', 'Notes', 'Reminders', 'Habits']);
   expect(within(access.getByLabelText('Sections to request')).getAllByRole('heading', { level: 4 })
     .map((heading) => heading.textContent)).toEqual(['Family members & tree', 'Gifts', 'Charity', 'Medical reports', 'Travel & Experiences']);
 });
@@ -1788,7 +1801,7 @@ test('a charity-only account sees one Gifts & Giving section in both places', as
   global.fetch = jest.fn((url) => Promise.resolve(url === '/api/auth/me' ? apiResponse({ user }) : apiResponse([])));
   render(<App />);
   const nav = await screen.findByRole('navigation', { name: 'Main navigation' });
-  expect(within(nav).getAllByRole('button').map((button) => button.title)).toEqual(['Gifts & Giving']);
+  expect(within(nav).getAllByRole('button').map((button) => button.title)).toEqual(['Milestones', 'Gifts & Giving']);
   expect(within((await openYourAccess()).getByLabelText('Available sections')).getAllByRole('heading', { level: 4 })
-    .map((heading) => heading.textContent)).toEqual(['Charity']);
+    .map((heading) => heading.textContent)).toEqual(['Milestones', 'Charity']);
 });

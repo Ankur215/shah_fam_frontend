@@ -12,6 +12,7 @@ const RECORDS = {
   ],
   '/api/reminders': [{ id: 3, title: 'Buy rice', description: '', tags: [], due_date: '2026-12-05' }],
   '/api/habits': [],
+  '/api/important-dates': [{ id: 8, title: 'Family reunion', date: '2024-01-02', memberName: 'Asha Patel' }],
   '/api/gifts': [{ id: 4, giftName: 'Rice cooker', recipientName: 'Asha Patel', direction: 'Given', occasion: 'Birthday', dateGiven: '2026-01-02' }],
 };
 
@@ -50,4 +51,14 @@ test('says when nothing matches and closes with Escape', async () => {
   expect(await within(dialog).findByText('Nothing matches “zebra”.')).toBeInTheDocument();
   fireEvent.keyDown(dialog, { key: 'Escape' });
   expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+});
+
+test('finds visible milestones and opens their section', async () => {
+  const onOpen = jest.fn();
+  render(<GlobalSearch access={{ milestones: true }} members={[]} onOpen={onOpen} />);
+  fireEvent.click(screen.getByRole('button', { name: /search everything/i }));
+  const dialog = screen.getByRole('dialog', { name: 'Search everything' });
+  fireEvent.change(within(dialog).getByRole('searchbox'), { target: { value: 'reunion' } });
+  fireEvent.click(await within(dialog).findByRole('button', { name: /Family reunion/ }));
+  expect(onOpen).toHaveBeenCalledWith({ section: 'milestones', query: 'Family reunion' });
 });
