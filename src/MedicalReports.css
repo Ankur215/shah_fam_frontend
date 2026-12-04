@@ -2,12 +2,18 @@
    follows the chosen family theme. Status colors are neutral information
    colors; nothing is colored as "good" or "bad". */
 
-.medical-reports-page { display: grid; gap: 14px; }
+.medical-reports-page { display: grid; gap: 12px; }
+.medical-reports-page > .section-tabs { margin-bottom: 0; }
+.med-tab-content { display: grid; gap: 12px; }
 .medical-reports-page [hidden] { display: none !important; }
 
-.med-header { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 12px; }
-.med-profile-picker { display: grid; gap: 4px; }
-.med-profile-picker label { color: #7a877c; font-size: 11px; font-weight: 600; }
+/* Toolbar: the same white bar as the Notes and Gifts toolbars. */
+.med-toolbar-panel {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 16px;
+  padding: 10px 14px; border: 1px solid var(--family-border); border-radius: 12px; background: #fff;
+}
+.med-profile-picker { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.med-profile-picker label { color: #7a877c; font-size: 12px; font-weight: 600; }
 .med-profile-picker select { min-width: 220px; }
 .med-header-actions, .med-heading-actions, .med-toolbar, .med-card-actions {
   display: flex; flex-wrap: wrap; align-items: center; gap: 8px;
@@ -46,12 +52,12 @@
 }
 .med-shared-banner { border: 1px solid #d9e3f3; background: #f3f7fd; color: #3e5577; }
 
+/* Panels match .members-panel used by Family and Gifts. */
 .med-panel {
-  padding: 20px;
+  padding: 22px 23px;
   border: 1px solid var(--family-border);
   border-radius: 12px;
   background: #fff;
-  box-shadow: 0 8px 24px rgb(39 53 47 / 4%);
 }
 .med-panel .panel-heading p { font-size: 11px; }
 
@@ -118,20 +124,22 @@
 
 /* Overview */
 .med-overview { display: grid; gap: 14px; }
-.med-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 10px; }
+.med-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 10px; }
+/* Summary cards: the same look as the Gifts summary cards. */
 .med-stat {
-  display: grid;
-  gap: 2px;
-  padding: 14px 16px;
-  border: 1px solid var(--family-border);
-  border-radius: 12px;
-  background: #fff;
-  text-align: left;
-  cursor: pointer;
+  display: flex; min-height: 62px; align-items: center; gap: 13px; padding: 9px 14px;
+  border: 1px solid var(--family-border); border-radius: 10px; background: #fff;
+  color: inherit; font: inherit; text-align: left; cursor: pointer;
 }
 .med-stat:hover { border-color: var(--family-focus); }
-.med-stat-value { color: var(--family-heading); font: 500 26px Georgia, 'Times New Roman', serif; }
-.med-stat-label { color: #7a877c; font-size: 12px; }
+.med-stat-icon { --icon-badge-size: 36px; }
+.med-stat-text { display: grid; gap: 2px; min-width: 0; }
+.med-stat-label { color: #9ba39d; font-size: 9px; font-weight: 700; letter-spacing: 1.25px; text-transform: uppercase; }
+.med-stat-value { color: var(--family-heading); font: 500 20px Georgia, 'Times New Roman', serif; }
+@media (max-width: 480px) {
+  .med-stat { min-height: 0; padding: 9px; }
+  .med-stat-icon { display: none !important; }
+}
 .med-overview-grid { display: grid; grid-template-columns: 1.3fr 1fr; gap: 14px; }
 .med-latest-list, .med-plain-list, .med-reading-list, .med-share-list, .med-report-list ul {
   margin: 0; padding: 0; list-style: none;

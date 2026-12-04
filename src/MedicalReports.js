@@ -31,6 +31,18 @@ const TABS = [
   { id: 'sharing', label: 'Sharing', ownOnly: true },
 ];
 
+// Summary card in the same style as the other sections (Gifts, Notes):
+// round colored icon, small label, serif number.
+function StatCard({ icon, color, label, value, onClick }) {
+  return <button type="button" role="listitem" className="med-stat" onClick={onClick}>
+    <span className={`med-stat-icon icon-badge icon-badge-${color}`} aria-hidden="true">{icon}</span>
+    <span className="med-stat-text">
+      <span className="med-stat-label">{label}</span>
+      <strong className="med-stat-value">{value}</strong>
+    </span>
+  </button>;
+}
+
 function Overview({
   reports, readings, shares, isOwn, canUseReminders, onOpen, onTab, onFilterCategory, onNotice, onOpenPanel,
 }) {
@@ -56,20 +68,12 @@ function Overview({
 
   return <div className="med-overview">
     <div className="med-stats" role="list" aria-label="Summary">
-      <button type="button" role="listitem" className="med-stat" onClick={() => onTab('reports')}>
-        <span className="med-stat-value">{reports.length}</span><span className="med-stat-label">{reports.length === 1 ? 'Report' : 'Reports'}</span>
-      </button>
-      <button type="button" role="listitem" className="med-stat" onClick={() => onTab('readings')}>
-        <span className="med-stat-value">{series.length}</span><span className="med-stat-label">Tests tracked</span>
-      </button>
-      {isOwn && <button type="button" role="listitem" className="med-stat" onClick={() => onTab('reports')}>
-        <span className="med-stat-value">{needsReview.length}</span><span className="med-stat-label">To review</span>
-      </button>}
-      {isOwn && <button type="button" role="listitem" className="med-stat" onClick={() => onTab('sharing')}>
-        <span className="med-stat-value">{sharedPeople}</span><span className="med-stat-label">{sharedPeople === 1 ? 'Person with access' : 'People with access'}</span>
-      </button>}
+      <StatCard icon="▤" color="blue" label={reports.length === 1 ? 'Report' : 'Reports'} value={reports.length} onClick={() => onTab('reports')} />
+      <StatCard icon="↗" color="teal" label="Tests tracked" value={series.length} onClick={() => onTab('readings')} />
+      {isOwn && <StatCard icon="✎" color="amber" label="To review" value={needsReview.length} onClick={() => onTab('reports')} />}
+      {isOwn && <StatCard icon="◉" color="rose" label={sharedPeople === 1 ? 'Person with access' : 'People with access'}
+        value={sharedPeople} onClick={() => onTab('sharing')} />}
     </div>
-
     {isOwn && needsReview.length > 0 && <section className="med-panel" aria-labelledby="med-review-heading">
       <div className="panel-heading"><div><h2 id="med-review-heading">Needs your review</h2>
         <p>Check automatically read results against the original before relying on them.</p></div></div>
@@ -356,7 +360,14 @@ export default function MedicalReports({ canUseReminders = false }) {
   return <section className="page-content medical-reports-page" aria-labelledby="medical-reports-heading">
     <h1 id="medical-reports-heading" className="visually-hidden">Medical reports</h1>
 
-    <div className="med-header">
+    <nav className="section-tabs" aria-label="Medical report sections">
+      {visibleTabs.map((item) => <button type="button" key={item.id}
+        className={activeTab === item.id && !openReportId && !showSummary ? 'active' : ''}
+        aria-pressed={activeTab === item.id && !openReportId && !showSummary}
+        onClick={() => { setTab(item.id); setShowTrash(false); setOpenReportId(null); setShowSummary(false); }}>{item.label}</button>)}
+    </nav>
+
+    <div className="med-toolbar-panel">
       <div className="med-profile-picker">
         <label htmlFor="med-profile">Showing records for</label>
         <select id="med-profile" value={profile?.key || ''} onChange={(event) => {
@@ -373,11 +384,11 @@ export default function MedicalReports({ canUseReminders = false }) {
       {(isOwn || readings.length > 0) && <div className="med-header-actions">
         {readings.length > 0 && <button type="button" className="secondary-button"
           onClick={() => { setOpenReportId(null); setShowSummary(true); }}>Visit summary</button>}
-      </div>}
-      {isOwn && <div className="med-header-actions">
-        <button type="button" className="secondary-button" onClick={() => setDialog({ type: 'categories' })}>Categories</button>
-        <button type="button" className="secondary-button" onClick={() => setDialog({ type: 'manual' })}>Add readings by hand</button>
-        <button type="button" className="primary-button" onClick={() => setDialog({ type: 'upload' })}><AddIcon />Upload reports</button>
+        {isOwn && <>
+          <button type="button" className="secondary-button" onClick={() => setDialog({ type: 'categories' })}>Categories</button>
+          <button type="button" className="secondary-button" onClick={() => setDialog({ type: 'manual' })}>Add readings by hand</button>
+          <button type="button" className="primary-button" onClick={() => setDialog({ type: 'upload' })}><AddIcon />Upload reports</button>
+        </>}
       </div>}
     </div>
     {profile && !isOwn && <p className="med-shared-banner" role="note">
@@ -422,11 +433,7 @@ export default function MedicalReports({ canUseReminders = false }) {
     {showSummary && !openReportId && <MedicalSummary profileName={profile?.name || 'Me'} reports={reports}
       series={summarySeries} events={events} onClose={() => setShowSummary(false)} />}
 
-    <div hidden={Boolean(openReportId) || showSummary}>
-      <nav className="section-tabs" aria-label="Medical report sections">
-        {visibleTabs.map((item) => <button type="button" key={item.id} className={activeTab === item.id ? 'active' : ''}
-          aria-pressed={activeTab === item.id} onClick={() => { setTab(item.id); setShowTrash(false); }}>{item.label}</button>)}
-      </nav>
+    <div hidden={Boolean(openReportId) || showSummary} className="med-tab-content">
       {isLoading && !reports.length ? <p className="med-help" role="status">Loading medical records…</p> : <>
         {activeTab === 'overview' && <Overview reports={reports} readings={readings} shares={shares} isOwn={isOwn}
           canUseReminders={canUseReminders} onNotice={(message) => { say(message); refreshAll(); }}

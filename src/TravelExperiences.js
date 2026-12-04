@@ -272,21 +272,26 @@ export default function TravelExperiences() {
 
   const searching = query.trim().length >= 2;
   return <section className="page-content travel-page" aria-labelledby="travel-heading">
-    <header className="section-header tx-header">
-      <div>
-        <h1 id="travel-heading">Travel & Experiences</h1>
-        <p>Your family’s memory book of trips, restaurants, dishes and favorite places.</p>
-      </div>
+    <h1 id="travel-heading" className="visually-hidden">Travel & Experiences</h1>
+    <nav className="section-tabs" aria-label="Travel sections">
+      {TABS.map((item) => {
+        const active = tab === item.id && !detail && !searching;
+        return <button type="button" key={item.id} className={active ? 'active' : ''} aria-pressed={active}
+          onClick={() => showTab(item.id)}>{item.label}</button>;
+      })}
+    </nav>
+
+    <div className="tx-toolbar-panel">
+      <label className="search-box tx-global-search">
+        <span className="search-icon" aria-hidden="true">⌕</span>
+        <input type="search" aria-label="Search all travel and restaurant memories" placeholder="Search everything in Travel…"
+          value={query} onChange={(event) => setQuery(event.target.value)} />
+      </label>
       <div className="tx-header-actions">
-        <label className="search-box tx-global-search">
-          <span className="search-icon" aria-hidden="true">⌕</span>
-          <input type="search" aria-label="Search all travel and restaurant memories" placeholder="Search everything…"
-            value={query} onChange={(event) => setQuery(event.target.value)} />
-        </label>
         <button type="button" className="secondary-button" onClick={() => setDialog({ type: 'settings' })}>Settings</button>
         <AddMenu onPick={(type) => setDialog({ type })} />
       </div>
-    </header>
+    </div>
 
     {loadError && <p className="error-message" role="alert">Could not load your travel journal. {loadError}
       <button type="button" className="retry-button" onClick={refresh}>Retry</button></p>}
@@ -299,10 +304,6 @@ export default function TravelExperiences() {
           restaurants={restaurants} trips={trips} companions={companions} onBack={closeDetail} onChanged={refresh}
           onDeleted={(restaurant) => deleted('restaurant', restaurant)} onOpenTrip={openTrip} notify={notify} />
           : <>
-            <nav className="section-tabs" aria-label="Travel sections">
-              {TABS.map((item) => <button type="button" key={item.id} className={tab === item.id ? 'active' : ''}
-                aria-pressed={tab === item.id} onClick={() => showTab(item.id)}>{item.label}</button>)}
-            </nav>
             {tab === 'dashboard' && <TravelDashboard refreshKey={refreshKey} onTab={showTab} onOpenTrip={openTrip}
               onOpenRestaurant={openRestaurant} onAddVisit={() => setDialog({ type: 'visit' })} onAddTrip={() => setDialog({ type: 'trip' })} />}
             <RestaurantJournal hidden={tab !== 'restaurants'} restaurants={restaurants} isLoading={loading} onOpen={openRestaurant}

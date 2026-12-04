@@ -11,26 +11,30 @@ import { SkeletonDashboard } from './TravelSkeleton';
 import { money, plural, shortDate } from './travelFormat';
 import { localDateString } from './dates';
 
+// [key, label, glyph, icon color, tab]. Glyphs are plain text so they show
+// white on the round colored badge used across the site.
 const SUMMARY_TILES = [
-  ['trips', 'Trips taken', '🧳', 'trips'],
-  ['countries', 'Countries', '🌍', 'map'],
-  ['cities', 'Cities explored', '🏙', 'map'],
-  ['restaurants', 'Restaurants', '🍽', 'restaurants'],
-  ['attractions', 'Places & activities', '🎡', 'trips'],
-  ['hotels', 'Hotel stays', '🏨', 'trips'],
-  ['photos', 'Photos', '📷', 'dashboard'],
-  ['journalEntries', 'Journal entries', '📖', 'trips'],
+  ['trips', 'Trips taken', '✈\uFE0E', 'indigo', 'trips'],
+  ['countries', 'Countries', '◎', 'teal', 'map'],
+  ['cities', 'Cities explored', '⌂', 'blue', 'map'],
+  ['restaurants', 'Restaurants', '✦', 'orange', 'restaurants'],
+  ['attractions', 'Places & activities', '★', 'amber', 'trips'],
+  ['hotels', 'Hotel stays', 'H', 'green', 'trips'],
+  ['photos', 'Photos', '▣', 'rose', 'dashboard'],
+  ['journalEntries', 'Journal entries', '✎', 'purple', 'trips'],
 ];
 
 const TYPE_ICONS = { trip: '🧳', place: '📍', hotel: '🏨', restaurant: '🍽' };
 
 export function SummaryTiles({ summary, onTab }) {
   return <div className="tx-stat-grid" role="list" aria-label="Summary">
-    {SUMMARY_TILES.map(([key, label, icon, tab]) => <button type="button" role="listitem" key={key} className="tx-stat"
+    {SUMMARY_TILES.map(([key, label, icon, color, tab]) => <button type="button" role="listitem" key={key} className="tx-stat"
       onClick={() => onTab(tab)}>
-      <span className="tx-stat-icon" aria-hidden="true">{icon}</span>
-      <span className="tx-stat-value">{summary[key].toLocaleString()}</span>
-      <span className="tx-stat-label">{label}</span>
+      <span className={`tx-stat-icon icon-badge icon-badge-${color}`} aria-hidden="true">{icon}</span>
+      <span className="tx-stat-text">
+        <span className="tx-stat-label">{label}</span>
+        <strong className="tx-stat-value">{summary[key].toLocaleString()}</strong>
+      </span>
     </button>)}
   </div>;
 }

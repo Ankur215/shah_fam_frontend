@@ -70,8 +70,8 @@ test('overview shows counts, items to review and latest readings without judging
   mockApi();
   render(<MedicalReports />);
   const summary = await screen.findByRole('list', { name: 'Summary' });
-  expect(within(summary).getByText('Reports').previousSibling).toHaveTextContent('2');
-  expect(within(summary).getByText('Tests tracked').previousSibling).toHaveTextContent('2');
+  expect(within(summary).getByText('Reports').nextSibling).toHaveTextContent('2');
+  expect(within(summary).getByText('Tests tracked').nextSibling).toHaveTextContent('2');
   expect(screen.getByRole('heading', { name: 'Needs your review' })).toBeInTheDocument();
   const latest = screen.getByRole('region', { name: 'Latest readings' });
   expect(within(latest).getByText('13.5 g/dL')).toBeInTheDocument();
