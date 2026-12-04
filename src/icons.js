@@ -74,6 +74,10 @@ export function TrashIcon() {
 // as the Notes, Reminders and Habits tabs).
 // Some glyphs draw small (clock, pawn, gear), so they get a larger size.
 const LARGE_GLYPHS = new Set(['◷', '♙', '⚙\uFE0E']);
-export function TabIcon({ glyph, color }) {
-  return <span className={`tab-icon icon-badge icon-badge-${color}${LARGE_GLYPHS.has(glyph) ? ' tab-icon-large' : ''}`} aria-hidden="true">{glyph}</span>;
+// `icon` (a line icon such as TrashIcon) can stand in for a text glyph.
+export function TabIcon({ glyph, color, icon: Icon }) {
+  if (Icon) return <span className={`tab-icon tab-icon-svg icon-badge icon-badge-${color}`} aria-hidden="true"><Icon /></span>;
+  // The glyph is drawn with CSS (data-icon), so it never becomes part of the tab's text.
+  return <span className={`tab-icon icon-badge icon-badge-${color}${LARGE_GLYPHS.has(glyph) ? ' tab-icon-large' : ''}`}
+    data-icon={glyph} aria-hidden="true" />;
 }

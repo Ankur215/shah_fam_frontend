@@ -513,3 +513,11 @@
   position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap;
 }
 .nr-note-detail-empty { display: grid; min-height: 280px; margin: 0; place-items: center; }
+
+/* Each page (Notes, Reminders, Habits) shows only its own tabs, in the same
+   tab bar as the other sections. The Notes / Reminders / Habits switcher is
+   for phones only: on wider screens the sidebar has an entry for each. */
+.nr-navigation .nr-subtabs { margin-bottom: 0; }
+@media (min-width: 741px) {
+  .nr-nav-phone-only { display: none !important; }
+}

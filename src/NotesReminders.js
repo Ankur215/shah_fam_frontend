@@ -26,7 +26,7 @@ import {
   NOTE_SORTS, duplicateTitle, exportFileName, noteExportText, sortNotes,
 } from './noteActions';
 import './NotesReminders.css';
-import { AddIcon } from './icons';
+import { AddIcon, TabIcon, TrashIcon } from './icons';
 
 const NOTES_ENDPOINT = `${API_URL}/api/notes`;
 // Unlocked notes lock again after this long without being opened or edited.
@@ -59,6 +59,14 @@ const SUB_VIEWS = {
   Notes: ['Notes', 'Pinned', 'Notes Trash'],
   Reminders: ['Reminders', 'Reminder Calendar', 'Reminders Trash'],
   Habits: ['Today', 'All Habits', 'Insights', 'Vacations', 'Archived'],
+};
+
+// Icons for each page's own tabs, like the other sections' tab bars.
+const SUB_VIEW_ICONS = {
+  Notes: ['✎', 'blue'], Pinned: ['★', 'amber'], 'Notes Trash': [TrashIcon, 'gray'],
+  Reminders: ['◷', 'purple'], 'Reminder Calendar': ['▦', 'teal'], 'Reminders Trash': [TrashIcon, 'gray'],
+  Today: ['✓', 'green'], 'All Habits': ['≡', 'blue'], Insights: ['↗', 'teal'], Vacations: ['✈\uFE0E', 'indigo'],
+  Archived: ['▣', 'gray'],
 };
 
 // Sub-views that show the note list beside the editor.
@@ -840,7 +848,9 @@ const NotesReminders = forwardRef(function NotesReminders({ startOnFirstTab = fa
   return <div className="page-content notes-reminders-container">
     <h1 className="visually-hidden">Notes, Reminders, Habits</h1>
     <div className="nr-navigation">
-      <nav className="section-tabs nr-nav" aria-label="Notes and reminders navigation">
+      {/* Notes, Reminders and Habits each have a sidebar entry, so this
+          switcher only shows on phones (whose bottom bar has one Notes entry). */}
+      <nav className="section-tabs nr-nav nr-nav-phone-only" aria-label="Notes and reminders navigation">
         {MAIN_VIEWS.map((item) => {
           const count = tabCounts[item] || 0;
           const describedBy = [activeMainView === item && 'nr-view-description', count > 0 && `nr-tab-count-${item}`]
@@ -856,9 +866,13 @@ const NotesReminders = forwardRef(function NotesReminders({ startOnFirstTab = fa
           <span key={item} id={`nr-tab-count-${item}`} className="visually-hidden">{tabCountText[item](tabCounts[item])}</span>)}
       </nav>
       <p id="nr-view-description" className="visually-hidden">{MAIN_VIEW_DESCRIPTIONS[activeMainView]}</p>
-      {SUB_VIEWS[activeMainView] && <nav className="nr-subnav" aria-label={`${activeMainView} sections`}>
+      {SUB_VIEWS[activeMainView] && <nav className="section-tabs nr-subtabs" aria-label={`${activeMainView} sections`}>
         {SUB_VIEWS[activeMainView].map((item) => <button key={item} type="button" aria-current={view === item ? 'page' : undefined}
-          className={view === item ? 'nr-subnav-active' : ''} onClick={() => switchView(item)}>{item.endsWith(' Trash') ? 'Trash' : item}</button>)}
+          className={view === item ? 'active' : ''} onClick={() => switchView(item)}>
+          {SUB_VIEW_ICONS[item] && (typeof SUB_VIEW_ICONS[item][0] === 'string'
+            ? <TabIcon glyph={SUB_VIEW_ICONS[item][0]} color={SUB_VIEW_ICONS[item][1]} />
+            : <TabIcon icon={SUB_VIEW_ICONS[item][0]} color={SUB_VIEW_ICONS[item][1]} />)}
+          {item.endsWith(' Trash') ? 'Trash' : item}</button>)}
       </nav>}
     </div>
     <SearchToolbar hidden={activeMainView === 'Habits'} label="Search notes and reminders"
