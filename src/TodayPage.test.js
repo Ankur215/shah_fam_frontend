@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import TodayPage from './TodayPage';
 import { localDateString } from './dates';
 
@@ -85,4 +85,31 @@ test('says when a section has nothing today or could not be loaded', async () =>
   expect(await within(screen.getByRole('region', { name: 'Reminders' })).findByText('Nothing due today.')).toBeInTheDocument();
   expect(within(screen.getByRole('region', { name: 'Habits today' })).getByText('Could not load this right now.')).toBeInTheDocument();
   expect(screen.queryByRole('region', { name: 'Coming up' })).not.toBeInTheDocument();
+});
+
+test('updates the displayed date, greeting, and date-specific data after midnight', async () => {
+  jest.useFakeTimers();
+  jest.setSystemTime(new Date(2026, 11, 4, 23, 59, 30));
+  mockApi();
+
+  try {
+    render(<TodayPage familyName="Patel Family" members={[]} onOpen={jest.fn()} onOpenAccess={jest.fn()}
+      access={{ family: false, notes: false, medical: false, travel: true }} />);
+    expect(await screen.findByText('No trips yet.')).toBeInTheDocument();
+    expect(screen.getByText('Friday, December 4')).toBeInTheDocument();
+    expect(screen.getByText('Good evening — here’s what’s happening in Patel Family.')).toBeInTheDocument();
+
+    await act(async () => {
+      jest.advanceTimersByTime(60000);
+      await Promise.resolve();
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+
+    expect(screen.getByText('Saturday, December 5')).toBeInTheDocument();
+    expect(screen.getByText('Good morning — here’s what’s happening in Patel Family.')).toBeInTheDocument();
+    expect(global.fetch).toHaveBeenCalledWith(expect.stringContaining('date=2026-12-05'));
+  } finally {
+    jest.useRealTimers();
+  }
 });

@@ -56,7 +56,7 @@ function upcomingEvents(members, milestones, today) {
     .sort((a, b) => a.days - b.days || a.title.localeCompare(b.title));
 }
 
-function useTodayData(access) {
+function useTodayData(access, today) {
   const [state, setState] = useState({ loading: true, data: {}, failed: [] });
   useEffect(() => {
     let current = true;
@@ -66,7 +66,7 @@ function useTodayData(access) {
       access.notes && ['habits', '/api/habits'],
       access.notes && ['notes', '/api/notes'],
       access.medical && ['reports', '/api/medical/reports'],
-      access.travel && ['onThisDay', `/api/travel/on-this-day?date=${localDateString()}`],
+      access.travel && ['onThisDay', `/api/travel/on-this-day?date=${today}`],
       access.travel && ['trips', '/api/travel/trips'],
     ].filter(Boolean);
     Promise.allSettled(sources.map(([, url]) => apiJson(`${API_URL}${url}`))).then((results) => {
@@ -80,7 +80,7 @@ function useTodayData(access) {
       setState({ loading: false, data, failed });
     });
     return () => { current = false; };
-  }, [access.family, access.milestones, access.notes, access.medical, access.travel]);
+  }, [access.family, access.milestones, access.notes, access.medical, access.travel, today]);
   return state;
 }
 
@@ -100,9 +100,18 @@ function Empty({ children }) {
 }
 
 export default function TodayPage({ familyName, access, members, onOpen, onOpenAccess, onOpenHelp }) {
-  const { loading, data, failed } = useTodayData(access);
-  const today = localDateString();
-  const now = new Date();
+  const [now, setNow] = useState(() => new Date());
+  useEffect(() => {
+    const updateNow = () => setNow(new Date());
+    const timer = window.setInterval(updateNow, 60000);
+    window.addEventListener('focus', updateNow);
+    return () => {
+      window.clearInterval(timer);
+      window.removeEventListener('focus', updateNow);
+    };
+  }, []);
+  const today = localDateString(now);
+  const { loading, data, failed } = useTodayData(access, today);
   const anyAccess = Object.values(access).some(Boolean);
 
   const upcoming = upcomingEvents(members, Array.isArray(data.milestones) ? data.milestones : [], today);
