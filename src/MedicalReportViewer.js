@@ -11,7 +11,7 @@ import {
 import MedicalReportTrends, { FlagBadge } from './MedicalReportTrends';
 import { StatusBadge } from './MedicalReportsList';
 import { ReportDetailsDialog } from './MedicalDialogs';
-import { ActionIconButton, AddIcon, BellIcon, DownloadIcon, ShareIcon } from './icons';
+import { ActionIconButton, AddIcon, BellIcon, DownloadIcon } from './icons';
 import ReminderListPicker from './ReminderListPicker';
 
 function DocumentPreview({ document }) {
@@ -318,7 +318,7 @@ export default function MedicalReportViewer({
             run(() => uploadFile(file, {}, () => {}, `/reports/${report.id}/document`));
           }} />
         </label>}
-        {isOwner && <button type="button" className="secondary-button" onClick={() => onShare(report)}><ShareIcon />Share</button>}
+        {isOwner && <ActionIconButton action="share" label="Share report" onClick={() => onShare(report)} />}
         {isOwner && <ActionIconButton action="delete" label="Delete report" onClick={() => onTrash(report)} />}
       </div>
       {actionError && <p className="error-message" role="alert">{actionError}</p>}

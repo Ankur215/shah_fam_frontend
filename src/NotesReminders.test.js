@@ -2104,7 +2104,7 @@ test('one button hides and shows completed reminders in a list', async () => {
   expect(await detail.findByRole('textbox', { name: 'Reminder Finished call' })).toBeInTheDocument();
   const actions = detail.getByRole('button', { name: 'Rename' }).parentElement;
   expect([...actions.children].map((child) => child.querySelector('summary')?.textContent || child.textContent))
-    .toEqual(['Rename', 'Share', '', 'More']);
+    .toEqual(['Rename', '', '', 'More']);
   fireEvent.click(detail.getByText('More'));
   fireEvent.click(detail.getByRole('button', { name: 'Hide completed (1)' }));
   expect(detail.queryByRole('textbox', { name: 'Reminder Finished call' })).not.toBeInTheDocument();

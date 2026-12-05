@@ -200,7 +200,7 @@ test('a habit can be shared from its card and added people get view access', asy
   render(<HabitTracker view="All Habits" />);
 
   fireEvent.click(await screen.findByRole('button', { name: 'Details for Stretch' }));
-  fireEvent.click(within(screen.getByRole('dialog', { name: 'Stretch' })).getByRole('button', { name: 'Share' }));
+  fireEvent.click(within(screen.getByRole('dialog', { name: 'Stretch' })).getByRole('button', { name: 'Share habit' }));
   const dialog = screen.getByRole('dialog', { name: 'Share Stretch' });
   fireEvent.click(await within(dialog).findByRole('checkbox', { name: /Mom/ }));
   fireEvent.click(within(dialog).getByRole('button', { name: 'Add' }));
@@ -318,7 +318,7 @@ test('a habit list can be shared like a reminder list', async () => {
   render(<HabitTracker view="All Habits" />);
 
   await screen.findByRole('textbox', { name: 'Habit Walk' });
-  fireEvent.click(within(screen.getByLabelText('Habit list detail')).getByRole('button', { name: 'Share' }));
+  fireEvent.click(within(screen.getByLabelText('Habit list detail')).getByRole('button', { name: 'Share list' }));
   const dialog = screen.getByRole('dialog', { name: 'Share Health' });
   fireEvent.click(await within(dialog).findByRole('checkbox', { name: /Mom/ }));
   fireEvent.click(within(dialog).getByRole('button', { name: 'Add' }));

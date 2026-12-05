@@ -76,15 +76,12 @@ function GiftEntry({
             >
               ↓
             </button>}
-            {gift.isOwner && <button
-              className="gift-edit-button"
-              type="button"
+            {gift.isOwner && <ActionIconButton
+              action="share"
               disabled={isBusy}
-              aria-label={`Share ${label} gift for ${gift.recipientName}`}
+              label={`Share ${label} gift for ${gift.recipientName}`}
               onClick={onShare}
-            >
-              Share
-            </button>}
+            />}
             {gift.access === 'edit' && <ActionIconButton
               action="edit"
               disabled={isBusy}

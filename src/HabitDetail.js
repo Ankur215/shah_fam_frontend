@@ -134,7 +134,7 @@ export function HabitDetail({
         {editable && <button type="button" className="nr-button nr-button-secondary" disabled={busy} onClick={onArchive}>
           {habit.is_archived ? 'Restore' : 'Archive'}
         </button>}
-        {habit.is_owner && <button type="button" className="nr-button nr-button-secondary" disabled={busy} onClick={onShare}>Share</button>}
+        {habit.is_owner && <ActionIconButton action="share" label="Share habit" disabled={busy} onClick={onShare} />}
         {habit.is_owner && <ActionIconButton action="delete" label="Delete habit" disabled={busy} onClick={onDelete} />}
         {editable && <ActionIconButton action="edit" label="Edit habit" disabled={busy} onClick={onEdit} />}
       </div>

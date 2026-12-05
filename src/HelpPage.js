@@ -109,7 +109,7 @@ export default function HelpPage({ accessPages, onOpenSection, onOpenAccess, onO
         <li><strong>The super admin decides which sections each person can open.</strong> A section that is off doesn’t appear for you.</li>
         <li><strong>Check who can see your entries.</strong> New notes, reminder lists, milestones, gifts and charity records are private unless shared individually or through a whole-section share. Older milestones, gifts and charity records may still have existing family visibility.</li>
         <li><strong>Travel lets you choose visibility.</strong> Select “Only me” or “Everyone in the family” when creating an entry. Medical records have their own sharing controls.</li>
-        <li><strong>Share one entry</strong> with its Share button: pick people, choose Can View or Can Edit, and select Add.</li>
+        <li><strong>Share one entry</strong> with its share icon (three connected dots): pick people, choose Can View or Can Edit, and select Add.</li>
         <li><strong>Share a whole section</strong> from Sharing under your name. This includes entries you add later, until you stop sharing.</li>
       </ol>
       <dl className="help-list">

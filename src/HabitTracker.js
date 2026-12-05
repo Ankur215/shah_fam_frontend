@@ -445,7 +445,7 @@ function HabitTracker({ view, onHabitsChange, searchRequest = null }) {
               {selectedOwnList && <button type="button" disabled={busy}
                 onClick={() => { setListError(''); setListDialog(selectedOwnList); }}>Rename</button>}
               {selectedGroup.habits.some((habit) => habit.is_owner) &&
-                <button type="button" disabled={busy} onClick={() => setGroupSharing(selectedGroup.label)}>Share</button>}
+                <ActionIconButton action="share" label="Share list" disabled={busy} onClick={() => setGroupSharing(selectedGroup.label)} />}
               {selectedOwnList && <ActionIconButton action="delete" disabled={busy}
                 label={`Delete list ${selectedOwnList.name}`} onClick={() => deleteList(selectedOwnList)} />}
               {completedCount > 0 && renderCompletedToggle(completedCount)}

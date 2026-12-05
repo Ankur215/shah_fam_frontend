@@ -330,7 +330,7 @@ export function ReminderWorkspace({
           <h2 className={`nr-reminder-list-title nr-list-title-${selected.color || 'green'}`}>{selected.name}</h2>
           <div className="nr-actions">
             {selected.access !== 'view' && <button type="button" disabled={busy} onClick={() => onEditList(selected)}>Rename</button>}
-            {selected.is_owner !== false && <button type="button" disabled={busy} onClick={() => setSharingList(true)}>Share</button>}
+            {selected.is_owner !== false && <ActionIconButton action="share" label="Share list" disabled={busy} onClick={() => setSharingList(true)} />}
             {selected.is_owner !== false && <ActionIconButton action="delete" disabled={busy}
               label="Trash list" onClick={() => onTrashList(selected)} />}
             <MoreMenu label="More list actions" items={[

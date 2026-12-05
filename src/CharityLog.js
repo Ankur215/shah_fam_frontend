@@ -96,15 +96,12 @@ function CharityRecordEntry({
             >
               ↓
             </button>
-            {record.isOwner && <button
-              className="charity-edit-button"
-              type="button"
+            {record.isOwner && <ActionIconButton
+              action="share"
               disabled={isBusy}
-              aria-label={`Share ${record.activity} at ${record.organization}`}
+              label={`Share ${record.activity} at ${record.organization}`}
               onClick={onShare}
-            >
-              Share
-            </button>}
+            />}
             {record.access === 'edit' && <>
             <ActionIconButton
               action="edit"

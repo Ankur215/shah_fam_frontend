@@ -14,6 +14,7 @@ import {
   testPanel,
 } from './medicalReadings';
 import { localDateString } from './dates';
+import { ShareIcon } from './icons';
 import { TrendsTable } from './MedicalReportTrends';
 import { CompareChart, COMPARE_SLOTS, TrendChart } from './MedicalCharts';
 
@@ -76,7 +77,8 @@ function SeriesDetail({ series, onOpenReport, canShare, onShareTest, events, can
     <div className="med-segmented" role="group" aria-label={`${series.testName} view`}>
       <button type="button" aria-pressed={view === 'chart'} onClick={() => setView('chart')}>Chart</button>
       <button type="button" aria-pressed={view === 'table'} onClick={() => setView('table')}>Table</button>
-      {canShare && <button type="button" className="med-segmented-action" onClick={() => onShareTest(series.testKeys)}>Share this test</button>}
+      {canShare && <button type="button" className="med-segmented-action" title="Share this test" aria-label="Share this test"
+        onClick={() => onShareTest(series.testKeys)}><ShareIcon /></button>}
     </div>
     {view === 'chart' ? <>
       <TrendChart series={series} onOpenReport={onOpenReport} events={eventsForSeries(events, series)} onDeleteEvent={onDeleteEvent} />

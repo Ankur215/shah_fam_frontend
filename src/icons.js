@@ -116,7 +116,7 @@ export function StarIcon() {
 }
 
 export function ActionIconButton({ action, label, status, className = '', ...props }) {
-  const Icon = action === 'edit' ? EditIcon : action === 'delete' ? TrashIcon : null;
+  const Icon = action === 'edit' ? EditIcon : action === 'delete' ? TrashIcon : action === 'share' ? ShareIcon : null;
   if (!Icon) throw new Error(`Unknown icon action: ${action}`);
   return <button type="button" className={`action-icon-button action-icon-${action} ${className}`}
     aria-label={label} title={label} {...props}>

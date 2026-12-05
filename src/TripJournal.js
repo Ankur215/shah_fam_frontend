@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import EmptyState from './EmptyState';
 import ShareDialog from './Sharing';
 import { ConfirmDialog } from './MedicalDialogs';
-import { ActionIconButton, AddIcon, FilterIcon, PrintIcon, ShareIcon } from './icons';
+import { ActionIconButton, AddIcon, FilterIcon, PrintIcon } from './icons';
 import { AddVisitDialog, EditVisitDialog } from './RestaurantDialogs';
 import { DayDialog, HotelDialog, PlaceDialog, TripDialog } from './TripDialogs';
 import { StarDisplay } from './TravelFields';
@@ -258,8 +258,8 @@ export function TripDetail({ tripId, trips, restaurants, companions, aiEnabled, 
       {canEdit && <button type="button" className="secondary-button" onClick={() => setDialog({ type: 'hotel' })}><AddIcon />Stay</button>}
       {canEdit && <PhotoUploadButton target="trip" targetId={trip.id} onDone={(result) => refresh(uploadSummary(result))} />}
       {canEdit && <ActionIconButton action="edit" label="Edit trip" onClick={() => setDialog({ type: 'edit' })} />}
-      {trip.isOwner && <button type="button" className="secondary-button" onClick={() => setDialog({ type: 'share' })}>
-        <ShareIcon />{trip.isPrivate ? 'Share' : 'Sharing'}</button>}
+      {trip.isOwner && <ActionIconButton action="share" label={trip.isPrivate ? 'Share trip' : 'Sharing settings'}
+        onClick={() => setDialog({ type: 'share' })} />}
       <button type="button" className="secondary-button" onClick={printTrip}><PrintIcon />Print / Save as PDF</button>
       {trip.isOwner && <ActionIconButton action="delete" label="Delete trip" onClick={() => setDialog({ type: 'delete' })} />}
     </div>

@@ -235,7 +235,7 @@ function ImportantDates({ members, canEdit, searchRequest }) {
                 {item.isOwner && <>
                 <button className="member-move-button" type="button" disabled={busy || loadError || Boolean(query) || ownerIndex === 0} title={query ? 'Clear search to reorder your milestones' : 'Move up'} aria-label={`Move ${item.title} up`} onClick={() => moveDate(ownerIndex, -1)}>↑</button>
                 <button className="member-move-button" type="button" disabled={busy || loadError || Boolean(query) || ownerIndex === ownedEvents.length - 1} title={query ? 'Clear search to reorder your milestones' : 'Move down'} aria-label={`Move ${item.title} down`} onClick={() => moveDate(ownerIndex, 1)}>↓</button>
-                <button className="member-edit-button" type="button" disabled={busy} aria-label={`Share ${item.title}`} onClick={() => setSharing(item)}>Share</button>
+                <ActionIconButton action="share" label={`Share ${item.title}`} disabled={busy} onClick={() => setSharing(item)} />
                 </>}
                 <ActionIconButton action="edit" label={`Edit ${item.title}`} disabled={busy} onClick={() => { setFormError(''); setEditing(item); }} />
                 {item.isOwner && <ActionIconButton action="delete" label={`Delete ${item.title}`} disabled={busy} onClick={() => remove(item)} />}

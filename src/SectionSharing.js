@@ -5,6 +5,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { API_URL, apiJson } from './api';
 import FormDialog from './FormDialog';
 import ShareDialog, { sectionShareApi } from './Sharing';
+import { ActionIconButton } from './icons';
 
 const PERMISSION_TEXT = { view: 'can view', edit: 'can edit' };
 
@@ -67,10 +68,8 @@ export default function SectionSharing({ hasMedical, onOpenMedicalSharing, onClo
                   <strong>{section.label}</strong>
                   <small>{shares.length ? `Shared with ${listPeople(shares)}` : 'Not shared'}</small>
                 </span>
-                <button type="button" className="secondary-button" onClick={() => setSharing(id)}
-                  aria-label={`${shares.length ? 'Manage sharing for' : 'Share'} all your ${section.label}`}>
-                  {shares.length ? 'Manage' : 'Share'}
-                </button>
+                <ActionIconButton action="share" onClick={() => setSharing(id)}
+                  label={`${shares.length ? 'Manage sharing for' : 'Share'} all your ${section.label}`} />
               </li>;
             })}
             {hasMedical && <li>

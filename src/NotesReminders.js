@@ -913,8 +913,8 @@ const NotesReminders = forwardRef(function NotesReminders({ startOnFirstTab = fa
                 title="Lock this note again" onClick={() => lockNotes(selectedNote.id)}>Lock now</button>}
               {selectedNote.access !== 'view' && <button type="button" disabled={busy || switchingNote}
                 onClick={() => editNoteMetadata(selectedNote, 'title')}>Rename</button>}
-              {selectedNote.is_owner !== false && <button type="button" disabled={busy}
-                onClick={() => setNoteShare(selectedNote)}>Share</button>}
+              {selectedNote.is_owner !== false && <ActionIconButton action="share" label="Share note" disabled={busy}
+                onClick={() => setNoteShare(selectedNote)} />}
               {selectedNote.access !== 'view' && <ActionIconButton action="delete" label="Move note to Trash" disabled={busy}
                 onClick={() => trashNote(selectedNote)} />}
               <NoteMoreMenu note={selectedNote} disabled={busy || switchingNote} locked={selectedLocked}

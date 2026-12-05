@@ -75,8 +75,7 @@ export default function TravelWishlist({ items, restaurants, onChanged, onPlanTr
           <div className="tx-row-actions">
             {item.access === 'edit' && <button type="button" className="secondary-button" onClick={() => onPlanTrip(item)}><AddIcon />Plan a trip</button>}
             {mapsLink(item) && <a className="tx-link-button" href={mapsLink(item)} target="_blank" rel="noreferrer">Map ↗</a>}
-            {item.isOwner && <button type="button" className="tx-link-button" onClick={() => setDialog({ type: 'share', item })}
-              aria-label={`Share ${item.name}`}>Share</button>}
+            {item.isOwner && <ActionIconButton action="share" label={`Share ${item.name}`} onClick={() => setDialog({ type: 'share', item })} />}
             {item.access === 'edit' && <ActionIconButton action="edit" label={`Edit ${item.name}`} onClick={() => setDialog({ type: 'edit', item })} />}
             {item.access === 'edit' && <ActionIconButton action="delete" label={`Remove ${item.name} from wishlist`}
               onClick={() => setDialog({ type: 'delete', item })} />}
