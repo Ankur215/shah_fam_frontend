@@ -74,6 +74,41 @@ test('lets a super admin update the active family name and theme', async () => {
   );
 });
 
+test.each([
+  ['Teal', 'teal'],
+  ['Forest', 'forest'],
+  ['Plum', 'plum'],
+  ['Navy', 'navy'],
+  ['Cocoa', 'cocoa'],
+  ['Burgundy', 'burgundy'],
+  ['Emerald', 'emerald'],
+  ['Cobalt', 'cobalt'],
+  ['Violet', 'violet'],
+  ['Raspberry', 'raspberry'],
+  ['Ruby', 'ruby'],
+  ['Olive', 'olive'],
+])('selects and saves the %s family theme', async (label, theme) => {
+  const onUserUpdated = jest.fn();
+  global.fetch = jest.fn((url, options) => Promise.resolve(
+    options?.method === 'PUT'
+      ? apiResponse({ id: 1, familyName: 'Family', theme })
+      : apiResponse([])
+  ));
+  render(<AccountManagement authUser={{
+    id: 1, role: 'super_admin', workspaceId: 1, currentWorkspaceId: 1, familyName: 'Family', theme: 'sage',
+  }} onUserUpdated={onUserUpdated} />);
+  fireEvent.click(screen.getByRole('button', { name: 'Settings' }));
+  fireEvent.click(screen.getByRole('radio', { name: label }));
+  expect(screen.getByRole('radio', { name: label })).toBeChecked();
+  fireEvent.click(screen.getByRole('button', { name: 'Save family appearance' }));
+  await waitFor(() => expect(onUserUpdated).toHaveBeenCalledWith(
+    expect.objectContaining({ familyName: 'Family', theme })
+  ));
+  expect(global.fetch).toHaveBeenCalledWith('/api/super-admin/workspaces/1', expect.objectContaining({
+    method: 'PUT', body: JSON.stringify({ familyName: 'Family', theme }),
+  }));
+});
+
 test('filters accounts by email or role and shows the matching count', async () => {
   global.fetch = jest.fn()
     .mockResolvedValueOnce(apiResponse([

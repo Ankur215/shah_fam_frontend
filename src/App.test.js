@@ -323,7 +323,7 @@ test('shows the family member empty state after loading members from the API', a
   expect(global.fetch).toHaveBeenCalledWith('/api/family-members');
 });
 
-test('shows and updates the family name and theme from settings', async () => {
+test.each([['Lavender', 'lavender'], ['Teal', 'teal'], ['Cobalt', 'cobalt']])('shows and updates the family name and %s theme from settings', async (label, theme) => {
   const user = {
     id: 1,
     email: 'admin@example.com',
@@ -339,7 +339,7 @@ test('shows and updates the family name and theme from settings', async () => {
       return Promise.resolve(apiResponse({
         id: 1,
         familyName: 'Another Family',
-        theme: 'lavender',
+        theme,
       }));
     }
     return Promise.resolve(apiResponse([]));
@@ -355,10 +355,10 @@ test('shows and updates the family name and theme from settings', async () => {
   fireEvent.change(screen.getByLabelText('Family name'), {
     target: { value: 'Another Family' },
   });
-  fireEvent.click(screen.getByRole('radio', { name: 'Lavender' }));
+  fireEvent.click(screen.getByRole('radio', { name: label }));
   fireEvent.click(screen.getByRole('button', { name: 'Save family appearance' }));
   expect(await screen.findByLabelText('Another Family introduction')).toBeInTheDocument();
-  expect(document.querySelector('.app-shell')).toHaveAttribute('data-theme', 'lavender');
+  expect(document.querySelector('.app-shell')).toHaveAttribute('data-theme', theme);
 });
 
 test('opens introduction from the logo and explains account module access', async () => {

@@ -117,6 +117,174 @@ button {
   --family-muted-accent: #6878a4;
 }
 
+.app-shell[data-theme='teal'] {
+  --family-primary: #26756f;
+  --family-primary-dark: #1e5e59;
+  --family-primary-strong: #194f4b;
+  --family-tint: #e8f4f2;
+  --family-soft: #dcefeb;
+  --family-focus: #70a9a2;
+  --family-canvas: #f3f9f8;
+  --family-border: #d9eae7;
+  --family-heading: #25504c;
+  --family-text: #263f3d;
+  --family-muted-accent: #4c7773;
+}
+
+.app-shell[data-theme='forest'] {
+  --family-primary: #426c4d;
+  --family-primary-dark: #35583e;
+  --family-primary-strong: #2b4a34;
+  --family-tint: #edf4ed;
+  --family-soft: #e3eee4;
+  --family-focus: #83a58a;
+  --family-canvas: #f6f9f5;
+  --family-border: #dfe9df;
+  --family-heading: #354e3a;
+  --family-text: #303e32;
+  --family-muted-accent: #597960;
+}
+
+.app-shell[data-theme='plum'] {
+  --family-primary: #745178;
+  --family-primary-dark: #5e4162;
+  --family-primary-strong: #503653;
+  --family-tint: #f4edf5;
+  --family-soft: #eee3ef;
+  --family-focus: #aa85ad;
+  --family-canvas: #faf6fa;
+  --family-border: #eadfea;
+  --family-heading: #503b52;
+  --family-text: #403241;
+  --family-muted-accent: #806583;
+}
+
+.app-shell[data-theme='navy'] {
+  --family-primary: #435579;
+  --family-primary-dark: #354462;
+  --family-primary-strong: #2b3852;
+  --family-tint: #edf1f7;
+  --family-soft: #e3e9f2;
+  --family-focus: #8495b5;
+  --family-canvas: #f5f7fa;
+  --family-border: #dfe5ee;
+  --family-heading: #39475f;
+  --family-text: #303b4d;
+  --family-muted-accent: #647592;
+}
+
+.app-shell[data-theme='cocoa'] {
+  --family-primary: #79594b;
+  --family-primary-dark: #62483c;
+  --family-primary-strong: #533c32;
+  --family-tint: #f5efeb;
+  --family-soft: #eee5df;
+  --family-focus: #ae8c7d;
+  --family-canvas: #faf7f5;
+  --family-border: #eae1db;
+  --family-heading: #514039;
+  --family-text: #403630;
+  --family-muted-accent: #80695c;
+}
+
+.app-shell[data-theme='burgundy'] {
+  --family-primary: #854453;
+  --family-primary-dark: #6c3643;
+  --family-primary-strong: #5b2c38;
+  --family-tint: #f8edef;
+  --family-soft: #f2e3e6;
+  --family-focus: #b97d8a;
+  --family-canvas: #fbf6f7;
+  --family-border: #ecdee1;
+  --family-heading: #593841;
+  --family-text: #443137;
+  --family-muted-accent: #89606a;
+}
+
+.app-shell[data-theme='emerald'] {
+  --family-primary: #087650;
+  --family-primary-dark: #075f40;
+  --family-primary-strong: #064e35;
+  --family-tint: #e6f5ed;
+  --family-soft: #d7eee2;
+  --family-focus: #53a883;
+  --family-canvas: #f3faf6;
+  --family-border: #d6ebde;
+  --family-heading: #23513a;
+  --family-text: #263d31;
+  --family-muted-accent: #4a7860;
+}
+
+.app-shell[data-theme='cobalt'] {
+  --family-primary: #2455b4;
+  --family-primary-dark: #1d448f;
+  --family-primary-strong: #193a7a;
+  --family-tint: #eaf0fc;
+  --family-soft: #dfe8fa;
+  --family-focus: #7b9bdf;
+  --family-canvas: #f5f8fe;
+  --family-border: #dbe5f6;
+  --family-heading: #2b426d;
+  --family-text: #28374f;
+  --family-muted-accent: #536f9e;
+}
+
+.app-shell[data-theme='violet'] {
+  --family-primary: #7135ad;
+  --family-primary-dark: #5a2a8b;
+  --family-primary-strong: #4b2375;
+  --family-tint: #f2ecfa;
+  --family-soft: #e9e0f6;
+  --family-focus: #a884cf;
+  --family-canvas: #faf7fd;
+  --family-border: #e6dcf2;
+  --family-heading: #4a3863;
+  --family-text: #3b304a;
+  --family-muted-accent: #796195;
+}
+
+.app-shell[data-theme='raspberry'] {
+  --family-primary: #aa257e;
+  --family-primary-dark: #881e65;
+  --family-primary-strong: #731955;
+  --family-tint: #faeaf5;
+  --family-soft: #f5deee;
+  --family-focus: #ce78b2;
+  --family-canvas: #fdf6fa;
+  --family-border: #efdce9;
+  --family-heading: #633b57;
+  --family-text: #4a303f;
+  --family-muted-accent: #96647f;
+}
+
+.app-shell[data-theme='ruby'] {
+  --family-primary: #b32c47;
+  --family-primary-dark: #902338;
+  --family-primary-strong: #7a1d30;
+  --family-tint: #fbecef;
+  --family-soft: #f6dfe4;
+  --family-focus: #d17b8a;
+  --family-canvas: #fdf7f8;
+  --family-border: #f0dce0;
+  --family-heading: #653943;
+  --family-text: #4b3036;
+  --family-muted-accent: #99616b;
+}
+
+.app-shell[data-theme='olive'] {
+  --family-primary: #637100;
+  --family-primary-dark: #4f5b00;
+  --family-primary-strong: #434d00;
+  --family-tint: #f2f5e5;
+  --family-soft: #e9efd7;
+  --family-focus: #a4af5a;
+  --family-canvas: #f9faf3;
+  --family-border: #e5e9d4;
+  --family-heading: #4c5329;
+  --family-text: #3d402c;
+  --family-muted-accent: #737b4d;
+}
+
 .sidebar {
   position: fixed;
   inset: 0 auto 0 0;
