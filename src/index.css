@@ -98,7 +98,6 @@ span.icon-badge, i.icon-badge {
   cursor: pointer;
 }
 .action-icon-button .button-icon { width: 18px; height: 18px; margin: 0; }
-.action-icon-delete { color: #a45c4d; }
 .action-icon-button:hover:not(:disabled) { background: var(--family-tint); }
 .action-icon-button:focus-visible { outline: 2px solid var(--family-focus); outline-offset: 2px; }
 .action-icon-button:disabled { cursor: not-allowed; opacity: 0.5; }

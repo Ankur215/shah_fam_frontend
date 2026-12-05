@@ -122,7 +122,7 @@
 .nr-reminder-list-title { flex: 1; margin: 0; color: var(--family-heading); font: 500 24px Georgia, serif; overflow-wrap: anywhere; }
 .nr-reminder-list-content { display: grid; gap: 18px; }
 .nr-add-reminder label { display: grid; gap: 6px; color: var(--family-heading); font-size: 12px; font-weight: 700; }
-.nr-add-reminder input {
+.nr-add-reminder input, .nr-add-reminder select {
   width: 100%;
   min-width: 0;
   padding: 11px 12px;
@@ -143,8 +143,12 @@
 .nr-reminder-item-body h3.nr-reminder-item-completed { text-decoration: line-through; color: #66706a; }
 .nr-reminder-item-body p { margin: 5px 0; color: #66706a; font-size: 13px; white-space: pre-wrap; overflow-wrap: anywhere; }
 .nr-reminder-item-body .nr-actions { margin-top: 9px; }
-.nr-add-reminder { display: grid; gap: 8px; padding: 14px; border: 1px solid var(--family-border); border-radius: 12px; background: var(--family-canvas); }
-.nr-add-reminder > div { display: flex; gap: 8px; }
+.nr-add-reminder { display: grid; gap: 8px; margin-bottom: 16px; padding: 14px; border: 1px solid var(--family-border); border-radius: 12px; background: var(--family-canvas); }
+.nr-add-reminder-header { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 6px 16px; }
+.nr-add-reminder-header h3 { margin: 0; color: var(--family-heading); font-size: 14px; }
+.nr-add-reminder-header label { display: flex; flex: 1 1 290px; align-items: center; gap: 8px; min-width: 0; max-width: 360px; }
+.nr-add-reminder-header select { flex: 1 1 140px; width: auto; min-height: 40px; padding: 6px 10px; }
+.nr-add-reminder .nr-line-new { padding: 0; }
 .nr-rich-editor .tiptap { position: relative; min-height: 180px; padding: 18px; border: 1px solid var(--family-border); border-radius: 12px; color: var(--family-text); font-size: 15px; line-height: 1.75; overflow-wrap: anywhere; }
 .nr-inline-editor .nr-rich-editor .tiptap { min-height: max(480px, 55vh); }
 .nr-rich-editor .tiptap:focus { outline: 2px solid var(--family-focus); outline-offset: 1px; }
@@ -210,7 +214,6 @@
   font-weight: 600;
 }
 .nr-actions button:hover, .nr-format button:hover, .nr-link:hover { background: var(--family-soft); }
-.nr-actions button.action-icon-delete, .nr-line-actions button.action-icon-delete { color: #a45c4d; }
 .nr-list { display: grid; gap: 8px; }
 .nr-reminder { flex-wrap: wrap; min-width: 0; padding: 16px 0; border-bottom: 1px solid var(--family-border); }
 .nr-reminder:last-child { border-bottom: 0; }

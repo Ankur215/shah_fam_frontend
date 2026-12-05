@@ -304,20 +304,25 @@ export function ReminderWorkspace({
           </div>}
         </div>
         {filterUi}
-        {renderSections(sections, currentView.label, smartView === 'all')}
-        {!sections.length && <EmptyState icon={activeFilterCount ? '⌕' : currentView.icon} color={activeFilterCount ? 'gray' : SMART_COLORS[smartView]}
-          title={activeFilterCount ? 'No reminders match these filters.' : SMART_EMPTY[smartView]} />}
-        {canAddInSmart && <>
-          <label>List for new reminder <select value={smartList?.id ?? ''} onChange={(event) => setSmartListId(event.target.value)}>
-            <option value="">Choose a list</option>
-            {editableLists.map((list) => <option key={list.id} value={list.id}>{list.name}</option>)}
-          </select></label>
+        {canAddInSmart && <section className="nr-add-reminder" aria-label="Add a reminder">
+          <div className="nr-add-reminder-header">
+            <h3>Add a reminder</h3>
+            <label>List for new reminder
+              <select value={smartList?.id ?? ''} onChange={(event) => setSmartListId(event.target.value)}>
+                <option value="">Choose a list</option>
+                {editableLists.map((list) => <option key={list.id} value={list.id}>{list.name}</option>)}
+              </select>
+            </label>
+          </div>
           {smartList && <ul className="nr-lines" aria-label="Add a reminder">
             <NewReminderLine key={smartList.id} inputRef={newLine} busy={busy} now={now} defaults={smartDefaults[smartView]}
               placeholder={`New reminder in ${smartList.name}`}
               onAdd={(fields) => onAddItem(fields, smartList.id)} />
           </ul>}
-        </>}
+        </section>}
+        {renderSections(sections, currentView.label, smartView === 'all')}
+        {!sections.length && <EmptyState icon={activeFilterCount ? '⌕' : currentView.icon} color={activeFilterCount ? 'gray' : SMART_COLORS[smartView]}
+          title={activeFilterCount ? 'No reminders match these filters.' : SMART_EMPTY[smartView]} />}
         {smartView in smartDefaults && !editableLists.length && <p className="nr-help">Create a reminder list to add reminders.</p>}
       </> : selected ? <>
         <div className="nr-note-detail-toolbar">

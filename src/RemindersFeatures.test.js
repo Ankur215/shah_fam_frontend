@@ -121,6 +121,27 @@ test('adding a reminder in Today requires choosing a list and gives it today\'s 
   }));
 });
 
+test('adds a flagged reminder to the selected editable list from the quick-add area', async () => {
+  const server = fakeServer({ lists: [
+    defaultList,
+    { id: 11, name: 'Shared', access: 'view' },
+    { id: 12, name: 'Personal', access: 'edit' },
+  ] });
+  const smart = within(await openReminders());
+  fireEvent.click(smart.getByRole('button', { name: 'Flagged, 0' }));
+  const quickAdd = within(screen.getByRole('region', { name: 'Add a reminder' }));
+  const list = quickAdd.getByRole('combobox', { name: 'List for new reminder' });
+  expect(within(list).queryByRole('option', { name: 'Shared' })).not.toBeInTheDocument();
+  fireEvent.change(list, { target: { value: '12' } });
+  const line = quickAdd.getByRole('textbox', { name: 'New reminder' });
+  fireEvent.change(line, { target: { value: 'Check plans' } });
+  fireEvent.keyDown(line, { key: 'Enter' });
+  await screen.findByRole('textbox', { name: 'Reminder Check plans' });
+  expect(server.reminders[0]).toEqual(expect.objectContaining({
+    title: 'Check plans', list_id: 12, is_flagged: true,
+  }));
+});
+
 test('empty and view-only lists cannot be used to add reminders', async () => {
   fakeServer({ lists: [] });
   const { unmount } = render(<NotesReminders />);
@@ -420,8 +441,9 @@ test('Today labels both its groups when there are overdue reminders', async () =
   const smart = within(await openReminders());
   fireEvent.click(smart.getByRole('button', { name: 'Today, 2' }));
   const detail = within(screen.getByLabelText('Reminder list detail'));
-  expect(detail.getAllByRole('heading', { level: 3 }).map((heading) => heading.textContent)).toEqual(['Overdue', 'Today']);
+  expect(within(detail.getByRole('region', { name: 'Overdue' })).getByRole('heading', { name: 'Overdue' })).toBeInTheDocument();
+  expect(within(detail.getByRole('region', { name: 'Today' })).getByRole('heading', { name: 'Today' })).toBeInTheDocument();
   // With nothing overdue, the only group does not repeat the page title.
   fireEvent.click(detail.getByRole('button', { name: 'Complete Late one' }));
-  await waitFor(() => expect(detail.queryAllByRole('heading', { level: 3 })).toHaveLength(0));
+  await waitFor(() => expect(within(detail.getByRole('region', { name: 'Today' })).queryByRole('heading')).not.toBeInTheDocument());
 });

@@ -257,7 +257,6 @@
   opacity: 0.6;
 }
 .account-actions button.action-icon-button { border-color: transparent; background: transparent; color: var(--family-primary); }
-.account-actions button.action-icon-delete { color: #a45c4d; }
 .account-actions button.action-icon-button:hover:not(:disabled) { background: var(--family-tint); }
 
 .account-role {
