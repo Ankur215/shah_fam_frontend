@@ -5,7 +5,7 @@ import FAMILY_THEMES from './familyThemes';
 import FormDialog from './FormDialog';
 import { ActionIconButton, AddIcon, SettingsIcon, TabIcon } from './icons';
 import EmptyState from './EmptyState';
-import { ACCOUNTS_ICON_COLOR } from './sections';
+import { ACCOUNTS_ICON_COLOR, SECTIONS } from './sections';
 
 const ACCESS_MODULES = {
   family: 'Family members and family tree',
@@ -14,6 +14,8 @@ const ACCESS_MODULES = {
   charity: 'Charity',
   notes: 'Notes, Reminders, Habits',
   travel: 'Travel & Experiences',
+  ...Object.fromEntries(SECTIONS.filter((section) => section.standalone)
+    .map((section) => [section.accessPages[0], section.label])),
 };
 const DEFAULT_ACCESS_PAGES = ['family', 'medical'];
 const noThemePreview = () => {};

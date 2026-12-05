@@ -1,0 +1,6 @@
+.module-toolbar {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 16px;
+  padding: 10px 14px; border: 1px solid var(--family-border); border-radius: 12px; background: #fff;
+}
+.module-toolbar-search { flex: 1 1 260px; max-width: 420px; height: 37px; }
+.module-toolbar-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }

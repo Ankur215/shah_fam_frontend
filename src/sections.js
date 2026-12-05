@@ -7,6 +7,8 @@
 //   pages       – the app pages that belong to it (used to highlight the
 //                 sidebar item while one of them is open)
 //   shortLabel  – the name under the icon in the phone navigation bar
+//   standalone  – a self-contained module registered in modules.js; Your access
+//                 and User accounts list it automatically
 //   items       – separate sidebar entries for one section's tabs (Notes,
 //                 Reminders and Habits share a page but each gets an entry)
 export const REMINDERS_ICON_COLOR = 'amber';
@@ -83,6 +85,18 @@ export const SECTIONS = [
     color: 'indigo',
     accessPages: ['travel'],
     pages: ['travel'],
+  },
+  {
+    id: 'documents',
+    label: 'Documents Vault',
+    shortLabel: 'Documents',
+    title: 'Documents Vault',
+    description: 'Store, organize, and share important family documents securely.',
+    icon: '📚',
+    color: 'brown',
+    accessPages: ['documents'],
+    pages: ['documents'],
+    standalone: true,
   },
 ];
 

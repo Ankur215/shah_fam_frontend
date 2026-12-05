@@ -1,6 +1,7 @@
 import { Suspense, lazy, useEffect, useMemo, useRef, useState } from 'react';
 import './App.css';
 import CharityLog from './CharityLog';
+import { STANDALONE_MODULES, standaloneModule } from './modules';
 import FamilyGraph from './FamilyGraph';
 import GiftLog from './GiftLog';
 import UpcomingCelebration from './UpcomingCelebration';
@@ -82,8 +83,20 @@ function App() {
   const [familyNotice, setFamilyNotice] = useState(null);
   // "Show in tree" from the members list: { id } (a new object per request).
   const [graphFocus, setGraphFocus] = useState(null);
+  
+  // Parse the requested page from the URL path on initial load
+  const getInitialPage = () => {
+    const path = window.location.pathname;
+    if (path === '/' || path === '') return 'intro';
+    // Extract page from path: /documents -> 'documents', /members -> 'members', etc.
+    const page = path.substring(1).split('/')[0];
+    return page || 'intro';
+  };
+  
+  const [requestedPage] = useState(getInitialPage);
+  
   const configuredAccessPages = authUser?.role === 'super_admin'
-    ? ['family', 'medical', 'gifts', 'charity', 'notes', 'travel']
+    ? ['family', 'medical', 'gifts', 'charity', 'notes', 'travel', ...STANDALONE_MODULES.map((module) => module.page)]
     : authUser?.accessPages || ['family', 'medical'];
   const accessPages = [...configuredAccessPages, 'milestones'];
   const hasFamilyPageAccess = accessPages.includes('family');
@@ -92,6 +105,8 @@ function App() {
   const hasCharityPageAccess = accessPages.includes('charity');
   const hasNotesPageAccess = accessPages.includes('notes');
   const hasTravelPageAccess = accessPages.includes('travel');
+  const standaloneAccess = STANDALONE_MODULES.filter((module) => accessPages.includes(module.page))
+    .map((module) => module.page).join(',');
   const hasAnyModuleAccess = accessPages.length > 0;
   // Reminder notifications work on every page, not only Notes, Reminders, Habits.
   useReminderNotifications(Boolean(authUser) && hasNotesPageAccess,
@@ -108,7 +123,7 @@ function App() {
             ? 'notes'
             : hasTravelPageAccess
               ? 'travel'
-              : 'milestones';
+              : STANDALONE_MODULES.find((module) => accessPages.includes(module.page))?.page || 'milestones';
 
   useEffect(() => {
     let isCurrent = true;
@@ -165,12 +180,19 @@ function App() {
       charity: hasCharityPageAccess,
       notes: hasNotesPageAccess,
       travel: hasTravelPageAccess,
+      ...Object.fromEntries(STANDALONE_MODULES.map((module) => [module.page, standaloneAccess.split(',').includes(module.page)])),
       intro: true,
       help: true,
       accounts: ['admin', 'super_admin'].includes(authUser.role),
       'no-access': !hasAnyModuleAccess,
     };
-    if (
+    
+    // If we're at the intro page and the user requested a specific page via URL, try to honor that
+    if (activePage === 'intro' && requestedPage !== 'intro' && pageAccess[requestedPage]) {
+      setActivePage(requestedPage);
+    }
+    // Otherwise, enforce access control
+    else if (
       pageAccess[activePage] === false ||
       (activePage === 'no-access' && hasAnyModuleAccess)
     ) {
@@ -187,6 +209,8 @@ function App() {
     hasMedicalPageAccess,
     hasNotesPageAccess,
     hasTravelPageAccess,
+    standaloneAccess,
+    requestedPage,
   ]);
 
   function openMemberForm(member = null, draft = null) {
@@ -517,6 +541,7 @@ function App() {
     if (section.id === 'family') navigateTo('members', { resetFamily: true });
     else if (section.id === 'notes') openNotesView('Notes');
     else if (section.id === 'giving') navigateTo(hasGiftsPageAccess ? 'gifts' : 'charity');
+    else if (standaloneModule(section.pages[0])) navigateTo(section.pages[0]);
     else if (section.id === 'medical' || section.id === 'travel') {
       if (activePage === section.id) {
         setSearchRequest(null);
@@ -751,6 +776,7 @@ function App() {
             access={{
               family: hasFamilyPageAccess, milestones: true, notes: hasNotesPageAccess, gifts: hasGiftsPageAccess,
               charity: hasCharityPageAccess, medical: hasMedicalPageAccess, travel: hasTravelPageAccess,
+              ...Object.fromEntries(STANDALONE_MODULES.map((module) => [module.page, accessPages.includes(module.page)])),
             }}
             members={hasFamilyPageAccess ? members.map((member) => ({
               ...member, relationship: relationshipText(member, relationshipLabels),
@@ -1120,6 +1146,12 @@ function App() {
             searchRequest={searchRequest?.section === 'notes' ? searchRequest : null}
             key={authUser.currentWorkspaceId || authUser.workspaceId}
           />
+        ) : standaloneModule(activePage) && accessPages.includes(activePage) ? (
+          (() => {
+            const { Component } = standaloneModule(activePage);
+            return <Component key={authUser.currentWorkspaceId || authUser.workspaceId}
+              searchRequest={searchRequest?.section === activePage ? searchRequest : null} />;
+          })()
         ) : (
           <section className="page-content">
             <h1>This page is not available</h1>

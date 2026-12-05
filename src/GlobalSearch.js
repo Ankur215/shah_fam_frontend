@@ -1,11 +1,12 @@
 // Search across every section the person can open: family members, notes,
-// reminders, habits, gifts, charity, medical reports and travel. Results are
+// reminders, habits, gifts, charity, medical reports, travel and every standalone module. Results are
 // grouped by section; choosing one opens that section with its own search
 // filled in, so the item is right there.
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { API_URL, apiJson } from './api';
 import { medicalApi } from './medicalApi';
-import { REMINDERS_ICON_COLOR } from './sections';
+import { STANDALONE_MODULES } from './modules';
+import { REMINDERS_ICON_COLOR, SECTIONS } from './sections';
 
 const GROUP_LIMIT = 5;
 const EMPTY_TRAVEL = { query: '', results: [], loading: false, error: false };
@@ -22,6 +23,16 @@ const SOURCES = [
   { id: 'medical', label: 'Medical reports', icon: '✚', color: 'red', access: 'medical', url: '/api/medical/reports' },
   { id: 'travel', label: 'Travel & Experiences', icon: '✈', color: 'indigo', access: 'travel' },
 ];
+
+// Standalone modules join the search from their registry entry (modules.js); no edit here.
+const MODULE_SOURCES = STANDALONE_MODULES.filter((module) => module.search).map((module) => {
+  const section = SECTIONS.find((item) => item.pages.includes(module.page));
+  return {
+    id: module.page, label: section.label, icon: section.icon, color: section.color, access: module.page,
+    url: module.search.url, listKey: module.search.listKey, describe: module.search.describe,
+  };
+});
+const ALL_SOURCES = [...SOURCES, ...MODULE_SOURCES];
 
 function plainText(html) {
   return String(html || '').replace(/<[^>]*>/g, ' ').replace(/&nbsp;/g, ' ').replace(/\s+/g, ' ').trim();
@@ -93,7 +104,7 @@ export default function GlobalSearch({ access, members, onOpen }) {
   const input = useRef(null);
   const trigger = useRef(null);
   const titleId = useId();
-  const sources = SOURCES.filter((source) => access[source.access]);
+  const sources = ALL_SOURCES.filter((source) => access[source.access]);
 
   // Load each section's records when the panel opens (fresh each time).
   useEffect(() => {
@@ -110,6 +121,8 @@ export default function GlobalSearch({ access, members, onOpen }) {
         if (result.status === 'fulfilled' && remote[index].id === 'medical') {
           next.medical = result.value.records;
           if (result.value.incomplete) errors.push(remote[index].label);
+        } else if (result.status === 'fulfilled' && remote[index].listKey && Array.isArray(result.value?.[remote[index].listKey])) {
+          next[remote[index].id] = result.value[remote[index].listKey];
         } else if (result.status === 'fulfilled' && Array.isArray(result.value)) next[remote[index].id] = result.value;
         else errors.push(remote[index].label);
       });
@@ -157,7 +170,7 @@ export default function GlobalSearch({ access, members, onOpen }) {
         })) : [];
       } else {
         const records = source.id === 'members' ? members : data[source.id] || [];
-        items = records.map((item) => ({ item, ...describe(source.id, item) }))
+        items = records.map((item) => ({ item, ...(source.describe || ((record) => describe(source.id, record)))(item) }))
           .filter((entry) => entry.title && matches(entry.text, words))
           .map((entry) => ({
             key: source.id === 'medical' ? `${entry.item.searchProfile.key}:${entry.item.id}` : entry.item.id,

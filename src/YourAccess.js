@@ -3,7 +3,7 @@
 // the signed-in account at the foot of the sidebar, so every account can
 // reach it.
 import FormDialog from './FormDialog';
-import { REMINDERS_ICON_COLOR } from './sections';
+import { REMINDERS_ICON_COLOR, SECTIONS } from './sections';
 
 // One entry per place in the sidebar. `access` is the account permission that
 // opens it: Notes, Reminders and Habits share one permission; Gifts and
@@ -27,6 +27,10 @@ const ACCESS_ITEMS = [
     description: 'Family health information, medical reports and readings.' },
   { id: 'travel', access: 'travel', title: 'Travel & Experiences', icon: '✈', color: 'indigo',
     description: 'Trips, restaurants, dishes and favorite places, with a map and insights.' },
+  ...SECTIONS.filter((section) => section.standalone).map((section) => ({
+    id: section.id, access: section.accessPages[0], title: section.title, icon: section.icon,
+    color: section.color, description: section.description,
+  })),
 ];
 
 function AccessGroup({ heading, label, items, status, enabled }) {
