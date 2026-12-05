@@ -51,6 +51,8 @@ function App() {
   const [activePage, setActivePage] = useState('intro');
   const [familyTab, setFamilyTab] = useState('members');
   const notesModuleRef = useRef(null);
+  const medicalModuleRef = useRef(null);
+  const travelModuleRef = useRef(null);
   // Which Notes tab is showing (for the sidebar), and which to open next.
   const [notesView, setNotesView] = useState('Notes');
   const [notesStartView, setNotesStartView] = useState('Notes');
@@ -513,6 +515,13 @@ function App() {
     if (section.id === 'family') navigateTo('members', { resetFamily: true });
     else if (section.id === 'notes') openNotesView('Notes');
     else if (section.id === 'giving') navigateTo(hasGiftsPageAccess ? 'gifts' : 'charity');
+    else if (section.id === 'medical' || section.id === 'travel') {
+      setSearchRequest(null);
+      if (activePage === section.id) {
+        const moduleRef = section.id === 'medical' ? medicalModuleRef : travelModuleRef;
+        moduleRef.current?.openFirstTab();
+      } else navigateTo(section.id);
+    }
     else navigateTo(section.id);
   }
 
@@ -543,6 +552,8 @@ function App() {
     } else if (['Notes', 'Reminders', 'Habits'].includes(target)) {
       if (query) openSearchResult({ section: target.toLowerCase(), query });
       else openNotesView(target);
+    } else if (target === 'medical' || target === 'travel') {
+      openSection({ id: target });
     } else navigateTo(target);
   }
 
@@ -772,6 +783,7 @@ function App() {
               if (id === 'family') navigateTo('members', { resetFamily: true });
               else if (id === 'giving') navigateTo(hasGiftsPageAccess ? 'gifts' : 'charity');
               else if (['Notes', 'Reminders', 'Habits'].includes(id)) openNotesView(id);
+              else if (id === 'medical' || id === 'travel') openSection({ id });
               else navigateTo(id);
             }}
             onOpenAccess={() => setShowAccess(true)}
@@ -789,12 +801,14 @@ function App() {
         ) : activePage === 'medical' && hasMedicalPageAccess ? (
           <MedicalReports
             key={authUser.currentWorkspaceId || authUser.workspaceId}
+            ref={medicalModuleRef}
+            startOnFirstTab
             canUseReminders={hasNotesPageAccess}
             searchRequest={searchRequest?.section === 'medical' ? searchRequest : null}
           />
         ) : activePage === 'travel' && hasTravelPageAccess ? (
           <Suspense fallback={<p className="page-content" role="status">Loading Travel & Experiences…</p>}>
-            <TravelExperiences key={authUser.currentWorkspaceId || authUser.workspaceId}
+            <TravelExperiences key={authUser.currentWorkspaceId || authUser.workspaceId} ref={travelModuleRef} startOnFirstTab
               searchRequest={searchRequest?.section === 'travel' ? searchRequest : null} />
           </Suspense>
         ) : activePage === 'milestones' ? (

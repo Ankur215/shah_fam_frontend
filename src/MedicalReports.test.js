@@ -81,6 +81,13 @@ test('overview shows counts, items to review and latest readings without judging
   expect(screen.queryByText(/improv|deteriorat|healthy|dangerous/i)).not.toBeInTheDocument();
 });
 
+test('an explicit sharing request opens Sharing even when starting on the first tab', async () => {
+  mockApi();
+  render(<MedicalReports startOnFirstTab searchRequest={{ tab: 'sharing' }} />);
+  const tabs = within(await screen.findByRole('navigation', { name: 'Medical report sections' }));
+  expect(await tabs.findByRole('button', { name: 'Sharing' })).toHaveAttribute('aria-pressed', 'true');
+});
+
 test('health readings table shows latest and previous results and a trend chart', async () => {
   mockApi();
   render(<MedicalReports />);

@@ -1,4 +1,5 @@
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { createRef } from 'react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import TravelExperiences from './TravelExperiences';
 import { AiResult } from './TravelAI';
 
@@ -67,6 +68,19 @@ test('a new family sees a welcome with ways to start', async () => {
   render(<TravelExperiences />);
   expect(await screen.findByRole('heading', { name: 'Your family’s memory book for travel and food' })).toBeInTheDocument();
   expect(screen.getByRole('button', { name: /Add a restaurant visit/ })).toBeInTheDocument();
+});
+
+test('a search request opens its results and resetting the section clears the search', async () => {
+  mockApi();
+  const ref = createRef();
+  render(<TravelExperiences ref={ref} startOnFirstTab searchRequest={{ query: 'mountain' }} />);
+  const search = screen.getByRole('searchbox', { name: 'Search all travel and restaurant memories' });
+  expect(search).toHaveValue('mountain');
+  act(() => ref.current.openFirstTab());
+  expect(search).toHaveValue('');
+  expect(within(screen.getByRole('navigation', { name: 'Travel sections' })).getByRole('button', { name: 'Overview' }))
+    .toHaveAttribute('aria-pressed', 'true');
+  await screen.findByRole('heading', { name: 'Your family’s memory book for travel and food' });
 });
 
 test('adding a restaurant visit needs only a name and date, and saves the visit with the restaurant', async () => {

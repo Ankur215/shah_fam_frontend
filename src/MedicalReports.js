@@ -2,7 +2,7 @@
 // records at a time (yours, a family member's you keep, or ones shared with
 // you), never mixed. Uploading and reading files runs in the background so the
 // rest of the page stays usable.
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { forwardRef, useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState } from 'react';
 import './MedicalReports.css';
 import EmptyState from './EmptyState';
 import UndoToast from './UndoToast';
@@ -125,10 +125,10 @@ function Overview({
   </div>;
 }
 
-export default function MedicalReports({ canUseReminders = false, searchRequest = null }) {
+const MedicalReports = forwardRef(function MedicalReports({ canUseReminders = false, searchRequest = null, startOnFirstTab = false }, ref) {
   const [profiles, setProfiles] = useState([]);
   const [profileKey, setProfileKey] = usePersistentState('medical.profile', '', (value) => typeof value === 'string');
-  const [tab, setTab] = usePersistentState('medical.tab', 'overview', (value) => TABS.some((item) => item.id === value));
+  const [tab, setTab] = usePersistentState('medical.tab', 'overview', (value) => TABS.some((item) => item.id === value), startOnFirstTab);
   const [reports, setReports] = useState([]);
   const [trashReports, setTrashReports] = useState([]);
   const [readings, setReadings] = useState([]);
@@ -156,6 +156,14 @@ export default function MedicalReports({ canUseReminders = false, searchRequest 
   const [uploads, setUploads] = useState([]);
   const [notice, setNotice] = useState(null);
   const scrollRef = useRef(0);
+
+  function showTab(id) {
+    setTab(id);
+    setShowTrash(false);
+    setOpenReportId(null);
+    setShowSummary(false);
+  }
+  useImperativeHandle(ref, () => ({ openFirstTab: () => showTab('overview') }));
 
   const profile = profiles.find((item) => item.key === profileKey) || profiles[0] || null;
   const isOwn = Boolean(profile?.isOwn);
@@ -372,7 +380,7 @@ export default function MedicalReports({ canUseReminders = false, searchRequest 
       {visibleTabs.map((item) => <button type="button" key={item.id}
         className={activeTab === item.id && !openReportId && !showSummary ? 'active' : ''}
         aria-pressed={activeTab === item.id && !openReportId && !showSummary}
-        onClick={() => { setTab(item.id); setShowTrash(false); setOpenReportId(null); setShowSummary(false); }}>
+        onClick={() => showTab(item.id)}>
         <TabIcon icon={item.icon} color={item.color} />{item.label}</button>)}
     </nav>
 
@@ -518,4 +526,6 @@ export default function MedicalReports({ canUseReminders = false, searchRequest 
 
     {notice && <UndoToast key={notice.id} message={notice.message} onDismiss={() => setNotice(null)} />}
   </section>;
-}
+});
+
+export default MedicalReports;

@@ -1,7 +1,7 @@
 // Travel & Experiences: a family memory book of trips, restaurants, dishes
 // and places — with a dashboard, journals, a map, analytics and AI search.
 // Everything shown comes from records the family has added.
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { forwardRef, useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState } from 'react';
 import './TravelExperiences.css';
 import FormDialog from './FormDialog';
 import UndoToast from './UndoToast';
@@ -156,8 +156,8 @@ function SearchResults({ query, results, error, loading, onOpen }) {
   </section>;
 }
 
-export default function TravelExperiences({ searchRequest = null }) {
-  const [tab, setTab] = usePersistentState('travel.tab', 'dashboard', (value) => TABS.some((item) => item.id === value));
+const TravelExperiences = forwardRef(function TravelExperiences({ searchRequest = null, startOnFirstTab = false }, ref) {
+  const [tab, setTab] = usePersistentState('travel.tab', 'dashboard', (value) => TABS.some((item) => item.id === value), startOnFirstTab);
   const [detail, setDetail] = useState(null); // { type: 'trip' | 'restaurant', id }
   const [trips, setTrips] = useState([]);
   const [restaurants, setRestaurants] = useState([]);
@@ -238,6 +238,7 @@ export default function TravelExperiences({ searchRequest = null }) {
     setQuery('');
     setTab(id);
   }
+  useImperativeHandle(ref, () => ({ openFirstTab: () => showTab('dashboard') }));
 
   function saved(type) {
     return (record, message) => {
@@ -345,4 +346,6 @@ export default function TravelExperiences({ searchRequest = null }) {
 
     {notice && <UndoToast key={notice.id} message={notice.message} onUndo={notice.onUndo} onDismiss={() => setNotice(null)} />}
   </section>;
-}
+});
+
+export default TravelExperiences;

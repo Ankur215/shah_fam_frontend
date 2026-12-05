@@ -853,6 +853,55 @@ test('opens the medical reports dashboard without any sample health data', async
   expect(screen.queryByText(/spirometry|bronchodilator/i)).not.toBeInTheDocument();
 });
 
+test.each([
+  ['Medical', 'Medical report sections', 'medical.tab', 'timeline', 'Timeline'],
+  ['Travel & Experiences', 'Travel sections', 'travel.tab', 'restaurants', 'Restaurants'],
+])('%s opens Overview on every sidebar click', async (section, navigation, storageKey, savedTab, otherTab) => {
+  window.localStorage.setItem(`shahFamily.${storageKey}`, JSON.stringify(savedTab));
+  global.fetch = jest.fn((url) => Promise.resolve(
+    url === '/api/auth/me' ? authenticatedResponse()
+      : url.startsWith('/api/travel/analytics') ? apiResponse({ summary: { trips: 0, restaurants: 0 }, recent: [] })
+        : url === '/api/medical/categories' ? apiResponse({ defaults: [], custom: [] })
+          : apiResponse([])
+  ));
+  render(<App />);
+  fireEvent.click(await findSidebarButton(section));
+  let tabs = within(await screen.findByRole('navigation', { name: navigation }));
+  expect(tabs.getByRole('button', { name: 'Overview' })).toHaveAttribute('aria-pressed', 'true');
+
+  fireEvent.click(tabs.getByRole('button', { name: otherTab }));
+  expect(tabs.getByRole('button', { name: otherTab })).toHaveAttribute('aria-pressed', 'true');
+  fireEvent.click(sidebarButton(section));
+  expect(tabs.getByRole('button', { name: 'Overview' })).toHaveAttribute('aria-pressed', 'true');
+
+  fireEvent.click(tabs.getByRole('button', { name: otherTab }));
+  fireEvent.click(sidebarButton('Family'));
+  fireEvent.click(sidebarButton(section));
+  tabs = within(await screen.findByRole('navigation', { name: navigation }));
+  expect(tabs.getByRole('button', { name: 'Overview' })).toHaveAttribute('aria-pressed', 'true');
+});
+
+test('medical search opens Reports, but a later sidebar click opens Overview', async () => {
+  global.fetch = jest.fn((url) => Promise.resolve(
+    url === '/api/auth/me' ? authenticatedResponse()
+      : url === '/api/medical/reports' ? apiResponse([{ id: 1, title: 'Blood report', tags: [] }])
+        : url === '/api/medical/categories' ? apiResponse({ defaults: [], custom: [] })
+          : apiResponse([])
+  ));
+  render(<App />);
+  fireEvent.click(await screen.findByRole('button', { name: 'Search everything…' }));
+  const search = within(screen.getByRole('dialog', { name: 'Search everything' }));
+  fireEvent.change(search.getByRole('searchbox'), { target: { value: 'Blood' } });
+  fireEvent.click(await search.findByRole('button', { name: /Blood report/ }));
+  let tabs = within(await screen.findByRole('navigation', { name: 'Medical report sections' }));
+  await waitFor(() => expect(tabs.getByRole('button', { name: 'Reports' })).toHaveAttribute('aria-pressed', 'true'));
+
+  fireEvent.click(sidebarButton('Family'));
+  fireEvent.click(sidebarButton('Medical'));
+  tabs = within(await screen.findByRole('navigation', { name: 'Medical report sections' }));
+  expect(tabs.getByRole('button', { name: 'Overview' })).toHaveAttribute('aria-pressed', 'true');
+});
+
 test('shows connected family members by generation in the family graph', async () => {
   const spouse = {
     ...savedMember,
