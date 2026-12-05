@@ -406,7 +406,7 @@ const MedicalReports = forwardRef(function MedicalReports({ canUseReminders = fa
           onClick={() => { setOpenReportId(null); setShowSummary(true); }}><DocumentIcon />Visit summary</button>}
         {isOwn && <>
           <button type="button" className="secondary-button" onClick={() => setDialog({ type: 'categories' })}><TagIcon />Categories</button>
-          <button type="button" className="secondary-button" onClick={() => setDialog({ type: 'manual' })}><EditIcon />Add readings by hand</button>
+          <button type="button" className="secondary-button" onClick={() => setDialog({ type: 'manual' })}><EditIcon />Manual readings</button>
           <button type="button" className="primary-button" onClick={() => setDialog({ type: 'upload' })}><UploadIcon />Upload reports</button>
         </>}
       </div>}

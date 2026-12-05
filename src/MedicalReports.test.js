@@ -216,8 +216,8 @@ test('manual entry posts readings and requires a test name and result', async ()
   const calls = mockApi({ '/api/medical/reports/manual': { ...OLDER, id: 12, sourceType: 'manual' } });
   render(<MedicalReports />);
   await screen.findByRole('list', { name: 'Summary' });
-  fireEvent.click(screen.getByRole('button', { name: 'Add readings by hand' }));
-  const dialog = screen.getByRole('dialog', { name: 'Add readings by hand' });
+  fireEvent.click(screen.getByRole('button', { name: 'Manual readings' }));
+  const dialog = screen.getByRole('dialog', { name: 'Manual readings' });
   fireEvent.change(within(dialog).getByLabelText('Test name'), { target: { value: 'Vitamin D' } });
   fireEvent.click(within(dialog).getByRole('button', { name: 'Save readings' }));
   expect(within(dialog).getByRole('alert')).toHaveTextContent('enter both the test name and the result');
@@ -269,8 +269,8 @@ test('records saved for a family member switch the page to that person', async (
   });
   render(<MedicalReports />);
   await screen.findByRole('list', { name: 'Summary' });
-  fireEvent.click(screen.getByRole('button', { name: 'Add readings by hand' }));
-  const dialog = screen.getByRole('dialog', { name: 'Add readings by hand' });
+  fireEvent.click(screen.getByRole('button', { name: 'Manual readings' }));
+  const dialog = screen.getByRole('dialog', { name: 'Manual readings' });
   expect(within(dialog).getByRole('option', { name: 'Me (my own records)' })).toBeInTheDocument();
   fireEvent.change(within(dialog).getByLabelText(/Whose report/), { target: { value: '17' } });
   fireEvent.change(within(dialog).getByLabelText('Test name'), { target: { value: 'TSH' } });

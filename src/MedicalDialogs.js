@@ -158,7 +158,7 @@ export function ManualEntryDialog({ categories, familyMembers, defaultMemberId =
     }
   }
 
-  return <FormDialog title="Add readings by hand" description="For results you have on paper or from a home device. They are marked as entered by hand." onClose={onClose} isBusy={isSaving}>
+  return <FormDialog title="Manual readings" description="For results you have on paper or from a home device. They are marked as entered manually." onClose={onClose} isBusy={isSaving}>
     <form className="med-form" onSubmit={submit}>
       <div className="med-form-row">
         <PersonField value={memberId} onChange={setMemberId} familyMembers={familyMembers} />
