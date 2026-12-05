@@ -813,7 +813,10 @@ function App() {
           </Suspense>
         ) : activePage === 'milestones' ? (
           <section className="page-content">
-            <h1>Milestones</h1>
+            <h1 className="visually-hidden">Milestones</h1>
+            <nav className="section-tabs milestone-tabs" aria-label="Milestone sections">
+              <button type="button" className="active" aria-current="page"><TabIcon glyph="⚑" color="purple" />Milestones</button>
+            </nav>
             <ImportantDates
               key={authUser.currentWorkspaceId || authUser.workspaceId}
               members={members}

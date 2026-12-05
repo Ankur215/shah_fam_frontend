@@ -1226,7 +1226,8 @@ button {
 }
 
 .medical-reports-page > .section-tabs,
-.travel-page > .section-tabs {
+.travel-page > .section-tabs,
+.milestone-tabs {
   min-width: 0;
   flex-wrap: wrap;
   overflow-x: visible;
@@ -1861,7 +1862,8 @@ button {
     scrollbar-width: none;
   }
   .medical-reports-page > .section-tabs,
-  .travel-page > .section-tabs {
+  .travel-page > .section-tabs,
+  .milestone-tabs {
     padding-right: 3px;
     -webkit-mask-image: none;
     mask-image: none;
