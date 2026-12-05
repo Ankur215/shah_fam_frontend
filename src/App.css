@@ -860,8 +860,10 @@ button {
   display: grid;
   grid-column: 1;
   grid-row: 1;
+  min-width: 0;
   gap: 4px;
   padding-left: 49px;
+  overflow-wrap: anywhere;
 }
 
 .member-name strong {
@@ -897,9 +899,11 @@ button {
 
 .member-detail {
   display: grid;
+  min-width: 0;
   gap: 5px;
   color: #59665d;
   font-size: 12px;
+  overflow-wrap: anywhere;
 }
 
 .gujarati-birthday {
@@ -1207,6 +1211,13 @@ button {
 .section-tabs button.active {
   background: var(--family-tint);
   color: var(--family-primary-strong);
+}
+
+.medical-reports-page > .section-tabs,
+.travel-page > .section-tabs {
+  min-width: 0;
+  flex-wrap: wrap;
+  overflow-x: visible;
 }
 
 .important-date-list { display: grid; }
@@ -1544,6 +1555,12 @@ button {
   }
 }
 
+@media (max-width: 1100px) {
+  .family-list-toolbar .member-toolbar.nr-search-toolbar { flex-wrap: wrap; }
+  .family-list-toolbar .nr-search-toolbar .search-box { flex: 1 1 100%; width: 100%; max-width: none; }
+  .family-list-toolbar .nr-search-toolbar .nr-search-actions { width: 100%; min-width: 0; flex-wrap: wrap; }
+}
+
 @media (max-width: 740px) {
   .app-shell {
     --page-gutter: 18px;
@@ -1754,6 +1771,11 @@ button {
     gap: 12px 9px;
   }
 
+  .member-relationship-field,
+  .member-gender-field {
+    grid-column: 1 / -1;
+  }
+
   .form-grid label {
     font-size: 11px;
   }
@@ -1828,6 +1850,12 @@ button {
     mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent);
     scrollbar-width: none;
   }
+  .medical-reports-page > .section-tabs,
+  .travel-page > .section-tabs {
+    padding-right: 3px;
+    -webkit-mask-image: none;
+    mask-image: none;
+  }
 }
 
 /* Whose point of view the automatic relationship labels use. */
@@ -1872,8 +1900,8 @@ button {
   }
 }
 
-/* Phones: name and actions on one line, dates underneath, so nothing is cut off. */
-@media (max-width: 480px) {
+/* Keep the name and actions together when the full list columns do not fit. */
+@media (max-width: 1100px) {
   .member-row {
     grid-template-columns: minmax(0, 1fr) auto;
     gap: 6px 8px;
@@ -1904,7 +1932,7 @@ button {
 
 /* Family members and Milestones: a search toolbar row (as in Notes and
    Reminders) above the list panel, instead of a repeated title. */
-.family-list-section { display: grid; gap: 12px; }
+.family-list-section { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
 .family-list-section > .members-panel:last-child { padding-top: 6px; }
 @media (max-width: 740px) {
   .family-list-toolbar .member-toolbar.nr-search-toolbar { flex-wrap: wrap; }

@@ -139,14 +139,14 @@ function MemberFormDialog({
               )}
             </label>
             {computedRelationship ? (
-              <div className="computed-relationship">
+              <div className="computed-relationship member-relationship-field">
                 <span>Relationship</span>
                 <strong>{computedRelationship}</strong>
                 <span className="field-hint">Worked out from the family tree</span>
                 <input type="hidden" name="relationship" value={editingMember?.relationship || ''} />
               </div>
             ) : (
-            <label>
+            <label className="member-relationship-field">
               Relationship
               <select
                 name="relationship"
@@ -193,7 +193,7 @@ function MemberFormDialog({
               )}
             </label>
             )}
-            <label>
+            <label className="member-gender-field">
               Gender
               <select
                 name="gender"
