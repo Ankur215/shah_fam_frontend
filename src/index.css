@@ -122,3 +122,128 @@ span.icon-badge, i.icon-badge {
 .tab-icon[data-icon='⌖']::before, .tab-icon[data-icon='⌂']::before, .tab-icon[data-icon='≡']::before {
   transform: translateY(-0.17em);
 }
+
+/* ---- Dropdowns ----
+   One look for every <select> on the site, drawn from the active family theme.
+   Each page's CSS still sets the size (height, padding, font size) that fits its
+   layout; the rules below set the shared look: border, radius, chevron, hover,
+   focus ring and the open list. The `:root ... :not()` selector is deliberately
+   stronger than the per-page rules so the theme always wins. */
+select {
+  min-height: 32px;
+  padding: 4px 10px;
+  font: inherit;
+  font-size: 13px;
+}
+
+:root select:not([multiple]):not([size]) {
+  -webkit-appearance: none;
+  appearance: none;
+  max-width: 100%;
+  padding-right: 30px;
+  border: 1px solid var(--family-border);
+  border-radius: 8px;
+  outline: none;
+  background-color: #fff;
+  /* Chevron in the theme color, built from gradients so it follows var(). */
+  background-image:
+    linear-gradient(45deg, transparent 50%, var(--family-primary) 50%),
+    linear-gradient(135deg, var(--family-primary) 50%, transparent 50%);
+  background-position: calc(100% - 15px) 50%, calc(100% - 10px) 50%;
+  background-size: 5px 5px, 5px 5px;
+  background-repeat: no-repeat;
+  color: var(--family-text);
+  accent-color: var(--family-primary);
+  cursor: pointer;
+  text-overflow: ellipsis;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+:root select:not([multiple]):not([size]):hover {
+  border-color: var(--family-focus);
+}
+
+:root select:not([multiple]):not([size]):focus,
+:root select:not([multiple]):not([size]):focus-visible {
+  border-color: var(--family-primary);
+  outline: none;
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--family-primary) 18%, transparent);
+}
+
+:root select:not([multiple]):not([size])[aria-invalid='true'] {
+  border-color: #c77b69;
+}
+
+:root select:not([multiple]):not([size]):disabled {
+  background-color: var(--family-canvas);
+  color: #8a938d;
+  cursor: not-allowed;
+  opacity: 0.8;
+}
+
+select option {
+  background: #fff;
+  color: var(--family-text);
+}
+
+/* Browsers that can style the open list (customizable select) get a themed
+   popup too; others keep their native list with the themed control above. */
+@supports (appearance: base-select) {
+  :root select:not([multiple]):not([size]),
+  :root select:not([multiple]):not([size])::picker(select) {
+    appearance: base-select;
+  }
+
+  :root select:not([multiple]):not([size]) {
+    align-items: center;
+    background-image: none;
+    padding-right: 10px;
+  }
+
+  :root select:not([multiple]):not([size])::picker-icon {
+    color: var(--family-primary);
+    transition: rotate 0.15s ease;
+  }
+
+  :root select:not([multiple]):not([size]):open::picker-icon {
+    rotate: 180deg;
+  }
+
+  :root select:not([multiple]):not([size])::picker(select) {
+    margin-top: 4px;
+    padding: 4px;
+    border: 1px solid var(--family-border);
+    border-radius: 10px;
+    background: #fff;
+    box-shadow: 0 10px 28px rgba(31, 45, 37, 0.14);
+  }
+
+  :root select:not([multiple]):not([size]) option {
+    padding: 7px 10px;
+    border-radius: 6px;
+    color: var(--family-text);
+    font-size: 13px;
+    cursor: pointer;
+  }
+
+  :root select:not([multiple]):not([size]) option:hover,
+  :root select:not([multiple]):not([size]) option:focus-visible {
+    outline: none;
+    background: var(--family-tint);
+  }
+
+  :root select:not([multiple]):not([size]) option:checked {
+    background: var(--family-soft);
+    color: var(--family-primary-strong);
+    font-weight: 600;
+  }
+
+  :root select:not([multiple]):not([size]) option::checkmark {
+    color: var(--family-primary);
+  }
+
+  :root select:not([multiple]):not([size]) option:disabled {
+    color: #9aa39d;
+    cursor: default;
+  }
+}

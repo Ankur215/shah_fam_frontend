@@ -514,10 +514,18 @@
 
 /* Notes list tools (template, sort, Select) fit on one row. */
 .nr-note-sidebar-tools { gap: 4px; }
-.nr-template-menu summary { padding: 5px 8px; white-space: nowrap; }
+.nr-template-menu summary { display: inline-flex; align-items: center; min-height: 32px; padding: 4px 30px 4px 10px; border: 1px solid var(--family-border); border-radius: 8px; background-color: #fff; background-image: linear-gradient(45deg, transparent 50%, var(--family-primary) 50%), linear-gradient(135deg, var(--family-primary) 50%, transparent 50%); background-position: calc(100% - 15px) 50%, calc(100% - 10px) 50%; background-size: 5px 5px, 5px 5px; background-repeat: no-repeat; color: var(--family-text); font-weight: 400; white-space: nowrap; transition: border-color .15s ease, box-shadow .15s ease; }
+.nr-template-menu summary:hover { border-color: var(--family-focus); }
+.nr-template-menu summary:focus-visible, .nr-template-menu[open] summary { border-color: var(--family-primary); outline: none; box-shadow: 0 0 0 3px color-mix(in srgb, var(--family-primary) 18%, transparent); }
+.nr-template-menu[open] summary { background-image: linear-gradient(135deg, transparent 50%, var(--family-primary) 50%), linear-gradient(45deg, var(--family-primary) 50%, transparent 50%); }
+.nr-template-menu summary[aria-disabled='true'] { background-color: var(--family-canvas); color: #8a938d; }
+.nr-template-menu summary[aria-disabled='true']:hover { border-color: var(--family-border); }
+.nr-template-menu .nr-format-options { gap: 0; min-width: 180px; margin-top: 4px; padding: 4px; border-radius: 10px; background: #fff; box-shadow: 0 10px 28px rgba(31, 45, 37, .14); }
+.nr-template-menu .nr-format-options button { min-height: 34px; padding: 7px 10px; border: 0; border-radius: 6px; color: var(--family-text); font: inherit; font-size: 13px; font-weight: 400; cursor: pointer; }
+.nr-template-menu .nr-format-options button:hover:not(:disabled), .nr-template-menu .nr-format-options button:focus-visible { outline: none; background: var(--family-tint); }
+.nr-template-menu .nr-format-options button:disabled { color: #9aa39d; opacity: 1; cursor: not-allowed; }
 .nr-note-sort select { max-width: 112px; padding: 5px 6px; }
-.nr-template-menu summary { display: inline-flex; align-items: center; }
-.nr-template-menu .button-icon { width: 12px; height: 12px; margin-right: 4px; }
+.nr-template-menu .button-icon { width: 12px; height: 12px; margin-right: 6px; color: var(--family-primary); }
 
 /* Settings is an icon-only button so the section's main action stands out. */
 .nr-icon-only-button { min-width: 37px; padding: 0 10px; }
