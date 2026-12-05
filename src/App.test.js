@@ -355,10 +355,52 @@ test.each([['Lavender', 'lavender'], ['Teal', 'teal'], ['Cobalt', 'cobalt']])('s
   fireEvent.change(screen.getByLabelText('Family name'), {
     target: { value: 'Another Family' },
   });
+  expect(screen.getByText(label, { selector: '.account-theme-label' })).toBeVisible();
   fireEvent.click(screen.getByRole('radio', { name: label }));
+  await waitFor(() => expect(document.querySelector('.app-shell')).toHaveAttribute('data-theme', theme));
+  expect(screen.getByText('Previewing this theme. Save to apply it to your family.')).toBeVisible();
+  expect(global.fetch).not.toHaveBeenCalledWith(
+    '/api/super-admin/workspaces/1', expect.objectContaining({ method: 'PUT' })
+  );
   fireEvent.click(screen.getByRole('button', { name: 'Save family appearance' }));
   expect(await screen.findByLabelText('Another Family introduction')).toBeInTheDocument();
   expect(document.querySelector('.app-shell')).toHaveAttribute('data-theme', theme);
+  fireEvent.click(sidebarButton('Family'));
+  expect(document.querySelector('.app-shell')).toHaveAttribute('data-theme', theme);
+});
+
+test('unsaved theme previews are limited to settings and do not survive leaving the page', async () => {
+  const user = {
+    id: 1, email: 'admin@example.com', role: 'super_admin', workspaceId: 1,
+    currentWorkspaceId: 1, familyName: 'Family', theme: 'ocean',
+  };
+  global.fetch = jest.fn((url, options) => Promise.resolve(
+    url === '/api/auth/me' ? apiResponse({ user })
+      : options?.method === 'PUT' ? apiResponse({ error: 'Could not save appearance.' }, 503)
+        : apiResponse([])
+  ));
+  render(<App />);
+  fireEvent.click(await findSidebarButton('User accounts'));
+  await waitFor(() => expect(screen.queryByText('Loading accounts…')).not.toBeInTheDocument());
+  fireEvent.click(screen.getByRole('button', { name: 'Settings' }));
+  fireEvent.click(screen.getByRole('radio', { name: 'Ruby' }));
+  await waitFor(() => expect(document.querySelector('.app-shell')).toHaveAttribute('data-theme', 'ruby'));
+
+  const tabs = within(screen.getByRole('navigation', { name: 'Account management' }));
+  fireEvent.click(tabs.getByRole('button', { name: 'User accounts' }));
+  await waitFor(() => expect(document.querySelector('.app-shell')).toHaveAttribute('data-theme', 'ocean'));
+  fireEvent.click(tabs.getByRole('button', { name: 'Settings' }));
+  await waitFor(() => expect(document.querySelector('.app-shell')).toHaveAttribute('data-theme', 'ruby'));
+  fireEvent.click(screen.getByRole('button', { name: 'Save family appearance' }));
+  expect(await screen.findByRole('alert')).toHaveTextContent('Could not save appearance.');
+  expect(document.querySelector('.app-shell')).toHaveAttribute('data-theme', 'ruby');
+  fireEvent.click(sidebarButton('Family'));
+  await waitFor(() => expect(document.querySelector('.app-shell')).toHaveAttribute('data-theme', 'ocean'));
+  fireEvent.click(sidebarButton('User accounts'));
+  await waitFor(() => expect(screen.queryByText('Loading accounts…')).not.toBeInTheDocument());
+  fireEvent.click(screen.getByRole('button', { name: 'Settings' }));
+  expect(screen.getByRole('radio', { name: 'Ocean' })).toBeChecked();
+  expect(document.querySelector('.app-shell')).toHaveAttribute('data-theme', 'ocean');
 });
 
 test('opens introduction from the logo and explains account module access', async () => {

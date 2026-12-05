@@ -466,8 +466,12 @@
 }
 
 @media (max-width: 640px) {
+  .medical-reports-page { gap: 8px; }
   .med-panel, .med-viewer-header { padding: 14px; }
-  .med-profile-picker, .med-profile-picker select { width: 100%; }
+  .med-toolbar-panel { gap: 8px; padding: 8px 12px; }
+  .med-profile-picker { width: 100%; flex-wrap: nowrap; }
+  .med-profile-picker label { flex: 0 0 auto; }
+  .med-profile-picker select { flex: 1; width: auto; min-width: 0; }
   .med-header-actions { width: 100%; }
   .med-header-actions .primary-button { flex: 1 1 100%; }
   .med-reading-row { grid-template-columns: 1fr 1fr; }

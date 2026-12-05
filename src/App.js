@@ -45,6 +45,7 @@ function formatDate(date) {
 function App() {
   const [members, setMembers] = useState([]);
   const [authUser, setAuthUser] = useState(null);
+  const [previewTheme, setPreviewTheme] = useState(null);
   const [isAuthLoading, setIsAuthLoading] = useState(true);
   const [authError, setAuthError] = useState('');
   const [logoutError, setLogoutError] = useState('');
@@ -620,7 +621,7 @@ function App() {
         : null;
 
   return (
-    <div className="app-shell" data-theme={authUser.theme || 'sage'}>
+    <div className="app-shell" data-theme={(activePage === 'accounts' && previewTheme) || authUser.theme || 'sage'}>
       <aside className="sidebar">
         <a
           className="brand"
@@ -792,6 +793,7 @@ function App() {
           <AccountManagement
             ref={accountModuleRef}
             authUser={authUser}
+            onThemePreview={setPreviewTheme}
             onUserUpdated={(user) => {
               setAuthUser(user);
               setLoadAttempt((attempt) => attempt + 1);

@@ -1739,10 +1739,12 @@ test('organizes notes and reminders under their main tabs with separate trash vi
 
   fireEvent.click(main.getByRole('button', { name: 'Notes' }));
   const notesNav = within(screen.getByRole('navigation', { name: 'Notes sections' }));
-  expect(notesNav.getAllByRole('button').map((button) => button.textContent)).toEqual(['Notes', 'Pinned', 'Trash']);
+  expect(notesNav.getAllByRole('button').map((button) => button.textContent)).toEqual(['All notes', 'Pinned', 'Trash']);
   fireEvent.click(notesNav.getByRole('button', { name: 'Pinned' }));
   expect(await screen.findByText('Pin a note to keep it close.')).toBeInTheDocument();
   expect(main.getByRole('button', { name: 'Notes' })).toHaveAttribute('aria-current', 'page');
+  fireEvent.click(notesNav.getByRole('button', { name: 'All notes' }));
+  expect(notesNav.getByRole('button', { name: 'All notes' })).toHaveAttribute('aria-current', 'page');
   fireEvent.click(notesNav.getByRole('button', { name: 'Trash' }));
   expect(notesNav.getByRole('button', { name: 'Trash' })).toHaveAttribute('aria-current', 'page');
   expect(screen.getByText('Family recipes')).toBeInTheDocument();

@@ -16,6 +16,7 @@ const ACCESS_MODULES = {
   travel: 'Travel & Experiences',
 };
 const DEFAULT_ACCESS_PAGES = ['family', 'medical'];
+const noThemePreview = () => {};
 
 function ModuleAccessFieldset({ accessPages, onChange }) {
   return (
@@ -78,6 +79,7 @@ function FamilyMemberAccessFieldset({ familyMembers, selectedIds, onChange }) {
 const AccountManagement = forwardRef(function AccountManagement({
   authUser = { role: 'admin' },
   onUserUpdated = () => {},
+  onThemePreview = noThemePreview,
 }, ref) {
   const isSuperAdmin = authUser.role === 'super_admin';
   const isPrimaryWorkspace = Boolean(authUser.workspaceId)
@@ -171,6 +173,11 @@ const AccountManagement = forwardRef(function AccountManagement({
     setAppearanceError('');
     setAppearanceNotice('');
   }, [authUser.currentWorkspaceId]);
+
+  useEffect(() => {
+    onThemePreview(isSuperAdmin && isPrimaryWorkspace && accountSection === 'settings' ? familyTheme : null);
+    return () => onThemePreview(null);
+  }, [accountSection, familyTheme, isPrimaryWorkspace, isSuperAdmin, onThemePreview]);
 
   async function handleSubmit(event) {
     event.preventDefault();
@@ -473,10 +480,14 @@ const AccountManagement = forwardRef(function AccountManagement({
                         style={{ '--theme-swatch': theme.color }}
                         aria-hidden="true"
                       />
+                      <span className="account-theme-label">{theme.label}</span>
                     </label>
                   ))}
                 </div>
               </fieldset>
+              {familyTheme !== (authUser.theme || 'sage') && (
+                <p className="account-hint">Previewing this theme. Save to apply it to your family.</p>
+              )}
               {appearanceError && (
                 <p className="account-error" role="alert">{appearanceError}</p>
               )}

@@ -821,7 +821,7 @@ const NotesReminders = forwardRef(function NotesReminders({ startOnFirstTab = fa
           {SUB_VIEW_ICONS[item] && (typeof SUB_VIEW_ICONS[item][0] === 'string'
             ? <TabIcon glyph={SUB_VIEW_ICONS[item][0]} color={SUB_VIEW_ICONS[item][1]} />
             : <TabIcon icon={SUB_VIEW_ICONS[item][0]} color={SUB_VIEW_ICONS[item][1]} />)}
-          {item.endsWith(' Trash') ? 'Trash' : item}</button>)}
+          {item === 'Notes' ? 'All notes' : item.endsWith(' Trash') ? 'Trash' : item}</button>)}
       </nav>}
     </div>
     <SearchToolbar hidden={activeMainView === 'Habits'} label="Search notes and reminders"

@@ -55,6 +55,11 @@ test('lets a super admin update the active family name and theme', async () => {
   expect(screen.getByRole('radio', { name: 'Slate' })).toBeInTheDocument();
   expect(screen.getByRole('radio', { name: 'Amber' })).toBeInTheDocument();
   expect(screen.getByRole('radio', { name: 'Indigo' })).toBeInTheDocument();
+  expect(screen.getAllByRole('radio').map((radio) => radio.value)).toEqual([
+    'ruby', 'burgundy', 'rose', 'terracotta', 'cocoa', 'amber', 'olive', 'sage',
+    'forest', 'emerald', 'teal', 'ocean', 'slate', 'navy', 'cobalt', 'indigo',
+    'lavender', 'violet', 'plum', 'raspberry',
+  ]);
   fireEvent.change(screen.getByLabelText('Family name'), {
     target: { value: 'Shah Family' },
   });

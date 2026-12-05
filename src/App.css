@@ -1405,6 +1405,7 @@ button {
 .important-date-row {
   display: flex;
   align-items: center;
+  flex-wrap: wrap;
   gap: 14px;
   padding: 16px 0;
   border-bottom: 1px solid var(--family-border);
@@ -1422,11 +1423,12 @@ button {
 }
 .important-date-details {
   display: grid;
-  grid-template-columns: minmax(0, 240px) minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr) minmax(110px, 1fr);
   gap: 24px;
-  flex: 1;
+  flex: 1 1 220px;
   min-width: 0;
 }
+.important-date-row .member-actions { margin-left: auto; }
 .important-date-label, .important-date-when { display: grid; align-content: start; gap: 5px; min-width: 0; }
 .important-date-details strong { overflow-wrap: anywhere; }
 .important-date-label strong { color: var(--family-text); font-size: 12px; font-weight: 600; }
@@ -1435,8 +1437,7 @@ button {
 .important-date-when span { color: #66706a; font-size: 11px; }
 
 @media (max-width: 600px) {
-  .important-date-row { flex-wrap: wrap; }
-  .important-date-details { grid-template-columns: minmax(0, 42%) minmax(0, 1fr); gap: 12px; }
+  .important-date-details { flex-basis: 0; gap: 12px; }
   .important-date-row .member-actions { width: 100%; justify-content: flex-end; }
 }
 
@@ -2024,6 +2025,7 @@ button {
 
   /* Tab bars that don't fit fade out at the right edge, showing there is more. */
   .section-tabs {
+    margin-bottom: 8px;
     padding-right: 28px;
     -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent);
     mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent);

@@ -79,11 +79,11 @@
 .nr-note-sidebar-heading h2 { margin: 0; color: var(--family-heading); font: 500 19px Georgia, serif; }
 .nr-note-sidebar-heading span, .nr-note-list-empty { color: #66706a; font-size: 12px; }
 .nr-note-list-empty { padding: 4px 9px; line-height: 1.5; }
-.nr-note-tabs { display: flex; gap: 6px; margin: 0 4px 10px; padding-bottom: 12px; overflow-x: auto; border-bottom: 1px solid var(--family-border); }
-.nr-note-tab { display: inline-flex; flex: 0 0 auto; align-items: center; gap: 6px; max-width: 180px; min-height: 34px; padding: 6px 12px; border: 1px solid var(--family-border); border-radius: 999px; background: #fff; color: var(--family-primary-strong); font-size: 13px; font-weight: 600; white-space: nowrap; cursor: pointer; }
+.nr-note-tabs { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 4px 10px; padding-bottom: 12px; border-bottom: 1px solid var(--family-border); }
+.nr-note-tab { display: inline-flex; flex: 0 1 auto; align-items: center; gap: 6px; max-width: min(180px, 100%); min-width: 0; min-height: 34px; padding: 6px 12px; border: 1px solid var(--family-border); border-radius: 999px; background: #fff; color: var(--family-primary-strong); font-size: 13px; font-weight: 600; white-space: nowrap; cursor: pointer; }
 .nr-note-tab:hover { background: var(--family-tint); }
 .nr-note-tab-name { overflow: hidden; text-overflow: ellipsis; }
-.nr-note-tab-count { min-width: 20px; padding: 1px 6px; border-radius: 999px; background: var(--family-tint); color: var(--family-primary-strong); font-size: 12px; text-align: center; }
+.nr-note-tab-count { flex-shrink: 0; min-width: 20px; padding: 1px 6px; border-radius: 999px; background: var(--family-tint); color: var(--family-primary-strong); font-size: 12px; text-align: center; }
 .nr-note-tab-ungrouped .nr-note-tab-name { font-style: italic; }
 .nr-note-tab-active { border-color: var(--family-primary); background: var(--family-primary); color: #fff; }
 .nr-note-tab-active:hover { background: var(--family-primary-dark); }
@@ -282,7 +282,10 @@
 .nr-rich-editor .tiptap a { color: var(--family-primary-strong); text-decoration: underline; text-underline-offset: 2px; }
 
 @media (max-width: 700px) {
-  .notes-reminders-container { gap: 10px; }
+  .notes-reminders-container { gap: 8px; }
+  .nr-note-sidebar { padding-top: 16px; }
+  .nr-note-sidebar-heading { padding-bottom: 10px; }
+  .nr-note-sidebar-tools { padding-bottom: 8px; }
   .nr-note-sidebar-tools button, .nr-note-sidebar-tools summary, .nr-note-sort select, .nr-tag-filter button { min-height: 40px; }
   .nr-note-more-options { right: auto; left: 0; }
   .nr-search-actions { width: 100%; }
@@ -479,6 +482,7 @@
    the buttons shown as icons (their labels stay readable to screen readers). */
 @media (max-width: 700px) {
   .member-toolbar.nr-search-toolbar { flex-direction: row; align-items: center; }
+  .nr-search-toolbar { padding: 3px 0; }
   .nr-search-toolbar .search-box { flex: 1; min-width: 0; width: auto; }
   .nr-search-toolbar .nr-search-actions { width: auto; flex-wrap: nowrap; gap: 6px; }
   .nr-search-toolbar:has(.nr-notification-warning) { flex-wrap: wrap; }
@@ -529,12 +533,25 @@
   overflow-x: visible;
 }
 @media (max-width: 740px) {
+  .nr-navigation {
+    gap: 0;
+    padding: 2px 3px;
+    border: 1px solid var(--family-border);
+    border-radius: 10px;
+    background: #fff;
+  }
   .nr-navigation .section-tabs {
-    padding-right: 3px;
+    padding: 0;
+    border: 0;
+    background: transparent;
     -webkit-mask-image: none;
     mask-image: none;
   }
-  .nr-navigation .nr-nav-phone-only button { padding: 7px 5px; }
+  .nr-navigation .nr-subtabs { border-top: 1px solid var(--family-border); border-radius: 0; }
+  .nr-navigation .section-tabs button { min-height: 40px; }
+  .nr-navigation .nr-nav-phone-only button { padding: 5px; }
+  .nr-navigation .nr-subtabs button { padding: 5px 9px; font-size: 12px; }
+  .nr-navigation .nr-subtabs .tab-icon { --icon-badge-size: 18px; }
   .nr-nav-phone-only .nr-tab-icon { margin-right: 4px; }
   .nr-nav-phone-only .nr-tab-badge { margin-left: 3px; padding: 1px 5px; }
 }
