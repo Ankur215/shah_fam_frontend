@@ -379,12 +379,15 @@ test('filters charity by year and work type with matching totals', async () => {
   expect(summary).toHaveTextContent('VOLUNTEER HOURS IN 20263');
   expect(screen.getByRole('button', { name: 'Move Packed meals up' })).toBeDisabled();
 
-  fireEvent.click(screen.getByRole('button', { name: /Volunteering/, pressed: false }));
+  const typeFilter = screen.getByRole('combobox', { name: 'Filter by work type' });
+  expect(typeFilter).toHaveValue('All');
+  fireEvent.change(typeFilter, { target: { value: 'Volunteering' } });
   expect(screen.getByText('1 record')).toBeInTheDocument();
   expect(screen.queryByText('Red Cross')).not.toBeInTheDocument();
+  expect(summary).toHaveTextContent('VOLUNTEER HOURS IN 20263');
 
   fireEvent.change(screen.getByRole('combobox', { name: 'Filter by year' }), { target: { value: 'All' } });
-  fireEvent.click(screen.getByRole('button', { name: 'All types' }));
+  fireEvent.change(typeFilter, { target: { value: 'All' } });
   // Search also looks at notes.
   fireEvent.change(screen.getByRole('searchbox', { name: 'Search charity records' }), { target: { value: 'winter' } });
   expect(screen.getByText('1 record')).toBeInTheDocument();

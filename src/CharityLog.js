@@ -551,6 +551,11 @@ function CharityLog({
                   <option value="All">All years</option>
                   {years.map((year) => <option key={year} value={year}>{year}</option>)}
                 </select>
+                <select className="giving-select" aria-label="Filter by work type" value={typeFilter}
+                  onChange={(event) => setTypeFilter(event.target.value)}>
+                  <option value="All">All types</option>
+                  {WORK_TYPES.map((type) => <option key={type.value} value={type.value}>{type.value}</option>)}
+                </select>
               </div>
               <div className="nr-search-actions">
                 <span className="member-count">
@@ -572,15 +577,6 @@ function CharityLog({
                   <AddIcon />Charity
                 </button>
               </div>
-            </div>
-            <div className="giving-chips giving-type-chips" role="group" aria-label="Filter by work type">
-              {[{ value: 'All', icon: '' }, ...WORK_TYPES].map((type) => (
-                <button type="button" key={type.value} aria-pressed={typeFilter === type.value}
-                  className={`giving-chip${typeFilter === type.value ? ' giving-chip-active' : ''}`}
-                  onClick={() => setTypeFilter(type.value)}>
-                  {type.icon && <span aria-hidden="true">{type.icon} </span>}{type.value === 'All' ? 'All types' : type.value}
-                </button>
-              ))}
             </div>
           </div>
 
