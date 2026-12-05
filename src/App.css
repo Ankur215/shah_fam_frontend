@@ -2030,14 +2030,14 @@ button {
 
 /* Signed-in account at the foot of the sidebar: who, their role, Sign out. */
 .sidebar .account-session {
-  display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 8px 10px;
-  margin-top: auto; padding: 14px 6px 0; border-top: 1px solid var(--family-border);
+  display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px;
+  margin-top: auto; padding: 12px 0 0; border-top: 1px solid var(--family-border);
 }
 .account-session-avatar { --icon-badge-size: 32px; font-family: Georgia, serif; font-size: 15px !important; }
-.account-session-details { display: grid; justify-items: start; gap: 4px; min-width: 0; }
+.account-session-details { display: grid; justify-items: start; gap: 5px; min-width: 0; }
 .sidebar .privacy-label { display: block; max-width: 100%; overflow: hidden; color: var(--family-text); font-size: 13px; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
 .sidebar .account-role-label { padding: 2px 8px; font-size: 11px; }
-.sidebar .sign-out-button { grid-column: 1 / -1; width: 100%; padding: 8px 10px; font-size: 13px; font-weight: 600; }
+.sidebar .sign-out-button { width: auto; margin-left: auto; padding: 6px 9px; font-size: 12px; font-weight: 600; }
 .topbar .global-search-trigger { margin-left: auto; }
 
 /* Phones: the sidebar is the top row (family name), so the account sits at
@@ -2048,7 +2048,7 @@ button {
   }
   .sidebar .account-session-details { display: flex; align-items: center; }
   .sidebar .privacy-label { display: none; }
-  .sidebar .sign-out-button { width: auto; padding: 6px 10px; font-size: 12px; }
+  .sidebar .sign-out-button { margin-left: 0; padding: 6px 10px; }
 }
 @media (max-width: 380px) {
   .sidebar .account-session-avatar { display: none; }
@@ -2061,14 +2061,14 @@ button {
 /* Account panel: the name opens "Your access". */
 .account-session-identity {
   display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 10px;
-  grid-column: 1 / -1; width: 100%; padding: 6px; border: 0; border-radius: 8px; background: none;
+  width: 100%; padding: 9px; border: 1px solid var(--family-border); border-radius: 10px; background: var(--family-canvas);
   color: inherit; font: inherit; text-align: left; cursor: pointer;
 }
 .account-session-identity:hover { background: var(--family-tint); }
 .account-session-identity:focus-visible { outline: 2px solid var(--family-focus); outline-offset: 2px; }
 .account-session-link { color: var(--family-primary-strong); font-size: 12px; font-weight: 600; }
 @media (max-width: 740px) {
-  .account-session-identity { display: flex; width: auto; padding: 2px; gap: 8px; }
+  .account-session-identity { display: flex; width: auto; padding: 2px; gap: 8px; border: 0; background: none; }
   .account-session-link { display: none; }
 }
 
@@ -2130,14 +2130,14 @@ body .form-dialog-backdrop, body .modal-backdrop, body .tx-lightbox { z-index: 4
 .your-access-modules .introduction-module-title h4 { margin: 0; color: var(--family-heading); font-size: 14px; }
 .your-access-status-locked { color: #8e493b !important; }
 
-/* Account panel: Sharing link. */
-.account-session-links { display: flex; grid-column: 1 / -1; gap: 4px; margin-top: -6px; padding-left: 42px; }
+/* Account panel actions sit separately from the account details. */
+.account-session-links { display: flex; align-items: center; gap: 4px; }
 .account-session-sharing {
-  padding: 2px 6px; border: 0; background: none;
+  padding: 6px 4px; border: 0; border-radius: 6px; background: none;
   color: var(--family-primary-strong); font-size: 12px; font-weight: 600; cursor: pointer;
 }
-.account-session-sharing:hover { text-decoration: underline; }
-@media (max-width: 740px) { .account-session-links { display: none; } }
+.account-session-sharing:hover { background: var(--family-tint); }
+@media (max-width: 740px) { .account-session-sharing { display: none; } }
 
 /* Help page */
 .help-page { display: grid; gap: 20px; }

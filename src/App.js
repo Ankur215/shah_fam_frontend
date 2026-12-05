@@ -718,10 +718,10 @@ function App() {
             <button type="button" className="account-session-sharing" onClick={() => navigateTo('help')}>
               Help ›
             </button>
+            <button className="sign-out-button" type="button" onClick={signOut}>
+              Sign out
+            </button>
           </span>
-          <button className="sign-out-button" type="button" onClick={signOut}>
-            Sign out
-          </button>
         </section>
       </aside>
       {showAccess && <YourAccess role={authUser.role} accessPages={accessPages} onClose={() => setShowAccess(false)}

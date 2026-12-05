@@ -402,6 +402,23 @@ test('opens introduction from the logo and explains account module access', asyn
     .toBeInTheDocument();
 });
 
+test('signed-in account actions open access, sharing, and help', async () => {
+  global.fetch = jest.fn((url) => Promise.resolve(
+    url === '/api/auth/me' ? authenticatedResponse()
+      : url === '/api/section-shares' ? apiResponse({ sections: [], given: [], received: [], sectionInfo: {} })
+        : apiResponse([])
+  ));
+  render(<App />);
+  const account = within(await screen.findByRole('region', { name: 'Signed in' }));
+  fireEvent.click(account.getByRole('button', { name: /your access/i }));
+  fireEvent.click(within(await screen.findByRole('dialog', { name: 'Your access' })).getByRole('button', { name: 'Close form' }));
+  fireEvent.click(account.getByRole('button', { name: /sharing/i }));
+  fireEvent.click(within(await screen.findByRole('dialog', { name: 'Sharing' })).getByRole('button', { name: 'Close form' }));
+  expect(account.getByRole('button', { name: 'Sign out' })).toBeInTheDocument();
+  fireEvent.click(account.getByRole('button', { name: /help/i }));
+  expect(await screen.findByRole('heading', { name: /how this site works/i, level: 1 })).toBeInTheDocument();
+});
+
 test('shows super admins that they manage module access themselves', async () => {
   const user = {
     id: 1,
