@@ -7,7 +7,7 @@ import './MedicalReports.css';
 import EmptyState from './EmptyState';
 import UndoToast from './UndoToast';
 import usePersistentState from './persistentState';
-import { DocumentIcon, EditIcon, TabIcon, TagIcon, UploadIcon } from './icons';
+import { ClockIcon, DocumentIcon, EditIcon, OverviewIcon, ShareIcon, TabIcon, TagIcon, TrendIcon, UploadIcon } from './icons';
 import { formatDate, localDateString } from './dates';
 import { medicalApi, uploadFile } from './medicalApi';
 import {
@@ -24,11 +24,11 @@ import MedicalSharing, { ShareDialog } from './MedicalSharing';
 import { CategoriesDialog, ConfirmDialog, ManualEntryDialog, UploadDialog } from './MedicalDialogs';
 
 const TABS = [
-  { id: 'overview', label: 'Overview', glyph: '◎', color: 'red' },
-  { id: 'readings', label: 'Health readings', glyph: '↗', color: 'teal' },
-  { id: 'reports', label: 'Reports', glyph: '▤', color: 'blue' },
-  { id: 'timeline', label: 'Timeline', glyph: '◷', color: 'purple' },
-  { id: 'sharing', label: 'Sharing', glyph: '⇄', color: 'rose', ownOnly: true },
+  { id: 'overview', label: 'Overview', icon: OverviewIcon, color: 'red' },
+  { id: 'readings', label: 'Health readings', icon: TrendIcon, color: 'teal' },
+  { id: 'reports', label: 'Reports', icon: DocumentIcon, color: 'blue' },
+  { id: 'timeline', label: 'Timeline', icon: ClockIcon, color: 'purple' },
+  { id: 'sharing', label: 'Sharing', icon: ShareIcon, color: 'rose', ownOnly: true },
 ];
 
 // Summary card in the same style as the other sections (Gifts, Notes):
@@ -373,7 +373,7 @@ export default function MedicalReports({ canUseReminders = false, searchRequest 
         className={activeTab === item.id && !openReportId && !showSummary ? 'active' : ''}
         aria-pressed={activeTab === item.id && !openReportId && !showSummary}
         onClick={() => { setTab(item.id); setShowTrash(false); setOpenReportId(null); setShowSummary(false); }}>
-        <TabIcon glyph={item.glyph} color={item.color} />{item.label}</button>)}
+        <TabIcon icon={item.icon} color={item.color} />{item.label}</button>)}
     </nav>
 
     <div className="med-toolbar-panel">

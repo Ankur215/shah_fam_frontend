@@ -33,7 +33,7 @@ import {
   NOTE_SORTS, duplicateTitle, exportFileName, noteExportText, sortNotes,
 } from './noteActions';
 import './NotesReminders.css';
-import { ActionIconButton, AddIcon, TabIcon, TrashIcon } from './icons';
+import { ActionIconButton, AddIcon, CalendarIcon, TabIcon, TrashIcon } from './icons';
 
 // Unlocked notes lock again after this long without being opened or edited.
 const NOTE_AUTO_LOCK_MS = 10 * 60000;
@@ -64,7 +64,7 @@ const SUB_VIEWS = {
 // Icons for each page's own tabs, like the other sections' tab bars.
 const SUB_VIEW_ICONS = {
   Notes: ['✎', 'blue'], Pinned: ['★', 'amber'], 'Notes Trash': [TrashIcon, 'gray'],
-  Reminders: ['◷', 'purple'], 'Reminder Calendar': ['▦', 'teal'], 'Reminders Trash': [TrashIcon, 'gray'],
+  Reminders: ['◷', 'purple'], 'Reminder Calendar': [CalendarIcon, 'teal'], 'Reminders Trash': [TrashIcon, 'gray'],
   Today: ['✓', 'green'], 'All Habits': ['≡', 'blue'], Insights: ['↗', 'teal'], Vacations: ['✈\uFE0E', 'indigo'],
   Archived: ['▣', 'gray'],
 };

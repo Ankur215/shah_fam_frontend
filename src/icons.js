@@ -70,6 +70,38 @@ export function TrashIcon() {
   return <LineIcon><path d="M2.5 4h11M6 4V2.5h4V4M3.8 4l.7 9.5h7l.7-9.5M6.5 6.5v4.5M9.5 6.5v4.5" /></LineIcon>;
 }
 
+export function CalendarIcon() {
+  return <LineIcon><path d="M3 4h10v9H3zM5.5 2.5v3M10.5 2.5v3M3 6.5h10M5.5 9h1M9.5 9h1" /></LineIcon>;
+}
+
+export function OverviewIcon() {
+  return <LineIcon><circle cx="8" cy="8" r="5.5" /><circle cx="8" cy="8" r="2.5" /></LineIcon>;
+}
+
+export function TrendIcon() {
+  return <LineIcon><path d="M3 13 13 3M6.5 3H13v6.5" /></LineIcon>;
+}
+
+export function ClockIcon() {
+  return <LineIcon><circle cx="8" cy="8" r="5.5" /><path d="M8 4.5V8h3" /></LineIcon>;
+}
+
+export function RestaurantIcon() {
+  return <LineIcon><path d="M3.5 2.5v3a2 2 0 0 0 4 0v-3M5.5 2.5v11M12.5 13.5v-11c-2 0-3 2-3 5h3" /></LineIcon>;
+}
+
+export function PlaneIcon() {
+  return <LineIcon><path d="M8 2v4l5.5 3v1.5L8 9v3l1.5 1v1L8 13l-1.5 1v-1L8 12V9l-5.5 1.5V9L8 6V2Z" /></LineIcon>;
+}
+
+export function SparkleIcon() {
+  return <LineIcon><path d="M8 2.5c.6 3.2 2.3 4.9 5.5 5.5-3.2.6-4.9 2.3-5.5 5.5C7.4 10.3 5.7 8.6 2.5 8 5.7 7.4 7.4 5.7 8 2.5Z" /></LineIcon>;
+}
+
+export function StarIcon() {
+  return <LineIcon><path d="m8 2 1.8 3.8 4.2.6-3 2.9.7 4.2L8 11.5l-3.7 2 .7-4.2-3-2.9 4.2-.6L8 2Z" /></LineIcon>;
+}
+
 export function ActionIconButton({ action, label, status, className = '', ...props }) {
   const Icon = action === 'edit' ? EditIcon : action === 'delete' ? TrashIcon : null;
   if (!Icon) throw new Error(`Unknown icon action: ${action}`);

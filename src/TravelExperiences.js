@@ -5,7 +5,10 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import './TravelExperiences.css';
 import FormDialog from './FormDialog';
 import UndoToast from './UndoToast';
-import { AddIcon, DownloadIcon, SettingsIcon, TabIcon, UploadIcon } from './icons';
+import {
+  AddIcon, CalendarIcon, DownloadIcon, MapIcon, OverviewIcon, PlaneIcon, RestaurantIcon,
+  SettingsIcon, SparkleIcon, StarIcon, TabIcon, UploadIcon,
+} from './icons';
 import usePersistentState from './persistentState';
 import RestaurantJournal, { RestaurantDetail } from './RestaurantJournal';
 import { AddVisitDialog, RestaurantDialog } from './RestaurantDialogs';
@@ -22,13 +25,13 @@ import { travelApi } from './travelApi';
 import { SORTS, knownCompanions, plural, shortDate, sortItems } from './travelFormat';
 
 const TABS = [
-  { id: 'dashboard', label: 'Overview', glyph: '◎', color: 'indigo' },
-  { id: 'restaurants', label: 'Restaurants', glyph: 'Ψ', color: 'orange' },
-  { id: 'trips', label: 'Trips', glyph: '✈\uFE0E', color: 'blue' },
-  { id: 'map', label: 'Map', glyph: '⌖', color: 'teal' },
-  { id: 'insights', label: 'Insights & AI', glyph: '✧', color: 'purple' },
-  { id: 'review', label: 'Year in review', glyph: '▦', color: 'amber' },
-  { id: 'wishlist', label: 'Wishlist', glyph: '☆', color: 'rose' },
+  { id: 'dashboard', label: 'Overview', icon: OverviewIcon, color: 'indigo' },
+  { id: 'restaurants', label: 'Restaurants', icon: RestaurantIcon, color: 'orange' },
+  { id: 'trips', label: 'Trips', icon: PlaneIcon, color: 'blue' },
+  { id: 'map', label: 'Map', icon: MapIcon, color: 'teal' },
+  { id: 'insights', label: 'Insights & AI', icon: SparkleIcon, color: 'purple' },
+  { id: 'review', label: 'Year in review', icon: CalendarIcon, color: 'amber' },
+  { id: 'wishlist', label: 'Wishlist', icon: StarIcon, color: 'rose' },
 ];
 const RESULT_TYPES = { trip: ['🧳', 'Trip'], journal: ['📖', 'Journal'], place: ['📍', 'Place'], hotel: ['🏨', 'Hotel'],
   restaurant: ['🍽', 'Restaurant'], wishlist: ['☆', 'Wishlist'] };
@@ -283,7 +286,7 @@ export default function TravelExperiences({ searchRequest = null }) {
       {TABS.map((item) => {
         const active = tab === item.id && !detail && !searching;
         return <button type="button" key={item.id} className={active ? 'active' : ''} aria-pressed={active}
-          onClick={() => showTab(item.id)}><TabIcon glyph={item.glyph} color={item.color} />{item.label}</button>;
+          onClick={() => showTab(item.id)}><TabIcon icon={item.icon} color={item.color} />{item.label}</button>;
       })}
     </nav>
 
