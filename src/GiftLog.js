@@ -7,12 +7,11 @@ import FormDialog from './FormDialog';
 import { formatDate as formatGiftDate, localDateString as getLocalDateString } from './dates';
 import { downloadCsv } from './csv';
 import { RECIPIENT_TYPES, currentYear, occasionIcon, recipientColor, searchText } from './giving';
-import MemberChipPicker from './MemberChipPicker';
 import { memberFullName } from './members';
 import { CurrencyField, formatMoney, formatTotals, lastUsedCurrency, rememberCurrency } from './money';
 import { ActionIconButton, AddIcon, DownloadIcon } from './icons';
 import ShareDialog from './Sharing';
-import { VisibilityField, VisibilityTag, visibilityFromForm } from './GivingSharing';
+import { VisibilityTag } from './GivingSharing';
 
 const GIFTS_ENDPOINT = `${API_URL}/api/gifts`;
 
@@ -57,7 +56,7 @@ function GiftEntry({
             <VisibilityTag record={gift} />
           </div>
           <div className="gift-record-actions">
-            <button
+            {gift.access === 'edit' && <button
               className="member-move-button"
               type="button"
               disabled={isBusy || !canReorder || !canMoveUp}
@@ -66,8 +65,8 @@ function GiftEntry({
               onClick={onMoveUp}
             >
               ↑
-            </button>
-            <button
+            </button>}
+            {gift.access === 'edit' && <button
               className="member-move-button"
               type="button"
               disabled={isBusy || !canReorder || !canMoveDown}
@@ -76,7 +75,7 @@ function GiftEntry({
               onClick={onMoveDown}
             >
               ↓
-            </button>
+            </button>}
             {gift.isOwner && <button
               className="gift-edit-button"
               type="button"
@@ -86,20 +85,18 @@ function GiftEntry({
             >
               Share
             </button>}
-            {gift.access === 'edit' && <>
-            <ActionIconButton
+            {gift.access === 'edit' && <ActionIconButton
               action="edit"
               disabled={isBusy}
               label={`Edit ${label} gift for ${gift.recipientName}`}
               onClick={onEdit}
-            />
-            <ActionIconButton
+            />}
+            {gift.isOwner && <ActionIconButton
               action="delete"
               disabled={isBusy}
               label={`Delete ${label} gift for ${gift.recipientName}`}
               onClick={onDelete}
-            />
-            </>}
+            />}
           </div>
         </div>
         {(gift.occasion || gift.amount || members.length > 0) && <div className="gift-record-details">
@@ -125,7 +122,6 @@ function GiftLog({
   const [editingGift, setEditingGift] = useState(null);
   const [isFormOpen, setIsFormOpen] = useState(false);
   const [sharingGift, setSharingGift] = useState(null);
-  const [selectedFamilyMemberIds, setSelectedFamilyMemberIds] = useState([]);
   const [giftDirection, setGiftDirection] = useState('Given');
   const [expandedGroups, setExpandedGroups] = useState({});
   const [expandedCategories, setExpandedCategories] = useState({});
@@ -153,7 +149,6 @@ function GiftLog({
   function closeGiftForm() {
     setIsFormOpen(false);
     setEditingGift(null);
-    setSelectedFamilyMemberIds([]);
     setGiftDirection('Given');
     if (!isLoadError) setError('');
   }
@@ -204,8 +199,8 @@ function GiftLog({
       amount: formData.get('amount') || '',
       currency: String(formData.get('currency') || '').trim().toUpperCase(),
       notes: String(formData.get('notes') || '').trim(),
-      familyMemberIds: selectedFamilyMemberIds,
-      ...visibilityFromForm(formData),
+      familyMemberIds: editingGift?.familyMemberIds || [],
+      ...(!editingGift || formData.has('stopFamilyVisibility') ? { isPrivate: true } : {}),
     };
     rememberCurrency(gift.currency);
 
@@ -233,7 +228,6 @@ function GiftLog({
       );
       if (!editingGift) form.reset();
       setEditingGift(null);
-      setSelectedFamilyMemberIds([]);
       setGiftDirection('Given');
       setIsFormOpen(false);
     } catch (saveError) {
@@ -266,7 +260,6 @@ function GiftLog({
       );
       if (editingGift?.id === gift.id) {
         setEditingGift(null);
-        setSelectedFamilyMemberIds([]);
         setGiftDirection('Given');
       }
     } catch (deleteError) {
@@ -282,7 +275,8 @@ function GiftLog({
   async function moveGift(categoryGifts, index, offset) {
     if (isReordering) return;
     const destination = index + offset;
-    if (destination < 0 || destination >= categoryGifts.length) return;
+    if (destination < 0 || destination >= categoryGifts.length
+      || categoryGifts[index].access !== 'edit' || categoryGifts[destination].access !== 'edit') return;
 
     const previousGifts = gifts;
     const reorderedCategory = [...categoryGifts];
@@ -504,17 +498,12 @@ function GiftLog({
                 defaultValue={editingGift?.notes || ''}
               />
             </label>
-            <VisibilityField record={editingGift} noun="gift" className="gift-form-full" />
-            <MemberChipPicker
-              className="gift-form-full"
-              legend="Family members for this gift"
-              help={`Who this gift is for or from. When it is shown to the whole family, only people who can see one of these members see it.${
-                editingGift?.hasOtherFamilyMembers ? ' Members you cannot access stay linked.' : ''}`}
-              addLabel="Add a family member"
-              members={giftFamilyMembers}
-              value={selectedFamilyMemberIds}
-              onChange={setSelectedFamilyMemberIds}
-            />
+            {!editingGift && <p className="giving-visibility-note gift-form-full">
+              Gifts are private unless you share them with selected people or share your Gifts section.
+            </p>}
+            {editingGift?.isOwner && editingGift.isPrivate === false && <label className="gift-form-full">
+              <span><input type="checkbox" name="stopFamilyVisibility" /> Stop existing family visibility</span>
+            </label>}
           </div>
 
           {error && !isLoadError && (
@@ -735,14 +724,13 @@ function GiftLog({
                                         familyMembers={giftFamilyMembers}
                                         isBusy={busy}
                                         canReorder={!isFiltered}
-                                        canMoveUp={index > 0}
-                                        canMoveDown={index < category.gifts.length - 1}
+                                        canMoveUp={index > 0 && category.gifts[index - 1].access === 'edit'}
+                                        canMoveDown={index < category.gifts.length - 1 && category.gifts[index + 1].access === 'edit'}
                                         onMoveUp={() => moveGift(category.gifts, index, -1)}
                                         onMoveDown={() => moveGift(category.gifts, index, 1)}
                                         onShare={() => setSharingGift(gift)}
                                         onEdit={() => {
                                           setEditingGift(gift);
-                                          setSelectedFamilyMemberIds(gift.familyMemberIds || []);
                                           setGiftDirection(gift.direction || 'Given');
                                           setError('');
                                           setIsFormOpen(true);
@@ -786,6 +774,9 @@ function GiftLog({
       </div>
       {sharingGift && <ShareDialog module="gift" itemType="item" item={sharingGift}
         title={`Share ${sharingGift.giftName}`}
+        privateText="No individual shares."
+        notice={`People may also have access through Gifts section sharing.${sharingGift.isPrivate === false
+          ? ' This gift also has existing family visibility; you can stop it when editing the gift.' : ''}`}
         onClose={() => { setSharingGift(null); setLoadAttempt((attempt) => attempt + 1); }} />}
     </section>
   );

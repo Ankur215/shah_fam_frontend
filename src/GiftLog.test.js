@@ -14,13 +14,6 @@ afterEach(() => {
   jest.restoreAllMocks();
 });
 
-// Picks a family member in the gift form's "Add a family member" menu.
-function addMember(name) {
-  const menu = screen.getByRole('combobox', { name: 'Add a family member' });
-  const option = within(menu).getByRole('option', { name });
-  fireEvent.change(menu, { target: { value: option.value } });
-}
-
 test('loads gift history from the API', async () => {
   global.fetch = jest.fn().mockResolvedValue(
     apiResponse([
@@ -103,7 +96,7 @@ test('saves a gift and displays the saved entry', async () => {
     amount: '',
     currency: 'USD',
     notes: '',
-    familyMemberId: 5,
+    familyMemberIds: [],
   };
   global.fetch = jest.fn()
     .mockResolvedValueOnce(apiResponse([]))
@@ -130,7 +123,7 @@ test('saves a gift and displays the saved entry', async () => {
       .map((field) => field.name)
   ).toEqual([
     'direction', 'recipientType', 'recipientName', 'giftName', 'dateGiven',
-    'occasion', 'amount', 'currency', 'notes', 'visibility', '',
+    'occasion', 'amount', 'currency', 'notes',
   ]);
 
   fireEvent.change(screen.getByPlaceholderText('Person’s name'), {
@@ -145,7 +138,7 @@ test('saves a gift and displays the saved entry', async () => {
   fireEvent.change(screen.getByPlaceholderText('Birthday, wedding, just because…'), {
     target: { value: 'Just because' },
   });
-  addMember('Asha Shah');
+  expect(screen.queryByText('Family members for this gift')).not.toBeInTheDocument();
   fireEvent.click(screen.getByRole('button', { name: 'Save gift' }));
 
   await waitFor(() => expect(global.fetch).toHaveBeenCalledTimes(2));
@@ -162,13 +155,13 @@ test('saves a gift and displays the saved entry', async () => {
       amount: '',
       currency: 'USD',
       notes: '',
-      familyMemberIds: [5], isPrivate: true }),
+      familyMemberIds: [], isPrivate: true }),
   });
   expect(await screen.findByText(/A book/)).toBeInTheDocument();
   expect(screen.getByText('Asha Shah', { selector: 'strong' })).toBeInTheDocument();
 });
 
-test('shares a gift with multiple family members and edits the selection', async () => {
+test('editing a gift preserves existing family member links without showing a picker', async () => {
   const members = [
     { id: 5, firstName: 'Asha', lastName: 'Shah' },
     { id: 6, firstName: 'Maya', lastName: 'Shah' },
@@ -176,31 +169,19 @@ test('shares a gift with multiple family members and edits the selection', async
   const gift = {
     id: 9, recipientName: 'A friend', recipientType: 'Friend', direction: 'Given',
     giftName: 'A book', occasion: '', dateGiven: '2025-01-01', access: 'edit', isOwner: true, isPrivate: true,
-    amount: '', currency: '', notes: '', familyMemberIds: [5, 6],
+    amount: '', currency: '', notes: '', familyMemberIds: [5, 6], hasOtherFamilyMembers: true,
   };
   global.fetch = jest.fn()
-    .mockResolvedValueOnce(apiResponse([]))
-    .mockResolvedValueOnce(apiResponse(gift, 201))
-    .mockResolvedValueOnce(apiResponse({ ...gift, familyMemberIds: [6] }));
+    .mockResolvedValueOnce(apiResponse([gift]))
+    .mockResolvedValueOnce(apiResponse(gift));
   render(<GiftLog familyMembers={members} />);
-  fireEvent.click(screen.getByRole('button', { name: /record a gift/i }));
-  fireEvent.change(screen.getByLabelText('They’re my'), { target: { value: 'Friend' } });
-  fireEvent.change(screen.getByLabelText('To *'), { target: { value: 'A friend' } });
-  fireEvent.change(screen.getByLabelText('Gift *'), { target: { value: 'A book' } });
-  addMember('Asha Shah');
-  addMember('Maya Shah');
-  fireEvent.click(screen.getByRole('button', { name: 'Save gift' }));
-  await waitFor(() => expect(global.fetch).toHaveBeenCalledTimes(2));
-  expect(JSON.parse(global.fetch.mock.calls[1][1].body)).toMatchObject({
-    recipientName: 'A friend', familyMemberIds: [5, 6],
-  });
-  fireEvent.click(await screen.findByRole('button', { name: 'Edit A book gift for A friend' }));
-  expect(screen.getByRole('button', { name: /Remove Asha Shah/ })).toBeInTheDocument();
-  expect(screen.getByRole('button', { name: /Remove Maya Shah/ })).toBeInTheDocument();
-  fireEvent.click(screen.getByRole('button', { name: /Remove Asha Shah/ }));
+  fireEvent.click(await screen.findByRole('button', { name: /A friend/ }));
+  fireEvent.click(screen.getByRole('button', { name: 'Edit A book gift for A friend' }));
+  expect(screen.queryByText('Family members for this gift')).not.toBeInTheDocument();
+  expect(screen.queryByRole('combobox', { name: 'Add a family member' })).not.toBeInTheDocument();
   fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
-  await waitFor(() => expect(global.fetch).toHaveBeenCalledTimes(3));
-  expect(JSON.parse(global.fetch.mock.calls[2][1].body).familyMemberIds).toEqual([6]);
+  await waitFor(() => expect(global.fetch).toHaveBeenCalledTimes(2));
+  expect(JSON.parse(global.fetch.mock.calls[1][1].body).familyMemberIds).toEqual([5, 6]);
 });
 
 test('records a received gift from the recipient group', async () => {
@@ -397,7 +378,7 @@ test('edits a saved gift and displays the updated entry', async () => {
       amount: '45.00',
       currency: 'USD',
       notes: 'Updated note',
-      familyMemberIds: [], isPrivate: true }),
+      familyMemberIds: [] }),
   });
   expect(await screen.findByText(/Framed photo/)).toBeInTheDocument();
   expect(screen.getByText('Updated note')).toBeInTheDocument();
@@ -554,7 +535,7 @@ test('filters gifts by direction, who they are, and gift details, and exports th
   global.fetch = jest.fn().mockResolvedValueOnce(apiResponse([
     { ...base, id: 1, recipientName: 'Asha Shah', direction: 'Given', giftName: 'Watch', occasion: 'Birthday', dateGiven: '2025-03-01', access: 'edit', isOwner: true, isPrivate: true, amount: '100', currency: 'USD' },
     { ...base, id: 2, recipientName: 'Asha Shah', direction: 'Received', giftName: 'Scarf', dateGiven: '2025-04-01', access: 'edit', isOwner: true, isPrivate: true, amount: '20', currency: 'USD' },
-    { ...base, id: 3, recipientName: 'Maya Patel', recipientType: 'Friend', direction: 'Given', giftName: 'Vase', occasion: 'Wedding', dateGiven: '2024-06-01' },
+    { ...base, id: 3, recipientName: 'Maya Patel', recipientType: 'Friend', direction: 'Given', giftName: 'Vase', occasion: 'Wedding', dateGiven: '2024-06-01', access: 'edit', isOwner: true, isPrivate: true },
   ]));
   render(<GiftLog />);
   const panel = within(await screen.findByRole('region', { name: 'Gifts by person' }));
@@ -613,33 +594,85 @@ test('a gift shared to view has no Edit or Delete, and only owners can share', a
 
   expect(await screen.findByRole('button', { name: 'Edit Photo album gift for Maya Patel' })).toBeInTheDocument();
   expect(screen.getByRole('button', { name: 'Share Photo album gift for Maya Patel' })).toBeInTheDocument();
-  expect(screen.getByText('Only you')).toBeInTheDocument();
+  expect(screen.getByText('Private')).toBeInTheDocument();
 
   // Someone else's gift, shared to view: no changes, no sharing.
   expect(screen.queryByRole('button', { name: 'Edit Scarf gift for Maya Patel' })).not.toBeInTheDocument();
   expect(screen.queryByRole('button', { name: 'Delete Scarf gift for Maya Patel' })).not.toBeInTheDocument();
   expect(screen.queryByRole('button', { name: 'Share Scarf gift for Maya Patel' })).not.toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: 'Move Scarf for Maya Patel up' })).not.toBeInTheDocument();
+  expect(screen.getByRole('button', { name: 'Move Photo album for Maya Patel down' })).toBeDisabled();
   expect(screen.getByText('Shared with you')).toBeInTheDocument();
 
   fireEvent.click(screen.getByRole('button', { name: 'Share Photo album gift for Maya Patel' }));
   expect(await screen.findByRole('dialog', { name: 'Share Photo album' })).toBeInTheDocument();
+  expect(await screen.findByText('No individual shares.')).toBeInTheDocument();
+  expect(screen.getByText(/People may also have access through Gifts section sharing/)).toBeInTheDocument();
 });
 
-test('a new gift is private unless shown to the whole family', async () => {
+test('a new gift is private and has no family visibility option', async () => {
   global.fetch = jest.fn((url, options) => Promise.resolve(apiResponse(
     options?.method === 'POST' ? { id: 9, recipientName: 'A friend', recipientType: 'Friend', giftName: 'Book',
-      dateGiven: '2025-10-10', access: 'edit', isOwner: true, isPrivate: false, familyMemberIds: [] } : [],
+      dateGiven: '2025-10-10', access: 'edit', isOwner: true, isPrivate: true, familyMemberIds: [] } : [],
     options?.method === 'POST' ? 201 : 200,
   )));
   render(<GiftLog />);
   fireEvent.click(await screen.findByRole('button', { name: /record a gift/i }));
-  expect(screen.getByLabelText('Who can see this')).toHaveValue('private');
-  fireEvent.change(screen.getByLabelText('Who can see this'), { target: { value: 'family' } });
+  expect(screen.queryByText('Everyone in the family')).not.toBeInTheDocument();
+  expect(screen.getByText(/Gifts are private unless you share/)).toBeInTheDocument();
   fireEvent.change(screen.getByPlaceholderText('Person’s name'), { target: { value: 'A friend' } });
   fireEvent.change(screen.getByPlaceholderText('What was given?'), { target: { value: 'Book' } });
   fireEvent.change(screen.getByLabelText('Gift date *'), { target: { value: '2025-10-10' } });
   fireEvent.click(screen.getByRole('button', { name: 'Save gift' }));
   await screen.findByText('Book');
   const post = global.fetch.mock.calls.find(([, options]) => options?.method === 'POST');
-  expect(JSON.parse(post[1].body).isPrivate).toBe(false);
+  expect(JSON.parse(post[1].body).isPrivate).toBe(true);
+});
+
+test('only the owner can delete a gift shared for editing', async () => {
+  const gift = { id: 2, recipientName: 'Maya Patel', recipientType: 'Friend', giftName: 'Scarf',
+    dateGiven: '2025-10-10', access: 'edit', isOwner: false, isPrivate: true };
+  global.fetch = jest.fn().mockResolvedValue(apiResponse([gift]));
+  render(<GiftLog />);
+  fireEvent.click(await screen.findByRole('button', { name: /Maya Patel/ }));
+  expect(screen.getByRole('button', { name: 'Edit Scarf gift for Maya Patel' })).toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: 'Delete Scarf gift for Maya Patel' })).not.toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: 'Share Scarf gift for Maya Patel' })).not.toBeInTheDocument();
+});
+
+test('the owner can stop existing family visibility without changing it by default', async () => {
+  const gift = { id: 2, recipientName: 'Maya Patel', recipientType: 'Friend', direction: 'Given',
+    giftName: 'Scarf', dateGiven: '2025-10-10', access: 'edit', isOwner: true, isPrivate: false };
+  global.fetch = jest.fn((url, options) => Promise.resolve(apiResponse(
+    options?.method === 'PUT' ? { ...gift, isPrivate: true } : [gift]
+  )));
+  render(<GiftLog />);
+  fireEvent.click(await screen.findByRole('button', { name: /Maya Patel/ }));
+  expect(screen.getByText('Family visibility')).toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button', { name: 'Edit Scarf gift for Maya Patel' }));
+  const stop = screen.getByLabelText('Stop existing family visibility');
+  expect(stop).not.toBeChecked();
+  fireEvent.click(stop);
+  fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
+  await waitFor(() => {
+    const put = global.fetch.mock.calls.find(([, options]) => options?.method === 'PUT');
+    expect(JSON.parse(put[1].body).isPrivate).toBe(true);
+  });
+  expect(await screen.findByText('Private')).toBeInTheDocument();
+});
+
+test('editing a family-visible gift as an editor preserves its member links', async () => {
+  const gift = { id: 2, recipientName: 'Maya Patel', recipientType: 'Friend', direction: 'Given',
+    giftName: 'Scarf', dateGiven: '2025-10-10', access: 'edit', isOwner: false, isPrivate: false,
+    familyMemberIds: [5] };
+  global.fetch = jest.fn()
+    .mockResolvedValueOnce(apiResponse([gift]))
+    .mockResolvedValueOnce(apiResponse(gift));
+  render(<GiftLog familyMembers={[{ id: 5, firstName: 'Asha', lastName: 'Shah' }]} />);
+  fireEvent.click(await screen.findByRole('button', { name: /Maya Patel/ }));
+  fireEvent.click(screen.getByRole('button', { name: 'Edit Scarf gift for Maya Patel' }));
+  expect(screen.queryByText('Family members for this gift')).not.toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
+  await waitFor(() => expect(global.fetch).toHaveBeenCalledTimes(2));
+  expect(JSON.parse(global.fetch.mock.calls[1][1].body).familyMemberIds).toEqual([5]);
 });

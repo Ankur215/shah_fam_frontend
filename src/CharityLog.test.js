@@ -14,13 +14,6 @@ afterEach(() => {
   jest.restoreAllMocks();
 });
 
-// Picks a family member in the form's "Add a family member" menu.
-function addMember(name) {
-  const menu = screen.getByRole('combobox', { name: 'Add a family member' });
-  const option = within(menu).getByRole('option', { name });
-  fireEvent.change(menu, { target: { value: option.value } });
-}
-
 test('loads and shows every charity record newest first', async () => {
   global.fetch = jest.fn().mockResolvedValue(
     apiResponse([
@@ -127,10 +120,12 @@ test('saves a charity record with amount, activity, and notes in order', async (
       .map((field) => field.name)
   ).toEqual([
     'organization', 'activity', 'workType', 'datePerformed',
-    'amount', 'currency', 'volunteerHours', 'notes', 'visibility',
+    'amount', 'currency', 'volunteerHours', 'notes',
   ]);
-  expect(screen.getByRole('group', { name: /family members for this charity record/i }))
-    .toBeInTheDocument();
+  expect(screen.queryByLabelText('Who can see this')).not.toBeInTheDocument();
+  expect(screen.getByText(/Charity records are private unless you share/)).toBeInTheDocument();
+  expect(screen.queryByRole('group', { name: /family members for this charity record/i }))
+    .not.toBeInTheDocument();
 
   fireEvent.change(screen.getByLabelText(/organization \/ charity/i), {
     target: { value: 'Community Food Bank' },
@@ -193,7 +188,7 @@ test('saves a charity record with amount, activity, and notes in order', async (
   ]);
 });
 
-test('selects multiple family members and preserves selections when editing', async () => {
+test('editing preserves existing member links without showing a picker', async () => {
   const members = [
     { id: 5, firstName: 'Asha', lastName: 'Shah' },
     { id: 6, firstName: 'Maya', lastName: 'Shah' },
@@ -203,38 +198,61 @@ test('selects multiple family members and preserves selections when editing', as
     organization: 'Food Bank',
     workType: 'Donation',
     activity: 'Donated meals',
-    datePerformed: '2025-01-01', access: 'edit', isOwner: true, isPrivate: true,
+    datePerformed: '2025-01-01', access: 'edit', isOwner: true, isPrivate: false,
     amount: '',
     currency: '',
     volunteerHours: '',
     notes: '',
-    familyMemberIds: [5, 6],
+    familyMemberIds: [5, 6], hasOtherFamilyMembers: true,
   };
   global.fetch = jest.fn()
-    .mockResolvedValueOnce(apiResponse([]))
-    .mockResolvedValueOnce(apiResponse(record, 201))
-    .mockResolvedValueOnce(apiResponse({ ...record, familyMemberIds: [6] }));
+    .mockResolvedValueOnce(apiResponse([record]))
+    .mockResolvedValueOnce(apiResponse(record));
   render(<CharityLog familyMembers={members} />);
 
-  fireEvent.click(screen.getByRole('button', { name: /record charity/i }));
-  fireEvent.change(screen.getByLabelText(/organization \/ charity/i), {
-    target: { value: 'Food Bank' },
-  });
-  fireEvent.change(screen.getByLabelText(/activity \/ work done/i), {
-    target: { value: 'Donated meals' },
-  });
-  addMember('Asha Shah');
-  addMember('Maya Shah');
-  fireEvent.click(screen.getByRole('button', { name: 'Save record' }));
-  await waitFor(() => expect(global.fetch).toHaveBeenCalledTimes(2));
-  expect(JSON.parse(global.fetch.mock.calls[1][1].body).familyMemberIds).toEqual([5, 6]);
   fireEvent.click(await screen.findByRole('button', { name: 'Edit Donated meals at Food Bank' }));
-  expect(screen.getByRole('button', { name: /Remove Asha Shah/ })).toBeInTheDocument();
-  expect(screen.getByRole('button', { name: /Remove Maya Shah/ })).toBeInTheDocument();
-  fireEvent.click(screen.getByRole('button', { name: /Remove Asha Shah/ }));
+  expect(screen.queryByRole('group', { name: /family members for this charity record/i }))
+    .not.toBeInTheDocument();
   fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
-  await waitFor(() => expect(global.fetch).toHaveBeenCalledTimes(3));
-  expect(JSON.parse(global.fetch.mock.calls[2][1].body).familyMemberIds).toEqual([6]);
+  await waitFor(() => expect(global.fetch).toHaveBeenCalledTimes(2));
+  expect(JSON.parse(global.fetch.mock.calls[1][1].body)).not.toHaveProperty('familyMemberIds');
+  expect(JSON.parse(global.fetch.mock.calls[1][1].body)).not.toHaveProperty('isPrivate');
+});
+
+test('the owner can stop existing family visibility when editing', async () => {
+  const record = {
+    id: 7, organization: 'Food Bank', workType: 'Donation', activity: 'Donated meals',
+    datePerformed: '2025-01-01', access: 'edit', isOwner: true, isPrivate: false,
+  };
+  global.fetch = jest.fn()
+    .mockResolvedValueOnce(apiResponse([record]))
+    .mockResolvedValueOnce(apiResponse({ ...record, isPrivate: true }));
+  render(<CharityLog />);
+  fireEvent.click(await screen.findByRole('button', { name: 'Edit Donated meals at Food Bank' }));
+  expect(screen.queryByLabelText('Who can see this')).not.toBeInTheDocument();
+  const stop = screen.getByLabelText('Stop existing family visibility');
+  expect(stop).not.toBeChecked();
+  fireEvent.click(stop);
+  fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
+  await waitFor(() => expect(global.fetch).toHaveBeenCalledTimes(2));
+  expect(JSON.parse(global.fetch.mock.calls[1][1].body).isPrivate).toBe(true);
+  expect(await screen.findByText('Private')).toBeInTheDocument();
+});
+
+test('charity sharing explains section access and existing family visibility', async () => {
+  const record = {
+    id: 7, organization: 'Food Bank', workType: 'Donation', activity: 'Donated meals',
+    datePerformed: '2025-01-01', access: 'edit', isOwner: true, isPrivate: false,
+  };
+  global.fetch = jest.fn((url) => Promise.resolve(apiResponse(
+    url.endsWith('/api/charity-records') ? [record] : [],
+  )));
+  render(<CharityLog />);
+  fireEvent.click(await screen.findByRole('button', { name: 'Share Donated meals at Food Bank' }));
+  expect(await screen.findByText('No individual shares.')).toBeInTheDocument();
+  expect(screen.getByText(/People may also have access through Charity section sharing/)).toHaveTextContent(
+    'This record also has existing family visibility'
+  );
 });
 
 test('moves a charity record and saves the new sequence', async () => {
@@ -327,7 +345,7 @@ test('edits and deletes an existing charity record', async () => {
       amount: '35.00',
       currency: 'USD',
       volunteerHours: '',
-      notes: '', isPrivate: true }),
+      notes: '' }),
   });
 
   fireEvent.click(

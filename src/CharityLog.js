@@ -7,12 +7,11 @@ import FormDialog from './FormDialog';
 import { formatDate, localDateString as getLocalDateString } from './dates';
 import { downloadCsv } from './csv';
 import { WORK_TYPES, searchText, workType, yearsOf } from './giving';
-import MemberChipPicker from './MemberChipPicker';
 import { memberFullName } from './members';
 import { CurrencyField, formatMoney, formatTotals, lastUsedCurrency, rememberCurrency } from './money';
 import { ActionIconButton, AddIcon, DownloadIcon } from './icons';
 import ShareDialog from './Sharing';
-import { VisibilityField, VisibilityTag, visibilityFromForm } from './GivingSharing';
+import { VisibilityTag } from './GivingSharing';
 
 const CHARITY_ENDPOINT = `${API_URL}/api/charity-records`;
 
@@ -152,7 +151,6 @@ function CharityLog({
   const [editingRecord, setEditingRecord] = useState(null);
   const [isFormOpen, setIsFormOpen] = useState(false);
   const [sharingRecord, setSharingRecord] = useState(null);
-  const [selectedFamilyMemberIds, setSelectedFamilyMemberIds] = useState([]);
   const [search, setSearch] = useState('');
   const [yearFilter, setYearFilter] = useState('All');
   const [typeFilter, setTypeFilter] = useState('All');
@@ -175,7 +173,6 @@ function CharityLog({
   function closeCharityForm() {
     setIsFormOpen(false);
     setEditingRecord(null);
-    setSelectedFamilyMemberIds([]);
     if (!isLoadError) setError('');
   }
 
@@ -224,16 +221,9 @@ function CharityLog({
       currency: String(formData.get('currency') || '').trim().toUpperCase(),
       volunteerHours: formData.get('volunteerHours') || '',
       notes: String(formData.get('notes') || '').trim(),
-      ...visibilityFromForm(formData),
+      ...(!editingRecord || formData.has('stopFamilyVisibility') ? { isPrivate: true } : {}),
     };
     rememberCurrency(record.currency);
-    if (
-      selectedFamilyMemberIds.length !== (editingRecord?.familyMemberIds || []).length ||
-      selectedFamilyMemberIds.some((id) => !(editingRecord?.familyMemberIds || []).includes(id))
-    ) {
-      record.familyMemberIds = selectedFamilyMemberIds;
-    }
-
     setIsSaving(true);
     setError('');
     try {
@@ -261,7 +251,6 @@ function CharityLog({
       });
       if (!editingRecord) form.reset();
       setEditingRecord(null);
-      setSelectedFamilyMemberIds([]);
       setIsFormOpen(false);
     } catch (saveError) {
       console.error('Could not save charity through the API.', saveError);
@@ -358,6 +347,7 @@ function CharityLog({
   }, 0);
   const busy = isSaving || isReordering || deletingRecordId !== null;
   const scope = yearFilter === 'All' ? '' : ` IN ${yearFilter}`;
+  const financialTotal = formatTotals(visibleRecords);
 
   function exportRecords() {
     downloadCsv(`charity-${yearFilter === 'All' ? 'all' : yearFilter}-${getLocalDateString()}.csv`,
@@ -383,7 +373,9 @@ function CharityLog({
           <span className="charity-summary-icon icon-badge icon-badge-amber" aria-hidden="true">✦</span>
           <div>
             <span className="summary-label">{`FINANCIAL SUPPORT${scope}`}</span>
-            <strong>{formatTotals(visibleRecords) || 'No amounts recorded'}</strong>
+            <strong className={financialTotal ? undefined : 'giving-summary-empty'}>
+              {financialTotal || 'No amounts recorded'}
+            </strong>
           </div>
         </div>
         <div>
@@ -499,17 +491,12 @@ function CharityLog({
                 defaultValue={editingRecord?.notes || ''}
               />
             </label>
-            <VisibilityField record={editingRecord} noun="record" className="charity-form-full" />
-            <MemberChipPicker
-              className="charity-form-full"
-              legend="Family members for this charity record"
-              help={`Who took part. When the record is shown to the whole family, only people who can see one of these members see it.${
-                editingRecord?.hasOtherFamilyMembers ? ' Members you cannot access stay linked.' : ''}`}
-              addLabel="Add a family member"
-              members={charityFamilyMembers}
-              value={selectedFamilyMemberIds}
-              onChange={setSelectedFamilyMemberIds}
-            />
+            {!editingRecord && <p className="giving-visibility-note charity-form-full">
+              Charity records are private unless you share them with selected people or share your Charity section.
+            </p>}
+            {editingRecord?.isOwner && editingRecord.isPrivate === false && <label className="charity-form-full">
+              <span><input type="checkbox" name="stopFamilyVisibility" /> Stop existing family visibility</span>
+            </label>}
           </div>
 
           {error && !isLoadError && (
@@ -640,7 +627,6 @@ function CharityLog({
                     onMoveDown={() => moveRecord(index, 1)}
                     onEdit={() => {
                       setEditingRecord(record);
-                      setSelectedFamilyMemberIds(record.familyMemberIds || []);
                       setError('');
                       setIsFormOpen(true);
                     }}
@@ -662,6 +648,9 @@ function CharityLog({
       </div>
       {sharingRecord && <ShareDialog module="charity" itemType="item" item={sharingRecord}
         title={`Share ${sharingRecord.organization}`}
+        privateText="No individual shares."
+        notice={`People may also have access through Charity section sharing.${sharingRecord.isPrivate === false
+          ? ' This record also has existing family visibility; you can stop it when editing the record.' : ''}`}
         onClose={() => { setSharingRecord(null); setLoadAttempt((attempt) => attempt + 1); }} />}
     </section>
   );
