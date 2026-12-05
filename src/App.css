@@ -1813,22 +1813,20 @@ button {
 .nav-short-label { display: none; }
 .sidebar nav > .sidebar-label { margin: 18px 0 6px 12px; }
 
-/* Phones: the sections move to a bar fixed at the bottom of the screen, each
-   with its icon and a short name. It scrolls sideways when they don't fit, and
-   the page leaves room for it. */
+/* Phones: the sections move to a bar fixed at the bottom of the screen. */
 @media (max-width: 740px) {
   .sidebar nav {
     position: fixed; z-index: 30; left: 0; right: 0; bottom: 0;
-    display: flex; max-width: none; gap: 2px; overflow-x: auto;
-    padding: 6px 6px calc(6px + env(safe-area-inset-bottom));
+    display: flex; max-width: none; gap: 0; overflow-x: auto;
+    padding: 6px 0 calc(6px + env(safe-area-inset-bottom));
     border-top: 1px solid var(--family-border); background: rgb(255 255 255 / 97%);
     box-shadow: 0 -4px 16px rgb(24 43 29 / 6%);
     scrollbar-width: none;
   }
   .sidebar nav > .sidebar-label { display: none; }
   .nav-item {
-    flex: 1 0 58px; flex-direction: column; justify-content: center; gap: 3px;
-    min-width: 58px; min-height: 54px; padding: 4px 2px; border-radius: 10px;
+    flex: 1 1 auto; flex-direction: column; justify-content: center; gap: 3px;
+    min-width: 44px; min-height: 54px; padding: 4px 1px; border-radius: 10px;
     font-size: 11px; text-align: center;
   }
   .nav-icon { --icon-badge-size: 26px; }
@@ -1838,7 +1836,7 @@ button {
   .nav-item:has(.nav-short-label) .nav-label {
     position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap;
   }
-  .nav-short-label { display: block; white-space: nowrap; }
+  .nav-short-label { display: block; overflow: hidden; max-width: 100%; text-overflow: ellipsis; white-space: nowrap; }
   .main-content { padding-bottom: calc(76px + env(safe-area-inset-bottom)); }
   /* Floating buttons and notices sit above the bar. */
   .undo-toast { bottom: calc(86px + env(safe-area-inset-bottom)) !important; }
@@ -1856,6 +1854,10 @@ button {
     -webkit-mask-image: none;
     mask-image: none;
   }
+}
+
+@media (max-width: 360px) {
+  .sidebar .nav-item { font-size: 9.3px; }
 }
 
 /* Whose point of view the automatic relationship labels use. */

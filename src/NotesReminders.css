@@ -481,6 +481,10 @@
   .member-toolbar.nr-search-toolbar { flex-direction: row; align-items: center; }
   .nr-search-toolbar .search-box { flex: 1; min-width: 0; width: auto; }
   .nr-search-toolbar .nr-search-actions { width: auto; flex-wrap: nowrap; gap: 6px; }
+  .nr-search-toolbar:has(.nr-notification-warning) { flex-wrap: wrap; }
+  .nr-search-toolbar:has(.nr-notification-warning) .search-box { flex: 1 1 100%; }
+  .nr-search-toolbar:has(.nr-notification-warning) .nr-search-actions { width: 100%; flex-wrap: wrap; }
+  .nr-notification-warning { flex: 1 1 150px; min-width: 0; }
   .nr-search-actions .button-label {
     position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap;
   }
@@ -519,6 +523,21 @@
    tab bar as the other sections. The Notes / Reminders / Habits switcher is
    for phones only: on wider screens the sidebar has an entry for each. */
 .nr-navigation .nr-subtabs { margin-bottom: 0; }
+.nr-navigation .section-tabs {
+  min-width: 0;
+  flex-wrap: wrap;
+  overflow-x: visible;
+}
+@media (max-width: 740px) {
+  .nr-navigation .section-tabs {
+    padding-right: 3px;
+    -webkit-mask-image: none;
+    mask-image: none;
+  }
+  .nr-navigation .nr-nav-phone-only button { padding: 7px 5px; }
+  .nr-nav-phone-only .nr-tab-icon { margin-right: 4px; }
+  .nr-nav-phone-only .nr-tab-badge { margin-left: 3px; padding: 1px 5px; }
+}
 @media (min-width: 741px) {
   .nr-nav-phone-only { display: none !important; }
 }
