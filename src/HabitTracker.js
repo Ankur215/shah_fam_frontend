@@ -66,7 +66,7 @@ function completedLast(habits, day) {
   return [...habits].sort((first, second) => Number(isDoneOn(first, day)) - Number(isDoneOn(second, day)));
 }
 
-function HabitTracker({ view, onHabitsChange }) {
+function HabitTracker({ view, onHabitsChange, searchRequest = null }) {
   const [habits, setHabits] = useState([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState('');
@@ -76,6 +76,8 @@ function HabitTracker({ view, onHabitsChange }) {
   const [formError, setFormError] = useState('');
   const [detailId, setDetailId] = useState(null);
   const [search, setSearch] = useState('');
+  const [searchTargetId, setSearchTargetId] = useState(null);
+  const appliedSearch = useRef(null);
   const [pausing, setPausing] = useState(null);
   const [vacations, setVacations] = useState([]);
   const [sharing, setSharing] = useState(null);
@@ -136,7 +138,23 @@ function HabitTracker({ view, onHabitsChange }) {
   }, [loadHabits]);
 
   // Like Notes and Reminders, switching tabs starts with an empty search.
-  useEffect(() => { setSearch(''); }, [view]);
+  useEffect(() => { setSearch(''); setSearchTargetId(null); }, [view]);
+  useEffect(() => {
+    const targetView = searchRequest?.habitArchived ? 'Archived' : 'All Habits';
+    if (!searchRequest || view !== targetView || appliedSearch.current === searchRequest) return;
+    appliedSearch.current = searchRequest;
+    setSearch(searchRequest.query);
+    setSearchTargetId(searchRequest.habitId ?? null);
+    if (view === 'All Habits') setShowGroupDetail(true);
+  }, [searchRequest, view]);
+  useEffect(() => {
+    if (searchTargetId == null || view !== 'All Habits') return;
+    const target = habits.find((habit) => habit.id === searchTargetId && !habit.is_archived);
+    if (target) {
+      setSelectedGroupKey(habitListName(target));
+      setShowGroupDetail(true);
+    }
+  }, [habits, searchTargetId, setSelectedGroupKey, view]);
 
   // Lets the parent keep its "habits left today" tab count in step with changes here.
   useEffect(() => {
@@ -383,7 +401,7 @@ function HabitTracker({ view, onHabitsChange }) {
       key: name, label: name, habits: completedLast(habitsInList(name), today),
     }));
     // Start on the first list that has habits, so an empty Personal list isn't shown by default.
-    const selectedGroup = groups.find((group) => group.key === selectedGroupKey)
+    const selectedGroup = groups.find((group) => group.key === selectedGroupKey && (!query || group.habits.length))
       || groups.find((group) => group.habits.length) || groups[0];
     // Rename and Delete are offered for your own saved lists (not Personal or lists shared with you).
     const selectedOwnList = ownLists.find((list) => list.name === selectedGroup.label) || null;
@@ -393,7 +411,8 @@ function HabitTracker({ view, onHabitsChange }) {
       .sort((first, second) => (first.sort_order ?? 0) - (second.sort_order ?? 0)).at(-1)?.id : null;
     const completedCount = selectedGroup ? selectedGroup.habits.filter(doneToday).length : 0;
     const shownHabits = !selectedGroup ? [] : showCompletedHabits
-      ? selectedGroup.habits : selectedGroup.habits.filter((habit) => !doneToday(habit));
+      ? selectedGroup.habits : selectedGroup.habits.filter((habit) => !doneToday(habit) ||
+        (query && searchRequest && (searchTargetId == null || habit.id === searchTargetId)));
     const vacation = vacationOn(vacations, today);
     return <>{vacation && <p className="habit-vacation-note" role="status">
       You are on vacation{vacation.description ? ` (${vacation.description})` : ''}, enjoy! Habit notifications are paused until {formatHabitDay(vacation.end_date, FORMAT_RANGE)}.

@@ -88,6 +88,37 @@ test('an explicit sharing request opens Sharing even when starting on the first 
   expect(await tabs.findByRole('button', { name: 'Sharing' })).toHaveAttribute('aria-pressed', 'true');
 });
 
+test('a late response for the previous profile cannot replace a searched profile', async () => {
+  mockApi({
+    '/api/medical/reports': (url) => url.includes('trash=true') ? []
+      : url.includes('owner=7') ? [{ ...REPORT, id: 20, title: 'Shared report', isOwner: false }] : [REPORT],
+  });
+  const fetchApi = global.fetch;
+  let resolveOwnReport;
+  global.fetch = jest.fn((url, options) => url === '/api/medical/reports?owner=1&member=self'
+    ? new Promise((resolve) => { resolveOwnReport = resolve; })
+    : fetchApi(url, options));
+  const { rerender } = render(<MedicalReports />);
+  await waitFor(() => expect(resolveOwnReport).toBeDefined());
+  rerender(<MedicalReports searchRequest={{ query: 'Shared report', profileKey: '7:self' }} />);
+  expect(await screen.findByRole('button', { name: 'Shared report' })).toBeVisible();
+  await act(async () => { resolveOwnReport(await respond([REPORT])); });
+  expect(screen.getByLabelText('Showing records for')).toHaveValue('7:self');
+  expect(screen.getByRole('button', { name: 'Shared report' })).toBeVisible();
+  expect(screen.queryByRole('button', { name: 'March blood work' })).not.toBeInTheDocument();
+});
+
+test('a new report search clears previous report filters', async () => {
+  mockApi();
+  const { rerender } = render(<MedicalReports />);
+  fireEvent.click(await screen.findByRole('button', { name: 'Reports' }));
+  fireEvent.change(await screen.findByLabelText('Report category'), { target: { value: 'Imaging' } });
+  expect(screen.queryByRole('button', { name: 'March blood work' })).not.toBeInTheDocument();
+  rerender(<MedicalReports searchRequest={{ query: 'March blood work', profileKey: '1:self' }} />);
+  expect(await screen.findByRole('button', { name: 'March blood work' })).toBeVisible();
+  expect(screen.getByLabelText('Report category')).toHaveValue('');
+});
+
 test('health readings table shows latest and previous results and a trend chart', async () => {
   mockApi();
   render(<MedicalReports />);

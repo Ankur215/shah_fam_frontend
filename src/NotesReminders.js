@@ -234,11 +234,11 @@ const NotesReminders = forwardRef(function NotesReminders({ startOnFirstTab = fa
   }
 
   async function switchView(nextView) {
-    if (switching.current) return;
+    if (switching.current) return false;
     switching.current = true;
     setSwitchingNote(true);
     try {
-      if (inlineEditor.current && !(await inlineEditor.current.flush())) return;
+      if (inlineEditor.current && !(await inlineEditor.current.flush())) return false;
       if (nextView === 'Pinned' && selection &&
           !notes.find((note) => note.id === selection.note.id)?.is_pinned) {
         setSelection(null);
@@ -246,6 +246,7 @@ const NotesReminders = forwardRef(function NotesReminders({ startOnFirstTab = fa
       }
       setView(nextView);
       setSearch('');
+      return true;
     } finally {
       switching.current = false;
       setSwitchingNote(false);
@@ -757,8 +758,8 @@ const NotesReminders = forwardRef(function NotesReminders({ startOnFirstTab = fa
   useEffect(() => {
     if (!searchRequest) return;
     const main = searchRequest.view;
-    switchView(main === 'Habits' ? SUB_VIEWS.Habits[0] : main).then(() => {
-      if (main !== 'Habits') setSearch(searchRequest.query);
+    switchView(main === 'Habits' ? (searchRequest.habitArchived ? 'Archived' : 'All Habits') : main).then((switched) => {
+      if (switched && main !== 'Habits') setSearch(searchRequest.query);
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [searchRequest]);
@@ -843,7 +844,8 @@ const NotesReminders = forwardRef(function NotesReminders({ startOnFirstTab = fa
         {refreshing ? 'Retrying…' : 'Retry loading'}
       </button>
     </div>}
-    {activeMainView === 'Habits' ? <HabitTracker view={view} onHabitsChange={updateHabitBadge} /> : loading ? <p className="nr-empty">Loading notes and reminders...</p> : !hasLoaded ? null : isNoteListView || view === 'Reminders' || searchingReminders ? null
+    {activeMainView === 'Habits' ? <HabitTracker view={view} onHabitsChange={updateHabitBadge}
+      searchRequest={searchRequest?.view === 'Habits' ? searchRequest : null} /> : loading ? <p className="nr-empty">Loading notes and reminders...</p> : !hasLoaded ? null : isNoteListView || view === 'Reminders' || searchingReminders ? null
       : view === 'Reminder Calendar' ? <div className="nr-calendar-layout">
         <section className="members-panel nr-calendar">
           <div className="nr-calendar-header"><button type="button" aria-label="Previous month" onClick={() => changeMonth(-1)}>‹</button>

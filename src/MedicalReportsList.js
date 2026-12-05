@@ -87,7 +87,14 @@ export default function MedicalReportsList({
 }) {
   const [search, setSearch] = useState('');
   useEffect(() => {
-    if (searchRequest) setSearch(searchRequest.query);
+    if (typeof searchRequest?.query !== 'string') return;
+    setSearch(searchRequest.query);
+    setCategory('');
+    setTag('');
+    setFrom('');
+    setTo('');
+    setCompareMode(false);
+    setSelected([]);
   }, [searchRequest]);
   const [category, setCategory] = useState(initialCategory || '');
   const [tag, setTag] = useState('');

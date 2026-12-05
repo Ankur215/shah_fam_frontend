@@ -4,9 +4,11 @@
 // filled in, so the item is right there.
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { API_URL, apiJson } from './api';
+import { medicalApi } from './medicalApi';
 import { REMINDERS_ICON_COLOR } from './sections';
 
 const GROUP_LIMIT = 5;
+const EMPTY_TRAVEL = { query: '', results: [], loading: false, error: false };
 
 // Sections, in sidebar order, with how to load and read their records.
 const SOURCES = [
@@ -63,13 +65,31 @@ function matches(values, words) {
   return words.every((word) => haystack.includes(word));
 }
 
+async function loadMedicalReports() {
+  const profiles = await medicalApi.profiles();
+  if (!Array.isArray(profiles) || !profiles.every((profile) =>
+    typeof profile.key === 'string' && typeof profile.name === 'string' &&
+    Number.isInteger(profile.ownerUserId) && (profile.familyMemberId == null || Number.isInteger(profile.familyMemberId)))) {
+    throw new Error('Invalid medical profiles.');
+  }
+  const results = await Promise.allSettled(profiles.map(async (profile) => {
+    const reports = await medicalApi.reports(profile);
+    if (!Array.isArray(reports)) throw new Error('Invalid medical reports.');
+    return reports.map((report) => ({ ...report, searchProfile: profile }));
+  }));
+  return {
+    records: results.flatMap((result) => result.status === 'fulfilled' ? result.value : []),
+    incomplete: results.some((result) => result.status === 'rejected'),
+  };
+}
+
 export default function GlobalSearch({ access, members, onOpen }) {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState('');
   const [data, setData] = useState({});
   const [failed, setFailed] = useState([]);
   const [loading, setLoading] = useState(false);
-  const [travel, setTravel] = useState({ query: '', results: [] });
+  const [travel, setTravel] = useState(EMPTY_TRAVEL);
   const input = useRef(null);
   const trigger = useRef(null);
   const titleId = useId();
@@ -81,12 +101,16 @@ export default function GlobalSearch({ access, members, onOpen }) {
     let current = true;
     setLoading(true);
     const remote = sources.filter((source) => source.url);
-    Promise.allSettled(remote.map((source) => apiJson(`${API_URL}${source.url}`))).then((results) => {
+    Promise.allSettled(remote.map((source) => source.id === 'medical'
+      ? loadMedicalReports() : apiJson(`${API_URL}${source.url}`))).then((results) => {
       if (!current) return;
       const next = {};
       const errors = [];
       results.forEach((result, index) => {
-        if (result.status === 'fulfilled' && Array.isArray(result.value)) next[remote[index].id] = result.value;
+        if (result.status === 'fulfilled' && remote[index].id === 'medical') {
+          next.medical = result.value.records;
+          if (result.value.incomplete) errors.push(remote[index].label);
+        } else if (result.status === 'fulfilled' && Array.isArray(result.value)) next[remote[index].id] = result.value;
         else errors.push(remote[index].label);
       });
       setData(next);
@@ -103,10 +127,16 @@ export default function GlobalSearch({ access, members, onOpen }) {
   useEffect(() => {
     if (!open || !access.travel || text.length < 2) return undefined;
     let current = true;
+    setTravel({ query: text, results: [], loading: true, error: false });
     const timer = setTimeout(() => {
       apiJson(`${API_URL}/api/travel/search?q=${encodeURIComponent(text)}`)
-        .then((results) => current && setTravel({ query: text, results: Array.isArray(results) ? results : [] }))
-        .catch(() => current && setTravel({ query: text, results: [] }));
+        .then((results) => {
+          if (!Array.isArray(results)) throw new Error('Invalid travel search results.');
+          if (current) setTravel({ query: text, results, loading: false, error: false });
+        })
+        .catch(() => {
+          if (current) setTravel({ query: text, results: [], loading: false, error: true });
+        });
     }, 250);
     return () => { current = false; clearTimeout(timer); };
   }, [open, access.travel, text]);
@@ -118,7 +148,7 @@ export default function GlobalSearch({ access, members, onOpen }) {
   const groups = useMemo(() => {
     const words = text.toLowerCase().split(/\s+/).filter(Boolean);
     if (!words.length || text.length < 2) return [];
-    return sources.map((source) => {
+    return sources.flatMap((source) => {
       let items = [];
       if (source.id === 'travel') {
         items = travel.query === text ? travel.results.map((item) => ({
@@ -129,25 +159,50 @@ export default function GlobalSearch({ access, members, onOpen }) {
         const records = source.id === 'members' ? members : data[source.id] || [];
         items = records.map((item) => ({ item, ...describe(source.id, item) }))
           .filter((entry) => entry.title && matches(entry.text, words))
-          .map((entry) => ({ key: entry.item.id, title: entry.title, detail: entry.detail, query: entry.query || entry.title }));
+          .map((entry) => ({
+            key: source.id === 'medical' ? `${entry.item.searchProfile.key}:${entry.item.id}` : entry.item.id,
+            title: entry.title, detail: entry.detail, query: entry.query || entry.title,
+            profile: entry.item.searchProfile, habitId: entry.item.id, habitArchived: Boolean(entry.item.is_archived),
+          }));
       }
-      return { ...source, items };
+      if (source.id === 'medical') {
+        const profiles = [...new Map(items.map((item) => [item.profile.key, item.profile])).values()];
+        return profiles.map((profile) => ({
+          ...source, key: `${source.id}:${profile.key}`, label: `${source.label} · ${profile.name}`, profileKey: profile.key,
+          items: items.filter((item) => item.profile.key === profile.key),
+        }));
+      }
+      if (source.id === 'habits') {
+        return [false, true].map((archived) => ({
+          ...source, key: `${source.id}:${archived}`, label: archived ? 'Archived habits' : source.label,
+          habitArchived: archived, items: items.filter((item) => item.habitArchived === archived),
+        }));
+      }
+      return [{ ...source, key: source.id, items }];
     }).filter((group) => group.items.length);
   }, [sources, text, travel, data, members]);
 
   function close() {
     setOpen(false);
     setQuery('');
+    setTravel(EMPTY_TRAVEL);
     trigger.current?.focus();
   }
 
   function choose(group, item) {
     setOpen(false);
     setQuery('');
-    onOpen({ section: group.id, query: item.query });
+    setTravel(EMPTY_TRAVEL);
+    onOpen({
+      section: group.id, query: item.query,
+      ...(group.id === 'medical' ? { profileKey: group.profileKey } : {}),
+      ...(group.id === 'habits' ? { habitArchived: group.habitArchived, ...(item.habitId != null ? { habitId: item.habitId } : {}) } : {}),
+    });
   }
 
   const total = groups.reduce((sum, group) => sum + group.items.length, 0);
+  const travelPending = access.travel && text.length >= 2 && (travel.query !== text || travel.loading);
+  const failedSections = [...failed, ...(travel.query === text && travel.error ? ['Travel & Experiences'] : [])];
   return <>
     <button ref={trigger} type="button" className="global-search-trigger" onClick={() => setOpen(true)}
       aria-haspopup="dialog" title="Search everything">
@@ -167,10 +222,11 @@ export default function GlobalSearch({ access, members, onOpen }) {
         <div className="global-search-results" aria-live="polite">
           {text.length < 2 ? <p className="global-search-hint">
             Type at least two letters to search {sources.map((source) => source.label.toLowerCase()).join(', ')}.</p>
-            : loading && !total ? <p className="global-search-hint" role="status">Searching…</p>
-              : !total ? <p className="global-search-hint">Nothing matches “{text}”.</p>
+            : (loading || travelPending) && !total ? <p className="global-search-hint" role="status">Searching…</p>
+              : !total && !failedSections.length ? <p className="global-search-hint">Nothing matches “{text}”.</p>
+                : !total ? null
                 : <p className="visually-hidden" role="status">{total} {total === 1 ? 'result' : 'results'}</p>}
-          {groups.map((group) => <section key={group.id} className="global-search-group" aria-label={group.label}>
+          {groups.map((group) => <section key={group.key} className="global-search-group" aria-label={group.label}>
             <h3><span className={`icon-badge icon-badge-${group.color} global-search-group-icon`} aria-hidden="true">{group.icon}</span>
               {group.label}<span className="global-search-count">{group.items.length}</span></h3>
             <ul>
@@ -184,7 +240,7 @@ export default function GlobalSearch({ access, members, onOpen }) {
             {group.items.length > GROUP_LIMIT && <button type="button" className="global-search-more"
               onClick={() => choose(group, { query: text })}>See all {group.items.length} in {group.label} →</button>}
           </section>)}
-          {failed.length > 0 && text.length >= 2 && <p className="global-search-hint">Could not search {failed.join(', ')} right now.</p>}
+          {failedSections.length > 0 && text.length >= 2 && <p className="global-search-hint" role="alert">Could not search {failedSections.join(', ')} right now.</p>}
         </div>
       </section>
     </div>}

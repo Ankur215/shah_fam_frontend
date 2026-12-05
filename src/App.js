@@ -503,6 +503,7 @@ function App() {
   // Opens Notes, Reminders or Habits from the sidebar.
   function openNotesView(view) {
     if (activePage === 'notes') {
+      setSearchRequest(null);
       notesModuleRef.current?.openMainView(view);
       return;
     }
@@ -516,8 +517,8 @@ function App() {
     else if (section.id === 'notes') openNotesView('Notes');
     else if (section.id === 'giving') navigateTo(hasGiftsPageAccess ? 'gifts' : 'charity');
     else if (section.id === 'medical' || section.id === 'travel') {
-      setSearchRequest(null);
       if (activePage === section.id) {
+        setSearchRequest(null);
         const moduleRef = section.id === 'medical' ? medicalModuleRef : travelModuleRef;
         moduleRef.current?.openFirstTab();
       } else navigateTo(section.id);
@@ -527,20 +528,18 @@ function App() {
 
   // Opens a result from the search across sections, with that section's own
   // search filled in.
-  function openSearchResult({ section, query }) {
-    const request = { section, query, at: Date.now() };
+  function openSearchResult({ section, query, profileKey, habitId, habitArchived }) {
+    const request = { section, query, profileKey, habitId, habitArchived, at: Date.now() };
     if (section === 'members') {
       setFamilyTab('members');
       setSearch(query);
       navigateTo('members');
     } else if (['notes', 'reminders', 'habits'].includes(section)) {
       const view = section.charAt(0).toUpperCase() + section.slice(1);
-      setSearchRequest({ ...request, section: 'notes', view });
       if (activePage !== 'notes') setNotesStartView(view);
-      navigateTo('notes');
+      navigateTo('notes', { searchRequest: { ...request, section: 'notes', view } });
     } else {
-      setSearchRequest(request);
-      navigateTo(section);
+      navigateTo(section, { searchRequest: request });
     }
   }
 
@@ -557,10 +556,11 @@ function App() {
     } else navigateTo(target);
   }
 
-  async function navigateTo(page, { resetFamily = false } = {}) {
+  async function navigateTo(page, { resetFamily = false, searchRequest: nextSearchRequest = null } = {}) {
     if (activePage === 'notes' && page !== 'notes' &&
         notesModuleRef.current && !(await notesModuleRef.current.flush())) return;
     if (resetFamily) setFamilyTab('members');
+    setSearchRequest(nextSearchRequest);
     setActivePage(page);
   }
 
@@ -730,8 +730,7 @@ function App() {
       {showSharing && <SectionSharing hasMedical={hasMedicalPageAccess} onClose={() => setShowSharing(false)}
         onOpenMedicalSharing={() => {
           setShowSharing(false);
-          setSearchRequest({ section: 'medical', tab: 'sharing', at: Date.now() });
-          navigateTo('medical');
+          navigateTo('medical', { searchRequest: { section: 'medical', tab: 'sharing', at: Date.now() } });
         }} />}
 
       <main className="main-content" id={activePage}>

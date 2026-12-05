@@ -901,10 +901,14 @@ test.each([
   expect(tabs.getByRole('button', { name: 'Overview' })).toHaveAttribute('aria-pressed', 'true');
 });
 
-test('medical search opens Reports, but a later sidebar click opens Overview', async () => {
+test('medical search opens the matching profile and Reports, but a later sidebar click opens Overview', async () => {
   global.fetch = jest.fn((url) => Promise.resolve(
     url === '/api/auth/me' ? authenticatedResponse()
-      : url === '/api/medical/reports' ? apiResponse([{ id: 1, title: 'Blood report', tags: [] }])
+      : url === '/api/medical/profiles' ? apiResponse([
+        { key: '1:self', ownerUserId: 1, familyMemberId: null, name: 'Me', isOwn: true },
+        { key: '2:self', ownerUserId: 2, familyMemberId: null, name: 'Shared', isOwn: false },
+      ])
+        : url === '/api/medical/reports?owner=2&member=self' ? apiResponse([{ id: 1, title: 'Blood report', reportDate: '2026-01-02', tags: [] }])
         : url === '/api/medical/categories' ? apiResponse({ defaults: [], custom: [] })
           : apiResponse([])
   ));
@@ -915,11 +919,66 @@ test('medical search opens Reports, but a later sidebar click opens Overview', a
   fireEvent.click(await search.findByRole('button', { name: /Blood report/ }));
   let tabs = within(await screen.findByRole('navigation', { name: 'Medical report sections' }));
   await waitFor(() => expect(tabs.getByRole('button', { name: 'Reports' })).toHaveAttribute('aria-pressed', 'true'));
+  await waitFor(() => expect(screen.getByLabelText('Showing records for')).toHaveValue('2:self'));
+  expect(await screen.findByRole('button', { name: 'Blood report' })).toBeInTheDocument();
 
   fireEvent.click(sidebarButton('Family'));
   fireEvent.click(sidebarButton('Medical'));
   tabs = within(await screen.findByRole('navigation', { name: 'Medical report sections' }));
   expect(tabs.getByRole('button', { name: 'Overview' })).toHaveAttribute('aria-pressed', 'true');
+});
+
+test.each([false, true])('habit search opens the matching %s archived view and does not hijack later Notes navigation', async (archived) => {
+  const habit = {
+    id: 7, name: 'Drink water', description: '', group_name: 'Health', schedule_type: 'daily',
+    schedule_days: [], start_date: '2020-01-01', is_archived: archived, completed_dates: [dateFromToday(0)],
+  };
+  window.localStorage.setItem('shahFamily.habits.showCompleted', JSON.stringify(false));
+  window.localStorage.setItem('shahFamily.habits.selectedList', JSON.stringify('Personal'));
+  global.fetch = jest.fn((url) => Promise.resolve(
+    url === '/api/auth/me' ? authenticatedResponse()
+      : url === '/api/habits' ? apiResponse([habit])
+        : url === '/api/medical/categories' ? apiResponse({ defaults: [], custom: [] })
+          : apiResponse([])
+  ));
+  render(<App />);
+  fireEvent.click(await screen.findByRole('button', { name: 'Search everything…' }));
+  const dialog = within(screen.getByRole('dialog', { name: 'Search everything' }));
+  fireEvent.change(dialog.getByRole('searchbox'), { target: { value: 'water' } });
+  fireEvent.click(await dialog.findByRole('button', { name: /Drink water/ }));
+  const tabs = within(await screen.findByRole('navigation', { name: 'Habits sections' }));
+  expect(tabs.getByRole('button', { name: archived ? 'Archived' : 'All Habits' })).toHaveAttribute('aria-current', 'page');
+  expect(await screen.findByLabelText('Search habits')).toHaveValue('Drink water');
+  if (archived) {
+    expect(await screen.findByText('Drink water')).toBeInTheDocument();
+  } else {
+    expect(await screen.findByRole('textbox', { name: 'Habit Drink water' })).toBeVisible();
+    expect(screen.getByRole('list', { name: 'Health habits' })).toBeInTheDocument();
+  }
+  fireEvent.click(sidebarButton('Family'));
+  fireEvent.click(sidebarButton('Notes'));
+  expect(await findNotesMainTab('Notes')).toHaveAttribute('aria-current', 'page');
+  expect(screen.queryByRole('navigation', { name: 'Habits sections' })).not.toBeInTheDocument();
+});
+
+test('a cleared milestone search does not reappear after leaving and returning', async () => {
+  global.fetch = jest.fn((url) => Promise.resolve(
+    url === '/api/auth/me' ? authenticatedResponse()
+      : url === '/api/important-dates' ? apiResponse([{ id: 8, title: 'Family reunion', date: '2024-01-02' }])
+        : url === '/api/medical/categories' ? apiResponse({ defaults: [], custom: [] })
+          : apiResponse([])
+  ));
+  render(<App />);
+  fireEvent.click(await screen.findByRole('button', { name: 'Search everything…' }));
+  const dialog = within(screen.getByRole('dialog', { name: 'Search everything' }));
+  fireEvent.change(dialog.getByRole('searchbox'), { target: { value: 'reunion' } });
+  fireEvent.click(await dialog.findByRole('button', { name: /Family reunion/ }));
+  const search = await screen.findByPlaceholderText('Search by title, member, or date...');
+  expect(search).toHaveValue('Family reunion');
+  fireEvent.change(search, { target: { value: '' } });
+  fireEvent.click(sidebarButton('Family'));
+  fireEvent.click(sidebarButton('Milestones'));
+  expect(await screen.findByPlaceholderText('Search by title, member, or date...')).toHaveValue('');
 });
 
 test('shows connected family members by generation in the family graph', async () => {

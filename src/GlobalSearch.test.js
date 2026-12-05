@@ -62,3 +62,85 @@ test('finds visible milestones and opens their section', async () => {
   fireEvent.click(await within(dialog).findByRole('button', { name: /Family reunion/ }));
   expect(onOpen).toHaveBeenCalledWith({ section: 'milestones', query: 'Family reunion' });
 });
+
+test('searches accessible medical profiles and opens the matching profile', async () => {
+  const onOpen = jest.fn();
+  global.fetch = jest.fn((url) => {
+    if (url === '/api/medical/profiles') return respond([
+      { key: '1:self', ownerUserId: 1, familyMemberId: null, name: 'Me' },
+      { key: '2:3', ownerUserId: 2, familyMemberId: 3, name: 'Family member' },
+    ]);
+    if (url === '/api/medical/reports?owner=1&member=self') return respond([{ id: 8, title: 'Blood report', tags: [] }]);
+    if (url === '/api/medical/reports?owner=2&member=3') return respond([{ id: 8, title: 'Blood report', tags: [] }]);
+    return respond([]);
+  });
+  render(<GlobalSearch access={{ medical: true }} members={[]} onOpen={onOpen} />);
+  fireEvent.click(screen.getByRole('button', { name: /search everything/i }));
+  const dialog = within(screen.getByRole('dialog', { name: 'Search everything' }));
+  fireEvent.change(dialog.getByRole('searchbox'), { target: { value: 'blood' } });
+  const group = await dialog.findByRole('region', { name: 'Medical reports · Family member' });
+  expect(dialog.getByRole('region', { name: 'Medical reports · Me' })).toHaveTextContent('Blood report');
+  fireEvent.click(within(group).getByRole('button', { name: 'Blood report' }));
+  expect(onOpen).toHaveBeenCalledWith({ section: 'medical', query: 'Blood report', profileKey: '2:3' });
+});
+
+test('see all preserves medical profile and archived habit context', async () => {
+  const onOpen = jest.fn();
+  global.fetch = jest.fn((url) => {
+    if (url === '/api/medical/profiles') return respond([{ key: '2:self', ownerUserId: 2, familyMemberId: null, name: 'Shared' }]);
+    if (url === '/api/medical/reports?owner=2&member=self') return respond(
+      Array.from({ length: 6 }, (_, id) => ({ id, title: `Blood report ${id}`, tags: [] }))
+    );
+    if (url === '/api/habits') return respond(
+      Array.from({ length: 6 }, (_, id) => ({ id, name: `Blood habit ${id}`, is_archived: true }))
+    );
+    return respond([]);
+  });
+  render(<GlobalSearch access={{ medical: true, notes: true }} members={[]} onOpen={onOpen} />);
+  fireEvent.click(screen.getByRole('button', { name: /search everything/i }));
+  let dialog = within(screen.getByRole('dialog', { name: 'Search everything' }));
+  fireEvent.change(dialog.getByRole('searchbox'), { target: { value: 'blood' } });
+  fireEvent.click(await dialog.findByRole('button', { name: /See all 6 in Medical reports · Shared/ }));
+  expect(onOpen).toHaveBeenLastCalledWith({ section: 'medical', query: 'blood', profileKey: '2:self' });
+  fireEvent.click(screen.getByRole('button', { name: /search everything/i }));
+  dialog = within(screen.getByRole('dialog', { name: 'Search everything' }));
+  fireEvent.change(dialog.getByRole('searchbox'), { target: { value: 'blood' } });
+  fireEvent.click(await dialog.findByRole('button', { name: /See all 6 in Archived habits/ }));
+  expect(onOpen).toHaveBeenLastCalledWith({ section: 'habits', query: 'blood', habitArchived: true });
+});
+
+test('keeps medical results from available profiles and reports partial failures', async () => {
+  global.fetch = jest.fn((url) => {
+    if (url === '/api/medical/profiles') return respond([
+      { key: '1:self', ownerUserId: 1, familyMemberId: null, name: 'Me' },
+      { key: '2:self', ownerUserId: 2, familyMemberId: null, name: 'Shared' },
+    ]);
+    if (url === '/api/medical/reports?owner=1&member=self') return respond([{ id: 8, title: 'Blood report', tags: [] }]);
+    if (url === '/api/medical/reports?owner=2&member=self') return Promise.resolve({
+      ok: false, status: 503, text: async () => JSON.stringify({ error: 'Offline' }),
+    });
+    return respond([]);
+  });
+  render(<GlobalSearch access={{ medical: true }} members={[]} onOpen={jest.fn()} />);
+  fireEvent.click(screen.getByRole('button', { name: /search everything/i }));
+  const dialog = within(screen.getByRole('dialog', { name: 'Search everything' }));
+  fireEvent.change(dialog.getByRole('searchbox'), { target: { value: 'blood' } });
+  expect(await dialog.findByRole('button', { name: 'Blood report' })).toBeInTheDocument();
+  expect(dialog.getByRole('alert')).toHaveTextContent('Could not search Medical reports');
+});
+
+test('reports travel search failures and clears the error after a successful search', async () => {
+  global.fetch = jest.fn((url) => url.includes('q=offline')
+    ? Promise.resolve({ ok: false, status: 503, text: async () => JSON.stringify({ error: 'Offline' }) })
+    : respond([]));
+  render(<GlobalSearch access={{ travel: true }} members={[]} onOpen={jest.fn()} />);
+  fireEvent.click(screen.getByRole('button', { name: /search everything/i }));
+  const dialog = within(screen.getByRole('dialog', { name: 'Search everything' }));
+  const search = dialog.getByRole('searchbox');
+  fireEvent.change(search, { target: { value: 'offline' } });
+  expect(await dialog.findByRole('alert')).toHaveTextContent('Could not search Travel & Experiences');
+  expect(dialog.queryByText(/Nothing matches/)).not.toBeInTheDocument();
+  fireEvent.change(search, { target: { value: 'clear' } });
+  expect(await dialog.findByText('Nothing matches “clear”.')).toBeInTheDocument();
+  expect(dialog.queryByRole('alert')).not.toBeInTheDocument();
+});

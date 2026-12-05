@@ -82,6 +82,20 @@ test('archived habits appear in Archived and can be restored', async () => {
   ));
 });
 
+test('see all search reveals completed matching habits in their list', async () => {
+  window.localStorage.setItem('shahFamily.habits.showCompleted', JSON.stringify(false));
+  window.localStorage.setItem('shahFamily.habits.selectedList', JSON.stringify('Personal'));
+  global.fetch = jest.fn((url) => Promise.resolve(response(url === '/api/habits' ? [
+    habitFixture({ name: 'Drink water', group_name: 'Health', completed_dates: [today] }),
+  ] : [])));
+  const { unmount } = render(<HabitTracker view="All Habits" searchRequest={{ query: 'water', habitArchived: false }} />);
+  expect(await screen.findByRole('textbox', { name: 'Habit Drink water' })).toBeVisible();
+  expect(screen.getByRole('list', { name: 'Health habits' })).toBeInTheDocument();
+  unmount();
+  window.localStorage.removeItem('shahFamily.habits.showCompleted');
+  window.localStorage.removeItem('shahFamily.habits.selectedList');
+});
+
 test('Habits is the fourth tab under Notes, Reminders, Habits and shows its sub-tabs', async () => {
   global.fetch = jest.fn((url) => Promise.resolve(response(
     url === '/api/habits' ? [habitFixture()] : []

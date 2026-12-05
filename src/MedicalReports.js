@@ -146,6 +146,8 @@ const MedicalReports = forwardRef(function MedicalReports({ canUseReminders = fa
   useEffect(() => {
     if (!searchRequest) return;
     setTab(searchRequest.tab || 'reports');
+    if (searchRequest.profileKey) setProfileKey(searchRequest.profileKey);
+    setShowTrash(false);
     setOpenReportId(null);
     setShowSummary(false);
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -170,7 +172,7 @@ const MedicalReports = forwardRef(function MedicalReports({ canUseReminders = fa
   const categories = [...categoryData.defaults, ...categoryData.custom.map((item) => item.name)];
   const say = (message) => setNotice({ id: Date.now(), message });
 
-  const loadProfileData = useCallback(async (target) => {
+  const loadProfileData = useCallback(async (target, isCurrent = () => true) => {
     if (!target) return;
     const [reportRows, readingRows, trashRows, eventRows] = await Promise.all([
       medicalApi.reports(target), medicalApi.readings(target),
@@ -178,6 +180,7 @@ const MedicalReports = forwardRef(function MedicalReports({ canUseReminders = fa
       // Notes are extra context: the records still show if they cannot load.
       medicalApi.events(target).catch(() => []),
     ]);
+    if (!isCurrent()) return;
     setReports(reportRows);
     setReadings(readingRows);
     setTrashReports(trashRows);
@@ -221,7 +224,7 @@ const MedicalReports = forwardRef(function MedicalReports({ canUseReminders = fa
     setIsLoading(true);
     setLoadError('');
     const target = profiles.find((item) => item.key === currentKey);
-    loadProfileData(target).catch((error) => isCurrent && setLoadError(error.message))
+    loadProfileData(target, () => isCurrent).catch((error) => isCurrent && setLoadError(error.message))
       .finally(() => isCurrent && setIsLoading(false));
     return () => { isCurrent = false; };
     // Reload when the person changes, not when the profile list is refreshed.
