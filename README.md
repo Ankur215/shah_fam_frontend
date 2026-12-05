@@ -11,6 +11,12 @@ The development server proxies `/api` requests to `http://localhost:5001`.
 For a separately hosted API, set `REACT_APP_API_URL` to its origin before
 building the frontend.
 
+## Using the family space
+
+Open **Help** from the account menu for an in-app guide to navigation, sections,
+sharing, reminders, locked notes, and family appearance. **Your access** shows
+which sections your account can open.
+
 ## Run the tests and lint
 
 ```sh

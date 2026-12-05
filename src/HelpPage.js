@@ -9,9 +9,9 @@ const SECTIONS = [
   { id: 'milestones', access: 'milestones', title: 'Milestones', icon: '⚑', color: 'purple',
     text: 'Keep important dates private or share them with selected family accounts for viewing or editing. Only the creator can delete or share a milestone. Older milestones retain their previous family visibility until their owner turns it off.' },
   { id: 'Notes', access: 'notes', title: 'Notes', icon: '✎', color: 'blue',
-    text: 'Write things to keep: ideas, recipes, plans and family information. Start from a template, pin the important ones, and lock a note with a password.' },
+    text: 'Write ideas, recipes and plans. Use All notes, Pinned and Trash to find them; group notes, use templates or lock a note with a password.' },
   { id: 'Reminders', access: 'notes', title: 'Reminders', icon: '◷', color: REMINDERS_ICON_COLOR,
-    text: 'Tasks to get done, in lists, with due dates and repeats. Type “tomorrow 6pm” and the date fills in. The calendar shows what is due when.' },
+    text: 'Keep tasks in lists, with due dates and repeats. Today, Flagged and the other tiles collect reminders from your lists; Reminder Calendar shows them by date.' },
   { id: 'Habits', access: 'notes', title: 'Habits', icon: '✓', color: 'green',
     text: 'Routines you want to keep up, ticked off day by day to build streaks. Add vacations so missed days don’t break a streak.' },
   { id: 'giving', access: ['gifts', 'charity'], title: 'Gifts & Giving', icon: '▤', color: 'orange',
@@ -27,16 +27,26 @@ const QUESTIONS = [
     'Open Your access (under your name at the bottom of the menu) to see which sections your account can open. Only the super admin can turn on more sections.'],
   ['Someone shared something with me. Where is it?',
     'It appears in its own section, marked “Shared with you”. Whole sections shared with you are listed in Sharing, under “Shared with you”.'],
+  ['How do I add a reminder?',
+    'Open Reminders and choose + Reminder List to create a list. Open the list and type in the new reminder line, then press Enter. In Today, All or Flagged, choose a list in Add a reminder first. Today defaults to today’s date unless you enter another; Flagged adds a flag.'],
+  ['Can I type a date or tag into a reminder?',
+    'Yes. For example, type “Call home tomorrow 6pm #family”. Check the preview below the line, then press Enter to add it.'],
+  ['Where did a deleted note or reminder go?',
+    'Open Trash in Notes or Reminders. Select Restore to bring an item back, or use the trash button there to delete it permanently. A deleted reminder list appears together with its items.'],
+  ['What if I forget a note password?',
+    'On the locked note, choose “Forgot password? Use recovery key” if available. Use the key saved when you locked the note, then choose a new password. Keep the new recovery key safe: it replaces the old one.'],
   ['Why can’t I edit something?',
     'It may have been shared with you to view only. Ask the person who shared it for Can Edit. Medical records are view-only.'],
+  ['Why can’t I find someone when sharing?',
+    'For most sections, the other person needs their own account and access to that section. Ask the super admin to check User accounts.'],
   ['How do I stop sharing?',
-    'Open Share on the entry, or Sharing for a whole section, and click × next to the person.'],
+    'Open Share on the entry, or Sharing for a whole section, and click × next to the person. Check for other ways the item is shared, such as a whole-section share or existing family visibility. For medical records, use Medical › Sharing.'],
   ['Who can see my medical records?',
     'Only you, and the people you choose in Medical › Sharing. Not even the super admin sees them otherwise.'],
   ['How do I find something quickly?',
-    'Use Search everything at the top of the page. It looks through every section you can open, and choosing a result takes you straight there.'],
+    'Use Search everything at the top of the page and enter at least two characters. Choose a result to open its section. For locked notes, only the title is searchable.'],
   ['How do I change the family name or colors?',
-    'The super admin can change them in User accounts › Settings.'],
+    'The super admin can open User accounts › Settings in the primary family workspace. Choose a color to preview it, then select Save family appearance to apply the name and color. Leaving Settings without saving cancels the preview.'],
 ];
 
 function canOpen(section, accessPages) {
@@ -67,7 +77,7 @@ export default function HelpPage({ accessPages, onOpenSection, onOpenAccess, onO
       <dl className="help-list">
         <div><dt>Today</dt><dd>The home page. What needs attention today: birthdays and milestones coming up, reminders due, habits to do, and more. Click the family name at the top of the menu to come back to it.</dd></div>
         <div><dt>The menu</dt><dd>Every section you can open, on the left. On a phone it is the bar at the bottom of the screen.</dd></div>
-        <div><dt>Search everything</dt><dd>At the top right. Finds people, notes, reminders, gifts, reports and trips across every section you can open.</dd></div>
+        <div><dt>Search everything</dt><dd>At the top right. Enter at least two characters to find items in sections you can open, then choose a result.</dd></div>
         <div><dt>The path at the top</dt><dd>Shows where you are, like Home › Milestones. Click an earlier step to go back.</dd></div>
         <div><dt>Your name</dt><dd>At the bottom of the menu (at the top on a phone). Open Your access to see which sections you can open, Sharing to share whole sections, or sign out.</dd></div>
         <div><dt>Tabs</dt><dd>Some sections have tabs along the top, like Family members and Family hierarchy.</dd></div>
@@ -97,14 +107,14 @@ export default function HelpPage({ accessPages, onOpenSection, onOpenAccess, onO
       <h2 id="help-sharing">Who sees what</h2>
       <ol className="help-steps">
         <li><strong>The super admin decides which sections each person can open.</strong> A section that is off doesn’t appear for you.</li>
-        <li><strong>Whatever you add is yours.</strong> You can always see, change and delete it, and only you decide who else sees it.</li>
-        <li><strong>New entries start as “Only me”.</strong> In Gifts, Charity and Travel you can choose “Everyone in the family” instead.</li>
-        <li><strong>Share one entry</strong> with the Share button on it: pick people and choose Can View or Can Edit.</li>
-        <li><strong>Share a whole section</strong> from Sharing under your name. People see everything you have in it, including what you add later.</li>
+        <li><strong>Check who can see your entries.</strong> New notes, reminder lists, milestones, gifts and charity records are private unless shared individually or through a whole-section share. Older milestones, gifts and charity records may still have existing family visibility.</li>
+        <li><strong>Travel lets you choose visibility.</strong> Select “Only me” or “Everyone in the family” when creating an entry. Medical records have their own sharing controls.</li>
+        <li><strong>Share one entry</strong> with its Share button: pick people, choose Can View or Can Edit, and select Add.</li>
+        <li><strong>Share a whole section</strong> from Sharing under your name. This includes entries you add later, until you stop sharing.</li>
       </ol>
       <dl className="help-list">
         <div><dt>Can View</dt><dd>They can see it but not change it.</dd></div>
-        <div><dt>Can Edit</dt><dd>They can change it, and delete most entries. Only the person who added a trip or restaurant can delete it.</dd></div>
+        <div><dt>Can Edit</dt><dd>They can change shared entries. Deletion and further sharing depend on the type of entry; for example, only the owner can delete a milestone, trip or restaurant.</dd></div>
         <div><dt>Medical</dt><dd>Always private. Share everything about one person, one report or one test in Medical › Sharing.</dd></div>
         <div><dt>Super admin</dt><dd>Manages Family and who can open each section, but doesn’t see your private entries unless you share them.</dd></div>
       </dl>

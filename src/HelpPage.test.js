@@ -39,3 +39,13 @@ test('links to Sharing and Your access, and answers common questions', async () 
   await userEvent.click(screen.getByText('Why can’t I edit something?'));
   expect(screen.getByText(/shared with you to view only/i)).toBeVisible();
 });
+
+test('explains reminder quick-add, note recovery, and theme previews', async () => {
+  renderHelp(['notes']);
+  await userEvent.click(screen.getByText('How do I add a reminder?'));
+  expect(screen.getByText(/In Today, All or Flagged, choose a list/i)).toBeVisible();
+  await userEvent.click(screen.getByText('What if I forget a note password?'));
+  expect(screen.getByText(/recovery key.*replaces the old one/i)).toBeVisible();
+  await userEvent.click(screen.getByText('How do I change the family name or colors?'));
+  expect(screen.getByText(/Leaving Settings without saving cancels the preview/i)).toBeVisible();
+});
