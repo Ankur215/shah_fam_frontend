@@ -33,7 +33,10 @@ import {
   NOTE_SORTS, duplicateTitle, exportFileName, noteExportText, sortNotes,
 } from './noteActions';
 import './NotesReminders.css';
-import { ActionIconButton, AddIcon, CalendarIcon, TabIcon, TrashIcon } from './icons';
+import {
+  ActionIconButton, AddIcon, ArchiveIcon, CalendarIcon, ListIcon, PlaneIcon, StarIcon, TabIcon, TrashIcon, TrendIcon,
+} from './icons';
+import { REMINDERS_ICON_COLOR } from './sections';
 
 // Unlocked notes lock again after this long without being opened or edited.
 const NOTE_AUTO_LOCK_MS = 10 * 60000;
@@ -51,7 +54,7 @@ const MAIN_VIEW_DESCRIPTIONS = {
 // with CSS (data-icon), so it never becomes part of the tab's text.
 const MAIN_VIEW_ICONS = {
   Notes: { icon: '✎', color: 'blue' },
-  Reminders: { icon: '◷', color: 'purple' },
+  Reminders: { icon: '◷', color: REMINDERS_ICON_COLOR },
   Habits: { icon: '✓', color: 'green' },
 };
 
@@ -63,10 +66,10 @@ const SUB_VIEWS = {
 
 // Icons for each page's own tabs, like the other sections' tab bars.
 const SUB_VIEW_ICONS = {
-  Notes: ['✎', 'blue'], Pinned: ['★', 'amber'], 'Notes Trash': [TrashIcon, 'gray'],
-  Reminders: ['◷', 'purple'], 'Reminder Calendar': [CalendarIcon, 'teal'], 'Reminders Trash': [TrashIcon, 'gray'],
-  Today: ['✓', 'green'], 'All Habits': ['≡', 'blue'], Insights: ['↗', 'teal'], Vacations: ['✈\uFE0E', 'indigo'],
-  Archived: ['▣', 'gray'],
+  Notes: ['✎', 'blue'], Pinned: [StarIcon, 'amber'], 'Notes Trash': [TrashIcon, 'gray'],
+  Reminders: ['◷', REMINDERS_ICON_COLOR], 'Reminder Calendar': [CalendarIcon, 'teal'], 'Reminders Trash': [TrashIcon, 'gray'],
+  Today: ['✓', 'green'], 'All Habits': [ListIcon, 'blue'], Insights: [TrendIcon, 'teal'], Vacations: [PlaneIcon, 'indigo'],
+  Archived: [ArchiveIcon, 'gray'],
 };
 
 // Sub-views that show the note list beside the editor.
@@ -705,7 +708,7 @@ const NotesReminders = forwardRef(function NotesReminders({ startOnFirstTab = fa
           </div>
         </div>
       </article>;
-    })}</div> : <EmptyState icon="◷" color="purple" title={empty} compact />;
+    })}</div> : <EmptyState icon="◷" color={REMINDERS_ICON_COLOR} title={empty} compact />;
 
   const groupNames = [...new Set(notes.map((note) => note.group_name).filter(Boolean))].sort((a, b) => a.localeCompare(b));
   const isNoteListView = NOTE_LIST_VIEWS.includes(view);

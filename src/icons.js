@@ -74,6 +74,19 @@ export function CalendarIcon() {
   return <LineIcon><path d="M3 4h10v9H3zM5.5 2.5v3M10.5 2.5v3M3 6.5h10M5.5 9h1M9.5 9h1" /></LineIcon>;
 }
 
+export function FamilyTreeIcon() {
+  return <LineIcon><circle cx="8" cy="3.5" r="1.8" /><circle cx="3.5" cy="12.2" r="1.8" /><circle cx="12.5" cy="12.2" r="1.8" />
+    <path d="M8 5.3v2.5M3.5 10.4V7.8h9v2.6" /></LineIcon>;
+}
+
+export function ListIcon() {
+  return <LineIcon><path d="M6.5 4h7M6.5 8h7M6.5 12h7M2.5 4h.5M2.5 8h.5M2.5 12h.5" /></LineIcon>;
+}
+
+export function ArchiveIcon() {
+  return <LineIcon><path d="M2.5 3h11v3h-11zM3.5 6v7h9V6M6.5 8.5h3" /></LineIcon>;
+}
+
 export function OverviewIcon() {
   return <LineIcon><circle cx="8" cy="8" r="5.5" /><circle cx="8" cy="8" r="2.5" /></LineIcon>;
 }

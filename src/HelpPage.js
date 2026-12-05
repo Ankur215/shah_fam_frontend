@@ -1,6 +1,7 @@
 // Help: how the family space works, in plain language. Shows which sections
 // this account can open, how to get around, and who sees what.
 import { useRef } from 'react';
+import { REMINDERS_ICON_COLOR } from './sections';
 
 const SECTIONS = [
   { id: 'family', access: 'family', title: 'Family', icon: '⌂', color: 'teal',
@@ -9,7 +10,7 @@ const SECTIONS = [
     text: 'Keep important dates private or share them with selected family accounts for viewing or editing. Only the creator can delete or share a milestone. Older milestones retain their previous family visibility until their owner turns it off.' },
   { id: 'Notes', access: 'notes', title: 'Notes', icon: '✎', color: 'blue',
     text: 'Write things to keep: ideas, recipes, plans and family information. Start from a template, pin the important ones, and lock a note with a password.' },
-  { id: 'Reminders', access: 'notes', title: 'Reminders', icon: '◷', color: 'purple',
+  { id: 'Reminders', access: 'notes', title: 'Reminders', icon: '◷', color: REMINDERS_ICON_COLOR,
     text: 'Tasks to get done, in lists, with due dates and repeats. Type “tomorrow 6pm” and the date fills in. The calendar shows what is due when.' },
   { id: 'Habits', access: 'notes', title: 'Habits', icon: '✓', color: 'green',
     text: 'Routines you want to keep up, ticked off day by day to build streaks. Add vacations so missed days don’t break a streak.' },

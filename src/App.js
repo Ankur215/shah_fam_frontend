@@ -20,14 +20,14 @@ import useRelationshipLabels from './useRelationshipLabels';
 import useReminderNotifications from './reminderNotifications';
 import UndoToast from './UndoToast';
 import { formatDate as formatUtcDate } from './dates';
-import { ActionIconButton, AddIcon, TabIcon } from './icons';
+import { ActionIconButton, AddIcon, FamilyTreeIcon, TabIcon } from './icons';
 import EmptyState from './EmptyState';
 import GlobalSearch from './GlobalSearch';
 import YourAccess from './YourAccess';
 import TodayPage from './TodayPage';
 import HelpPage from './HelpPage';
 import SectionSharing from './SectionSharing';
-import { SECTIONS, hasSectionAccess } from './sections';
+import { ACCOUNTS_ICON_COLOR, SECTIONS, hasSectionAccess } from './sections';
 
 // Loaded on first visit: it carries the map library, which other pages don't need.
 const TravelExperiences = lazy(() => import('./TravelExperiences'));
@@ -673,7 +673,7 @@ function App() {
                 else navigateTo('accounts');
               }}
             >
-              <span className="nav-icon icon-badge icon-badge-purple" aria-hidden="true">♙</span>
+              <span className={`nav-icon icon-badge icon-badge-${ACCOUNTS_ICON_COLOR}`} aria-hidden="true">♙</span>
               <span className="nav-label">User accounts</span>
               <span className="nav-short-label" aria-hidden="true">Accounts</span>
             </button>
@@ -817,7 +817,7 @@ function App() {
           <h1 className="visually-hidden">Family</h1>
           <nav className="section-tabs" aria-label="Family sections">
             <button type="button" className={familyTab === 'members' ? 'active' : ''} aria-pressed={familyTab === 'members'} onClick={() => setFamilyTab('members')}><TabIcon glyph="⌂" color="teal" />Family members</button>
-            <button type="button" className={familyTab === 'graph' ? 'active' : ''} aria-pressed={familyTab === 'graph'} onClick={() => { setGraphFocus(null); setFamilyTab('graph'); }}><TabIcon glyph="❖" color="blue" />Family hierarchy</button>
+            <button type="button" className={familyTab === 'graph' ? 'active' : ''} aria-pressed={familyTab === 'graph'} onClick={() => { setGraphFocus(null); setFamilyTab('graph'); }}><TabIcon icon={FamilyTreeIcon} color="blue" />Family hierarchy</button>
           </nav>
           {familyTab === 'graph' ? (
             <FamilyGraph

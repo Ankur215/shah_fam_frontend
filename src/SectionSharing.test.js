@@ -10,7 +10,7 @@ test('lists your sections, what others share with you, and shares a whole sectio
     sections: ['notes', 'reminders', 'habits', 'gifts'],
     sectionInfo: {
       notes: { label: 'Notes', icon: '✎', color: 'blue', noun: 'notes', viewOnly: false },
-      reminders: { label: 'Reminders', icon: '◷', color: 'purple', noun: 'reminders', viewOnly: false },
+      reminders: { label: 'Reminders', icon: '◷', color: 'amber', noun: 'reminders', viewOnly: false },
       habits: { label: 'Habits', icon: '✓', color: 'green', noun: 'habits', viewOnly: false },
       gifts: { label: 'Gifts', icon: '▤', color: 'orange', noun: 'gifts', viewOnly: false },
     },

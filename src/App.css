@@ -1213,6 +1213,18 @@ button {
   color: var(--family-primary-strong);
 }
 
+@supports (background: color-mix(in srgb, red, white)) {
+  .section-tabs button:hover {
+    background: color-mix(in srgb, var(--icon-badge-color, var(--family-primary)) 9%, white);
+    color: #27352f;
+  }
+  .section-tabs button.active {
+    background: color-mix(in srgb, var(--icon-badge-color, var(--family-primary)) 15%, white);
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--icon-badge-color, var(--family-primary)) 30%, white);
+    color: #27352f;
+  }
+}
+
 .medical-reports-page > .section-tabs,
 .travel-page > .section-tabs {
   min-width: 0;

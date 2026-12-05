@@ -56,20 +56,21 @@ span.icon-badge, i.icon-badge {
   font-style: normal;
   text-align: center;
 }
-.icon-badge-brand { --icon-badge-color: var(--family-primary); }
-.icon-badge-green { --icon-badge-color: #3f8f5a; }
-.icon-badge-teal { --icon-badge-color: #0f8585; }
-.icon-badge-indigo { --icon-badge-color: #4f46e5; }
-.icon-badge-amber { --icon-badge-color: #a16207; }
+.icon-badge-brand, .section-tabs button:has(.icon-badge-brand) { --icon-badge-color: var(--family-primary); }
+.icon-badge-green, .section-tabs button:has(.icon-badge-green) { --icon-badge-color: #3f8f5a; }
+.icon-badge-teal, .section-tabs button:has(.icon-badge-teal) { --icon-badge-color: #0f8585; }
+.icon-badge-indigo, .section-tabs button:has(.icon-badge-indigo) { --icon-badge-color: #4f46e5; }
+.icon-badge-amber, .section-tabs button:has(.icon-badge-amber) { --icon-badge-color: #a16207; }
 /* Habit colors chosen in the editor (see HABIT_COLORS in habits.js). */
 .icon-badge-yellow { --icon-badge-color: #b8930b; }
 .icon-badge-brown { --icon-badge-color: #8a6a4a; }
-.icon-badge-blue { --icon-badge-color: #2f6fd6; }
-.icon-badge-red { --icon-badge-color: #c2412d; }
-.icon-badge-orange { --icon-badge-color: #d97706; }
-.icon-badge-rose { --icon-badge-color: #c2416b; }
-.icon-badge-purple { --icon-badge-color: #7c4dcc; }
-.icon-badge-gray { --icon-badge-color: #6b7570; }
+.icon-badge-slate, .section-tabs button:has(.icon-badge-slate) { --icon-badge-color: #526274; }
+.icon-badge-blue, .section-tabs button:has(.icon-badge-blue) { --icon-badge-color: #2f6fd6; }
+.icon-badge-red, .section-tabs button:has(.icon-badge-red) { --icon-badge-color: #c2412d; }
+.icon-badge-orange, .section-tabs button:has(.icon-badge-orange) { --icon-badge-color: #d97706; }
+.icon-badge-rose, .section-tabs button:has(.icon-badge-rose) { --icon-badge-color: #c2416b; }
+.icon-badge-purple, .section-tabs button:has(.icon-badge-purple) { --icon-badge-color: #7c4dcc; }
+.icon-badge-gray, .section-tabs button:has(.icon-badge-gray) { --icon-badge-color: #6b7570; }
 
 /* Shared empty state (see EmptyState.js). */
 .empty-panel { display: grid; justify-items: center; gap: 6px; padding: 34px 16px; text-align: center; }
@@ -112,7 +113,7 @@ span.icon-badge, i.icon-badge {
 .section-tabs .tab-icon { --icon-badge-size: 22px; font-size: 11px; }
 .section-tabs .tab-icon-large { font-size: 16px; }
 .tab-icon::before { content: attr(data-icon); }
-.tab-icon-svg .button-icon { width: 12px; height: 12px; margin: 0; }
+.tab-icon-svg .button-icon { width: 14px; height: 14px; margin: 0; }
 /* Centering inside round tab icons. A drawn (SVG) icon has no text glyph, so
    no ::before box to push it down. A text glyph's ink sits below the middle of
    its line box (fonts leave room for accents above), so it is lifted a little;

@@ -3,6 +3,7 @@
 // the signed-in account at the foot of the sidebar, so every account can
 // reach it.
 import FormDialog from './FormDialog';
+import { REMINDERS_ICON_COLOR } from './sections';
 
 // One entry per place in the sidebar. `access` is the account permission that
 // opens it: Notes, Reminders and Habits share one permission; Gifts and
@@ -14,7 +15,7 @@ const ACCESS_ITEMS = [
     description: 'Keep important dates and share them with family.' },
   { id: 'notes', access: 'notes', title: 'Notes', icon: '✎', color: 'blue',
     description: 'Write and keep notes, recipes, plans and family information.' },
-  { id: 'reminders', access: 'notes', title: 'Reminders', icon: '◷', color: 'purple',
+  { id: 'reminders', access: 'notes', title: 'Reminders', icon: '◷', color: REMINDERS_ICON_COLOR,
     description: 'Reminder lists with due dates and repeats. Comes with Notes access.' },
   { id: 'habits', access: 'notes', title: 'Habits', icon: '✓', color: 'green',
     description: 'Track daily routines and streaks. Comes with Notes access.' },

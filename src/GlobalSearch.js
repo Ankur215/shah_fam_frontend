@@ -4,6 +4,7 @@
 // filled in, so the item is right there.
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { API_URL, apiJson } from './api';
+import { REMINDERS_ICON_COLOR } from './sections';
 
 const GROUP_LIMIT = 5;
 
@@ -12,7 +13,7 @@ const SOURCES = [
   { id: 'members', label: 'Family members', icon: '⌂', color: 'teal', access: 'family' },
   { id: 'milestones', label: 'Milestones', icon: '⚑', color: 'purple', access: 'milestones', url: '/api/important-dates' },
   { id: 'notes', label: 'Notes', icon: '✎', color: 'blue', access: 'notes', url: '/api/notes' },
-  { id: 'reminders', label: 'Reminders', icon: '◷', color: 'purple', access: 'notes', url: '/api/reminders' },
+  { id: 'reminders', label: 'Reminders', icon: '◷', color: REMINDERS_ICON_COLOR, access: 'notes', url: '/api/reminders' },
   { id: 'habits', label: 'Habits', icon: '✓', color: 'green', access: 'notes', url: '/api/habits' },
   { id: 'gifts', label: 'Gifts', icon: '▤', color: 'orange', access: 'gifts', url: '/api/gifts' },
   { id: 'charity', label: 'Charity', icon: '♡', color: 'rose', access: 'charity', url: '/api/charity-records' },

@@ -1775,8 +1775,12 @@ test('Your access lists every sidebar section, in the same order, icons and colo
     const badge = element.querySelector('.icon-badge');
     return `${badge.textContent}|${[...badge.classList].find((name) => name.startsWith('icon-badge-'))}`;
   };
+  const navButtons = within(nav).getAllByRole('button');
+  const colors = navButtons.map((button) => [...button.querySelector('.icon-badge').classList]
+    .find((name) => name.startsWith('icon-badge-')));
+  expect(new Set(colors).size).toBe(navButtons.length);
   // User accounts is an admin tool, not a family section.
-  const navItems = within(nav).getAllByRole('button').filter((button) => button.title !== 'User accounts');
+  const navItems = navButtons.filter((button) => button.title !== 'User accounts');
   await openYourAccess();
   const cards = within(within(screen.getByRole('dialog', { name: 'Your access' })).getByLabelText('Available sections'))
     .getAllByRole('article');

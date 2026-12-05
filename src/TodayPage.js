@@ -7,6 +7,7 @@ import { localDateString } from './dates';
 import { isDoneOn, isHabitDue } from './habits';
 import { nextDate } from './ImportantDates';
 import { memberFullName } from './members';
+import { REMINDERS_ICON_COLOR } from './sections';
 
 const DAY = 86400000;
 const UPCOMING_DAYS = 30;
@@ -155,7 +156,7 @@ export default function TodayPage({ familyName, access, members, onOpen, onOpenA
         </ul> : <Empty>No birthdays, anniversaries or milestones in the next {UPCOMING_DAYS} days.</Empty>)}
       </Card>}
 
-      {access.notes && <Card icon="◷" color="purple" title="Reminders" action="Reminders" onAction={() => onOpen('Reminders')}>
+      {access.notes && <Card icon="◷" color={REMINDERS_ICON_COLOR} title="Reminders" action="Reminders" onAction={() => onOpen('Reminders')}>
         {status('reminders', reminders.length ? <>
           <p className="today-summary">{reminders.length} due{overdue ? `, ${overdue} overdue` : ''}</p>
           <ul className="today-list">

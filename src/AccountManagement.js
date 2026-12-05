@@ -3,8 +3,9 @@ import './AccountManagement.css';
 import { API_URL, apiFetch, readApiResponse } from './api';
 import FAMILY_THEMES from './familyThemes';
 import FormDialog from './FormDialog';
-import { ActionIconButton, AddIcon, TabIcon } from './icons';
+import { ActionIconButton, AddIcon, SettingsIcon, TabIcon } from './icons';
 import EmptyState from './EmptyState';
+import { ACCOUNTS_ICON_COLOR } from './sections';
 
 const ACCESS_MODULES = {
   family: 'Family members and family tree',
@@ -399,7 +400,7 @@ const AccountManagement = forwardRef(function AccountManagement({
             onClick={() => setAccountSection('accounts')}
             type="button"
           >
-            <TabIcon glyph="♙" color="purple" />User accounts
+            <TabIcon glyph="♙" color={ACCOUNTS_ICON_COLOR} />User accounts
           </button>
           <button
             aria-pressed={accountSection === 'settings'}
@@ -407,7 +408,7 @@ const AccountManagement = forwardRef(function AccountManagement({
             onClick={() => setAccountSection('settings')}
             type="button"
           >
-            <TabIcon glyph={'⚙\uFE0E'} color="amber" />Settings
+            <TabIcon icon={SettingsIcon} color="amber" />Settings
           </button>
         </nav>
       )}
@@ -622,7 +623,7 @@ const AccountManagement = forwardRef(function AccountManagement({
         </FormDialog>
         )}
         {isLoading ? (
-          <div role="status"><EmptyState icon="♙" color="purple" title="Loading accounts…" /></div>
+          <div role="status"><EmptyState icon="♙" color={ACCOUNTS_ICON_COLOR} title="Loading accounts…" /></div>
         ) : filteredUsers.length ? (
           <ul className="account-list">
             {filteredUsers.map((user) => (
@@ -747,7 +748,7 @@ const AccountManagement = forwardRef(function AccountManagement({
             ))}
           </ul>
         ) : (
-          <EmptyState icon={searchTerm && users.length ? '⌕' : '♙'} color={searchTerm && users.length ? 'gray' : 'purple'}
+          <EmptyState icon={searchTerm && users.length ? '⌕' : '♙'} color={searchTerm && users.length ? 'gray' : ACCOUNTS_ICON_COLOR}
             title={searchTerm && users.length ? 'No accounts match your search.' : 'No accounts found.'} />
         )}
         </div>
