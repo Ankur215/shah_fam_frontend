@@ -12,7 +12,7 @@ test('lists your sections, what others share with you, and shares a whole sectio
       notes: { label: 'Notes', icon: '✎', color: 'blue', noun: 'notes', viewOnly: false },
       reminders: { label: 'Reminders', icon: '◷', color: 'amber', noun: 'reminders', viewOnly: false },
       habits: { label: 'Habits', icon: '✓', color: 'green', noun: 'habits', viewOnly: false },
-      gifts: { label: 'Gifts', icon: '▤', color: 'orange', noun: 'gifts', viewOnly: false },
+      gifts: { label: 'Gifts', icon: '🎁', color: 'orange', noun: 'gifts', viewOnly: false },
     },
     given: [{ id: 1, section: 'notes', userId: 3, name: 'Mira', permission: 'view' }],
     received: [{ id: 2, section: 'gifts', userId: 4, name: 'Ravi', permission: 'edit' }],

@@ -15,7 +15,7 @@ const SECTIONS = [
     text: 'Keep tasks in lists, with due dates and repeats. Today, Flagged and the other tiles collect reminders from your lists; Reminder Calendar shows them by date.' },
   { id: 'Habits', access: 'notes', title: 'Habits', icon: '✓', color: 'green',
     text: 'Routines you want to keep up, ticked off day by day to build streaks. Add vacations so missed days don’t break a streak.' },
-  { id: 'giving', access: ['gifts', 'charity'], title: 'Gifts & Giving', icon: '▤', color: 'orange',
+  { id: 'giving', access: ['gifts', 'charity'], title: 'Gifts & Giving', icon: '🎁', color: 'orange',
     text: 'Gifts given to and received from family and friends, grouped by person, and charity: donations, volunteering and fundraising.' },
   { id: 'medical', access: 'medical', title: 'Medical', icon: '✚', color: 'red',
     text: 'Upload lab reports and other records, or type in readings. See results over time and print a visit summary. Medical records are always private unless you share them.' },

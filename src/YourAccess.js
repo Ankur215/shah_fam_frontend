@@ -20,7 +20,7 @@ const ACCESS_ITEMS = [
     description: 'Reminder lists with due dates and repeats. Comes with Notes access.' },
   { id: 'habits', access: 'notes', title: 'Habits', icon: '✓', color: 'green',
     description: 'Track daily routines and streaks. Comes with Notes access.' },
-  { id: 'gifts', access: 'gifts', title: 'Gifts', icon: '▤', color: 'orange',
+  { id: 'gifts', access: 'gifts', title: 'Gifts', icon: '🎁', color: 'orange',
     description: 'Gifts given to and received from family and friends.' },
   { id: 'charity', access: 'charity', title: 'Charity', icon: '♡', color: 'rose',
     description: 'Donations, volunteering and other contributions.' },

@@ -78,6 +78,11 @@ export function HomeIcon() {
   return <LineIcon><path d="M2.5 7.5 8 2.8l5.5 4.7" /><path d="M4 6.4v7.1h8V6.4" /><path d="M6.6 13.5V10h2.8v3.5" /></LineIcon>;
 }
 
+export function GiftIcon() {
+  return <LineIcon><path d="M2.5 6h11v2.6h-11zM3.5 8.6h9v5h-9zM8 6v7.6" />
+    <path d="M8 6C6.8 3.4 4.4 3.3 4.5 4.8 4.6 6 6.6 6 8 6ZM8 6c1.2-2.6 3.6-2.7 3.5-1.2C11.4 6 9.4 6 8 6Z" /></LineIcon>;
+}
+
 export function FamilyTreeIcon() {
   return <LineIcon><circle cx="8" cy="3.5" r="1.8" /><circle cx="3.5" cy="12.2" r="1.8" /><circle cx="12.5" cy="12.2" r="1.8" />
     <path d="M8 5.3v2.5M3.5 10.4V7.8h9v2.6" /></LineIcon>;
@@ -133,7 +138,9 @@ export function ActionIconButton({ action, label, status, className = '', ...pro
 // Some glyphs draw small (clock, pawn, gear), so they get a larger size.
 const LARGE_GLYPHS = new Set(['◷', '♙', '⚙\uFE0E']);
 // `icon` (a line icon such as TrashIcon) can stand in for a text glyph.
-export function TabIcon({ glyph, color, icon: Icon }) {
+export function TabIcon({ glyph, color, icon }) {
+  // Glyphs that are drawn as SVG (see BadgeGlyph) are drawn in tabs too.
+  const Icon = icon || DRAWN_GLYPHS[glyph];
   if (Icon) return <span className={`tab-icon tab-icon-svg icon-badge icon-badge-${color}`} aria-hidden="true"><Icon /></span>;
   // The glyph is drawn with CSS (data-icon), so it never becomes part of the tab's text.
   return <span className={`tab-icon icon-badge icon-badge-${color}${LARGE_GLYPHS.has(glyph) ? ' tab-icon-large' : ''}`}
@@ -142,7 +149,8 @@ export function TabIcon({ glyph, color, icon: Icon }) {
 
 // A text glyph for a round icon badge. Glyphs that sit off-centre in some
 // fonts are drawn as SVG instead, so they line up in every badge.
-const DRAWN_GLYPHS = { '⌂': HomeIcon };
+// '🎁' is only a key for the gift drawing; the emoji itself is never shown.
+const DRAWN_GLYPHS = { '⌂': HomeIcon, '🎁': GiftIcon };
 export function BadgeGlyph({ glyph }) {
   const Drawn = DRAWN_GLYPHS[glyph];
   return Drawn ? <Drawn /> : glyph;

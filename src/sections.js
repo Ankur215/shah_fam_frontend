@@ -59,7 +59,7 @@ export const SECTIONS = [
     shortLabel: 'Gifts',
     title: 'Gifts & Giving',
     description: 'Record gifts given to or received from family and friends, and keep track of charity and contributions.',
-    icon: '▤',
+    icon: '🎁',
     color: 'orange',
     accessPages: ['gifts', 'charity'],
     pages: ['gifts', 'charity'],
