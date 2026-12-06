@@ -21,7 +21,7 @@ const SOURCES = [
   { id: 'reminders', label: 'Reminders', icon: '◷', color: REMINDERS_ICON_COLOR, access: 'notes', url: '/api/reminders' },
   { id: 'habits', label: 'Habits', icon: '✓', color: 'green', access: 'notes', url: '/api/habits' },
   { id: 'gifts', label: 'Gifts', icon: '🎁', color: 'orange', access: 'gifts', url: '/api/gifts' },
-  { id: 'charity', label: 'Charity', icon: '♡', color: 'rose', access: 'charity', url: '/api/charity-records' },
+  { id: 'charity', label: 'Charity', icon: '🤲', color: 'rose', access: 'charity', url: '/api/charity-records' },
   { id: 'medical', label: 'Medical reports', icon: '✚', color: 'red', access: 'medical', url: '/api/medical/reports' },
   { id: 'travel', label: 'Travel & Experiences', icon: '✈', color: 'indigo', access: 'travel' },
 ];

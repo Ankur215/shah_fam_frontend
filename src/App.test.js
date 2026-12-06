@@ -1961,7 +1961,7 @@ test('Your access lists every sidebar section, in the same order, icons and colo
     .getAllByRole('article');
   // Gifts and Charity have separate permissions, so Charity has its own entry
   // (the sidebar's Gifts & Giving opens both).
-  expect(cards.filter((card) => !card.textContent.startsWith('♡Charity')).map(signature)).toEqual(navItems.map(signature));
+  expect(cards.filter((card) => !card.textContent.startsWith('Charity')).map(signature)).toEqual(navItems.map(signature));
 });
 
 test('Notes, Reminders and Habits come together with Notes access', async () => {

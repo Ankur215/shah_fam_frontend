@@ -83,6 +83,11 @@ export function GiftIcon() {
     <path d="M8 6C6.8 3.4 4.4 3.3 4.5 4.8 4.6 6 6.6 6 8 6ZM8 6c1.2-2.6 3.6-2.7 3.5-1.2C11.4 6 9.4 6 8 6Z" /></LineIcon>;
 }
 
+export function CharityIcon() {
+  return <LineIcon><path d="M8 5.1C7.1 3.7 5 4 5.2 5.6 5.4 6.9 8 8.6 8 8.6s2.6-1.7 2.8-3C11 4 8.9 3.7 8 5.1Z" />
+    <path d="M1.8 10.3h2.4l2.4 2.3h4.3c.8 0 1.4-.4 1.8-1.1l1.5-2.4M6.2 10.3h3.2" /></LineIcon>;
+}
+
 export function FamilyTreeIcon() {
   return <LineIcon><circle cx="8" cy="3.5" r="1.8" /><circle cx="3.5" cy="12.2" r="1.8" /><circle cx="12.5" cy="12.2" r="1.8" />
     <path d="M8 5.3v2.5M3.5 10.4V7.8h9v2.6" /></LineIcon>;
@@ -150,7 +155,8 @@ export function TabIcon({ glyph, color, icon }) {
 // A text glyph for a round icon badge. Glyphs that sit off-centre in some
 // fonts are drawn as SVG instead, so they line up in every badge.
 // '🎁' is only a key for the gift drawing; the emoji itself is never shown.
-const DRAWN_GLYPHS = { '⌂': HomeIcon, '🎁': GiftIcon };
+// '🤲' is only a key for the charity drawing (♡ stays the "coming up" heart).
+const DRAWN_GLYPHS = { '⌂': HomeIcon, '🎁': GiftIcon, '🤲': CharityIcon };
 export function BadgeGlyph({ glyph }) {
   const Drawn = DRAWN_GLYPHS[glyph];
   return Drawn ? <Drawn /> : glyph;

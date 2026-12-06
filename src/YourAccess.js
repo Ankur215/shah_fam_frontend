@@ -22,7 +22,7 @@ const ACCESS_ITEMS = [
     description: 'Track daily routines and streaks. Comes with Notes access.' },
   { id: 'gifts', access: 'gifts', title: 'Gifts', icon: '🎁', color: 'orange',
     description: 'Gifts given to and received from family and friends.' },
-  { id: 'charity', access: 'charity', title: 'Charity', icon: '♡', color: 'rose',
+  { id: 'charity', access: 'charity', title: 'Charity', icon: '🤲', color: 'rose',
     description: 'Donations, volunteering and other contributions.' },
   { id: 'medical', access: 'medical', title: 'Medical reports', icon: '✚', color: 'red',
     description: 'Family health information, medical reports and readings.' },

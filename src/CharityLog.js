@@ -9,7 +9,7 @@ import { downloadCsv } from './csv';
 import { WORK_TYPES, searchText, workType, yearsOf } from './giving';
 import { memberFullName } from './members';
 import { CurrencyField, formatMoney, formatTotals, lastUsedCurrency, rememberCurrency } from './money';
-import { ActionIconButton, AddIcon, DownloadIcon } from './icons';
+import { ActionIconButton, AddIcon, BadgeGlyph, DownloadIcon } from './icons';
 import ShareDialog from './Sharing';
 import { VisibilityTag } from './GivingSharing';
 
@@ -360,7 +360,7 @@ function CharityLog({
     <section className="charity-page" aria-label="Charity" hidden={hidden}>
       <div className="charity-summary">
         <div>
-          <span className="charity-summary-icon icon-badge icon-badge-rose" aria-hidden="true">♡</span>
+          <span className="charity-summary-icon icon-badge icon-badge-rose" aria-hidden="true"><BadgeGlyph glyph="🤲" /></span>
           <div>
             <span className="summary-label">{`RECORDS${scope || ' SAVED'}`}</span>
             <strong>{visibleRecords.length}</strong>
@@ -600,7 +600,7 @@ function CharityLog({
             <div className="charity-empty-state">Charity records are unavailable right now.</div>
           ) : records.length === 0 ? (
             <div className="charity-empty-state">
-              <span className="charity-empty-icon icon-badge icon-badge-rose" aria-hidden="true">♡</span>
+              <span className="charity-empty-icon icon-badge icon-badge-rose" aria-hidden="true"><BadgeGlyph glyph="🤲" /></span>
               <h3>No charity recorded yet</h3>
               <p>Your family’s contributions will be saved here.</p>
             </div>
