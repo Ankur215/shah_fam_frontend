@@ -16,6 +16,7 @@ const EMPTY_TRAVEL = { query: '', results: [], loading: false, error: false };
 const SOURCES = [
   { id: 'members', label: 'Family members', icon: '⌂', color: 'teal', access: 'family' },
   { id: 'milestones', label: 'Milestones', icon: '⚑', color: 'purple', access: 'milestones', url: '/api/important-dates' },
+  { id: 'contacts', label: 'Go-to Contacts', icon: '☎', color: 'teal', access: 'milestones', url: '/api/household-contacts' },
   { id: 'notes', label: 'Notes', icon: '✎', color: 'blue', access: 'notes', url: '/api/notes' },
   { id: 'reminders', label: 'Reminders', icon: '◷', color: REMINDERS_ICON_COLOR, access: 'notes', url: '/api/reminders' },
   { id: 'habits', label: 'Habits', icon: '✓', color: 'green', access: 'notes', url: '/api/habits' },
@@ -53,6 +54,9 @@ function describe(sourceId, item) {
     case 'milestones':
       return { title: item.title, detail: [item.memberName, item.date].filter(Boolean).join(' · '),
         text: [item.title, item.memberName, item.date] };
+    case 'contacts':
+      return { title: item.name, detail: [item.category, item.phone].filter(Boolean).join(' · '),
+        text: [item.name, item.category, item.phone, item.alternatePhone, item.notes], query: item.name };
     case 'reminders':
       return { title: item.title, detail: [item.due_date, item.is_completed ? 'Completed' : ''].filter(Boolean).join(' · '),
         text: [item.title, item.description, ...(item.tags || [])] };

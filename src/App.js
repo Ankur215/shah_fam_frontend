@@ -6,6 +6,7 @@ import FamilyGraph from './FamilyGraph';
 import GiftLog from './GiftLog';
 import UpcomingCelebration from './UpcomingCelebration';
 import ImportantDates from './ImportantDates';
+import HouseholdContacts, { CONTACTS_TAB } from './HouseholdContacts';
 import NotesReminders from './NotesReminders';
 import MedicalReports from './MedicalReports';
 import AccountManagement from './AccountManagement';
@@ -52,6 +53,7 @@ function App() {
   const [logoutError, setLogoutError] = useState('');
   const [activePage, setActivePage] = useState('intro');
   const [familyTab, setFamilyTab] = useState('members');
+  const [milestoneTab, setMilestoneTab] = useState('milestones');
   const notesModuleRef = useRef(null);
   const medicalModuleRef = useRef(null);
   const travelModuleRef = useRef(null);
@@ -560,6 +562,10 @@ function App() {
       setFamilyTab('members');
       setSearch(query);
       navigateTo('members');
+    } else if (section === 'milestones' || section === 'contacts') {
+      // Contacts live on the Milestones page, in their own tab.
+      setMilestoneTab(section);
+      navigateTo('milestones', { searchRequest: request });
     } else if (['notes', 'reminders', 'habits'].includes(section)) {
       const view = section.charAt(0).toUpperCase() + section.slice(1);
       if (activePage !== 'notes') setNotesStartView(view);
@@ -573,6 +579,7 @@ function App() {
   function openFromToday(target, query) {
     if (target === 'members') navigateTo('members', { resetFamily: true });
     else if (target === 'milestones') {
+      setMilestoneTab('milestones');
       navigateTo('milestones');
     } else if (['Notes', 'Reminders', 'Habits'].includes(target)) {
       if (query) openSearchResult({ section: target.toLowerCase(), query });
@@ -641,6 +648,7 @@ function App() {
       : SECTIONS.find((section) => section.pages.includes(activePage)) || null;
   const currentTab = activePage === 'members'
     ? { members: 'Family members', graph: 'Family hierarchy' }[familyTab]
+    : activePage === 'milestones' && milestoneTab === 'contacts' ? CONTACTS_TAB.label
     : activePage === 'gifts' ? 'Gifts'
       : activePage === 'charity' ? 'Charity'
         : null;
@@ -842,14 +850,22 @@ function App() {
           <section className="page-content">
             <h1 className="visually-hidden">Milestones</h1>
             <nav className="section-tabs milestone-tabs" aria-label="Milestone sections">
-              <button type="button" className="active" aria-current="page"><TabIcon glyph="⚑" color="purple" />Milestones</button>
+              <button type="button" className={milestoneTab === 'milestones' ? 'active' : ''}
+                aria-current={milestoneTab === 'milestones' ? 'page' : undefined}
+                onClick={() => setMilestoneTab('milestones')}><TabIcon glyph="⚑" color="purple" />Milestones</button>
+              <button type="button" className={milestoneTab === 'contacts' ? 'active' : ''}
+                aria-current={milestoneTab === 'contacts' ? 'page' : undefined}
+                onClick={() => setMilestoneTab('contacts')}><TabIcon glyph={CONTACTS_TAB.icon} color={CONTACTS_TAB.color} />{CONTACTS_TAB.label}</button>
             </nav>
-            <ImportantDates
+            {milestoneTab === 'contacts' ? <HouseholdContacts
+              key={authUser.currentWorkspaceId || authUser.workspaceId}
+              searchRequest={searchRequest?.section === 'contacts' ? searchRequest : null}
+            /> : <ImportantDates
               key={authUser.currentWorkspaceId || authUser.workspaceId}
               members={members}
               searchRequest={searchRequest?.section === 'milestones' ? searchRequest : null}
               canEdit
-            />
+            />}
           </section>
         ) : activePage === 'no-access' || !hasAnyModuleAccess ? (
           <section className="page-content">

@@ -1436,6 +1436,23 @@ button {
 .important-date-when strong { color: #59665d; font-size: 12px; font-weight: 400; }
 .important-date-when span { color: #66706a; font-size: 11px; }
 
+/* Go-to Contacts reuse the milestone rows; numbers are tappable links. */
+.contact-numbers { justify-items: start; }
+.contact-phone {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--family-primary-strong);
+  font-size: 13px;
+  font-weight: 600;
+  text-decoration: none;
+  white-space: nowrap;
+}
+.contact-phone:hover { text-decoration: underline; }
+.contact-phone:focus-visible { outline: 2px solid var(--family-focus); outline-offset: 2px; border-radius: 4px; }
+.contact-phone span { color: inherit; font-size: 12px; }
+.important-date-label .contact-notes { white-space: pre-line; overflow-wrap: anywhere; }
+
 @media (max-width: 600px) {
   .important-date-details { flex-basis: 0; gap: 12px; }
   .important-date-row .member-actions { width: 100%; justify-content: flex-end; }
@@ -1499,8 +1516,35 @@ button {
   font-size: 12px;
 }
 
+.form-grid textarea {
+  width: 100%;
+  min-width: 0;
+  min-height: 77px;
+  padding: 8px 9px;
+  border: 1px solid var(--family-border);
+  border-radius: 6px;
+  outline: none;
+  background: #fff;
+  color: var(--family-text);
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 400;
+  line-height: 1.45;
+  resize: vertical;
+}
+
+.form-grid textarea::placeholder {
+  color: #737d76;
+}
+
+.form-grid .field-optional {
+  color: #66706a;
+  font-weight: 400;
+}
+
 .form-grid input:focus,
 .form-grid select:focus,
+.form-grid textarea:focus,
 .search-box:focus-within {
   border-color: var(--family-focus);
   box-shadow: 0 0 0 3px rgba(110, 148, 116, 0.12);

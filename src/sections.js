@@ -31,7 +31,7 @@ export const SECTIONS = [
     label: 'Milestones',
     shortLabel: 'Milestones',
     title: 'Milestones',
-    description: 'Keep important dates and share them with family.',
+    description: 'Keep milestones and the phone numbers your home relies on, and share them with family.',
     icon: '⚑',
     color: 'purple',
     accessPages: ['milestones'],

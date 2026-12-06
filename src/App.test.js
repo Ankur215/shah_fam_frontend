@@ -189,6 +189,11 @@ test('keeps Family navigation and breadcrumb without a repeated banner', async (
   expect(crumbs()).toEqual(['Home', 'Milestones']);
   const milestoneTabs = within(screen.getByRole('navigation', { name: 'Milestone sections' }));
   expect(milestoneTabs.getByRole('button', { name: 'Milestones' })).toHaveAttribute('aria-current', 'page');
+  fireEvent.click(milestoneTabs.getByRole('button', { name: 'Go-to Contacts' }));
+  expect(crumbs()).toEqual(['Home', 'Milestones', 'Go-to Contacts']);
+  expect(milestoneTabs.getByRole('button', { name: 'Go-to Contacts' })).toHaveAttribute('aria-current', 'page');
+  expect(await screen.findByRole('region', { name: 'Go-to Contacts' })).toBeInTheDocument();
+  fireEvent.click(milestoneTabs.getByRole('button', { name: 'Milestones' }));
   expect(screen.getByRole('heading', { name: 'Milestones', level: 1 })).toHaveClass('visually-hidden');
   await screen.findByText('No milestones yet');
   fireEvent.click(sidebarButton('Family'));
