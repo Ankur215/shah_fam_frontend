@@ -2,37 +2,59 @@
 import { useEffect, useRef, useState } from 'react';
 import { photoUrl, travelApi, uploadPhoto } from './travelApi';
 import { shortDate } from './travelFormat';
+import { fileRules, isCancelled } from './uploads';
 import { ActionIconButton, DownloadIcon, UploadIcon } from './icons';
 
+// Travel photos: any image up to 15 MB (the server resizes large ones).
+export const photoProblem = fileRules({ imagesOnly: true, maxBytes: 15 * 1024 * 1024 });
+
 // Uploads files one at a time (keeps progress readable and server load low).
-// Returns { uploaded, failed: [{ name, error }] }.
-export async function uploadAll(files, target, targetId, onProgress = () => {}) {
+// Files that cannot be photos are skipped without sending them.
+// Stops early when `signal` is aborted.
+// Returns { uploaded, failed: [{ name, error }], cancelled }.
+export async function uploadAll(files, target, targetId, onProgress = () => {}, signal) {
   const failed = [];
   let uploaded = 0;
   for (const [index, file] of files.entries()) {
+    if (signal?.aborted) return { uploaded, failed, cancelled: files.length - index };
+    const problem = photoProblem(file);
+    if (problem) {
+      failed.push({ name: file.name, error: problem });
+      continue;
+    }
     try {
       // eslint-disable-next-line no-await-in-loop
-      await uploadPhoto(file, target, targetId, '', (percent) => onProgress({ index, count: files.length, name: file.name, percent }));
+      await uploadPhoto(file, target, targetId, '', (percent) => onProgress({ index, count: files.length, name: file.name, percent }),
+        { signal });
       uploaded += 1;
     } catch (error) {
+      if (isCancelled(error)) return { uploaded, failed, cancelled: files.length - index };
       failed.push({ name: file.name, error: error.message });
     }
   }
-  return { uploaded, failed };
+  return { uploaded, failed, cancelled: 0 };
 }
 
-export function uploadSummary({ uploaded, failed }) {
-  if (!failed.length) return `${uploaded} photo${uploaded === 1 ? '' : 's'} added.`;
-  return `${uploaded} photo${uploaded === 1 ? '' : 's'} added; ${failed.length} could not be added (${failed[0].name}: ${failed[0].error}).`;
+const photos = (count) => `${count} photo${count === 1 ? '' : 's'}`;
+
+export function uploadSummary({ uploaded, failed, cancelled = 0 }) {
+  const parts = [`${photos(uploaded)} added`];
+  if (failed.length) parts.push(`${failed.length} could not be added (${failed[0].name}: ${failed[0].error})`);
+  if (cancelled) parts.push(`upload cancelled, so ${photos(cancelled)} not added`);
+  return `${parts.join('; ')}.`;
 }
 
 export function PhotoUploadButton({ target, targetId, onDone, label = 'Add photos' }) {
   const input = useRef(null);
+  const controller = useRef(null);
   const [progress, setProgress] = useState(null);
+  useEffect(() => () => controller.current?.abort(), []);
   async function upload(files) {
     if (!files.length) return;
+    controller.current = new AbortController();
     setProgress({ index: 0, count: files.length, percent: 0, name: files[0].name });
-    const result = await uploadAll(files, target, targetId, setProgress);
+    const result = await uploadAll(files, target, targetId, setProgress, controller.current.signal);
+    controller.current = null;
     setProgress(null);
     onDone(result);
   }
@@ -43,6 +65,7 @@ export function PhotoUploadButton({ target, targetId, onDone, label = 'Add photo
       {!progress && !label.startsWith('+') && <UploadIcon />}
       {progress ? `Uploading ${progress.index + 1} of ${progress.count}… ${progress.percent}%` : label}
     </button>
+    {progress && <button type="button" className="tx-link-button" onClick={() => controller.current?.abort()}>Cancel upload</button>}
   </>;
 }
 

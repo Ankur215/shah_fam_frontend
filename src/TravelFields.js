@@ -1,5 +1,7 @@
 // Form controls shared by the Travel & Experiences dialogs.
 import { useEffect, useId, useRef, useState } from 'react';
+import FileDropzone from './FileDropzone';
+import { photoProblem } from './TravelPhotos';
 import { isShortMapLink, parseCoordinates, parsePlaceLink } from './travelFormat';
 
 export function Field({ label, hint, children, wide = false }) {
@@ -187,19 +189,15 @@ export function DialogActions({ busy, onCancel, submitLabel, error }) {
 
 // Picks photo files to upload after the record is saved.
 export function PhotoPicker({ files, onChange, label = 'Photos' }) {
-  return <Field label={label} wide hint={files.length
-    ? `${files.length} photo${files.length === 1 ? '' : 's'} will be uploaded when you save. Large photos are resized and location data is removed.`
-    : 'Add as many as you like. Large photos are resized and location data is removed.'}>
-    <input type="file" accept="image/*" multiple onChange={(event) => {
-      onChange([...files, ...event.target.files]);
-      event.target.value = '';
-    }} />
-    {files.length > 0 && <ul className="tx-file-list">
-      {files.map((file, index) => <li key={`${file.name}-${index}`}>{file.name}
-        <button type="button" className="tx-link-button" onClick={() => onChange(files.filter((_, i) => i !== index))}>Remove</button>
-      </li>)}
-    </ul>}
-  </Field>;
+  const usable = files.filter((file) => !photoProblem(file)).length;
+  return <div className="tx-field tx-field-wide">
+    <span className="tx-field-label">{label}</span>
+    <FileDropzone files={files} onChange={onChange} accept="image/*" fileProblem={photoProblem} maxFiles={100}
+      inputLabel={label} listLabel="Photos to upload" title="Choose photos or drop them here" />
+    <small className="tx-hint">{usable
+      ? `${usable} photo${usable === 1 ? '' : 's'} will be uploaded when you save. Large photos are resized and location data is removed.`
+      : 'Add as many as you like, up to 15 MB each. Large photos are resized and location data is removed.'}</small>
+  </div>;
 }
 
 const DRAFT_DAYS = 14;

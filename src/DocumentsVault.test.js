@@ -48,12 +48,111 @@ test('create a folder, move a document, and upload directly into that folder', a
   expect(screen.getByLabelText('Folder')).toHaveValue('2');
   fireEvent.change(screen.getByLabelText('Document Name *'), { target: { value: 'New file' } });
   const file = new File(['%PDF-'], 'new.pdf', { type: 'application/pdf' });
-  fireEvent.change(screen.getByLabelText('Select File *'), { target: { files: [file] } });
+  fireEvent.change(screen.getByLabelText('Choose files'), { target: { files: [file] } });
   fireEvent.click(screen.getByRole('button', { name: 'Upload', exact: true }));
   await waitFor(() => expect(api.createDocument).toHaveBeenCalledWith(expect.objectContaining({
     name: 'New file', file, folder_id: 2,
-  })));
+  }), expect.any(Function), { signal: expect.any(AbortSignal) }));
   expect(await screen.findByRole('button', { name: 'New file' })).toBeVisible();
+});
+
+test('upload suggests a name from the file and refuses unsupported files before sending', async () => {
+  render(<DocumentsVault />);
+  fireEvent.click(await screen.findByRole('button', { name: 'Upload Document' }));
+  const exe = new File(['MZ'], 'setup.exe', { type: 'application/octet-stream' });
+  fireEvent.change(screen.getByLabelText('Choose files'), { target: { files: [exe] } });
+  expect(screen.getByText(/Only PDF, JPG, PNG, HEIC, Word and Excel files/)).toBeVisible();
+  fireEvent.click(screen.getByRole('button', { name: 'Upload', exact: true }));
+  expect(await screen.findByRole('alert')).toHaveTextContent(/Only PDF/);
+  expect(api.createDocument).not.toHaveBeenCalled();
+
+  fireEvent.click(screen.getByRole('button', { name: 'Remove setup.exe' }));
+  const pdf = new File(['%PDF-'], 'car_insurance-2026.pdf', { type: 'application/pdf' });
+  fireEvent.change(screen.getByLabelText('Choose files'), { target: { files: [pdf] } });
+  expect(screen.getByLabelText('Document Name *')).toHaveValue('car insurance 2026');
+  expect(screen.queryByRole('alert')).toBeNull();
+});
+
+test('several files upload one by one, named from their files, and failures stay to retry', async () => {
+  let nextId = 10;
+  api.createDocument.mockImplementation(async (data) => {
+    if (data.file.name === 'broken.pdf') throw new Error('Unsupported file or file contents.');
+    nextId += 1;
+    return { ...existingDocument, id: nextId, name: data.name };
+  });
+  render(<DocumentsVault />);
+  fireEvent.click(await screen.findByRole('button', { name: 'Upload Document' }));
+  const files = ['bank_statement.pdf', 'broken.pdf', 'lease-2026.pdf']
+    .map((name) => new File(['%PDF-'], name, { type: 'application/pdf' }));
+  fireEvent.change(screen.getByLabelText('Choose files'), { target: { files } });
+  expect(screen.queryByLabelText('Document Name *')).toBeNull();
+  fireEvent.change(screen.getByLabelText('Description'), { target: { value: 'From the bank' } });
+  fireEvent.click(screen.getByRole('button', { name: /Upload 3 files/ }));
+
+  expect(await screen.findByRole('alert')).toHaveTextContent('2 uploaded; 1 could not be uploaded');
+  expect(api.createDocument.mock.calls.map(([data]) => [data.name, data.description])).toEqual([
+    ['bank statement', 'From the bank'], ['broken', 'From the bank'], ['lease 2026', 'From the bank'],
+  ]);
+  const list = within(screen.getByRole('list', { name: 'Files to upload' }));
+  expect(list.getAllByRole('listitem')).toHaveLength(1);
+  expect(list.getByText('Unsupported file or file contents.')).toBeVisible();
+  fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Documents' }));
+  expect(await screen.findByRole('button', { name: 'lease 2026' })).toBeVisible();
+});
+
+test('the file of a document can be replaced from its preview', async () => {
+  api.replaceDocumentFile.mockResolvedValue({ id: 1, version: 2, fileSize: 9, mimeType: 'application/pdf', documentType: 'pdf' });
+  render(<DocumentsVault />);
+  fireEvent.click(await screen.findByRole('button', { name: 'Documents' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Passport' }));
+  const dialog = within(screen.getByRole('dialog', { name: 'Preview Passport' }));
+  fireEvent.click(dialog.getByRole('button', { name: 'Replace file' }));
+  const renewed = new File(['%PDF-new'], 'renewed.pdf', { type: 'application/pdf' });
+  fireEvent.change(dialog.getByLabelText('New file'), { target: { files: [renewed] } });
+  fireEvent.click(dialog.getByRole('button', { name: 'Replace file' }));
+  await waitFor(() => expect(api.replaceDocumentFile).toHaveBeenCalledWith(1, renewed, expect.any(Function), { signal: expect.any(AbortSignal) }));
+  expect(await dialog.findByText('Version 2')).toBeVisible();
+  await waitFor(() => expect(api.downloadDocument).toHaveBeenCalledTimes(2));
+});
+
+test('people with view access cannot replace a shared document file', async () => {
+  api.fetchDocuments.mockResolvedValue({ documents: [{ ...existingDocument, isOwner: false, access: 'view', ownerName: 'Asha' }], pagination: { pages: 1 } });
+  render(<DocumentsVault />);
+  fireEvent.click(await screen.findByRole('button', { name: 'Documents' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Passport' }));
+  expect(within(screen.getByRole('dialog', { name: 'Preview Passport' })).queryByRole('button', { name: 'Replace file' })).toBeNull();
+});
+
+test('an upload can be cancelled, keeping the files that did not go up', async () => {
+  api.createDocument.mockImplementation((data, onProgress, { signal }) => new Promise((resolve, reject) => {
+    signal.addEventListener('abort', () => reject(Object.assign(new Error('Upload cancelled.'), { cancelled: true })));
+  }));
+  render(<DocumentsVault />);
+  fireEvent.click(await screen.findByRole('button', { name: 'Upload Document' }));
+  const files = ['one.pdf', 'two.pdf'].map((name) => new File(['%PDF-'], name, { type: 'application/pdf' }));
+  fireEvent.change(screen.getByLabelText('Choose files'), { target: { files } });
+  fireEvent.click(screen.getByRole('button', { name: 'Upload 2 files' }));
+  expect(await screen.findByText(/Uploading 1 of 2: one.pdf/)).toBeVisible();
+  fireEvent.click(screen.getByRole('button', { name: 'Cancel upload' }));
+  expect(await screen.findByRole('alert')).toHaveTextContent('Upload cancelled; 2 not uploaded.');
+  expect(api.createDocument).toHaveBeenCalledTimes(1);
+  expect(within(screen.getByRole('list', { name: 'Files to upload' })).getAllByRole('listitem')).toHaveLength(2);
+});
+
+test('a duplicate upload offers to open the document that already has the file', async () => {
+  api.createDocument.mockRejectedValue(Object.assign(new Error('This file is already in Documents as “Passport”.'), {
+    status: 409, data: { existingDocumentId: 1, existingName: 'Passport' },
+  }));
+  render(<DocumentsVault />);
+  fireEvent.click(await screen.findByRole('button', { name: 'Upload Document' }));
+  const copy = new File(['%PDF-'], 'passport-copy.pdf', { type: 'application/pdf' });
+  fireEvent.change(screen.getByLabelText('Choose files'), { target: { files: [copy] } });
+  fireEvent.click(screen.getByRole('button', { name: 'Upload', exact: true }));
+  expect(await screen.findByRole('alert')).toHaveTextContent('already in Documents as “Passport”');
+  fireEvent.click(screen.getByRole('button', { name: 'Open “Passport”' }));
+  expect(await screen.findByRole('dialog', { name: 'Preview Passport' })).toBeVisible();
+  expect(screen.queryByRole('dialog', { name: 'Upload Documents' })).toBeNull();
 });
 
 test('preview loads through the authenticated API and offers download', async () => {

@@ -3,6 +3,7 @@
 // and search. Nothing here judges a result as good or bad: changes are shown
 // as plain differences, and only between results that are directly comparable.
 import { formatDate } from './dates';
+import { fileRules, formatFileSize } from './uploads';
 
 export const REPORT_STATUSES = {
   uploading: { label: 'Uploading', tone: 'info' },
@@ -327,22 +328,11 @@ export function timelineGroups(reports) {
   return [...groups.entries()].map(([year, items]) => ({ year, reports: items }));
 }
 
-export function formatFileSize(bytes) {
-  if (!bytes && bytes !== 0) return '';
-  if (bytes < 1024) return `${bytes} B`;
-  if (bytes < 1024 * 1024) return `${Math.round(bytes / 1024)} KB`;
-  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
-}
-
+// Medical reports accept PDFs and photos of paper reports.
 export const ACCEPTED_FILE_TYPES = '.pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png';
 export const MAX_FILE_BYTES = 15 * 1024 * 1024;
-
-export function fileProblem(file) {
-  if (!/\.(pdf|jpe?g|png)$/i.test(file.name)) return 'Only PDF, JPG and PNG files can be added.';
-  if (file.size === 0) return 'The file is empty.';
-  if (file.size > MAX_FILE_BYTES) return 'Files can be up to 15 MB.';
-  return null;
-}
+export const fileProblem = fileRules({ extensions: ['pdf', 'jpg', 'jpeg', 'png'], maxBytes: MAX_FILE_BYTES, typeText: 'PDF, JPG and PNG' });
+export { formatFileSize };
 
 // High or low against the reference range. A flag printed on the report is
 // used as printed; otherwise it is worked out from the range on that same

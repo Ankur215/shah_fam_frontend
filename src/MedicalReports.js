@@ -10,6 +10,7 @@ import usePersistentState from './persistentState';
 import { ClockIcon, DocumentIcon, EditIcon, OverviewIcon, ShareIcon, TabIcon, TagIcon, TrendIcon, UploadIcon } from './icons';
 import { formatDate, localDateString } from './dates';
 import { medicalApi, uploadFile } from './medicalApi';
+import { isCancelled } from './uploads';
 import {
   categoryIcon, formatDelta, formatReadingDate, groupReadings, panelSummaries, readingValue,
 } from './medicalReadings';
@@ -156,6 +157,10 @@ const MedicalReports = forwardRef(function MedicalReports({ canUseReminders = fa
   const [categoryFilter, setCategoryFilter] = useState('');
   const [dialog, setDialog] = useState(null);
   const [uploads, setUploads] = useState([]);
+  const uploadControllers = useRef(new Map());
+  const cancelledUploads = useRef(new Set());
+  // Leaving the section stops an upload in progress.
+  useEffect(() => () => uploadControllers.current.forEach((controller) => controller.abort()), []);
   const [notice, setNotice] = useState(null);
   const scrollRef = useRef(0);
 
@@ -270,6 +275,14 @@ const MedicalReports = forwardRef(function MedicalReports({ canUseReminders = fa
     requestAnimationFrame(() => window.scrollTo?.(0, scrollRef.current));
   }
 
+  // Stops a file that is uploading, or one still waiting its turn. A file
+  // already being read has been saved, so it cannot be cancelled.
+  function cancelUpload(item) {
+    cancelledUploads.current.add(item.id);
+    uploadControllers.current.get(item.id)?.abort();
+    if (item.status === 'queued') patchUpload(item.id, { status: 'cancelled' });
+  }
+
   function patchUpload(id, changes) {
     setUploads((items) => items.map((item) => (item.id === id ? { ...item, ...changes } : item)));
   }
@@ -280,8 +293,16 @@ const MedicalReports = forwardRef(function MedicalReports({ canUseReminders = fa
     let reportId = item.reportId;
     try {
       if (!reportId) {
+        const controller = new AbortController();
+        uploadControllers.current.set(item.id, controller);
         patchUpload(item.id, { status: 'uploading', progress: 0, error: '' });
-        const created = await uploadFile(item.file, fields, (progress) => patchUpload(item.id, { progress }));
+        let created;
+        try {
+          created = await uploadFile(item.file, fields, (progress) => patchUpload(item.id, { progress }),
+            undefined, { signal: controller.signal });
+        } finally {
+          uploadControllers.current.delete(item.id);
+        }
         reportId = created.id;
         patchUpload(item.id, { reportId });
         // Show the person the file was saved for, so its results are on screen.
@@ -293,6 +314,10 @@ const MedicalReports = forwardRef(function MedicalReports({ canUseReminders = fa
       patchUpload(item.id, { status: processed.status, message: processed.statusMessage });
       await refreshAll(item.targetKey);
     } catch (error) {
+      if (isCancelled(error)) {
+        patchUpload(item.id, { status: 'cancelled', error: '' });
+        return;
+      }
       patchUpload(item.id, {
         status: error.status === 409 ? 'duplicate' : 'failed', error: error.message,
         existingReportId: error.data?.existingReportId, existingIsTrash: error.data?.existingIsTrash,
@@ -309,6 +334,8 @@ const MedicalReports = forwardRef(function MedicalReports({ canUseReminders = fa
     }));
     setUploads((current) => [...items, ...current.filter((item) => !['ready', 'review_required'].includes(item.status))]);
     for (const item of items) {
+      // Skipped if cancelled while it was waiting its turn.
+      if (cancelledUploads.current.has(item.id)) continue;
       // One at a time keeps progress readable and the server load small.
       // eslint-disable-next-line no-await-in-loop
       await runUpload(item, fields);
@@ -427,14 +454,19 @@ const MedicalReports = forwardRef(function MedicalReports({ canUseReminders = fa
         {item.status === 'uploading' && <progress max="100" value={item.progress} aria-label={`Uploading ${item.name}`}>{item.progress}%</progress>}
         <span className="med-help" role="status">
           {{ queued: 'Waiting…', uploading: `Uploading ${item.progress}%`, processing: 'Reading results…',
-            review_required: 'Ready to review', ready: 'Done', uploaded: 'Uploaded' }[item.status] || item.error}
+            review_required: 'Ready to review', ready: 'Done', uploaded: 'Uploaded', cancelled: 'Cancelled' }[item.status] || item.error}
         </span>
         {item.reportId && <span className="med-help">Saved to {item.savedTo}</span>}
         {item.reportId && !['uploading', 'processing', 'queued'].includes(item.status)
           && <button type="button" className="med-link-button" onClick={() => openReport(item.reportId)}>Open</button>}
         {item.status === 'duplicate' && item.existingReportId && !item.existingIsTrash
           && <button type="button" className="med-link-button" onClick={() => openReport(item.existingReportId)}>Open existing</button>}
-        {item.status === 'failed' && <button type="button" className="med-link-button" onClick={() => runUpload(item, item.fields)}>Retry</button>}
+        {['queued', 'uploading'].includes(item.status) && <button type="button" className="med-link-button"
+          aria-label={`Cancel upload of ${item.name}`} onClick={() => cancelUpload(item)}>Cancel</button>}
+        {['failed', 'cancelled'].includes(item.status) && <button type="button" className="med-link-button" onClick={() => {
+          cancelledUploads.current.delete(item.id);
+          runUpload(item, item.fields);
+        }}>Retry</button>}
       </li>)}</ul>
     </section>}
 

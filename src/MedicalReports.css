@@ -410,24 +410,6 @@
 }
 .med-form-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; }
 .med-form-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
-.med-dropzone {
-  position: relative;
-  display: grid;
-  justify-items: center;
-  gap: 4px;
-  padding: 22px 12px;
-  border: 2px dashed var(--family-border);
-  border-radius: 10px;
-  background: var(--family-canvas);
-  text-align: center;
-  cursor: pointer;
-}
-.med-dropzone-active { border-color: var(--family-primary); background: var(--family-tint); }
-.med-dropzone input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
-.med-dropzone-icon { color: var(--family-primary); font-size: 22px; }
-.med-file-list { display: grid; gap: 4px; margin: 0; padding: 0; list-style: none; }
-.med-file-list li { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 13px; }
-.med-file-problem .med-help { color: #9c4f3e; }
 .med-reading-rows { display: grid; gap: 10px; margin: 0; padding: 0; border: 0; }
 .med-reading-rows legend { margin-bottom: 6px; color: #56635a; font-size: 13px; font-weight: 600; }
 .med-reading-row {

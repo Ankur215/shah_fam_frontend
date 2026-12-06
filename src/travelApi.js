@@ -1,6 +1,7 @@
 // API calls for Travel & Experiences. Photos are served by the API only to
 // people who can see the trip or restaurant they belong to.
 import { API_URL, apiJson, apiJsonMutation } from './api';
+import { uploadWithProgress } from './uploads';
 
 const BASE = `${API_URL}/api/travel`;
 
@@ -57,27 +58,6 @@ export function photoUrl(id, thumb = false) {
 
 // Uploads one photo with progress. `target` is what it belongs to:
 // "trip" | "day" | "place" | "hotel" | "restaurant" | "visit".
-export function uploadPhoto(file, target, targetId, caption = '', onProgress = () => {}) {
-  return new Promise((resolve, reject) => {
-    const form = new FormData();
-    form.append('file', file);
-    form.append('target', target);
-    form.append('targetId', String(targetId));
-    if (caption) form.append('caption', caption);
-    const request = new XMLHttpRequest();
-    request.open('POST', `${BASE}/photos`);
-    if (API_URL) request.withCredentials = true;
-    request.upload.onprogress = (event) => {
-      if (event.lengthComputable) onProgress(Math.round((event.loaded / event.total) * 100));
-    };
-    request.onload = () => {
-      let data = null;
-      try { data = JSON.parse(request.responseText); } catch { data = null; }
-      if (request.status === 401) window.dispatchEvent(new Event('shah-family-session-expired'));
-      if (request.status >= 200 && request.status < 300 && data) resolve(data);
-      else reject(new Error(data?.error || `Upload failed (HTTP ${request.status}).`));
-    };
-    request.onerror = () => reject(new Error('The upload was interrupted. Check your connection and try again.'));
-    request.send(form);
-  });
+export function uploadPhoto(file, target, targetId, caption = '', onProgress = () => {}, options = {}) {
+  return uploadWithProgress(`${BASE}/photos`, { file, target, targetId: String(targetId), caption }, onProgress, options);
 }

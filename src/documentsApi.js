@@ -4,6 +4,7 @@
  */
 
 import { API_URL, apiJson, apiJsonMutation, apiFetch, readApiResponse } from './api';
+import { uploadWithProgress } from './uploads';
 
 const DOCUMENTS_API = `${API_URL}/api/documents`;
 const FOLDERS_API = `${API_URL}/api/document-folders`;
@@ -30,20 +31,14 @@ export async function getDocument(documentId) {
   return apiJson(`${DOCUMENTS_API}/${documentId}`);
 }
 
-export async function createDocument(data) {
-  const formData = new FormData();
-  Object.entries(data).forEach(([key, value]) => {
-    if (value !== undefined && value !== null && value !== '') {
-      formData.append(key, value);
-    }
-  });
+// Creates a document from a file, reporting upload progress 0–100.
+export function createDocument(data, onProgress = () => {}, options = {}) {
+  return uploadWithProgress(DOCUMENTS_API, data, onProgress, options);
+}
 
-  const response = await apiFetch(DOCUMENTS_API, {
-    method: 'POST',
-    body: formData,
-  });
-
-  return readApiResponse(response);
+// Replaces a document's file; the earlier file is kept as a previous version.
+export function replaceDocumentFile(documentId, file, onProgress = () => {}, options = {}) {
+  return uploadWithProgress(`${DOCUMENTS_API}/${documentId}/file`, { file }, onProgress, options);
 }
 
 export async function updateDocument(documentId, data) {
@@ -56,18 +51,6 @@ export async function deleteDocument(documentId) {
 
 export async function toggleStarDocument(documentId) {
   return apiJsonMutation(`${DOCUMENTS_API}/${documentId}/star`, 'POST', {});
-}
-
-export async function uploadDocument(documentId, file) {
-  const formData = new FormData();
-  formData.append('file', file);
-  
-  const response = await apiFetch(`${DOCUMENTS_API}/${documentId}/upload`, {
-    method: 'POST',
-    body: formData,
-  });
-  
-  return readApiResponse(response);
 }
 
 export async function downloadDocument(documentId) {

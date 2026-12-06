@@ -5,7 +5,8 @@ import { useState } from 'react';
 import FormDialog from './FormDialog';
 import { ActionIconButton } from './icons';
 import { localDateString } from './dates';
-import { ACCEPTED_FILE_TYPES, fileProblem, formatFileSize } from './medicalReadings';
+import FileDropzone from './FileDropzone';
+import { ACCEPTED_FILE_TYPES, fileProblem } from './medicalReadings';
 
 function PersonField({ value, onChange, familyMembers }) {
   if (!familyMembers.length) return null;
@@ -34,7 +35,6 @@ function splitTags(text) {
 
 export function UploadDialog({ categories, familyMembers, defaultMemberId = '', onStart, onClose }) {
   const [files, setFiles] = useState([]);
-  const [isDragging, setIsDragging] = useState(false);
   const [memberId, setMemberId] = useState(defaultMemberId);
   const [category, setCategory] = useState('');
   const [title, setTitle] = useState('');
@@ -42,15 +42,6 @@ export function UploadDialog({ categories, familyMembers, defaultMemberId = '', 
   const [provider, setProvider] = useState('');
   const [tags, setTags] = useState('');
   const [error, setError] = useState('');
-
-  function addFiles(list) {
-    const next = [...files];
-    for (const file of list) {
-      if (!next.some((item) => item.name === file.name && item.size === file.size)) next.push(file);
-    }
-    setFiles(next.slice(0, 20));
-    setError('');
-  }
 
   function submit(event) {
     event.preventDefault();
@@ -67,27 +58,9 @@ export function UploadDialog({ categories, familyMembers, defaultMemberId = '', 
 
   return <FormDialog title="Upload reports" description="Add lab results, scans, prescriptions or visit summaries. The original file is kept unchanged." onClose={onClose}>
     <form className="med-form" onSubmit={submit}>
-      <label className={`med-dropzone${isDragging ? ' med-dropzone-active' : ''}`}
-        onDragOver={(event) => { event.preventDefault(); setIsDragging(true); }}
-        onDragLeave={() => setIsDragging(false)}
-        onDrop={(event) => { event.preventDefault(); setIsDragging(false); addFiles(event.dataTransfer.files); }}>
-        <span className="med-dropzone-icon" aria-hidden="true">⇪</span>
-        <strong>Choose files or drop them here</strong>
-        <span className="med-help">PDF, JPG or PNG · up to 15 MB each · several at once is fine</span>
-        <input type="file" multiple accept={ACCEPTED_FILE_TYPES} aria-label="Report files"
-          onChange={(event) => { addFiles(event.target.files); event.target.value = ''; }} />
-      </label>
-      {files.length > 0 && <ul className="med-file-list" aria-label="Files to upload">
-        {files.map((file) => {
-          const problem = fileProblem(file);
-          return <li key={`${file.name}-${file.size}`} className={problem ? 'med-file-problem' : ''}>
-            <span className="med-file-name">{file.name}</span>
-            <span className="med-help">{problem || formatFileSize(file.size)}</span>
-            <button type="button" className="med-link-button" aria-label={`Remove ${file.name}`}
-              onClick={() => setFiles(files.filter((item) => item !== file))}>Remove</button>
-          </li>;
-        })}
-      </ul>}
+      <FileDropzone files={files} onChange={(next) => { setFiles(next); setError(''); }}
+        accept={ACCEPTED_FILE_TYPES} fileProblem={fileProblem} inputLabel="Report files"
+        hint="PDF, JPG or PNG · up to 15 MB each · several at once is fine" />
       <p className="med-help">Text in PDFs is read on this server to find test results — nothing is sent to an outside service.
         Photos and scanned PDFs are read the same way with OCR; check those readings closely, as scans can be misread.</p>
       <div className="med-form-row">

@@ -2,6 +2,7 @@
 // signed-in session and shown from in-memory blob URLs, so no report is ever
 // reachable through a public or guessable link.
 import { API_URL, apiFetch, apiJson, apiJsonMutation } from './api';
+import { uploadWithProgress } from './uploads';
 
 const BASE = `${API_URL}/api/medical`;
 
@@ -65,36 +66,9 @@ export async function downloadDocument(document) {
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
-// Uploads one file with progress (fetch cannot report upload progress).
-// `fields` are report details; `onProgress` gets 0–100. `path` defaults to a
-// new report; pass `/reports/<id>/document` to replace a report's file.
-export function uploadFile(file, fields = {}, onProgress = () => {}, path = '/reports') {
-  return new Promise((resolve, reject) => {
-    const form = new FormData();
-    form.append('file', file);
-    Object.entries(fields).forEach(([key, value]) => {
-      if (value !== undefined && value !== null && value !== '') form.append(key, value);
-    });
-    const request = new XMLHttpRequest();
-    request.open('POST', `${BASE}${path}`);
-    if (API_URL) request.withCredentials = true;
-    request.upload.onprogress = (event) => {
-      if (event.lengthComputable) onProgress(Math.round((event.loaded / event.total) * 100));
-    };
-    request.onload = () => {
-      let data = null;
-      try { data = JSON.parse(request.responseText); } catch { data = null; }
-      if (request.status === 401) window.dispatchEvent(new Event('shah-family-session-expired'));
-      if (request.status >= 200 && request.status < 300 && data) {
-        resolve(data);
-      } else {
-        const error = new Error(data?.error || `Upload failed (HTTP ${request.status}).`);
-        error.status = request.status;
-        error.data = data;
-        reject(error);
-      }
-    };
-    request.onerror = () => reject(new Error('The upload was interrupted. Check your connection and try again.'));
-    request.send(form);
-  });
+// Uploads one file with progress. `fields` are report details; `onProgress`
+// gets 0–100. `path` defaults to a new report; pass `/reports/<id>/document`
+// to replace a report's file.
+export function uploadFile(file, fields = {}, onProgress = () => {}, path = '/reports', options = {}) {
+  return uploadWithProgress(`${BASE}${path}`, { file, ...fields }, onProgress, options);
 }

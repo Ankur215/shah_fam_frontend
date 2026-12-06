@@ -606,6 +606,34 @@
   max-width: 900px;
 }
 
+.doc-version-tag {
+  margin-left: 10px;
+  color: #66706a;
+  font: 600 12px system-ui, sans-serif;
+  vertical-align: middle;
+}
+
+.doc-replace-panel {
+  display: grid;
+  gap: 10px;
+  margin-bottom: 14px;
+  padding-bottom: 14px;
+  border-bottom: 1px solid var(--family-border);
+}
+
+.doc-existing-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.doc-replace-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
 .doc-preview-frame {
   border: 0;
   width: 100%;

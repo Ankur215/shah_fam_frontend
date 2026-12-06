@@ -104,6 +104,35 @@ span.icon-badge, i.icon-badge {
 @media (pointer: coarse) {
   .action-icon-button { min-width: 44px; min-height: 44px; }
 }
+
+/* Choose-or-drop file area with the chosen files listed (see FileDropzone.js). */
+.file-dropzone-group { display: grid; gap: 8px; }
+.file-dropzone {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+  padding: 22px 12px;
+  border: 2px dashed var(--family-border);
+  border-radius: 10px;
+  background: var(--family-canvas);
+  text-align: center;
+  cursor: pointer;
+}
+.file-dropzone-active { border-color: var(--family-primary); background: var(--family-tint); }
+.file-dropzone-disabled { cursor: not-allowed; opacity: 0.6; }
+.file-dropzone:focus-within { outline: 2px solid var(--family-focus); outline-offset: 2px; }
+.file-dropzone input { position: absolute; inset: 0; width: 100%; opacity: 0; cursor: pointer; }
+.file-dropzone-icon { color: var(--family-primary); font-size: 22px; }
+.file-dropzone-hint { color: #66706a; font-size: 12px; font-weight: 400; }
+.file-dropzone-list { display: grid; gap: 4px; margin: 0; padding: 0; list-style: none; }
+.file-dropzone-list li { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 13px; }
+.file-dropzone-name { min-width: 0; font-weight: 600; overflow-wrap: anywhere; }
+.file-dropzone-problem .file-dropzone-hint { color: #9c4f3e; }
+.file-dropzone-remove { padding: 0; border: 0; background: none; color: var(--family-primary-strong); font-size: 12px; font-weight: 600; text-decoration: underline; cursor: pointer; }
+.file-dropzone-remove:disabled { cursor: not-allowed; opacity: 0.5; }
+.upload-progress { display: grid; gap: 4px; font-size: 13px; }
+.upload-progress progress { width: 100%; accent-color: var(--family-primary); }
 /* Buttons that already space their contents with `gap` need no extra margin. */
 .primary-button .button-icon, .secondary-button .button-icon { margin-right: 0; }
 

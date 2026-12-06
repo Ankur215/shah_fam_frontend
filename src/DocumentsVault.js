@@ -4,10 +4,12 @@ import './ModuleToolbar.css';
 import { formatDate } from './dates';
 import { AddIcon, DownloadIcon, DocumentIcon, OverviewIcon, TabIcon, UploadIcon, StarIcon, TrashIcon, ShareIcon } from './icons';
 import {
-  createDocument, createFolder, deleteDocument, downloadDocument, fetchDocuments, fetchFolders, toggleStarDocument, updateDocument, updateFolder,
+  createDocument, createFolder, deleteDocument, downloadDocument, fetchDocuments, fetchFolders, getDocument, replaceDocumentFile, toggleStarDocument, updateDocument, updateFolder,
 } from './documentsApi';
 import EmptyState from './EmptyState';
+import FileDropzone from './FileDropzone';
 import FormDialog from './FormDialog';
+import { fileRules, isCancelled, nameFromFile } from './uploads';
 import ModuleToolbar from './ModuleToolbar';
 import ShareDialog from './Sharing';
 
@@ -231,101 +233,159 @@ function DocumentLibrary({
 }
 
 // Upload dialog
-function UploadDialog({ isOpen, onClose, onUpload, folders, initialFolderId }) {
-  const [name, setName] = useState('');
-  const [description, setDescription] = useState('');
-  const [uploadError, setUploadError] = useState('');
-  const [isUploading, setIsUploading] = useState(false);
-  const [folderId, setFolderId] = useState(initialFolderId);
-  const fileInputRef = useRef(null);
+const DOCUMENT_EXTENSIONS = ['pdf', 'jpg', 'jpeg', 'png', 'heic', 'doc', 'docx', 'xls', 'xlsx'];
+const documentFileProblem = fileRules({
+  extensions: DOCUMENT_EXTENSIONS, maxBytes: 100 * 1024 * 1024, typeText: 'PDF, JPG, PNG, HEIC, Word and Excel',
+});
 
-  const handleUpload = useCallback(async () => {
-    if (!name.trim()) {
-      setUploadError('Please enter a document name.');
-      return;
-    }
-    const file = fileInputRef.current?.files?.[0];
-    if (!file) {
-      setUploadError('Please select a file.');
-      return;
-    }
+const fileKey = (file) => `${file.name}-${file.size}`;
+
+// What went wrong with one upload, and the document that already has the
+// file when the server says it is a duplicate the person can see.
+function uploadFailure(error) {
+  const id = error.data?.existingDocumentId;
+  return {
+    message: error.message || 'Upload failed. Please try again.',
+    existing: id ? { id, name: error.data.existingName } : null,
+  };
+}
+
+function ExistingDocumentLinks({ failures, onOpen }) {
+  const seen = new Map();
+  failures.forEach((failure) => { if (failure?.existing) seen.set(failure.existing.id, failure.existing); });
+  if (!seen.size) return null;
+  return <div className="doc-existing-links">
+    {[...seen.values()].map((existing) => <button key={existing.id} type="button" className="doc-btn doc-btn-secondary"
+      onClick={() => onOpen(existing.id)}>Open “{existing.name}”</button>)}
+  </div>;
+}
+
+function UploadDialog({ isOpen, onClose, onUpload, onOpenExisting, folders, initialFolderId }) {
+  const [name, setName] = useState('');
+  const [nameEdited, setNameEdited] = useState(false);
+  const [description, setDescription] = useState('');
+  const [files, setFiles] = useState([]);
+  const [failures, setFailures] = useState({});
+  const [uploadError, setUploadError] = useState('');
+  const [progress, setProgress] = useState(null);
+  const [folderId, setFolderId] = useState(initialFolderId);
+  const controller = useRef(null);
+  const isUploading = progress !== null;
+  useEffect(() => () => controller.current?.abort(), []);
+  const single = files.length === 1;
+  // A file the server refused shows its reason in the list until it is removed.
+  const fileProblem = (file) => documentFileProblem(file) || failures[fileKey(file)]?.message || null;
+  const usable = files.filter((file) => !documentFileProblem(file));
+
+  function chooseFiles(next) {
+    setFiles(next);
+    setUploadError('');
+    // Suggest a name from the file until the person types their own.
+    if (!nameEdited) setName(next.length === 1 ? nameFromFile(next[0].name) : '');
+  }
+
+  async function handleUpload() {
+    if (!files.length) return setUploadError('Please select a file.');
+    if (!usable.length) return setUploadError(documentFileProblem(files[0]));
+    if (single && !name.trim()) return setUploadError('Please enter a document name.');
 
     setUploadError('');
-    setIsUploading(true);
-    try {
-      await onUpload({
-        name: name.trim(),
-        description,
-        file,
-        folder_id: folderId,
-      });
-      setName('');
-      setDescription('');
-      if (fileInputRef.current) fileInputRef.current.value = '';
-      onClose();
-    } catch (error) {
-      setUploadError(error.message || 'Upload failed. Please try again.');
-    } finally {
-      setIsUploading(false);
+    setFailures({});
+    const failed = {};
+    const uploaded = new Set();
+    controller.current = new AbortController();
+    const { signal } = controller.current;
+    for (const [index, file] of usable.entries()) {
+      if (signal.aborted) break;
+      setProgress({ index, count: usable.length, name: file.name, percent: 0 });
+      try {
+        // One at a time keeps progress readable and the server load small.
+        // eslint-disable-next-line no-await-in-loop
+        await onUpload({
+          name: single ? name.trim() : nameFromFile(file.name) || file.name,
+          description,
+          file,
+          folder_id: folderId,
+        }, (percent) => setProgress({ index, count: usable.length, name: file.name, percent }), { signal });
+        uploaded.add(file);
+      } catch (error) {
+        if (!isCancelled(error)) failed[fileKey(file)] = uploadFailure(error);
+      }
     }
-  }, [name, description, folderId, onUpload, onClose]);
+    controller.current = null;
+    setProgress(null);
+    const left = usable.filter((file) => !uploaded.has(file));
+    if (!left.length) {
+      onClose();
+      return;
+    }
+    // Keep only what did not go up, with the reason, so it can be retried.
+    setFiles(left);
+    setFailures(failed);
+    const failedCount = Object.keys(failed).length;
+    const parts = [];
+    if (uploaded.size) parts.push(`${uploaded.size} uploaded`);
+    if (signal.aborted) parts.push(`upload cancelled; ${left.length} not uploaded`);
+    else if (usable.length === 1) parts.push(Object.values(failed)[0].message);
+    else parts.push(`${failedCount} could not be uploaded. Remove ${failedCount === 1 ? 'it' : 'them'} or try again`);
+    const text = parts.join('; ');
+    setUploadError(`${text.charAt(0).toUpperCase()}${text.slice(1)}${/[.!?]$/.test(text) ? '' : '.'}`);
+  }
 
   if (!isOpen) return null;
 
   return (
-    <div className="doc-modal-overlay" onClick={onClose}>
-      <div className="doc-modal" onClick={(e) => e.stopPropagation()}>
+    <div className="doc-modal-overlay" onClick={isUploading ? undefined : onClose}>
+      <div className="doc-modal" role="dialog" aria-modal="true" aria-labelledby="doc-upload-title" onClick={(e) => e.stopPropagation()}>
         <div className="doc-modal-header">
-          <h2>Upload Document</h2>
-          <button type="button" className="doc-modal-close" onClick={onClose}>✕</button>
+          <h2 id="doc-upload-title">Upload Documents</h2>
+          <button type="button" className="doc-modal-close" aria-label="Close" onClick={onClose} disabled={isUploading}>✕</button>
         </div>
         <div className="doc-modal-body">
           <div className="doc-form-group">
+            <FileDropzone files={files} onChange={(next) => { chooseFiles(next); setFailures({}); }} disabled={isUploading}
+              accept={DOCUMENT_EXTENSIONS.map((extension) => `.${extension}`).join(',')}
+              fileProblem={fileProblem} inputLabel="Choose files" listLabel="Files to upload"
+              hint="PDF, JPG, PNG, HEIC, Word or Excel · up to 100 MB each · several at once is fine" />
+          </div>
+          {files.length <= 1 ? <div className="doc-form-group">
             <label htmlFor="doc-name">Document Name *</label>
             <input
               id="doc-name"
               type="text"
               value={name}
-              onChange={(e) => setName(e.target.value)}
+              onChange={(e) => { setName(e.target.value); setNameEdited(true); }}
               placeholder="e.g., Passport"
               className="doc-form-input"
+              disabled={isUploading}
             />
-          </div>
+          </div> : <p className="doc-form-hint">Each document is named after its file. You can rename them afterwards.</p>}
           <div className="doc-form-group">
             <label htmlFor="doc-description">Description</label>
             <textarea
               id="doc-description"
               value={description}
               onChange={(e) => setDescription(e.target.value)}
-              placeholder="Optional notes about this document"
+              placeholder={files.length > 1 ? 'Optional notes, added to every document' : 'Optional notes about this document'}
               className="doc-form-textarea"
               rows="3"
+              disabled={isUploading}
             />
           </div>
           <div className="doc-form-group">
             <label htmlFor="doc-folder">Folder</label>
             <FolderSelect id="doc-folder" value={folderId} folders={folders} onChange={setFolderId} label="Folder" />
           </div>
-          <div className="doc-form-group">
-            <label htmlFor="doc-file">Select File *</label>
-            <input
-              id="doc-file"
-              ref={fileInputRef}
-              type="file"
-              className="doc-form-input"
-              accept=".pdf,.jpg,.jpeg,.png,.heic,.doc,.docx,.xls,.xlsx"
-              onChange={() => setUploadError('')}
-            />
-            <p className="doc-form-hint">PDF, JPG, PNG, HEIC, DOC, XLS (max 100 MB)</p>
-          </div>
+          {isUploading && <UploadProgress progress={progress} />}
           {uploadError && <p className="doc-upload-error" role="alert">{uploadError}</p>}
+          {!isUploading && <ExistingDocumentLinks failures={Object.values(failures)} onOpen={onOpenExisting} />}
         </div>
         <div className="doc-modal-footer">
-          <button type="button" className="doc-btn doc-btn-secondary" onClick={onClose} disabled={isUploading}>
-            Cancel
-          </button>
+          {isUploading
+            ? <button type="button" className="doc-btn doc-btn-secondary" onClick={() => controller.current?.abort()}>Cancel upload</button>
+            : <button type="button" className="doc-btn doc-btn-secondary" onClick={onClose}>Cancel</button>}
           <button type="button" className="doc-btn doc-btn-primary" onClick={handleUpload} disabled={isUploading}>
-            <UploadIcon /> {isUploading ? 'Uploading…' : 'Upload'}
+            <UploadIcon /> {isUploading ? 'Uploading…' : usable.length > 1 ? `Upload ${usable.length} files` : 'Upload'}
           </button>
         </div>
       </div>
@@ -333,15 +393,62 @@ function UploadDialog({ isOpen, onClose, onUpload, folders, initialFolderId }) {
   );
 }
 
-function DocumentPreview({ document, onClose }) {
+function UploadProgress({ progress }) {
+  return <div className="upload-progress" role="status">
+    <span>Uploading {progress.count > 1 ? `${progress.index + 1} of ${progress.count}: ` : ''}{progress.name}… {progress.percent}%</span>
+    <progress max="100" value={progress.percent} aria-label="Upload progress" />
+  </div>;
+}
+
+function DocumentPreview({ document, onClose, onReplaced, onOpenExisting }) {
   const [url, setUrl] = useState('');
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(true);
+  const [replacing, setReplacing] = useState(false);
+  const [newFiles, setNewFiles] = useState([]);
+  const [replaceError, setReplaceError] = useState('');
+  const [replaceFailure, setReplaceFailure] = useState(null);
+  const [progress, setProgress] = useState(null);
+  const replaceController = useRef(null);
+  useEffect(() => () => replaceController.current?.abort(), []);
+  const canReplace = document.isOwner !== false || document.access === 'edit';
+
+  async function replaceFile() {
+    const file = newFiles[0];
+    if (!file) return setReplaceError('Please select a file.');
+    if (documentFileProblem(file)) return setReplaceError(documentFileProblem(file));
+    setReplaceError('');
+    setReplaceFailure(null);
+    setProgress({ index: 0, count: 1, name: file.name, percent: 0 });
+    replaceController.current = new AbortController();
+    try {
+      const updated = await replaceDocumentFile(document.id, file,
+        (percent) => setProgress({ index: 0, count: 1, name: file.name, percent }), { signal: replaceController.current.signal });
+      setReplacing(false);
+      setNewFiles([]);
+      onReplaced({ ...document, ...updated });
+    } catch (failure) {
+      if (isCancelled(failure)) {
+        setReplaceError('Upload cancelled. The document still has its current file.');
+      } else {
+        const details = uploadFailure(failure);
+        setReplaceError(details.message);
+        // An earlier version of this same document needs no link.
+        setReplaceFailure(details.existing?.id === document.id ? null : details);
+      }
+    } finally {
+      replaceController.current = null;
+      setProgress(null);
+    }
+  }
   const canPreview = ['application/pdf', 'image/jpeg', 'image/png'].includes(document.mimeType);
 
   useEffect(() => {
     let active = true;
     let objectUrl;
+    setLoading(true);
+    setError('');
+    setUrl('');
     downloadDocument(document.id).then((blob) => {
       if (!active) return;
       objectUrl = URL.createObjectURL(blob);
@@ -355,17 +462,35 @@ function DocumentPreview({ document, onClose }) {
       active = false;
       if (objectUrl) URL.revokeObjectURL(objectUrl);
     };
-  }, [document.id]);
+  }, [document.id, document.version]);
 
   const filename = `${document.name}${document.documentType && !document.name.toLowerCase().endsWith(`.${document.documentType}`) ? `.${document.documentType}` : ''}`;
   return (
-    <div className="doc-modal-overlay" onClick={onClose}>
+    <div className="doc-modal-overlay" onClick={progress ? undefined : onClose}>
       <div className="doc-modal doc-preview-modal" role="dialog" aria-modal="true" aria-label={`Preview ${document.name}`} onClick={(event) => event.stopPropagation()}>
         <div className="doc-modal-header">
-          <h2>{document.name}</h2>
-          <button type="button" className="doc-modal-close" aria-label="Close preview" onClick={onClose}>✕</button>
+          <h2>{document.name}{document.version > 1 && <span className="doc-version-tag">Version {document.version}</span>}</h2>
+          <button type="button" className="doc-modal-close" aria-label="Close preview" onClick={onClose} disabled={Boolean(progress)}>✕</button>
         </div>
         <div className="doc-modal-body">
+          {replacing && <div className="doc-replace-panel">
+            <FileDropzone files={newFiles} onChange={(next) => { setNewFiles(next); setReplaceError(''); }} multiple={false}
+              disabled={Boolean(progress)} accept={DOCUMENT_EXTENSIONS.map((extension) => `.${extension}`).join(',')}
+              fileProblem={documentFileProblem} inputLabel="New file" listLabel="Replacement file"
+              title="Choose the new file or drop it here"
+              hint="The name, details and sharing stay the same. The current file is kept as an earlier version." />
+            {progress && <UploadProgress progress={progress} />}
+            {replaceError && <p className="doc-upload-error" role="alert">{replaceError}</p>}
+            {!progress && <ExistingDocumentLinks failures={[replaceFailure]} onOpen={onOpenExisting} />}
+            <div className="doc-replace-actions">
+              {progress
+                ? <button type="button" className="doc-btn doc-btn-secondary" onClick={() => replaceController.current?.abort()}>Cancel upload</button>
+                : <button type="button" className="doc-btn doc-btn-secondary"
+                  onClick={() => { setReplacing(false); setNewFiles([]); setReplaceError(''); }}>Cancel</button>}
+              <button type="button" className="doc-btn doc-btn-primary" disabled={Boolean(progress)} onClick={replaceFile}>
+                <UploadIcon /> {progress ? 'Uploading…' : 'Replace file'}</button>
+            </div>
+          </div>}
           {loading && <p>Loading file…</p>}
           {error && <p className="doc-upload-error" role="alert">{error}</p>}
           {url && canPreview && document.mimeType === 'application/pdf' &&
@@ -376,7 +501,9 @@ function DocumentPreview({ document, onClose }) {
         </div>
         <div className="doc-modal-footer">
           {url && <a className="doc-btn doc-btn-primary" href={url} download={filename}><DownloadIcon /> Download</a>}
-          <button type="button" className="doc-btn doc-btn-secondary" onClick={onClose}>Close</button>
+          {canReplace && !replacing && <button type="button" className="doc-btn doc-btn-secondary" onClick={() => setReplacing(true)}>
+            <UploadIcon /> Replace file</button>}
+          <button type="button" className="doc-btn doc-btn-secondary" onClick={onClose} disabled={Boolean(progress)}>Close</button>
         </div>
       </div>
     </div>
@@ -456,13 +583,28 @@ export default function DocumentsVault({ searchRequest = null }) {
     }
   }, []);
 
-  const handleCreateDocument = useCallback(async (data) => {
-    const result = await createDocument(data);
+  const handleCreateDocument = useCallback(async (data, onProgress, options) => {
+    const result = await createDocument(data, onProgress, options);
     setDocuments((prev) => [{
       ...result,
       isStarred: false,
     }, ...prev]);
   }, []);
+
+  // Opens a document named in a duplicate warning. It is normally already in
+  // the loaded list; otherwise it is fetched.
+  const openExistingDocument = useCallback(async (id) => {
+    const loaded = documents.find((doc) => doc.id === id);
+    if (loaded) {
+      setPreviewDocument(loaded);
+      return;
+    }
+    try {
+      setPreviewDocument(await getDocument(id));
+    } catch (error) {
+      setActionError(`Could not open the document: ${error.message}`);
+    }
+  }, [documents]);
 
   const handleMove = useCallback(async (docId, folderId) => {
     try {
@@ -630,6 +772,7 @@ export default function DocumentsVault({ searchRequest = null }) {
         isOpen
         onClose={() => setIsUploadDialogOpen(false)}
         onUpload={handleCreateDocument}
+        onOpenExisting={(id) => { setIsUploadDialogOpen(false); openExistingDocument(id); }}
         folders={folders}
         initialFolderId={currentTab === 'documents' && !isFiltering ? currentFolderId : null}
       />}
@@ -640,7 +783,12 @@ export default function DocumentsVault({ searchRequest = null }) {
           ? 'People you share a folder with can open everything inside it, including subfolders.'
           : 'Download access is included with view access.'}
         onClose={() => { setSharingTarget(null); setReloadKey((key) => key + 1); }} />}
-      {previewDocument && <DocumentPreview document={previewDocument} onClose={() => setPreviewDocument(null)} />}
+      {previewDocument && <DocumentPreview key={previewDocument.id} document={previewDocument} onClose={() => setPreviewDocument(null)}
+        onOpenExisting={openExistingDocument}
+        onReplaced={(updated) => {
+          setPreviewDocument(updated);
+          setDocuments((previous) => previous.map((doc) => doc.id === updated.id ? { ...doc, ...updated } : doc));
+        }} />}
       {isFolderDialogOpen && (
         <FormDialog
           title={currentFolder ? `New folder in ${currentFolder.name}` : 'New folder'}
