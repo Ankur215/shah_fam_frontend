@@ -4,6 +4,7 @@
 // reach it.
 import FormDialog from './FormDialog';
 import { REMINDERS_ICON_COLOR, SECTIONS } from './sections';
+import { BadgeGlyph } from './icons';
 
 // One entry per place in the sidebar. `access` is the account permission that
 // opens it: Notes, Reminders and Habits share one permission; Gifts and
@@ -41,7 +42,7 @@ function AccessGroup({ heading, label, items, status, enabled }) {
       {items.map((item) => <article key={item.id}
         className={`introduction-module ${enabled ? 'introduction-module-enabled' : 'introduction-module-locked'}`}>
         <span className={`introduction-module-icon icon-badge icon-badge-${enabled ? item.color : 'gray'}`} aria-hidden="true">
-          {item.icon}
+          <BadgeGlyph glyph={item.icon} />
         </span>
         <div>
           <div className="introduction-module-title">

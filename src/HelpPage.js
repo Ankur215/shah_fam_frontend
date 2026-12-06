@@ -2,6 +2,7 @@
 // this account can open, how to get around, and who sees what.
 import { useRef } from 'react';
 import { REMINDERS_ICON_COLOR } from './sections';
+import { BadgeGlyph } from './icons';
 
 const SECTIONS = [
   { id: 'family', access: 'family', title: 'Family', icon: '⌂', color: 'teal',
@@ -91,7 +92,7 @@ export default function HelpPage({ accessPages, onOpenSection, onOpenAccess, onO
           const open = canOpen(section, accessPages);
           return <article key={section.id} className={`help-card${open ? '' : ' help-card-locked'}`}>
             <header>
-              <span className={`help-card-icon icon-badge icon-badge-${open ? section.color : 'gray'}`} aria-hidden="true">{section.icon}</span>
+              <span className={`help-card-icon icon-badge icon-badge-${open ? section.color : 'gray'}`} aria-hidden="true"><BadgeGlyph glyph={section.icon} /></span>
               <h3>{section.title}</h3>
               <span className={`help-status${open ? '' : ' help-status-locked'}`}>{open ? 'You can open' : 'Ask your super admin'}</span>
             </header>

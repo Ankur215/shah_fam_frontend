@@ -21,7 +21,7 @@ import useRelationshipLabels from './useRelationshipLabels';
 import useReminderNotifications from './reminderNotifications';
 import UndoToast from './UndoToast';
 import { formatDate as formatUtcDate } from './dates';
-import { ActionIconButton, AddIcon, FamilyTreeIcon, TabIcon } from './icons';
+import { ActionIconButton, AddIcon, BadgeGlyph, FamilyTreeIcon, HomeIcon, TabIcon } from './icons';
 import EmptyState from './EmptyState';
 import GlobalSearch from './GlobalSearch';
 import YourAccess from './YourAccess';
@@ -681,7 +681,7 @@ function App() {
                   aria-current={isActive ? 'page' : undefined}
                   onClick={() => openNotesView(item.view)}
                 >
-                  <span className={`nav-icon icon-badge icon-badge-${item.color}`} aria-hidden="true">{item.icon}</span>
+                  <span className={`nav-icon icon-badge icon-badge-${item.color}`} aria-hidden="true"><BadgeGlyph glyph={item.icon} /></span>
                   <span className="nav-label">{item.label}</span>
                 </button>;
               })
@@ -693,7 +693,7 @@ function App() {
                 aria-current={section.pages.includes(activePage) ? 'page' : undefined}
                 onClick={() => openSection(section)}
               >
-                <span className={`nav-icon icon-badge icon-badge-${section.color}`} aria-hidden="true">{section.icon}</span>
+                <span className={`nav-icon icon-badge icon-badge-${section.color}`} aria-hidden="true"><BadgeGlyph glyph={section.icon} /></span>
                 <span className="nav-label">{section.label}</span>
                 {section.shortLabel !== section.label && <span className="nav-short-label" aria-hidden="true">{section.shortLabel}</span>}
               </button>]
@@ -860,7 +860,7 @@ function App() {
         <section className="page-content">
           <h1 className="visually-hidden">Family</h1>
           <nav className="section-tabs" aria-label="Family sections">
-            <button type="button" className={familyTab === 'members' ? 'active' : ''} aria-pressed={familyTab === 'members'} onClick={() => setFamilyTab('members')}><TabIcon glyph="⌂" color="teal" />Family members</button>
+            <button type="button" className={familyTab === 'members' ? 'active' : ''} aria-pressed={familyTab === 'members'} onClick={() => setFamilyTab('members')}><TabIcon icon={HomeIcon} color="teal" />Family members</button>
             <button type="button" className={familyTab === 'graph' ? 'active' : ''} aria-pressed={familyTab === 'graph'} onClick={() => { setGraphFocus(null); setFamilyTab('graph'); }}><TabIcon icon={FamilyTreeIcon} color="blue" />Family hierarchy</button>
           </nav>
           {familyTab === 'graph' ? (

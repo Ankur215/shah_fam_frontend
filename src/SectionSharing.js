@@ -5,7 +5,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { API_URL, apiJson } from './api';
 import FormDialog from './FormDialog';
 import ShareDialog, { sectionShareApi } from './Sharing';
-import { ActionIconButton } from './icons';
+import { ActionIconButton, BadgeGlyph } from './icons';
 
 const PERMISSION_TEXT = { view: 'can view', edit: 'can edit' };
 
@@ -63,7 +63,7 @@ export default function SectionSharing({ hasMedical, onOpenMedicalSharing, onClo
               const section = data.sectionInfo[id];
               const shares = data.given.filter((share) => share.section === id);
               return <li key={id}>
-                <span className={`section-sharing-icon icon-badge icon-badge-${section.color}`} aria-hidden="true">{section.icon}</span>
+                <span className={`section-sharing-icon icon-badge icon-badge-${section.color}`} aria-hidden="true"><BadgeGlyph glyph={section.icon} /></span>
                 <span className="section-sharing-text">
                   <strong>{section.label}</strong>
                   <small>{shares.length ? `Shared with ${listPeople(shares)}` : 'Not shared'}</small>
@@ -90,7 +90,7 @@ export default function SectionSharing({ hasMedical, onOpenMedicalSharing, onClo
               {data.received.map((share) => {
                 const section = data.sectionInfo[share.section];
                 return <li key={share.id}>
-                  <span className={`section-sharing-icon icon-badge icon-badge-${section.color}`} aria-hidden="true">{section.icon}</span>
+                  <span className={`section-sharing-icon icon-badge icon-badge-${section.color}`} aria-hidden="true"><BadgeGlyph glyph={section.icon} /></span>
                   <span className="section-sharing-text">
                     <strong>{share.name}’s {section.label}</strong>
                     <small>You {PERMISSION_TEXT[share.permission]} everything they add.</small>

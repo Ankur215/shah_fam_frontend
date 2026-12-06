@@ -74,6 +74,10 @@ export function CalendarIcon() {
   return <LineIcon><path d="M3 4h10v9H3zM5.5 2.5v3M10.5 2.5v3M3 6.5h10M5.5 9h1M9.5 9h1" /></LineIcon>;
 }
 
+export function HomeIcon() {
+  return <LineIcon><path d="M2.5 7.5 8 2.8l5.5 4.7" /><path d="M4 6.4v7.1h8V6.4" /><path d="M6.6 13.5V10h2.8v3.5" /></LineIcon>;
+}
+
 export function FamilyTreeIcon() {
   return <LineIcon><circle cx="8" cy="3.5" r="1.8" /><circle cx="3.5" cy="12.2" r="1.8" /><circle cx="12.5" cy="12.2" r="1.8" />
     <path d="M8 5.3v2.5M3.5 10.4V7.8h9v2.6" /></LineIcon>;
@@ -134,4 +138,12 @@ export function TabIcon({ glyph, color, icon: Icon }) {
   // The glyph is drawn with CSS (data-icon), so it never becomes part of the tab's text.
   return <span className={`tab-icon icon-badge icon-badge-${color}${LARGE_GLYPHS.has(glyph) ? ' tab-icon-large' : ''}`}
     data-icon={glyph} aria-hidden="true" />;
+}
+
+// A text glyph for a round icon badge. Glyphs that sit off-centre in some
+// fonts are drawn as SVG instead, so they line up in every badge.
+const DRAWN_GLYPHS = { '⌂': HomeIcon };
+export function BadgeGlyph({ glyph }) {
+  const Drawn = DRAWN_GLYPHS[glyph];
+  return Drawn ? <Drawn /> : glyph;
 }

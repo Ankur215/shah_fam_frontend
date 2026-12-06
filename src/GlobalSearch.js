@@ -7,6 +7,7 @@ import { API_URL, apiJson } from './api';
 import { medicalApi } from './medicalApi';
 import { STANDALONE_MODULES } from './modules';
 import { REMINDERS_ICON_COLOR, SECTIONS } from './sections';
+import { BadgeGlyph } from './icons';
 
 const GROUP_LIMIT = 5;
 const EMPTY_TRAVEL = { query: '', results: [], loading: false, error: false };
@@ -240,7 +241,7 @@ export default function GlobalSearch({ access, members, onOpen }) {
                 : !total ? null
                 : <p className="visually-hidden" role="status">{total} {total === 1 ? 'result' : 'results'}</p>}
           {groups.map((group) => <section key={group.key} className="global-search-group" aria-label={group.label}>
-            <h3><span className={`icon-badge icon-badge-${group.color} global-search-group-icon`} aria-hidden="true">{group.icon}</span>
+            <h3><span className={`icon-badge icon-badge-${group.color} global-search-group-icon`} aria-hidden="true"><BadgeGlyph glyph={group.icon} /></span>
               {group.label}<span className="global-search-count">{group.items.length}</span></h3>
             <ul>
               {group.items.slice(0, GROUP_LIMIT).map((item) => <li key={item.key}>

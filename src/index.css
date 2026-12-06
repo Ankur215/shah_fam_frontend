@@ -141,6 +141,8 @@ span.icon-badge, i.icon-badge {
 .section-tabs .tab-icon { --icon-badge-size: 22px; font-size: 11px; }
 .section-tabs .tab-icon-large { font-size: 16px; }
 .tab-icon::before { content: attr(data-icon); }
+/* A drawn icon in a round badge (see BadgeGlyph), sized with the badge. */
+.icon-badge > .button-icon { width: 56%; height: 56%; margin: 0; }
 .tab-icon-svg .button-icon { width: 14px; height: 14px; margin: 0; }
 /* Centering inside round tab icons. A drawn (SVG) icon has no text glyph, so
    no ::before box to push it down. A text glyph's ink sits below the middle of
@@ -148,7 +150,7 @@ span.icon-badge, i.icon-badge {
    a few glyphs drawn lower in their fonts are lifted a little more. */
 .tab-icon-svg::before { content: none; }
 .tab-icon::before { display: block; transform: translateY(-0.1em); }
-.tab-icon[data-icon='⌖']::before, .tab-icon[data-icon='⌂']::before, .tab-icon[data-icon='≡']::before {
+.tab-icon[data-icon='⌖']::before, .tab-icon[data-icon='≡']::before {
   transform: translateY(-0.17em);
 }
 
