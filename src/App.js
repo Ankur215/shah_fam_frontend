@@ -7,6 +7,7 @@ import GiftLog from './GiftLog';
 import UpcomingCelebration from './UpcomingCelebration';
 import ImportantDates from './ImportantDates';
 import HouseholdContacts, { CONTACTS_TAB } from './HouseholdContacts';
+import Subscriptions, { SUBSCRIPTIONS_TAB } from './Subscriptions';
 import NotesReminders from './NotesReminders';
 import MedicalReports from './MedicalReports';
 import AccountManagement from './AccountManagement';
@@ -562,8 +563,8 @@ function App() {
       setFamilyTab('members');
       setSearch(query);
       navigateTo('members');
-    } else if (section === 'milestones' || section === 'contacts') {
-      // Contacts live on the Milestones page, in their own tab.
+    } else if (['milestones', 'contacts', 'subscriptions'].includes(section)) {
+      // Contacts and subscriptions live on the Milestones page, in their own tabs.
       setMilestoneTab(section);
       navigateTo('milestones', { searchRequest: request });
     } else if (['notes', 'reminders', 'habits'].includes(section)) {
@@ -649,6 +650,7 @@ function App() {
   const currentTab = activePage === 'members'
     ? { members: 'Family members', graph: 'Family hierarchy' }[familyTab]
     : activePage === 'milestones' && milestoneTab === 'contacts' ? CONTACTS_TAB.label
+    : activePage === 'milestones' && milestoneTab === 'subscriptions' ? SUBSCRIPTIONS_TAB.label
     : activePage === 'gifts' ? 'Gifts'
       : activePage === 'charity' ? 'Charity'
         : null;
@@ -856,10 +858,16 @@ function App() {
               <button type="button" className={milestoneTab === 'contacts' ? 'active' : ''}
                 aria-current={milestoneTab === 'contacts' ? 'page' : undefined}
                 onClick={() => setMilestoneTab('contacts')}><TabIcon glyph={CONTACTS_TAB.icon} color={CONTACTS_TAB.color} />{CONTACTS_TAB.label}</button>
+              <button type="button" className={milestoneTab === 'subscriptions' ? 'active' : ''}
+                aria-current={milestoneTab === 'subscriptions' ? 'page' : undefined}
+                onClick={() => setMilestoneTab('subscriptions')}><TabIcon glyph={SUBSCRIPTIONS_TAB.icon} color={SUBSCRIPTIONS_TAB.color} />{SUBSCRIPTIONS_TAB.label}</button>
             </nav>
             {milestoneTab === 'contacts' ? <HouseholdContacts
               key={authUser.currentWorkspaceId || authUser.workspaceId}
               searchRequest={searchRequest?.section === 'contacts' ? searchRequest : null}
+            /> : milestoneTab === 'subscriptions' ? <Subscriptions
+              key={authUser.currentWorkspaceId || authUser.workspaceId}
+              searchRequest={searchRequest?.section === 'subscriptions' ? searchRequest : null}
             /> : <ImportantDates
               key={authUser.currentWorkspaceId || authUser.workspaceId}
               members={members}

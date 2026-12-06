@@ -1452,6 +1452,14 @@ button {
 .contact-phone:focus-visible { outline: 2px solid var(--family-focus); outline-offset: 2px; border-radius: 4px; }
 .contact-phone span { color: inherit; font-size: 12px; }
 .important-date-label .contact-notes { white-space: pre-line; overflow-wrap: anywhere; }
+.subscription-billing { justify-items: end; text-align: right; }
+/* Subscriptions reuse the milestone rows too; cost and renewal on the right. */
+.important-date-when.subscription-billing strong { color: var(--family-primary-strong); font-size: 13px; font-weight: 600; white-space: nowrap; }
+.subscription-billing a { color: var(--family-primary-strong); font-size: 12px; font-weight: 600; text-decoration: none; }
+.subscription-billing a:hover { text-decoration: underline; }
+.subscription-billing a:focus-visible { outline: 2px solid var(--family-focus); outline-offset: 2px; border-radius: 4px; }
+.important-date-when .subscription-renews-soon { color: #9a5b00; font-weight: 600; }
+.important-date-label .subscription-login { overflow-wrap: anywhere; }
 
 @media (max-width: 600px) {
   .important-date-details { flex-basis: 0; gap: 12px; }

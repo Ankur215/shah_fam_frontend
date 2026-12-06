@@ -8,7 +8,7 @@ const SECTIONS = [
   { id: 'family', access: 'family', title: 'Family', icon: '⌂', color: 'teal',
     text: 'Everyone in the family, their birthdays and anniversaries, and the family hierarchy. Only the super admin adds or changes family members.' },
   { id: 'milestones', access: 'milestones', title: 'Milestones', icon: '⚑', color: 'purple',
-    text: 'Keep important dates private or share them with selected family accounts for viewing or editing. Only the creator can delete or share a milestone. Older milestones retain their previous family visibility until their owner turns it off. The Go-to Contacts tab keeps the phone numbers your home relies on, like the plumber, electrician or family doctor. They work the same way, and you can tap a number to call it.' },
+    text: 'Keep important dates private or share them with selected family accounts for viewing or editing. Only the creator can delete or share a milestone. Older milestones retain their previous family visibility until their owner turns it off. The Go-to Contacts tab keeps the phone numbers your home relies on, like the plumber, electrician or family doctor. They work the same way, and you can tap a number to call it. The Subscriptions tab tracks the services the family pays for, what each costs, when it renews and which login to use. Share one, or the whole tab, so family members can use it too. Keep passwords in a password manager, not here.' },
   { id: 'Notes', access: 'notes', title: 'Notes', icon: '✎', color: 'blue',
     text: 'Write ideas, recipes and plans. Use All notes, Pinned and Trash to find them; group notes, use templates or lock a note with a password.' },
   { id: 'Reminders', access: 'notes', title: 'Reminders', icon: '◷', color: REMINDERS_ICON_COLOR,

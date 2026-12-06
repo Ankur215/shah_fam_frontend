@@ -13,7 +13,7 @@ const ACCESS_ITEMS = [
   { id: 'family', access: 'family', title: 'Family members & tree', icon: '⌂', color: 'teal',
     description: 'Family profiles, relationships and the family hierarchy.' },
   { id: 'milestones', access: 'milestones', title: 'Milestones', icon: '⚑', color: 'purple',
-    description: 'Keep milestones and the phone numbers your home relies on, and share them with family.' },
+    description: 'Keep milestones, the phone numbers your home relies on and the subscriptions you pay for, and share them with family.' },
   { id: 'notes', access: 'notes', title: 'Notes', icon: '✎', color: 'blue',
     description: 'Write and keep notes, recipes, plans and family information.' },
   { id: 'reminders', access: 'notes', title: 'Reminders', icon: '◷', color: REMINDERS_ICON_COLOR,
