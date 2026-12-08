@@ -87,6 +87,18 @@ export const SECTIONS = [
     pages: ['travel'],
   },
   {
+    id: 'expenses',
+    label: 'Expenses',
+    shortLabel: 'Expenses',
+    title: 'Expenses',
+    description: 'Track what the family spends, by month and category, and share it with family.',
+    icon: '💳',
+    color: 'yellow',
+    accessPages: ['expenses'],
+    pages: ['expenses'],
+    standalone: true,
+  },
+  {
     id: 'documents',
     label: 'Documents Vault',
     shortLabel: 'Documents',

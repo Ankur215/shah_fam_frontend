@@ -1,4 +1,5 @@
 import DocumentsVault from './DocumentsVault';
+import Expenses from './Expenses';
 
 // Self-contained modules: a page component that needs no props from App.
 // To add one:
@@ -10,6 +11,19 @@ import DocumentsVault from './DocumentsVault';
 // App.js then handles access checks, the first-page fallback, sidebar opening
 // and rendering from this list, so it needs no other change.
 export const STANDALONE_MODULES = [
+  {
+    page: 'expenses',
+    Component: Expenses,
+    search: {
+      url: '/api/expenses',
+      describe: (item) => ({
+        title: item.title,
+        detail: [item.category, item.date].filter(Boolean).join(' · '),
+        text: [item.title, item.category, item.paymentMethod, item.notes],
+        query: item.title,
+      }),
+    },
+  },
   {
     page: 'documents',
     Component: DocumentsVault,

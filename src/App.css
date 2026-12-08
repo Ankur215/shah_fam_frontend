@@ -1461,6 +1461,18 @@ button {
 .important-date-when .subscription-renews-soon { color: #9a5b00; font-weight: 600; }
 .important-date-label .subscription-login { overflow-wrap: anywhere; }
 
+/* Expenses: rows like milestones, with a month total and category breakdown above. */
+.expense-period select { min-height: 36px; border-radius: 8px; padding: 0 8px; }
+.expense-amount { justify-items: end; text-align: right; }
+.important-date-when.expense-amount strong { color: var(--family-primary-strong); font-size: 14px; font-weight: 700; white-space: nowrap; }
+.expense-summary { display: grid; gap: 12px; }
+.expense-summary-total { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 12px; }
+.expense-summary-total strong { color: var(--family-primary-strong); font-size: 20px; }
+.expense-summary-total span { color: #66706a; font-size: 13px; }
+.expense-categories { display: flex; flex-wrap: wrap; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.expense-categories li { display: inline-flex; gap: 6px; padding: 4px 10px; border: 1px solid rgba(0, 0, 0, 0.08); border-radius: 999px; font-size: 12px; }
+.expense-categories li span { color: #66706a; }
+
 @media (max-width: 600px) {
   .important-date-details { flex-basis: 0; gap: 12px; }
   .important-date-row .member-actions { width: 100%; justify-content: flex-end; }

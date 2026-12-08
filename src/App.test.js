@@ -121,14 +121,14 @@ test('orders the main sections consistently in navigation and introduction', asy
   render(<App />);
   const nav = await screen.findByRole('navigation', { name: 'Main navigation' });
   const buttons = within(nav).getAllByRole('button');
-  ['Family', 'Household', 'Notes', 'Reminders', 'Habits', 'Gifts & Giving', 'Medical', 'Travel & Experiences', 'Documents Vault', 'User accounts']
+  ['Family', 'Household', 'Notes', 'Reminders', 'Habits', 'Gifts & Giving', 'Medical', 'Travel & Experiences', 'Expenses', 'Documents Vault', 'User accounts']
     .forEach((name, index) => expect(buttons[index]).toHaveAccessibleName(name));
-  expect(buttons).toHaveLength(10);
+  expect(buttons).toHaveLength(11);
 
   await openYourAccess();
   const sections = within(screen.getByRole('dialog', { name: 'Your access' })).getByLabelText('Available sections');
   expect(within(sections).getAllByRole('heading', { level: 4 }).map((heading) => heading.textContent))
-    .toEqual(['Family members & tree', 'Household', 'Notes', 'Reminders', 'Habits', 'Gifts', 'Charity', 'Medical reports', 'Travel & Experiences', 'Documents Vault']);
+    .toEqual(['Family members & tree', 'Household', 'Notes', 'Reminders', 'Habits', 'Gifts', 'Charity', 'Medical reports', 'Travel & Experiences', 'Expenses', 'Documents Vault']);
 });
 
 test('preserves section order for accounts with limited access', async () => {
@@ -444,7 +444,7 @@ test('opens introduction from the logo and explains account module access', asyn
   expect(access.getByText('Medical reports').closest('.your-access-group'))
     .toHaveAttribute('aria-label', 'Sections to request');
   expect(access.getByRole('heading', { name: /You can open\s*2/ })).toBeInTheDocument();
-  expect(access.getByRole('heading', { name: /Ask your super admin\s*8/ })).toBeInTheDocument();
+  expect(access.getByRole('heading', { name: /Ask your super admin\s*9/ })).toBeInTheDocument();
   expect(access.getByText(/Ask your super admin to turn on the section you need/i))
     .toBeInTheDocument();
 });
@@ -1972,7 +1972,7 @@ test('Notes, Reminders and Habits come together with Notes access', async () => 
   expect(within(access.getByLabelText('Available sections')).getAllByRole('heading', { level: 4 })
     .map((heading) => heading.textContent)).toEqual(['Household', 'Notes', 'Reminders', 'Habits']);
   expect(within(access.getByLabelText('Sections to request')).getAllByRole('heading', { level: 4 })
-    .map((heading) => heading.textContent)).toEqual(['Family members & tree', 'Gifts', 'Charity', 'Medical reports', 'Travel & Experiences', 'Documents Vault']);
+    .map((heading) => heading.textContent)).toEqual(['Family members & tree', 'Gifts', 'Charity', 'Medical reports', 'Travel & Experiences', 'Expenses', 'Documents Vault']);
 });
 
 test('a charity-only account sees one Gifts & Giving section in both places', async () => {

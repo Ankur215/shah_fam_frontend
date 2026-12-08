@@ -21,6 +21,8 @@ const SECTIONS = [
     text: 'Upload lab reports and other records, or type in readings. See results over time and print a visit summary. Medical records are always private unless you share them.' },
   { id: 'travel', access: 'travel', title: 'Travel & Experiences', icon: '✈', color: 'indigo',
     text: 'Trips day by day, restaurants and dishes you loved, a map of everywhere you’ve been, a year in review, and a wishlist of places to go.' },
+  { id: 'expenses', access: 'expenses', title: 'Expenses', icon: '💳', color: 'yellow',
+    text: 'Record what the family spends, with a category and how it was paid. Pick a month to see the total and a breakdown by category, and export it as CSV. Expenses are private unless you share them, one by one or the whole section.' },
 ];
 
 const QUESTIONS = [
