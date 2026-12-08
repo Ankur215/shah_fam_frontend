@@ -12,7 +12,7 @@ import { BadgeGlyph } from './icons';
 const ACCESS_ITEMS = [
   { id: 'family', access: 'family', title: 'Family members & tree', icon: '⌂', color: 'teal',
     description: 'Family profiles, relationships and the family hierarchy.' },
-  { id: 'milestones', access: 'milestones', title: 'Milestones', icon: '⚑', color: 'purple',
+  { id: 'milestones', access: 'milestones', title: 'Household', icon: '⚑', color: 'purple',
     description: 'Keep milestones, the phone numbers your home relies on and the subscriptions you pay for, and share them with family.' },
   { id: 'notes', access: 'notes', title: 'Notes', icon: '✎', color: 'blue',
     description: 'Write and keep notes, recipes, plans and family information.' },

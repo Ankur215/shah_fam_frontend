@@ -564,7 +564,7 @@ function App() {
       setSearch(query);
       navigateTo('members');
     } else if (['milestones', 'contacts', 'subscriptions'].includes(section)) {
-      // Contacts and subscriptions live on the Milestones page, in their own tabs.
+      // Milestones, contacts and subscriptions share the Household page, each in its own tab.
       setMilestoneTab(section);
       navigateTo('milestones', { searchRequest: request });
     } else if (['notes', 'reminders', 'habits'].includes(section)) {
@@ -649,8 +649,8 @@ function App() {
       : SECTIONS.find((section) => section.pages.includes(activePage)) || null;
   const currentTab = activePage === 'members'
     ? { members: 'Family members', graph: 'Family hierarchy' }[familyTab]
-    : activePage === 'milestones' && milestoneTab === 'contacts' ? CONTACTS_TAB.label
-    : activePage === 'milestones' && milestoneTab === 'subscriptions' ? SUBSCRIPTIONS_TAB.label
+    : activePage === 'milestones'
+      ? { milestones: 'Milestones', contacts: CONTACTS_TAB.label, subscriptions: SUBSCRIPTIONS_TAB.label }[milestoneTab]
     : activePage === 'gifts' ? 'Gifts'
       : activePage === 'charity' ? 'Charity'
         : null;
@@ -850,8 +850,8 @@ function App() {
           </Suspense>
         ) : activePage === 'milestones' ? (
           <section className="page-content">
-            <h1 className="visually-hidden">Milestones</h1>
-            <nav className="section-tabs milestone-tabs" aria-label="Milestone sections">
+            <h1 className="visually-hidden">Household</h1>
+            <nav className="section-tabs milestone-tabs" aria-label="Household sections">
               <button type="button" className={milestoneTab === 'milestones' ? 'active' : ''}
                 aria-current={milestoneTab === 'milestones' ? 'page' : undefined}
                 onClick={() => setMilestoneTab('milestones')}><TabIcon glyph="⚑" color="purple" />Milestones</button>
