@@ -59,6 +59,7 @@ function App() {
   const medicalModuleRef = useRef(null);
   const travelModuleRef = useRef(null);
   // Which Notes tab is showing (for the sidebar), and which to open next.
+  const [moduleVisit, setModuleVisit] = useState(0);
   const [notesView, setNotesView] = useState('Notes');
   const [notesStartView, setNotesStartView] = useState('Notes');
   // A search handed to a section from the search across sections:
@@ -544,7 +545,11 @@ function App() {
     if (section.id === 'family') navigateTo('members', { resetFamily: true });
     else if (section.id === 'notes') openNotesView('Notes');
     else if (section.id === 'giving') navigateTo(hasGiftsPageAccess ? 'gifts' : 'charity');
-    else if (standaloneModule(section.pages[0])) navigateTo(section.pages[0]);
+    else if (standaloneModule(section.pages[0])) {
+      // Opened again from the sidebar, a module starts over at its first tab.
+      if (activePage === section.pages[0]) setModuleVisit((value) => value + 1);
+      navigateTo(section.pages[0]);
+    }
     else if (section.id === 'medical' || section.id === 'travel') {
       if (activePage === section.id) {
         setSearchRequest(null);
@@ -1152,7 +1157,7 @@ function App() {
         ) : standaloneModule(activePage) && accessPages.includes(activePage) ? (
           (() => {
             const { Component } = standaloneModule(activePage);
-            return <Component key={authUser.currentWorkspaceId || authUser.workspaceId}
+            return <Component key={`${authUser.currentWorkspaceId || authUser.workspaceId}-${moduleVisit}`}
               searchRequest={searchRequest?.section === activePage ? searchRequest : null} />;
           })()
         ) : (

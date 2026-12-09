@@ -40,7 +40,7 @@ function totalsText(totals, kind) {
 
 export default function TransactionList({
   kind, filters, onFiltersChange, sort, onSortChange, view, onViewChange, categories, categoryById, members,
-  refreshKey, onOpen, onEdit, onDelete, canAdd, onAdd,
+  refreshKey, onOpen, onEdit, onDelete, canAdd, onAdd, actions = null,
 }) {
   const [search, setSearch] = useState(filters.q || '');
   const query = useDebounced(search);
@@ -116,13 +116,17 @@ export default function TransactionList({
 
   return <section className="exp-transactions" aria-labelledby="exp-transactions-heading">
     <h2 id="exp-transactions-heading" className="visually-hidden">{meta.plural}</h2>
-    <div className="exp-toolbar">
+    {/* Search and the add buttons on one row; the list's filters below. */}
+    <div className="exp-toolbar exp-search-row">
       <label className="search-box">
         <span className="search-icon" aria-hidden="true">⌕</span>
         <span className="visually-hidden">Search {plural}</span>
         <input type="search" placeholder={`Search ${plural}…`} value={search}
           onChange={(event) => setSearch(event.target.value)} />
       </label>
+      {actions}
+    </div>
+    <div className="exp-toolbar exp-filter-row">
       <label><span className="visually-hidden">Category</span>
         <select aria-label="Category" value={filters.categoryId || ''} onChange={(event) => set('categoryId', event.target.value)}>
           <option value="">All categories</option>

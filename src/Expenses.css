@@ -80,6 +80,7 @@ button.exp-card:hover { border-color: var(--family-focus); background: var(--fam
 .exp-transactions { display: grid; gap: 10px; min-width: 0; }
 .exp-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .exp-toolbar .search-box { flex: 1 1 260px; max-width: 420px; }
+.exp-search-row { justify-content: space-between; }
 .exp-filters { padding: 8px 12px; border: 1px solid var(--family-border); border-radius: 10px; background: #fff; }
 .exp-filters summary { cursor: pointer; color: var(--family-primary-strong); font-size: 13px; font-weight: 700; }
 .exp-filter-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 10px; margin-top: 10px; }

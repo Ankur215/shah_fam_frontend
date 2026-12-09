@@ -68,7 +68,10 @@ function mockApi(overrides = {}) {
   return calls;
 }
 
-const openTab = (name) => window.localStorage.setItem('shahFamily.expenses.tab', JSON.stringify(name));
+// Expenses always opens on the overview; this switches to a list tab.
+const TAB_LABELS = { income: 'Earnings', saving: 'Savings', expense: 'Expenses' };
+const openTab = (name) => fireEvent.click(within(screen.getByRole('navigation', { name: 'Expenses sections' }))
+  .getByRole('button', { name: TAB_LABELS[name] }));
 const listCalls = (calls) => calls.filter((call) => call.method === 'GET' && call.url.startsWith('/api/expenses?'));
 
 beforeEach(() => window.localStorage.clear());
@@ -89,6 +92,9 @@ test('overview shows the summary cards and opens filtered transactions from a ca
   const calls = mockApi();
   render(<Expenses />);
   const summary = await screen.findByLabelText('Summary');
+  // The overview offers all three add buttons, expense first.
+  expect(within(screen.getByRole('group', { name: 'Quick actions' })).getAllByRole('button').map((button) => button.textContent))
+    .toEqual(['+ Expense', '+ Earning', '+ Saving']);
   expect(within(summary).getByRole('button', { name: /Total earnings\s*\$4,000.00/ })).toBeInTheDocument();
   expect(within(summary).getByRole('button', { name: /Saved\s*\$500.00\s*12.5% of earnings/ })).toBeInTheDocument();
   // Left over mixes kinds, so it is a figure, not a link to one list.
@@ -121,13 +127,20 @@ test('overview shows the summary cards and opens filtered transactions from a ca
 
 test('earnings, savings and expenses each have their own tab and list', async () => {
   const calls = mockApi();
-  openTab('income');
   render(<Expenses />);
+  openTab('income');
   const salary = (await screen.findByText('Salary', { selector: 'button' })).closest('tr');
   expect(salary).toHaveTextContent('+$4,000.00');
   expect(screen.getByText(/1 earning/)).toHaveTextContent('Earned $4,000.00');
   expect(screen.queryByText('Weekly shop')).toBeNull();
   expect(screen.getByRole('button', { name: '+ Earning' })).toHaveClass('primary-button');
+  // A list tab adds only its own kind.
+  expect(screen.queryByRole('button', { name: '+ Saving' })).toBeNull();
+  expect(screen.queryByRole('button', { name: '+ Expense' })).toBeNull();
+  // One list: one search, one set of add buttons beside it.
+  expect(screen.getAllByRole('searchbox')).toHaveLength(1);
+  expect(screen.getAllByRole('group', { name: 'Quick actions' })).toHaveLength(1);
+  expect(screen.getAllByRole('table')).toHaveLength(1);
 
   fireEvent.click(screen.getByRole('button', { name: 'Savings' }));
   const fund = (await screen.findByText('Rainy day')).closest('tr');
@@ -138,12 +151,13 @@ test('earnings, savings and expenses each have their own tab and list', async ()
   // Savings are never reimbursed, so that filter is not offered.
   expect(screen.queryByLabelText('Reimbursement')).toBeNull();
   expect(screen.getByRole('button', { name: '+ Saving' })).toHaveClass('primary-button');
+  expect(screen.queryByRole('button', { name: '+ Earning' })).toBeNull();
 });
 
 test('lists transactions with totals and limits actions on view-only ones', async () => {
   mockApi();
-  openTab('expense');
   render(<Expenses />);
+  openTab('expense');
   const row = (await screen.findByText('Weekly shop')).closest('tr');
   expect(row).toHaveTextContent('Food & Dining › Groceries');
   expect(row).toHaveTextContent('Pending');
@@ -160,8 +174,8 @@ test('lists transactions with totals and limits actions on view-only ones', asyn
 
 test('filters, search and sorting are sent to the server and can be cleared', async () => {
   const calls = mockApi();
-  openTab('expense');
   render(<Expenses />);
+  openTab('expense');
   await screen.findByText('Weekly shop');
   expect(screen.queryByLabelText('Type')).toBeNull();
   fireEvent.change(screen.getByLabelText('Category'), { target: { value: '1' } });
@@ -194,8 +208,8 @@ test('loads more transactions a page at a time', async () => {
       transactions: url.includes('page=2') ? [SHARED] : [SHOP], total: 2, page: url.includes('page=2') ? 2 : 1, perPage: 50,
       totals: { expense: {}, income: {}, saving: {} } }),
   });
-  openTab('expense');
   render(<Expenses />);
+  openTab('expense');
   await screen.findByText('Weekly shop');
   fireEvent.click(screen.getByRole('button', { name: 'Show more (1 left)' }));
   expect(await screen.findByText('Electricity')).toBeInTheDocument();
@@ -206,8 +220,8 @@ test('loads more transactions a page at a time', async () => {
 
 test('calendar and category views', async () => {
   const calls = mockApi();
-  openTab('expense');
   render(<Expenses />);
+  openTab('expense');
   await screen.findByText('Weekly shop');
   fireEvent.click(screen.getByRole('button', { name: 'By category' }));
   await waitFor(() => expect(listCalls(calls).at(-1).url).toContain('groups=category'));
@@ -265,8 +279,8 @@ test('earnings use earning categories, and selected members must be chosen', asy
 
 test('adds a saving with savings categories, which can be planned ahead', async () => {
   const calls = mockApi();
-  openTab('saving');
   render(<Expenses />);
+  openTab('saving');
   await screen.findByText('Rainy day');
   fireEvent.click(screen.getByRole('button', { name: '+ Saving' }));
   const dialog = await screen.findByRole('dialog', { name: 'Add saving' });
@@ -292,8 +306,8 @@ test('details show history and run quick actions, duplicate and delete', async (
     'DELETE /api/expenses/1': () => response({ id: 1 }),
   });
   jest.spyOn(window, 'confirm').mockReturnValue(true);
-  openTab('expense');
   render(<Expenses />);
+  openTab('expense');
   fireEvent.click(await screen.findByRole('button', { name: 'Weekly shop' }));
   const dialog = await screen.findByRole('dialog', { name: 'Weekly shop' });
   const history = await within(dialog).findByRole('region', { name: 'History' });
@@ -325,8 +339,8 @@ test('shows a receipt preview and removes it after confirming', async () => {
     'DELETE /api/expenses/1/receipt': () => response({ ...SHOP, receipt: null }),
   });
   const confirm = jest.spyOn(window, 'confirm').mockReturnValueOnce(false).mockReturnValue(true);
-  openTab('expense');
   render(<Expenses />);
+  openTab('expense');
   fireEvent.click(await screen.findByRole('button', { name: 'Weekly shop' }));
   const receipt = await screen.findByRole('region', { name: 'Receipt' });
   await within(receipt).findByRole('img', { name: 'Receipt for Weekly shop' });
@@ -345,6 +359,7 @@ test('administrators manage categories; deleting a used one asks where its trans
   });
   render(<Expenses />);
   fireEvent.click(await screen.findByRole('button', { name: 'Categories' }));
+  expect(screen.queryByRole('group', { name: 'Quick actions' })).toBeNull();
   const manager = await screen.findByRole('region', { name: 'Categories' });
   expect(manager).toHaveTextContent('Food & Dining · 2 transactions');
   fireEvent.click(within(manager).getByRole('button', { name: 'Savings' }));
@@ -390,10 +405,38 @@ test('a search whose first match is an earning opens the Earnings tab', async ()
   expect(listCalls(calls).at(-1).url).toContain('q=acme');
 });
 
+test('always opens on the overview, even after a list tab was used', async () => {
+  mockApi();
+  const { unmount } = render(<Expenses />);
+  openTab('income');
+  expect(await screen.findByText('Salary', { selector: 'button' })).toBeVisible();
+  unmount();
+  render(<Expenses />);
+  expect(within(screen.getByRole('navigation', { name: 'Expenses sections' })).getByRole('button', { name: 'Overview' }))
+    .toHaveAttribute('aria-pressed', 'true');
+});
+
 test('shows an empty state with a way to start', async () => {
   mockApi({ 'GET /api/expenses/summary': () => response({ ...SUMMARY, currencies: [], otherCurrencies: {} }) });
   render(<Expenses />);
   expect(await screen.findByText('No transactions yet')).toBeInTheDocument();
   fireEvent.click(screen.getByRole('button', { name: 'Add your first expense' }));
   expect(await screen.findByRole('dialog', { name: 'Add expense' })).toBeInTheDocument();
+});
+
+test('saving a new earning from its tab keeps a single list', async () => {
+  const calls = mockApi();
+  render(<Expenses />);
+  openTab('income');
+  await screen.findByText('Salary', { selector: 'button' });
+  fireEvent.click(screen.getByRole('button', { name: '+ Earning' }));
+  const dialog = await screen.findByRole('dialog', { name: 'Add earning' });
+  fireEvent.change(within(dialog).getByLabelText('Amount'), { target: { value: '100' } });
+  fireEvent.change(within(dialog).getByLabelText('What it was'), { target: { value: 'Refund' } });
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Save earning' }));
+  await waitFor(() => expect(calls.some((call) => call.method === 'POST')).toBe(true));
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  await waitFor(() => expect(listCalls(calls).length).toBeGreaterThan(1));
+  expect(screen.getAllByRole('table')).toHaveLength(1);
+  expect(screen.getAllByRole('searchbox')).toHaveLength(1);
 });

@@ -34,7 +34,8 @@ const NO_FILTERS = { income: {}, saving: {}, expense: {} };
 const VIEWS = ['list', 'calendar', 'category'];
 
 export default function Expenses({ canEdit = true, searchRequest }) {
-  const [tab, setTab] = usePersistentState('expenses.tab', 'overview', (value) => TABS.some((item) => item.id === value));
+  // Always opens on the overview; a search from Search everything can open a list tab.
+  const [tab, setTab] = useState('overview');
   const [overview, setOverview] = usePersistentState('expenses.overview', 'family', (value) => ['personal', 'family'].includes(value));
   const [listView, setListView] = usePersistentState('expenses.listView', 'list', (value) => VIEWS.includes(value));
   const [period, setPeriod] = useState({ type: 'month', month: thisMonth() });
@@ -69,7 +70,6 @@ export default function Expenses({ canEdit = true, searchRequest }) {
   const tabs = TABS.filter((item) => !item.adminOnly || categories.canManage);
   const shownTab = tabs.some((item) => item.id === tab) ? tab : 'overview';
   const listKind = tabs.find((item) => item.id === shownTab)?.kind;
-  const mainKind = listKind || 'expense';
 
   // Opens a kind's tab with these filters (from the overview's cards and charts).
   function openList({ kind = 'expense', ...nextFilters }) {
@@ -102,6 +102,13 @@ export default function Expenses({ canEdit = true, searchRequest }) {
     }
   }
 
+  // A list tab adds only its own kind; the overview offers all three.
+  const quickActions = canEdit && <div className="exp-quick-actions" role="group" aria-label="Quick actions">
+    {(listKind ? [listKind] : ['expense', ...KIND_ORDER.filter((kind) => kind !== 'expense')]).map((kind, index) =>
+      <button key={kind} type="button" className={index === 0 ? 'primary-button' : 'secondary-button'}
+        onClick={() => setForm({ kind })}>+ {KINDS[kind].label}</button>)}
+  </div>;
+
   return <section className="page-content expenses-page" aria-labelledby="expenses-heading">
     <h1 id="expenses-heading" className="visually-hidden">Expenses</h1>
     <nav className="section-tabs" aria-label="Expenses sections">
@@ -110,32 +117,30 @@ export default function Expenses({ canEdit = true, searchRequest }) {
         <TabIcon glyph={item.glyph} color={item.color} />{item.label}</button>)}
     </nav>
 
-    <div className="exp-header">
-      {shownTab === 'overview' && <div className="exp-view-switch" role="group" aria-label="Overview for">
+    {/* On a list tab the add buttons sit beside its search; Categories has none. */}
+    {shownTab === 'overview' && <div className="exp-header">
+      <div className="exp-view-switch" role="group" aria-label="Overview for">
         {[['personal', 'Personal'], ['family', 'Family']].map(([value, label]) => <button key={value} type="button"
           aria-pressed={overview === value} className={overview === value ? 'active' : ''} onClick={() => setOverview(value)}>{label}</button>)}
-      </div>}
-      {canEdit && <div className="exp-quick-actions" role="group" aria-label="Quick actions">
-        {/* The current tab's kind comes first as the main action. */}
-        {[mainKind, ...KIND_ORDER.filter((kind) => kind !== mainKind)].map((kind, index) =>
-          <button key={kind} type="button" className={index === 0 ? 'primary-button' : 'secondary-button'}
-            onClick={() => setForm({ kind })}>+ {KINDS[kind].label}</button>)}
-      </div>}
-    </div>
+      </div>
+      {quickActions}
+    </div>}
     {!canEdit && <p className="family-readonly-note">Expenses are read-only.</p>}
     {setupError && <p className="error-message" role="alert">{setupError}</p>}
 
     {shownTab === 'overview' && <ExpenseDashboard view={overview} period={period} onPeriodChange={setPeriod} refreshKey={refreshKey}
       onOpenList={openList} onOpenTransaction={setDetailId} onAdd={(kind) => setForm({ kind })} />}
-    {listKind && <TransactionList key={listKind} kind={listKind} filters={filtersByKind[listKind]}
+    {/* Keys are prefixed: the list and the add form share a parent, and both
+        would otherwise be keyed by the kind (e.g. 'income'), leaving a stale copy. */}
+    {listKind && <TransactionList key={`list-${listKind}`} kind={listKind} filters={filtersByKind[listKind]}
       onFiltersChange={(next) => setFiltersByKind((previous) => ({ ...previous, [listKind]: next }))} sort={sort} onSortChange={setSort}
       view={listView} onViewChange={setListView} categories={categories} categoryById={categoryById} members={members}
       refreshKey={refreshKey} onOpen={setDetailId} onEdit={setForm} onDelete={remove}
-      canAdd={canEdit} onAdd={(kind) => setForm({ kind })} />}
+      canAdd={canEdit} onAdd={(kind) => setForm({ kind })} actions={quickActions} />}
     {shownTab === 'categories' && <CategoryManager categories={categories} notify={notify}
       onChanged={() => loadCategories().then(refresh)} />}
 
-    {form && <TransactionForm key={form.id || form.kind} initial={form} categories={categories} members={members}
+    {form && <TransactionForm key={`form-${form.id || form.kind}`} initial={form} categories={categories} members={members}
       onClose={() => setForm(null)} onSaved={(saved, { receiptError } = {}) => {
         refresh();
         setForm(null);
