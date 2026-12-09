@@ -70,6 +70,18 @@ export const SECTIONS = [
     pages: ['medical'],
   },
   {
+    id: 'expenses',
+    label: 'Expenses',
+    shortLabel: 'Expenses',
+    title: 'Expenses',
+    description: 'Track earnings, savings and expenses, personal or shared, with categories, receipts and a monthly overview.',
+    icon: '💳',
+    color: 'yellow',
+    accessPages: ['expenses'],
+    pages: ['expenses'],
+    standalone: true,
+  },
+  {
     id: 'giving',
     label: 'Gifts & Giving',
     shortLabel: 'Gifts',
@@ -90,18 +102,6 @@ export const SECTIONS = [
     color: 'indigo',
     accessPages: ['travel'],
     pages: ['travel'],
-  },
-  {
-    id: 'expenses',
-    label: 'Expenses',
-    shortLabel: 'Expenses',
-    title: 'Expenses',
-    description: 'Track earnings, savings and expenses, personal or shared, with categories, receipts and a monthly overview.',
-    icon: '💳',
-    color: 'yellow',
-    accessPages: ['expenses'],
-    pages: ['expenses'],
-    standalone: true,
   },
 ];
 

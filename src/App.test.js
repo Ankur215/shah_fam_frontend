@@ -121,14 +121,14 @@ test('orders the main sections consistently in navigation and introduction', asy
   render(<App />);
   const nav = await screen.findByRole('navigation', { name: 'Main navigation' });
   const buttons = within(nav).getAllByRole('button');
-  ['Family', 'Household', 'Daily Planner', 'Documents Vault', 'Medical', 'Gifts & Giving', 'Travel & Experiences', 'Expenses', 'User accounts']
+  ['Family', 'Household', 'Daily Planner', 'Documents Vault', 'Medical', 'Expenses', 'Gifts & Giving', 'Travel & Experiences', 'User accounts']
     .forEach((name, index) => expect(buttons[index]).toHaveAccessibleName(name));
   expect(buttons).toHaveLength(9);
 
   await openYourAccess();
   const sections = within(screen.getByRole('dialog', { name: 'Your access' })).getByLabelText('Available sections');
   expect(within(sections).getAllByRole('heading', { level: 4 }).map((heading) => heading.textContent))
-    .toEqual(['Family members & tree', 'Household', 'Daily Planner', 'Documents Vault', 'Medical reports', 'Gifts', 'Charity', 'Travel & Experiences', 'Expenses']);
+    .toEqual(['Family members & tree', 'Household', 'Daily Planner', 'Documents Vault', 'Medical reports', 'Expenses', 'Gifts', 'Charity', 'Travel & Experiences']);
 });
 
 test('preserves section order for accounts with limited access', async () => {
@@ -1967,7 +1967,7 @@ test('Notes, Reminders and Habits come together with Notes access', async () => 
   expect(within(access.getByLabelText('Available sections')).getAllByRole('heading', { level: 4 })
     .map((heading) => heading.textContent)).toEqual(['Household', 'Daily Planner']);
   expect(within(access.getByLabelText('Sections to request')).getAllByRole('heading', { level: 4 })
-    .map((heading) => heading.textContent)).toEqual(['Family members & tree', 'Documents Vault', 'Medical reports', 'Gifts', 'Charity', 'Travel & Experiences', 'Expenses']);
+    .map((heading) => heading.textContent)).toEqual(['Family members & tree', 'Documents Vault', 'Medical reports', 'Expenses', 'Gifts', 'Charity', 'Travel & Experiences']);
 });
 
 test('a charity-only account sees one Gifts & Giving section in both places', async () => {
