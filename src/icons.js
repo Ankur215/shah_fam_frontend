@@ -98,6 +98,20 @@ export function FamilyTreeIcon() {
     <path d="M8 5.3v2.5M3.5 10.4V7.8h9v2.6" /></LineIcon>;
 }
 
+export function FolderIcon() {
+  return <LineIcon><path d="M2 4.2c0-.7.5-1.2 1.2-1.2h3l1.5 1.6h5.1c.7 0 1.2.5 1.2 1.2v6.7c0 .7-.5 1.2-1.2 1.2H3.2c-.7 0-1.2-.5-1.2-1.2V4.2Z" /></LineIcon>;
+}
+
+// A folder with an arrow: move to another folder.
+export function MoveIcon() {
+  return <LineIcon><path d="M2 4.2c0-.7.5-1.2 1.2-1.2h3l1.5 1.6h5.1c.7 0 1.2.5 1.2 1.2v6.7c0 .7-.5 1.2-1.2 1.2H3.2c-.7 0-1.2-.5-1.2-1.2V4.2Z" />
+    <path d="M5.5 9h5M8.8 7.3 10.5 9l-1.7 1.7" /></LineIcon>;
+}
+
+export function GridIcon() {
+  return <LineIcon><path d="M2.5 2.5h4.5V7H2.5zM9 2.5h4.5V7H9zM2.5 9h4.5v4.5H2.5zM9 9h4.5v4.5H9z" /></LineIcon>;
+}
+
 export function ListIcon() {
   return <LineIcon><path d="M6.5 4h7M6.5 8h7M6.5 12h7M2.5 4h.5M2.5 8h.5M2.5 12h.5" /></LineIcon>;
 }

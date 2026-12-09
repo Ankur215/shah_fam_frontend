@@ -2,14 +2,16 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import './DocumentsVault.css';
 import './ModuleToolbar.css';
 import { formatDate } from './dates';
-import { AddIcon, DownloadIcon, DocumentIcon, OverviewIcon, TabIcon, UploadIcon, StarIcon, TrashIcon, ShareIcon } from './icons';
+import {
+  AddIcon, DownloadIcon, FolderIcon, GridIcon, ListIcon, MoveIcon, ShareIcon, StarIcon, TrashIcon, UploadIcon,
+} from './icons';
 import {
   createDocument, createFolder, deleteDocument, downloadDocument, fetchDocuments, fetchFolders, getDocument, replaceDocumentFile, toggleStarDocument, updateDocument, updateFolder,
 } from './documentsApi';
 import EmptyState from './EmptyState';
 import FileDropzone from './FileDropzone';
 import FormDialog from './FormDialog';
-import { fileRules, isCancelled, nameFromFile } from './uploads';
+import { fileRules, formatFileSize, isCancelled, nameFromFile } from './uploads';
 import ModuleToolbar from './ModuleToolbar';
 import ShareDialog from './Sharing';
 
@@ -21,26 +23,46 @@ function SharedTag({ item }) {
   return item.shareCount > 0 ? <span className="doc-shared-tag">Shared</span> : null;
 }
 
-const TABS = [
-  { id: 'dashboard', label: 'Overview', icon: OverviewIcon, color: 'teal' },
-  { id: 'documents', label: 'Documents', icon: DocumentIcon, color: 'blue' },
+// The filters above the library. Each narrows every folder at once.
+const FILTERS = [
+  { id: 'all', label: 'All' },
+  { id: 'starred', label: 'Starred' },
+  { id: 'shared', label: 'Shared with me' },
 ];
 
-// Summary card component
-function SummaryCard({ icon, color, label, value, onClick }) {
-  return (
-    <button type="button" role="listitem" className="doc-summary-card" onClick={onClick}>
-      <span className={`doc-card-icon icon-badge icon-badge-${color}`} aria-hidden="true">{icon}</span>
-      <span className="doc-card-text">
-        <span className="doc-card-label">{label}</span>
-        <strong className="doc-card-value">{value || 0}</strong>
-      </span>
-    </button>
-  );
+// A colored badge with the kind of file, so a PDF, a photo and a spreadsheet
+// are easy to tell apart in the list.
+const FILE_KINDS = [
+  { label: 'PDF', color: 'red', types: ['pdf'] },
+  { label: 'IMG', color: 'purple', types: ['jpg', 'jpeg', 'png', 'heic'] },
+  { label: 'DOC', color: 'blue', types: ['doc', 'docx'] },
+  { label: 'XLS', color: 'green', types: ['xls', 'xlsx'] },
+];
+
+function fileKind(doc) {
+  const type = (doc.documentType || doc.name.split('.').pop() || '').toLowerCase();
+  return FILE_KINDS.find((kind) => kind.types.includes(type)) || { label: 'FILE', color: 'slate' };
+}
+
+function FileBadge({ doc, large = false }) {
+  const kind = fileKind(doc);
+  return <span className={`doc-file-badge${large ? ' doc-file-badge-large' : ''} icon-badge-${kind.color}`} aria-hidden="true">
+    {kind.label}
+  </span>;
 }
 
 function formatDocumentDate(value) {
-  return value ? formatDate(value.slice(0, 10)) : '—';
+  return value ? formatDate(value.slice(0, 10)) : '';
+}
+
+// "PDF · 240 KB · Added 1 Jan 2026", and the folder when the list mixes folders.
+function documentDetails(doc, folderName) {
+  return [
+    fileKind(doc).label === 'FILE' ? (doc.documentType || '').toUpperCase() : fileKind(doc).label,
+    formatFileSize(doc.fileSize),
+    doc.createdAt && `Added ${formatDocumentDate(doc.createdAt)}`,
+    folderName && `in ${folderName}`,
+  ].filter(Boolean).join(' · ');
 }
 
 function folderPath(folder, folders) {
@@ -70,166 +92,83 @@ function FolderSelect({ id, value, folders, onChange, label }) {
   );
 }
 
-// Dashboard view
-function Dashboard({ onViewChange, stats }) {
-  return (
-    <div className="doc-dashboard">
-      <div className="doc-summary-cards" role="list" aria-label="Summary">
-        <SummaryCard icon="★" color="amber" label="Starred" value={stats?.starred || 0}
-          onClick={() => onViewChange('starred')} />
-      </div>
-    </div>
-  );
+// The buttons for a document its owner can change: star, share, move, delete.
+function DocumentActions({ doc, onStar, onShare, onMove, onDelete }) {
+  if (doc.isOwner === false) return null;
+  return <div className="doc-actions">
+    <button type="button" className={`doc-action-btn${doc.isStarred ? ' doc-starred' : ''}`}
+      onClick={() => onStar(doc.id)} title={doc.isStarred ? 'Unstar' : 'Star'}
+      aria-label={`${doc.isStarred ? 'Unstar' : 'Star'} ${doc.name}`} aria-pressed={Boolean(doc.isStarred)}>
+      <StarIcon />
+    </button>
+    <button type="button" className="doc-action-btn" onClick={() => onShare(doc)} title="Share" aria-label={`Share ${doc.name}`}>
+      <ShareIcon />
+    </button>
+    <button type="button" className="doc-action-btn" onClick={() => onMove(doc)} title="Move to folder" aria-label={`Move ${doc.name}`}>
+      <MoveIcon />
+    </button>
+    <button type="button" className="doc-action-btn doc-action-danger" onClick={() => onDelete(doc)} title="Delete"
+      aria-label={`Delete ${doc.name}`}>
+      <TrashIcon />
+    </button>
+  </div>;
 }
 
-// Document library view
-function DocumentLibrary({
-  documents, isLoading, onSearch, searchQuery, onDocumentClick,
-  onDocumentDelete, onDocumentStar, onMove, onShare, folders, emptyMessage,
-}) {
-  const [viewMode, setViewMode] = useState('list'); // 'list' or 'grid'
+// The files in the open folder (or matching the search or filter), as a list
+// or as cards.
+function DocumentLibrary({ documents, folders, showFolder, viewMode, onDocumentClick, actions }) {
+  const folderName = (doc) => {
+    if (!showFolder || !doc.folderId) return '';
+    const folder = folders.find((item) => item.id === doc.folderId);
+    return folder ? folderLabel(folder, folders) : '';
+  };
 
-  if (isLoading) {
-    return <div className="doc-loading">Loading documents...</div>;
-  }
-
-  if (!documents || documents.length === 0) {
-    return (
-      <>
-        {searchQuery && <button type="button" className="doc-btn doc-btn-secondary"
-          onClick={() => onSearch('')}>Clear search</button>}
-        <EmptyState icon="📄" color="blue" title={searchQuery ? 'No matching documents' : 'No documents yet'}>
-          {searchQuery ? 'Try another search.' : emptyMessage || 'Start by uploading your first document.'}
-        </EmptyState>
-      </>
-    );
-  }
-
-  return (
-    <div className="doc-library">
-      <div className="doc-library-toolbar">
-        <span className="doc-library-count">{documents.length} {documents.length === 1 ? 'document' : 'documents'}</span>
-        <div className="doc-view-controls">
-          <button
-            type="button"
-            className={`doc-view-btn ${viewMode === 'list' ? 'active' : ''}`}
-            onClick={() => setViewMode('list')}
-            title="List view"
-            aria-label="Switch to list view"
-          >
-            ☰
+  if (viewMode === 'grid') {
+    return <ul className="doc-grid-view" aria-label="Files">
+      {documents.map((doc) => (
+        <li key={doc.id} className="doc-card">
+          <button type="button" className="doc-card-open" onClick={() => onDocumentClick(doc)} aria-label={doc.name}>
+            <FileBadge doc={doc} large />
           </button>
-          <button
-            type="button"
-            className={`doc-view-btn ${viewMode === 'grid' ? 'active' : ''}`}
-            onClick={() => setViewMode('grid')}
-            title="Grid view"
-            aria-label="Switch to grid view"
-          >
-            ⊞
-          </button>
-        </div>
-      </div>
-
-      {viewMode === 'list' && (
-        <div className="doc-list-view">
-          <div className="doc-list-header">
-            <div className="doc-col-name">Name</div>
-            <div className="doc-col-date">Uploaded</div>
-            <div className="doc-col-folder">Folder</div>
-            <div className="doc-col-actions" aria-hidden="true" />
+          <div className="doc-card-body">
+            <button type="button" className="doc-item-name doc-link" onClick={() => onDocumentClick(doc)} title={doc.name}>
+              {doc.name}
+            </button>
+            <span className="doc-item-details">{documentDetails(doc, folderName(doc))}</span>
+            <SharedTag item={doc} />
           </div>
-          {documents.map((doc) => (
-            <div key={doc.id} className="doc-list-item">
-              <div className="doc-col-name">
-                <DocumentIcon className="doc-item-icon" />
-                <button type="button" className="doc-item-name doc-link" onClick={() => onDocumentClick(doc)}>
-                  {doc.name}
-                </button>
-                <SharedTag item={doc} />
-              </div>
-              <div className="doc-col-date">{formatDocumentDate(doc.createdAt)}</div>
-              <div className="doc-col-folder">
-                {doc.isOwner !== false && <FolderSelect value={doc.folderId} folders={folders}
-                  label={`Move ${doc.name} to folder`} onChange={(folderId) => onMove(doc.id, folderId)} />}
-              </div>
-              <div className="doc-col-actions">
-                {doc.isOwner !== false && <>
-                  <button type="button" className="doc-action-btn" onClick={() => onShare(doc)}
-                    title="Share" aria-label={`Share ${doc.name}`}>
-                    <ShareIcon />
-                  </button>
-                  <button
-                    type="button"
-                    className={`doc-action-btn${doc.isStarred ? ' doc-starred' : ''}`}
-                    onClick={() => onDocumentStar(doc.id)}
-                    title={doc.isStarred ? 'Unstar' : 'Star'}
-                    aria-label={doc.isStarred ? 'Unstar document' : 'Star document'}
-                  >
-                    <StarIcon />
-                  </button>
-                  <button
-                    type="button"
-                    className="doc-action-btn"
-                    onClick={() => onDocumentDelete(doc.id)}
-                    title="Delete"
-                    aria-label="Delete document"
-                  >
-                    <TrashIcon />
-                  </button>
-                </>}
-              </div>
-            </div>
-          ))}
-        </div>
-      )}
+          <DocumentActions doc={doc} {...actions} />
+        </li>
+      ))}
+    </ul>;
+  }
 
-      {viewMode === 'grid' && (
-        <div className="doc-grid-view">
-          {documents.map((doc) => (
-            <div key={doc.id} className="doc-card">
-              <div className="doc-card-header">
-                <div className="doc-card-icon-large">
-                  <DocumentIcon />
-                </div>
-                {doc.isOwner !== false && <button
-                  type="button"
-                  className={`doc-card-star-btn${doc.isStarred ? ' doc-starred' : ''}`}
-                  onClick={() => onDocumentStar(doc.id)}
-                  title={doc.isStarred ? 'Unstar' : 'Star'}
-                >
-                  <StarIcon />
-                </button>}
-              </div>
-              <div className="doc-card-body">
-                <button type="button" className="doc-card-title doc-link"
-                  onClick={() => onDocumentClick(doc)} title={doc.name}>
-                  {doc.name}
-                </button>
-                <p className="doc-card-meta">{formatDocumentDate(doc.createdAt)} <SharedTag item={doc} /></p>
-              </div>
-              {doc.isOwner !== false && <div className="doc-card-footer">
-                <FolderSelect value={doc.folderId} folders={folders}
-                  label={`Move ${doc.name} to folder`} onChange={(folderId) => onMove(doc.id, folderId)} />
-                <button type="button" className="doc-card-delete-btn" onClick={() => onShare(doc)}
-                  title="Share" aria-label={`Share ${doc.name}`}>
-                  <ShareIcon />
-                </button>
-                <button
-                  type="button"
-                  className="doc-card-delete-btn"
-                  onClick={() => onDocumentDelete(doc.id)}
-                  title="Delete"
-                >
-                  <TrashIcon />
-                </button>
-              </div>}
-            </div>
-          ))}
+  return <ul className="doc-list-view" aria-label="Files">
+    {documents.map((doc) => (
+      <li key={doc.id} className="doc-list-item">
+        <FileBadge doc={doc} />
+        <div className="doc-item-text">
+          <span className="doc-item-title">
+            <button type="button" className="doc-item-name doc-link" onClick={() => onDocumentClick(doc)} title={doc.name}>
+              {doc.name}
+            </button>
+            <SharedTag item={doc} />
+          </span>
+          <span className="doc-item-details">{documentDetails(doc, folderName(doc))}</span>
         </div>
-      )}
-    </div>
-  );
+        <DocumentActions doc={doc} {...actions} />
+      </li>
+    ))}
+  </ul>;
+}
+
+function ViewToggle({ viewMode, onChange }) {
+  return <div className="doc-view-controls" role="group" aria-label="Layout">
+    <button type="button" className={`doc-view-btn${viewMode === 'list' ? ' active' : ''}`} aria-pressed={viewMode === 'list'}
+      onClick={() => onChange('list')} title="List" aria-label="List view"><ListIcon /></button>
+    <button type="button" className={`doc-view-btn${viewMode === 'grid' ? ' active' : ''}`} aria-pressed={viewMode === 'grid'}
+      onClick={() => onChange('grid')} title="Cards" aria-label="Card view"><GridIcon /></button>
+  </div>;
 }
 
 // Upload dialog
@@ -338,7 +277,7 @@ function UploadDialog({ isOpen, onClose, onUpload, onOpenExisting, folders, init
     <div className="doc-modal-overlay" onClick={isUploading ? undefined : onClose}>
       <div className="doc-modal" role="dialog" aria-modal="true" aria-labelledby="doc-upload-title" onClick={(e) => e.stopPropagation()}>
         <div className="doc-modal-header">
-          <h2 id="doc-upload-title">Upload Documents</h2>
+          <h2 id="doc-upload-title">Upload documents</h2>
           <button type="button" className="doc-modal-close" aria-label="Close" onClick={onClose} disabled={isUploading}>✕</button>
         </div>
         <div className="doc-modal-body">
@@ -349,24 +288,24 @@ function UploadDialog({ isOpen, onClose, onUpload, onOpenExisting, folders, init
               hint="PDF, JPG, PNG, HEIC, Word or Excel · up to 100 MB each · several at once is fine" />
           </div>
           {files.length <= 1 ? <div className="doc-form-group">
-            <label htmlFor="doc-name">Document Name *</label>
+            <label htmlFor="doc-name">Document name</label>
             <input
               id="doc-name"
               type="text"
               value={name}
               onChange={(e) => { setName(e.target.value); setNameEdited(true); }}
-              placeholder="e.g., Passport"
+              placeholder="e.g. Passport"
               className="doc-form-input"
               disabled={isUploading}
             />
           </div> : <p className="doc-form-hint">Each document is named after its file. You can rename them afterwards.</p>}
           <div className="doc-form-group">
-            <label htmlFor="doc-description">Description</label>
+            <label htmlFor="doc-description">Notes <span className="doc-optional">(optional)</span></label>
             <textarea
               id="doc-description"
               value={description}
               onChange={(e) => setDescription(e.target.value)}
-              placeholder={files.length > 1 ? 'Optional notes, added to every document' : 'Optional notes about this document'}
+              placeholder={files.length > 1 ? 'Added to every document' : 'e.g. Renew before it expires'}
               className="doc-form-textarea"
               rows="3"
               disabled={isUploading}
@@ -469,10 +408,14 @@ function DocumentPreview({ document, onClose, onReplaced, onOpenExisting }) {
     <div className="doc-modal-overlay" onClick={progress ? undefined : onClose}>
       <div className="doc-modal doc-preview-modal" role="dialog" aria-modal="true" aria-label={`Preview ${document.name}`} onClick={(event) => event.stopPropagation()}>
         <div className="doc-modal-header">
-          <h2>{document.name}{document.version > 1 && <span className="doc-version-tag">Version {document.version}</span>}</h2>
+          <div className="doc-preview-heading">
+            <h2>{document.name}{document.version > 1 && <span className="doc-version-tag">Version {document.version}</span>}</h2>
+            <p className="doc-item-details">{documentDetails(document)} <SharedTag item={document} /></p>
+          </div>
           <button type="button" className="doc-modal-close" aria-label="Close preview" onClick={onClose} disabled={Boolean(progress)}>✕</button>
         </div>
         <div className="doc-modal-body">
+          {document.description && <p className="doc-preview-description">{document.description}</p>}
           {replacing && <div className="doc-replace-panel">
             <FileDropzone files={newFiles} onChange={(next) => { setNewFiles(next); setReplaceError(''); }} multiple={false}
               disabled={Boolean(progress)} accept={DOCUMENT_EXTENSIONS.map((extension) => `.${extension}`).join(',')}
@@ -512,7 +455,6 @@ function DocumentPreview({ document, onClose, onReplaced, onOpenExisting }) {
 
 // Main component
 export default function DocumentsVault({ searchRequest = null }) {
-  const [currentTab, setCurrentTab] = useState('dashboard');
   const [documents, setDocuments] = useState([]);
   const [folders, setFolders] = useState([]);
   const [isLoading, setIsLoading] = useState(true);
@@ -524,16 +466,17 @@ export default function DocumentsVault({ searchRequest = null }) {
   const [actionError, setActionError] = useState('');
   const [previewDocument, setPreviewDocument] = useState(null);
   const [sharingTarget, setSharingTarget] = useState(null);
+  const [movingDocument, setMovingDocument] = useState(null);
   const [reloadKey, setReloadKey] = useState(0);
   const [searchQuery, setSearchQuery] = useState('');
-  const [starredOnly, setStarredOnly] = useState(false);
+  const [filter, setFilter] = useState('all');
+  const [viewMode, setViewMode] = useState('list');
 
-  // A result chosen in "Search everything" opens Documents filtered to it.
+  // A result chosen in "Search everything" opens the library filtered to it.
   useEffect(() => {
     if (!searchRequest) return;
     setSearchQuery(searchRequest.query || '');
-    setStarredOnly(false);
-    setCurrentTab('documents');
+    setFilter('all');
   }, [searchRequest]);
 
   useEffect(() => {
@@ -560,20 +503,20 @@ export default function DocumentsVault({ searchRequest = null }) {
     return () => { active = false; };
   }, [reloadKey]);
 
-  const handleDocumentDelete = useCallback(async (docId) => {
-    if (!window.confirm('Are you sure you want to delete this document?')) return;
-
+  const handleDocumentDelete = useCallback(async (doc) => {
+    if (!window.confirm(`Delete “${doc.name}”? This cannot be undone.`)) return;
     try {
-      await deleteDocument(docId);
-      setDocuments((prev) => prev.filter((d) => d.id !== docId));
+      setActionError('');
+      await deleteDocument(doc.id);
+      setDocuments((prev) => prev.filter((d) => d.id !== doc.id));
     } catch (error) {
-      console.error('Failed to delete document:', error);
-      setActionError('Could not delete the document.');
+      setActionError(`Could not delete the document: ${error.message}`);
     }
   }, []);
 
   const handleDocumentStar = useCallback(async (docId) => {
     try {
+      setActionError('');
       const result = await toggleStarDocument(docId);
       setDocuments((prev) =>
         prev.map((d) => (d.id === docId ? { ...d, isStarred: result.isStarred } : d))
@@ -606,16 +549,6 @@ export default function DocumentsVault({ searchRequest = null }) {
     }
   }, [documents]);
 
-  const handleMove = useCallback(async (docId, folderId) => {
-    try {
-      setActionError('');
-      await updateDocument(docId, { folder_id: folderId });
-      setDocuments((previous) => previous.map((doc) => doc.id === docId ? { ...doc, folderId } : doc));
-    } catch (error) {
-      setActionError(`Could not move document: ${error.message}`);
-    }
-  }, []);
-
   const handleFolderStar = useCallback(async (folder) => {
     try {
       setActionError('');
@@ -647,38 +580,47 @@ export default function DocumentsVault({ searchRequest = null }) {
     }
   };
 
+  const openFolder = (folderId) => {
+    setFilter('all');
+    setSearchQuery('');
+    setCurrentFolderId(folderId);
+  };
+
   const currentFolder = folders.find((folder) => folder.id === currentFolderId);
-  const childFolders = folders.filter((folder) => folder.parentFolderId === currentFolderId);
-  const visibleFolders = [...childFolders].sort((a, b) => Number(Boolean(b.isFavorite)) - Number(Boolean(a.isFavorite)));
-  // 'starred' is Documents narrowed to starred files and folders
-  const openView = (view) => {
-    setStarredOnly(view === 'starred');
-    setCurrentTab(view === 'starred' ? 'documents' : view);
+  const query = searchQuery.toLowerCase().trim();
+  const matchesQuery = (name) => !query || name.toLowerCase().includes(query);
+  const matchesFilter = (item, starred) => filter === 'all'
+    || (filter === 'starred' && starred) || (filter === 'shared' && item.isOwner === false);
+  // Searching or filtering looks across every folder; otherwise this shows the open folder.
+  const isFiltering = filter !== 'all' || Boolean(query);
+  const byStarThenName = (a, b) => Number(Boolean(b.isFavorite)) - Number(Boolean(a.isFavorite)) || a.name.localeCompare(b.name);
+  const shownFolders = folders
+    .filter((folder) => (isFiltering
+      ? matchesFilter(folder, folder.isFavorite) && matchesQuery(folder.name)
+      : folder.parentFolderId === currentFolderId))
+    .sort(byStarThenName);
+  const shownDocuments = documents.filter((doc) => (isFiltering
+    ? matchesFilter(doc, doc.isStarred) && matchesQuery(doc.name)
+    : doc.folderId === currentFolderId));
+  const filterCounts = {
+    starred: documents.filter((doc) => doc.isStarred).length + folders.filter((folder) => folder.isFavorite).length,
+    shared: documents.filter((doc) => doc.isOwner === false).length + folders.filter((folder) => folder.isOwner === false).length,
   };
-  const starredFolders = folders.filter((folder) => folder.isFavorite);
-  const stats = {
-    starred: documents.filter((doc) => doc.isStarred).length + starredFolders.length,
-  };
-  const matchesQuery = (name) => !searchQuery.trim() || name.toLowerCase().includes(searchQuery.toLowerCase().trim());
-  const matchesSearch = (doc) => (!starredOnly || doc.isStarred) && matchesQuery(doc.name);
+
   const renderFolderCard = (folder) => {
-    const count = documents.filter((doc) => doc.folderId === folder.id).length;
+    const count = documents.filter((doc) => doc.folderId === folder.id).length
+      + folders.filter((item) => item.parentFolderId === folder.id).length;
     return (
-      <div className="doc-folder-item" key={folder.id}>
-        <button type="button" className="doc-folder-open" aria-label={folder.name}
-          onClick={() => { setStarredOnly(false); setCurrentTab('documents'); setCurrentFolderId(folder.id); }}>
-          <span className="doc-folder-icon" aria-hidden="true">📁</span>
+      <li className="doc-folder-item" key={folder.id}>
+        <button type="button" className="doc-folder-open" aria-label={folder.name} onClick={() => openFolder(folder.id)}>
+          <span className="doc-folder-icon" aria-hidden="true"><FolderIcon /></span>
           <span className="doc-folder-card-text">
             <strong>{folder.name}</strong>
-            <span>{count} {count === 1 ? 'document' : 'documents'} <SharedTag item={folder} /></span>
+            <span>{count ? `${count} ${count === 1 ? 'item' : 'items'}` : 'Empty'}</span>
           </span>
         </button>
-        {folder.isOwner !== false && <>
-          <button type="button" className="doc-action-btn"
-            title="Share folder" aria-label={`Share folder ${folder.name}`}
-            onClick={() => setSharingTarget({ module: 'document_folder', item: folder, title: `Share ${folder.name}` })}>
-            <ShareIcon />
-          </button>
+        <SharedTag item={folder} />
+        {folder.isOwner !== false && <div className="doc-actions">
           <button type="button"
             className={`doc-action-btn${folder.isFavorite ? ' doc-starred' : ''}`}
             title={folder.isFavorite ? 'Unstar folder' : 'Star folder'}
@@ -686,87 +628,115 @@ export default function DocumentsVault({ searchRequest = null }) {
             onClick={() => handleFolderStar(folder)}>
             <StarIcon />
           </button>
-        </>}
-      </div>
+          <button type="button" className="doc-action-btn"
+            title="Share folder" aria-label={`Share folder ${folder.name}`}
+            onClick={() => setSharingTarget({ module: 'document_folder', item: folder, title: `Share ${folder.name}` })}>
+            <ShareIcon />
+          </button>
+        </div>}
+      </li>
     );
   };
-  const isFiltering = starredOnly || Boolean(searchQuery.trim());
-  // Searching or filtering looks across every folder; otherwise this shows the open folder.
-  const shownFolders = starredOnly ? starredFolders.filter((f) => matchesQuery(f.name)) : isFiltering ? folders.filter((f) => matchesQuery(f.name)) : visibleFolders;
-  const shownDocuments = documents.filter((doc) => matchesSearch(doc) && (isFiltering || doc.folderId === currentFolderId));
-  const libraryProps = {
-    isLoading, folders, onSearch: setSearchQuery, searchQuery, onDocumentClick: setPreviewDocument,
-    onDocumentDelete: handleDocumentDelete, onDocumentStar: handleDocumentStar, onMove: handleMove,
+
+  const uploadButton = (label = 'Upload documents') => (
+    <button type="button" className="doc-btn doc-btn-primary" onClick={() => setIsUploadDialogOpen(true)}>
+      <UploadIcon /> {label}
+    </button>
+  );
+
+  // What to say when the list is empty, depending on where the person is.
+  const emptyState = () => {
+    if (query) {
+      return <EmptyState icon="⌕" color="slate" title={`Nothing matches “${searchQuery.trim()}”`}
+        action={<button type="button" className="doc-btn doc-btn-secondary" onClick={() => setSearchQuery('')}>Clear search</button>}>
+        Try another name, or look in All.
+      </EmptyState>;
+    }
+    if (filter === 'starred') {
+      return <EmptyState icon="★" color="amber" title="Nothing starred yet">
+        Star the documents and folders you open most to find them here.
+      </EmptyState>;
+    }
+    if (filter === 'shared') {
+      return <EmptyState icon="↗" color="teal" title="Nothing shared with you yet">
+        Documents and folders that family share with you show up here.
+      </EmptyState>;
+    }
+    if (currentFolder) {
+      return <EmptyState icon="📄" color="blue" title="This folder is empty" action={uploadButton('Upload here')}>
+        Upload documents straight into {currentFolder.name}, or move existing ones here.
+      </EmptyState>;
+    }
+    return <EmptyState icon="📄" color="blue" title="Keep important papers in one place" action={uploadButton()}>
+      Passports, insurance, certificates, bills. Upload them once, sort them into folders, and share them with family when needed.
+    </EmptyState>;
+  };
+
+  const actions = {
+    onStar: handleDocumentStar,
+    onDelete: handleDocumentDelete,
+    onMove: setMovingDocument,
     onShare: (doc) => setSharingTarget({ module: 'document', item: doc, title: `Share ${doc.name}` }),
   };
 
   return (
     <section className="page-content doc-vault-container" aria-labelledby="documents-heading">
       <h1 id="documents-heading" className="visually-hidden">Documents Vault</h1>
-      <nav className="section-tabs doc-section-tabs" aria-label="Documents sections">
-        {TABS.map((tab) => (
-          <button
-            key={tab.id}
-            type="button"
-            className={currentTab === tab.id ? 'active' : ''}
-            aria-pressed={currentTab === tab.id}
-            onClick={() => openView(tab.id)}
-          >
-            <TabIcon icon={tab.icon} glyph={tab.glyph} color={tab.color} />
-            {tab.label}
-          </button>
-        ))}
-      </nav>
 
       <ModuleToolbar
         searchLabel="Search documents and folders"
-        searchPlaceholder="Search documents…"
+        searchPlaceholder="Search documents and folders…"
         query={searchQuery}
-        onQueryChange={(value) => { setSearchQuery(value); if (value.trim() && currentTab === 'dashboard') setCurrentTab('documents'); }}
+        onQueryChange={setSearchQuery}
       >
         <button type="button" className="doc-btn doc-btn-secondary" onClick={() => setIsFolderDialogOpen(true)}>
           <AddIcon /> New folder
         </button>
-        <button type="button" className="doc-btn doc-btn-primary" onClick={() => setIsUploadDialogOpen(true)}>
-          <UploadIcon /> Upload Document
-        </button>
+        {uploadButton()}
       </ModuleToolbar>
 
-      {actionError && <p className="doc-upload-error" role="alert">{actionError}</p>}
-      <div className="doc-content">
-        {currentTab === 'dashboard' && (
-          <Dashboard onViewChange={openView} stats={stats} />
-        )}
-        {currentTab === 'documents' && (
-          <div className="doc-folders-view">
-            {starredOnly && (
-              <button type="button" className="doc-btn doc-btn-secondary doc-filter-chip" onClick={() => setStarredOnly(false)}>
-                ★ Starred files & folders ×
-              </button>
-            )}
-            {!isFiltering && (
-              <nav className="doc-folder-breadcrumbs" aria-label="Folder path">
-                <button type="button" onClick={() => setCurrentFolderId(null)}>All documents</button>
-                {currentFolder && folderPath(currentFolder, folders).map((folder) => (
-                  <span className="doc-folder-crumb" key={folder.id}>
-                    <span aria-hidden="true">/</span>
-                    {folder.id === currentFolderId
-                      ? <span aria-current="page">{folder.name}</span>
-                      : <button type="button" onClick={() => setCurrentFolderId(folder.id)}>{folder.name}</button>}
-                  </span>
-                ))}
-              </nav>
-            )}
-            {!isLoading && shownFolders.length > 0 && (
-              <div className="doc-folder-list">{shownFolders.map(renderFolderCard)}</div>
-            )}
-            <DocumentLibrary {...libraryProps}
-              documents={shownDocuments}
-              emptyMessage={isFiltering ? undefined : currentFolder ? 'No documents in this folder yet.'
-                : shownFolders.length ? 'No documents outside folders. Use “Upload Document” to add one.' : undefined} />
-          </div>
-        )}
+      <div className="doc-filter-bar">
+        <div className="doc-filters" role="group" aria-label="Show">
+          {FILTERS.map((item) => (
+            <button key={item.id} type="button" className={`doc-filter${filter === item.id ? ' active' : ''}`}
+              aria-pressed={filter === item.id} onClick={() => setFilter(item.id)}>
+              {item.id === 'starred' && <StarIcon />}
+              {item.label}
+              {filterCounts[item.id] > 0 && <span className="doc-filter-count">{filterCounts[item.id]}</span>}
+            </button>
+          ))}
+        </div>
+        {shownDocuments.length > 0 && <ViewToggle viewMode={viewMode} onChange={setViewMode} />}
       </div>
+
+      {!isFiltering && currentFolder && (
+        <nav className="doc-folder-breadcrumbs" aria-label="Folder path">
+          <button type="button" onClick={() => setCurrentFolderId(null)}>All documents</button>
+          {folderPath(currentFolder, folders).map((folder) => (
+            <span className="doc-folder-crumb" key={folder.id}>
+              <span aria-hidden="true">›</span>
+              {folder.id === currentFolderId
+                ? <span aria-current="page">{folder.name}</span>
+                : <button type="button" onClick={() => setCurrentFolderId(folder.id)}>{folder.name}</button>}
+            </span>
+          ))}
+        </nav>
+      )}
+
+      {actionError && <p className="doc-upload-error" role="alert">{actionError}</p>}
+
+      {isLoading ? <div className="doc-loading">Loading documents…</div> : <div className="doc-content">
+        {shownFolders.length > 0 && <section className="doc-group" aria-labelledby="doc-folders-heading">
+          <h2 id="doc-folders-heading" className="doc-group-heading">Folders <span>{shownFolders.length}</span></h2>
+          <ul className="doc-folder-list">{shownFolders.map(renderFolderCard)}</ul>
+        </section>}
+        {shownDocuments.length > 0 && <section className="doc-group" aria-labelledby="doc-files-heading">
+          <h2 id="doc-files-heading" className="doc-group-heading">Files <span>{shownDocuments.length}</span></h2>
+          <DocumentLibrary documents={shownDocuments} folders={folders} showFolder={isFiltering} viewMode={viewMode}
+            onDocumentClick={setPreviewDocument} actions={actions} />
+        </section>}
+        {!shownFolders.length && !shownDocuments.length && emptyState()}
+      </div>}
 
       {isUploadDialogOpen && <UploadDialog
         isOpen
@@ -774,8 +744,13 @@ export default function DocumentsVault({ searchRequest = null }) {
         onUpload={handleCreateDocument}
         onOpenExisting={(id) => { setIsUploadDialogOpen(false); openExistingDocument(id); }}
         folders={folders}
-        initialFolderId={currentTab === 'documents' && !isFiltering ? currentFolderId : null}
+        initialFolderId={isFiltering ? null : currentFolderId}
       />}
+      {movingDocument && <MoveDialog document={movingDocument} folders={folders} onClose={() => setMovingDocument(null)}
+        onMoved={(folderId) => {
+          setDocuments((previous) => previous.map((doc) => doc.id === movingDocument.id ? { ...doc, folderId } : doc));
+          setMovingDocument(null);
+        }} />}
       {sharingTarget && <ShareDialog module={sharingTarget.module} itemType="item" item={sharingTarget.item}
         title={sharingTarget.title}
         privateText="Only you can see this."
@@ -796,10 +771,10 @@ export default function DocumentsVault({ searchRequest = null }) {
           onClose={() => setIsFolderDialogOpen(false)}
         >
           <form className="doc-folder-form" onSubmit={handleCreateFolder}>
-            <label htmlFor="folder-name">New folder name</label>
+            <label htmlFor="folder-name">Folder name</label>
             <input id="folder-name" className="doc-form-input" value={folderName}
               onChange={(event) => setFolderName(event.target.value)} maxLength={255}
-              placeholder="Enter a folder name" />
+              placeholder="e.g. Insurance" />
             <div className="doc-folder-form-actions">
               <button type="button" className="doc-btn doc-btn-secondary" onClick={() => setIsFolderDialogOpen(false)}>Cancel</button>
               <button className="doc-btn doc-btn-primary" disabled={isCreatingFolder} type="submit">
@@ -811,4 +786,39 @@ export default function DocumentsVault({ searchRequest = null }) {
       )}
     </section>
   );
+}
+
+// Moves one document to another folder (or out of every folder).
+function MoveDialog({ document, folders, onClose, onMoved }) {
+  const [folderId, setFolderId] = useState(document.folderId || null);
+  const [isMoving, setIsMoving] = useState(false);
+  const [error, setError] = useState('');
+
+  async function move(event) {
+    event.preventDefault();
+    setIsMoving(true);
+    setError('');
+    try {
+      await updateDocument(document.id, { folder_id: folderId });
+      onMoved(folderId);
+    } catch (failure) {
+      setError(`Could not move the document: ${failure.message}`);
+      setIsMoving(false);
+    }
+  }
+
+  return <FormDialog title={`Move “${document.name}”`} isBusy={isMoving} onClose={onClose}>
+    <form className="doc-folder-form" onSubmit={move}>
+      <label htmlFor="move-folder">Folder</label>
+      <FolderSelect id="move-folder" value={folderId} folders={folders} onChange={setFolderId}
+        label={`Move ${document.name} to folder`} />
+      {error && <p className="doc-upload-error" role="alert">{error}</p>}
+      <div className="doc-folder-form-actions">
+        <button type="button" className="doc-btn doc-btn-secondary" onClick={onClose} disabled={isMoving}>Cancel</button>
+        <button className="doc-btn doc-btn-primary" disabled={isMoving || folderId === (document.folderId || null)} type="submit">
+          {isMoving ? 'Moving…' : 'Move'}
+        </button>
+      </div>
+    </form>
+  </FormDialog>;
 }

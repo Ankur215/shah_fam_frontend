@@ -28,25 +28,29 @@ beforeEach(() => {
 
 test('create a folder, move a document, and upload directly into that folder', async () => {
   render(<DocumentsVault />);
-  fireEvent.click(await screen.findByRole('button', { name: 'Documents' }));
+  expect(await screen.findByRole('button', { name: 'Passport' })).toBeVisible();
   fireEvent.click(screen.getByRole('button', { name: 'New folder' }));
-  fireEvent.change(screen.getByLabelText('New folder name'), { target: { value: 'Personal' } });
+  fireEvent.change(screen.getByLabelText('Folder name'), { target: { value: 'Personal' } });
   fireEvent.click(screen.getByRole('button', { name: 'Create folder' }));
   await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
-  fireEvent.click(screen.getByRole('button', { name: 'Documents' }));
   expect(await screen.findByRole('button', { name: 'Personal' })).toBeVisible();
   expect(api.createFolder).toHaveBeenCalledWith({ name: 'Personal', parentFolderId: null });
 
-  fireEvent.click(screen.getByRole('button', { name: 'Documents' }));
-  fireEvent.change(screen.getByLabelText('Move Passport to folder'), { target: { value: '2' } });
+  // Moving happens in a small dialog, not a dropdown on every row.
+  fireEvent.click(screen.getByRole('button', { name: 'Move Passport' }));
+  const move = within(screen.getByRole('dialog', { name: 'Move “Passport”' }));
+  fireEvent.change(move.getByLabelText('Move Passport to folder'), { target: { value: '2' } });
+  fireEvent.click(move.getByRole('button', { name: 'Move' }));
   await waitFor(() => expect(api.updateDocument).toHaveBeenCalledWith(1, { folder_id: 2 }));
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  expect(screen.queryByRole('button', { name: 'Passport' })).toBeNull();
+  expect(screen.getByRole('button', { name: 'Personal' })).toHaveTextContent('1 item');
 
-  fireEvent.click(screen.getByRole('button', { name: 'Documents' }));
   fireEvent.click(screen.getByRole('button', { name: 'Personal' }));
   expect(screen.getByRole('button', { name: 'Passport' })).toBeVisible();
-  fireEvent.click(screen.getByRole('button', { name: 'Upload Document' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Upload documents' }));
   expect(screen.getByLabelText('Folder')).toHaveValue('2');
-  fireEvent.change(screen.getByLabelText('Document Name *'), { target: { value: 'New file' } });
+  fireEvent.change(screen.getByLabelText('Document name'), { target: { value: 'New file' } });
   const file = new File(['%PDF-'], 'new.pdf', { type: 'application/pdf' });
   fireEvent.change(screen.getByLabelText('Choose files'), { target: { files: [file] } });
   fireEvent.click(screen.getByRole('button', { name: 'Upload', exact: true }));
@@ -58,7 +62,7 @@ test('create a folder, move a document, and upload directly into that folder', a
 
 test('upload suggests a name from the file and refuses unsupported files before sending', async () => {
   render(<DocumentsVault />);
-  fireEvent.click(await screen.findByRole('button', { name: 'Upload Document' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Upload documents' }));
   const exe = new File(['MZ'], 'setup.exe', { type: 'application/octet-stream' });
   fireEvent.change(screen.getByLabelText('Choose files'), { target: { files: [exe] } });
   expect(screen.getByText(/Only PDF, JPG, PNG, HEIC, Word and Excel files/)).toBeVisible();
@@ -69,7 +73,7 @@ test('upload suggests a name from the file and refuses unsupported files before 
   fireEvent.click(screen.getByRole('button', { name: 'Remove setup.exe' }));
   const pdf = new File(['%PDF-'], 'car_insurance-2026.pdf', { type: 'application/pdf' });
   fireEvent.change(screen.getByLabelText('Choose files'), { target: { files: [pdf] } });
-  expect(screen.getByLabelText('Document Name *')).toHaveValue('car insurance 2026');
+  expect(screen.getByLabelText('Document name')).toHaveValue('car insurance 2026');
   expect(screen.queryByRole('alert')).toBeNull();
 });
 
@@ -81,12 +85,12 @@ test('several files upload one by one, named from their files, and failures stay
     return { ...existingDocument, id: nextId, name: data.name };
   });
   render(<DocumentsVault />);
-  fireEvent.click(await screen.findByRole('button', { name: 'Upload Document' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Upload documents' }));
   const files = ['bank_statement.pdf', 'broken.pdf', 'lease-2026.pdf']
     .map((name) => new File(['%PDF-'], name, { type: 'application/pdf' }));
   fireEvent.change(screen.getByLabelText('Choose files'), { target: { files } });
-  expect(screen.queryByLabelText('Document Name *')).toBeNull();
-  fireEvent.change(screen.getByLabelText('Description'), { target: { value: 'From the bank' } });
+  expect(screen.queryByLabelText('Document name')).toBeNull();
+  fireEvent.change(screen.getByLabelText('Notes (optional)'), { target: { value: 'From the bank' } });
   fireEvent.click(screen.getByRole('button', { name: /Upload 3 files/ }));
 
   expect(await screen.findByRole('alert')).toHaveTextContent('2 uploaded; 1 could not be uploaded');
@@ -97,14 +101,12 @@ test('several files upload one by one, named from their files, and failures stay
   expect(list.getAllByRole('listitem')).toHaveLength(1);
   expect(list.getByText('Unsupported file or file contents.')).toBeVisible();
   fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
-  fireEvent.click(screen.getByRole('button', { name: 'Documents' }));
   expect(await screen.findByRole('button', { name: 'lease 2026' })).toBeVisible();
 });
 
 test('the file of a document can be replaced from its preview', async () => {
   api.replaceDocumentFile.mockResolvedValue({ id: 1, version: 2, fileSize: 9, mimeType: 'application/pdf', documentType: 'pdf' });
   render(<DocumentsVault />);
-  fireEvent.click(await screen.findByRole('button', { name: 'Documents' }));
   fireEvent.click(await screen.findByRole('button', { name: 'Passport' }));
   const dialog = within(screen.getByRole('dialog', { name: 'Preview Passport' }));
   fireEvent.click(dialog.getByRole('button', { name: 'Replace file' }));
@@ -119,7 +121,6 @@ test('the file of a document can be replaced from its preview', async () => {
 test('people with view access cannot replace a shared document file', async () => {
   api.fetchDocuments.mockResolvedValue({ documents: [{ ...existingDocument, isOwner: false, access: 'view', ownerName: 'Asha' }], pagination: { pages: 1 } });
   render(<DocumentsVault />);
-  fireEvent.click(await screen.findByRole('button', { name: 'Documents' }));
   fireEvent.click(await screen.findByRole('button', { name: 'Passport' }));
   expect(within(screen.getByRole('dialog', { name: 'Preview Passport' })).queryByRole('button', { name: 'Replace file' })).toBeNull();
 });
@@ -129,7 +130,7 @@ test('an upload can be cancelled, keeping the files that did not go up', async (
     signal.addEventListener('abort', () => reject(Object.assign(new Error('Upload cancelled.'), { cancelled: true })));
   }));
   render(<DocumentsVault />);
-  fireEvent.click(await screen.findByRole('button', { name: 'Upload Document' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Upload documents' }));
   const files = ['one.pdf', 'two.pdf'].map((name) => new File(['%PDF-'], name, { type: 'application/pdf' }));
   fireEvent.change(screen.getByLabelText('Choose files'), { target: { files } });
   fireEvent.click(screen.getByRole('button', { name: 'Upload 2 files' }));
@@ -145,19 +146,18 @@ test('a duplicate upload offers to open the document that already has the file',
     status: 409, data: { existingDocumentId: 1, existingName: 'Passport' },
   }));
   render(<DocumentsVault />);
-  fireEvent.click(await screen.findByRole('button', { name: 'Upload Document' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Upload documents' }));
   const copy = new File(['%PDF-'], 'passport-copy.pdf', { type: 'application/pdf' });
   fireEvent.change(screen.getByLabelText('Choose files'), { target: { files: [copy] } });
   fireEvent.click(screen.getByRole('button', { name: 'Upload', exact: true }));
   expect(await screen.findByRole('alert')).toHaveTextContent('already in Documents as “Passport”');
   fireEvent.click(screen.getByRole('button', { name: 'Open “Passport”' }));
   expect(await screen.findByRole('dialog', { name: 'Preview Passport' })).toBeVisible();
-  expect(screen.queryByRole('dialog', { name: 'Upload Documents' })).toBeNull();
+  expect(screen.queryByRole('dialog', { name: 'Upload documents' })).toBeNull();
 });
 
 test('preview loads through the authenticated API and offers download', async () => {
   render(<DocumentsVault />);
-  fireEvent.click(await screen.findByRole('button', { name: 'Documents' }));
   fireEvent.click(await screen.findByRole('button', { name: 'Passport' }));
   const dialog = screen.getByRole('dialog', { name: 'Preview Passport' });
   expect(await within(dialog).findByTitle('Preview Passport')).toHaveAttribute('src', 'blob:document');
@@ -166,27 +166,31 @@ test('preview loads through the authenticated API and offers download', async ()
   expect(global.URL.revokeObjectURL).toHaveBeenCalledWith('blob:document');
 });
 
-test('shows move errors without changing the selected folder', async () => {
+test('shows move errors in the dialog and leaves the document where it was', async () => {
   api.fetchFolders.mockResolvedValue({ folders: [{ id: 2, name: 'Personal', parentFolderId: null }] });
   api.updateDocument.mockRejectedValue(new Error('Folder not found.'));
   render(<DocumentsVault />);
-  fireEvent.click(await screen.findByRole('button', { name: 'Documents' }));
-  fireEvent.change(await screen.findByLabelText('Move Passport to folder'), { target: { value: '2' } });
-  expect(await screen.findByRole('alert')).toHaveTextContent('Folder not found.');
-  expect(screen.getByLabelText('Move Passport to folder')).toHaveValue('');
+  fireEvent.click(await screen.findByRole('button', { name: 'Move Passport' }));
+  const move = within(screen.getByRole('dialog', { name: 'Move “Passport”' }));
+  expect(move.getByRole('button', { name: 'Move' })).toBeDisabled();
+  fireEvent.change(move.getByLabelText('Move Passport to folder'), { target: { value: '2' } });
+  fireEvent.click(move.getByRole('button', { name: 'Move' }));
+  expect(await move.findByRole('alert')).toHaveTextContent('Folder not found.');
+  fireEvent.click(move.getByRole('button', { name: 'Cancel' }));
+  expect(screen.getByRole('button', { name: 'Passport' })).toBeVisible();
 });
 
-test('section navigation and folder breadcrumbs show the current location', async () => {
+test('the vault opens on the library, and folder breadcrumbs show the current location', async () => {
   api.fetchFolders.mockResolvedValue({ folders: [
     { id: 2, name: 'Personal', parentFolderId: null },
     { id: 3, name: 'Passports', parentFolderId: 2 },
   ] });
   render(<DocumentsVault />);
-  const tabs = screen.getByRole('navigation', { name: 'Documents sections' });
-  expect(within(tabs).getByRole('button', { name: 'Overview' })).toHaveAttribute('aria-pressed', 'true');
-  fireEvent.click(within(tabs).getByRole('button', { name: 'Documents' }));
-  expect(within(tabs).getByRole('button', { name: 'Documents' })).toHaveAttribute('aria-pressed', 'true');
-  fireEvent.click(await screen.findByRole('button', { name: 'Personal' }));
+  expect(await screen.findByRole('heading', { name: /Folders/ })).toBeVisible();
+  expect(screen.getByRole('heading', { name: /Files/ })).toBeVisible();
+  expect(screen.getByRole('button', { name: 'All' })).toHaveAttribute('aria-pressed', 'true');
+  expect(screen.queryByRole('navigation', { name: 'Folder path' })).toBeNull();
+  fireEvent.click(screen.getByRole('button', { name: 'Personal' }));
   fireEvent.click(screen.getByRole('button', { name: 'Passports' }));
   const breadcrumbs = screen.getByRole('navigation', { name: 'Folder path' });
   expect(within(breadcrumbs).getByText('Passports')).toHaveAttribute('aria-current', 'page');
@@ -200,7 +204,7 @@ test('the search bar filters folders and the page has a single hidden heading', 
     { id: 3, name: 'Medical', parentFolderId: null },
   ] });
   render(<DocumentsVault />);
-  fireEvent.click(await screen.findByRole('button', { name: 'Documents' }));
+  await screen.findByRole('button', { name: 'Personal' });
   fireEvent.change(screen.getByLabelText('Search documents and folders'), { target: { value: 'med' } });
   expect(screen.getByRole('button', { name: 'Medical' })).toBeVisible();
   expect(screen.queryByRole('button', { name: 'Personal' })).toBeNull();
@@ -218,25 +222,48 @@ test('a search request from Search everything opens the library filtered to it',
   expect(screen.getByLabelText('Search documents and folders')).toHaveValue('Lease');
 });
 
-test('the Starred card opens the library with only starred documents', async () => {
+test('the Starred filter shows only starred documents, and All shows everything again', async () => {
   api.fetchDocuments.mockResolvedValue({ documents: [
     { ...existingDocument, isStarred: true }, { ...existingDocument, id: 5, name: 'Lease' },
   ], pagination: { pages: 1 } });
   render(<DocumentsVault />);
-  expect(screen.queryByText('Total Documents')).toBeNull();
-  expect(screen.queryByText('Expiring Soon')).toBeNull();
-  fireEvent.click(await screen.findByText('Starred'));
+  await screen.findByRole('button', { name: 'Lease' });
+  const starred = screen.getByRole('button', { name: /^Starred/ });
+  expect(starred).toHaveTextContent('Starred1');
+  fireEvent.click(starred);
+  expect(starred).toHaveAttribute('aria-pressed', 'true');
   expect(screen.getByRole('button', { name: 'Passport' })).toBeVisible();
   expect(screen.queryByRole('button', { name: 'Lease' })).toBeNull();
-  fireEvent.click(screen.getByRole('button', { name: /Starred files/ }));
+  fireEvent.click(screen.getByRole('button', { name: 'All' }));
   expect(screen.getByRole('button', { name: 'Lease' })).toBeVisible();
+});
+
+test('each file shows its type, size and date, and Shared with me lists what others shared', async () => {
+  api.fetchDocuments.mockResolvedValue({ documents: [
+    { ...existingDocument, fileSize: 245760 },
+    { ...existingDocument, id: 5, name: 'Lease', isOwner: false, ownerName: 'Asha', access: 'view',
+      documentType: 'docx', mimeType: 'application/msword' },
+  ], pagination: { pages: 1 } });
+  render(<DocumentsVault />);
+  await screen.findByRole('button', { name: 'Lease' });
+  expect(screen.getByText(/^PDF · 240 KB · Added/)).toBeVisible();
+  expect(screen.getByText(/^DOC · Added/)).toBeVisible();
+  fireEvent.click(screen.getByRole('button', { name: /^Shared with me/ }));
+  expect(screen.getByRole('button', { name: 'Lease' })).toBeVisible();
+  expect(screen.queryByRole('button', { name: 'Passport' })).toBeNull();
+});
+
+test('an empty vault explains what it is for and offers an upload', async () => {
+  api.fetchDocuments.mockResolvedValue({ documents: [], pagination: { pages: 1 } });
+  render(<DocumentsVault />);
+  expect(await screen.findByText('Keep important papers in one place')).toBeVisible();
+  expect(screen.getAllByRole('button', { name: 'Upload documents' })).toHaveLength(2);
 });
 
 test('a folder can be starred and unstarred', async () => {
   api.fetchFolders.mockResolvedValue({ folders: [{ id: 2, name: 'Personal', parentFolderId: null, isFavorite: false }] });
   api.updateFolder.mockResolvedValue({ id: 2, isFavorite: true });
   render(<DocumentsVault />);
-  fireEvent.click(await screen.findByRole('button', { name: 'Documents' }));
   fireEvent.click(await screen.findByRole('button', { name: 'Star folder Personal' }));
   await waitFor(() => expect(api.updateFolder).toHaveBeenCalledWith(2, { isFavorite: true }));
   expect(await screen.findByRole('button', { name: 'Unstar folder Personal' })).toBeVisible();
@@ -249,14 +276,12 @@ test('owned documents and folders can be shared, shared-with-me items are read-o
   ], pagination: { pages: 1 } });
   api.fetchFolders.mockResolvedValue({ folders: [{ id: 2, name: 'Home', parentFolderId: null }] });
   render(<DocumentsVault />);
-  fireEvent.click(await screen.findByRole('button', { name: 'Documents' }));
   expect(await screen.findByText(/Shared by Asha/)).toBeVisible();
   expect(screen.queryByRole('button', { name: 'Share Lease' })).toBeNull();
-  expect(screen.queryByLabelText('Move Lease to folder')).toBeNull();
+  expect(screen.queryByRole('button', { name: 'Move Lease' })).toBeNull();
   fireEvent.click(screen.getByRole('button', { name: 'Share Passport' }));
   expect(await screen.findByRole('dialog', { name: 'Share Passport' })).toHaveTextContent('document:1');
   fireEvent.click(screen.getByRole('button', { name: 'Close sharing' }));
-  fireEvent.click(screen.getByRole('button', { name: 'Documents' }));
   fireEvent.click(await screen.findByRole('button', { name: 'Share folder Home' }));
   expect(await screen.findByRole('dialog', { name: 'Share Home' })).toHaveTextContent('document_folder:2');
 });
