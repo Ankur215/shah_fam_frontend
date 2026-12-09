@@ -103,7 +103,7 @@ test('keeps new note and reminder actions below the tabs across views', async ()
   const { container } = render(<NotesReminders />);
   await waitForLoad();
   const toolbar = container.querySelector('.nr-search-toolbar');
-  expect(screen.getByRole('heading', { name: 'Notes, Reminders, Habits', level: 1 }))
+  expect(screen.getByRole('heading', { name: 'Daily Planner', level: 1 }))
     .toHaveClass('visually-hidden');
   fireEvent.click(mainTab('Reminders'));
   fireEvent.click(await within(toolbar).findByRole('button', { name: 'Reminder List' }));

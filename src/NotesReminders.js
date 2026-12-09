@@ -85,8 +85,8 @@ function matchesSearch(values, search) {
 }
 
 // startView opens a particular tab ('Notes', 'Reminders' or 'Habits'), as the
-// sidebar does; onMainViewChange reports the tab shown, so the sidebar can
-// highlight it.
+// Today page and search do; onMainViewChange reports the tab shown, so the
+// breadcrumb can name it.
 const NotesReminders = forwardRef(function NotesReminders({ startOnFirstTab = false, startView = null, onMainViewChange, searchRequest = null }, ref) {
   const [view, setView] = usePersistentState('notes.view', startView === 'Habits' ? SUB_VIEWS.Habits[0] : startView || 'Notes',
     (value) => MAIN_VIEWS.includes(value) || Object.values(SUB_VIEWS).some((views) => views.includes(value)),
@@ -795,11 +795,11 @@ const NotesReminders = forwardRef(function NotesReminders({ startOnFirstTab = fa
   };
 
   return <div className="page-content notes-reminders-container">
-    <h1 className="visually-hidden">Notes, Reminders, Habits</h1>
+    <h1 className="visually-hidden">Daily Planner</h1>
     <div className="nr-navigation">
-      {/* Notes, Reminders and Habits each have a sidebar entry, so this
-          switcher only shows on phones (whose bottom bar has one Notes entry). */}
-      <nav className="section-tabs nr-nav nr-nav-phone-only" aria-label="Notes and reminders navigation">
+      {/* The Daily Planner's one sidebar entry opens here; these tabs switch
+          between Notes, Reminders and Habits. */}
+      <nav className="section-tabs nr-nav nr-main-tabs" aria-label="Notes and reminders navigation">
         {MAIN_VIEWS.map((item) => {
           const count = tabCounts[item] || 0;
           const describedBy = [activeMainView === item && 'nr-view-description', count > 0 && `nr-tab-count-${item}`]

@@ -560,12 +560,9 @@
   }
   .nr-navigation .nr-subtabs { border-top: 1px solid var(--family-border); border-radius: 0; }
   .nr-navigation .section-tabs button { min-height: 40px; }
-  .nr-navigation .nr-nav-phone-only button { padding: 5px; }
+  .nr-navigation .nr-main-tabs button { padding: 5px; }
   .nr-navigation .nr-subtabs button { padding: 5px 9px; font-size: 12px; }
   .nr-navigation .nr-subtabs .tab-icon { --icon-badge-size: 18px; }
-  .nr-nav-phone-only .nr-tab-icon { margin-right: 4px; }
-  .nr-nav-phone-only .nr-tab-badge { margin-left: 3px; padding: 1px 5px; }
-}
-@media (min-width: 741px) {
-  .nr-nav-phone-only { display: none !important; }
+  .nr-main-tabs .nr-tab-icon { margin-right: 4px; }
+  .nr-main-tabs .nr-tab-badge { margin-left: 3px; padding: 1px 5px; }
 }

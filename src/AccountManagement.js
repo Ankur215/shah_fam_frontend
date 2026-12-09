@@ -12,7 +12,7 @@ const ACCESS_MODULES = {
   medical: 'Medical reports',
   gifts: 'Gift',
   charity: 'Charity',
-  notes: 'Notes, Reminders, Habits',
+  notes: 'Daily Planner (Notes, Reminders, Habits)',
   travel: 'Travel & Experiences',
   ...Object.fromEntries(SECTIONS.filter((section) => section.standalone)
     .map((section) => [section.accessPages[0], section.label])),

@@ -639,18 +639,15 @@ function App() {
   const familyName = authUser.familyName?.trim() || 'Family Tree';
   // Where the person is, for the breadcrumb: the section, and its tab when the
   // section has tabs that the app keeps track of.
-  // Notes, Reminders and Habits each have their own sidebar entry, so the
-  // breadcrumb names the one that is open.
   const currentSection = activePage === 'accounts'
     ? { id: 'accounts', label: 'User accounts' }
     : activePage === 'help' ? { id: 'help', label: 'Help' }
-    : activePage === 'notes'
-      ? { id: 'notes', label: notesView }
-      : SECTIONS.find((section) => section.pages.includes(activePage)) || null;
+    : SECTIONS.find((section) => section.pages.includes(activePage)) || null;
   const currentTab = activePage === 'members'
     ? { members: 'Family members', graph: 'Family hierarchy' }[familyTab]
     : activePage === 'milestones'
       ? { milestones: 'Milestones', contacts: CONTACTS_TAB.label, subscriptions: SUBSCRIPTIONS_TAB.label }[milestoneTab]
+    : activePage === 'notes' ? notesView
     : activePage === 'gifts' ? 'Gifts'
       : activePage === 'charity' ? 'Charity'
         : null;
@@ -676,37 +673,19 @@ function App() {
           </span>
         </a>
         <nav aria-label="Main navigation">
-          {SECTIONS.filter((section) => hasSectionAccess(section, accessPages)).flatMap((section) => (
-            section.items
-              ? section.items.map((item, index) => {
-                const isActive = activePage === 'notes' && notesView === item.view;
-                // Phones show one Notes entry (the section's tabs switch between
-                // the three), marked while any of them is open.
-                const isFirst = index === 0;
-                return <button
-                  key={`${section.id}-${item.view}`}
-                  title={item.label}
-                  className={`nav-item ${isActive ? 'nav-item-active' : ''}${!isFirst ? ' nav-item-wide-only' : ''}${isFirst && activePage === 'notes' ? ' nav-item-section-active' : ''}`}
-                  type="button"
-                  aria-current={isActive ? 'page' : undefined}
-                  onClick={() => openNotesView(item.view)}
-                >
-                  <span className={`nav-icon icon-badge icon-badge-${item.color}`} aria-hidden="true"><BadgeGlyph glyph={item.icon} /></span>
-                  <span className="nav-label">{item.label}</span>
-                </button>;
-              })
-              : [<button
-                key={section.id}
-                title={section.label}
-                className={`nav-item ${section.pages.includes(activePage) ? 'nav-item-active' : ''}`}
-                type="button"
-                aria-current={section.pages.includes(activePage) ? 'page' : undefined}
-                onClick={() => openSection(section)}
-              >
-                <span className={`nav-icon icon-badge icon-badge-${section.color}`} aria-hidden="true"><BadgeGlyph glyph={section.icon} /></span>
-                <span className="nav-label">{section.label}</span>
-                {section.shortLabel !== section.label && <span className="nav-short-label" aria-hidden="true">{section.shortLabel}</span>}
-              </button>]
+          {SECTIONS.filter((section) => hasSectionAccess(section, accessPages)).map((section) => (
+            <button
+              key={section.id}
+              title={section.label}
+              className={`nav-item ${section.pages.includes(activePage) ? 'nav-item-active' : ''}`}
+              type="button"
+              aria-current={section.pages.includes(activePage) ? 'page' : undefined}
+              onClick={() => openSection(section)}
+            >
+              <span className={`nav-icon icon-badge icon-badge-${section.color}`} aria-hidden="true"><BadgeGlyph glyph={section.icon} /></span>
+              <span className="nav-label">{section.label}</span>
+              {section.shortLabel !== section.label && <span className="nav-short-label" aria-hidden="true">{section.shortLabel}</span>}
+            </button>
           ))}
           {['admin', 'super_admin'].includes(authUser.role) && <>
             <div className="sidebar-label">ADMIN</div>

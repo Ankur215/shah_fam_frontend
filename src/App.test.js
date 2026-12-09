@@ -95,7 +95,7 @@ afterEach(() => {
   jest.resetAllMocks();
 });
 
-// Main tab inside Notes, Reminders, Habits (the Notes section also has a "Notes" sub-tab).
+// Main tab inside the Daily Planner (the Notes section also has a "Notes" sub-tab).
 async function findNotesMainTab(name) {
   return within(await screen.findByRole('navigation', { name: 'Notes and reminders navigation' }))
     .getByRole('button', { name });
@@ -121,14 +121,14 @@ test('orders the main sections consistently in navigation and introduction', asy
   render(<App />);
   const nav = await screen.findByRole('navigation', { name: 'Main navigation' });
   const buttons = within(nav).getAllByRole('button');
-  ['Family', 'Household', 'Notes', 'Reminders', 'Habits', 'Documents Vault', 'Medical', 'Gifts & Giving', 'Travel & Experiences', 'Expenses', 'User accounts']
+  ['Family', 'Household', 'Daily Planner', 'Documents Vault', 'Medical', 'Gifts & Giving', 'Travel & Experiences', 'Expenses', 'User accounts']
     .forEach((name, index) => expect(buttons[index]).toHaveAccessibleName(name));
-  expect(buttons).toHaveLength(11);
+  expect(buttons).toHaveLength(9);
 
   await openYourAccess();
   const sections = within(screen.getByRole('dialog', { name: 'Your access' })).getByLabelText('Available sections');
   expect(within(sections).getAllByRole('heading', { level: 4 }).map((heading) => heading.textContent))
-    .toEqual(['Family members & tree', 'Household', 'Notes', 'Reminders', 'Habits', 'Documents Vault', 'Medical reports', 'Gifts', 'Charity', 'Travel & Experiences', 'Expenses']);
+    .toEqual(['Family members & tree', 'Household', 'Daily Planner', 'Documents Vault', 'Medical reports', 'Gifts', 'Charity', 'Travel & Experiences', 'Expenses']);
 });
 
 test('preserves section order for accounts with limited access', async () => {
@@ -139,8 +139,8 @@ test('preserves section order for accounts with limited access', async () => {
   render(<App />);
   const nav = await screen.findByRole('navigation', { name: 'Main navigation' });
   const buttons = within(nav).getAllByRole('button');
-  expect(buttons).toHaveLength(6);
-  ['Household', 'Notes', 'Reminders', 'Habits', 'Medical', 'Gifts & Giving']
+  expect(buttons).toHaveLength(4);
+  ['Household', 'Daily Planner', 'Medical', 'Gifts & Giving']
     .forEach((name, index) => expect(buttons[index]).toHaveAccessibleName(name));
 });
 
@@ -164,7 +164,7 @@ test('modules keep accessible page titles without repeated banners', async () =>
     ['Medical', 'Medical reports'],
     ['Gifts & Giving', 'Gifts & Giving'],
     ['User accounts', 'User accounts'],
-    ['Notes', 'Notes, Reminders, Habits'],
+    ['Daily Planner', 'Daily Planner'],
   ]) {
     if (button === 'Medical') await openMedicalPage(sidebarButton(button));
     else fireEvent.click(screen.getByRole('button', { name: button, exact: true }));
@@ -262,9 +262,9 @@ test('sidebar opens the first tab of family, giving, accounts, and notes', async
   expect(within(screen.getByRole('navigation', { name: 'Account management' }))
     .getByRole('button', { name: 'User accounts' })).toHaveAttribute('aria-pressed', 'true');
 
-  fireEvent.click(within(sidebar).getByRole('button', { name: 'Notes', exact: true }));
+  fireEvent.click(within(sidebar).getByRole('button', { name: 'Daily Planner', exact: true }));
   fireEvent.click(await findNotesMainTab('Reminders'));
-  fireEvent.click(within(sidebar).getByRole('button', { name: 'Notes', exact: true }));
+  fireEvent.click(within(sidebar).getByRole('button', { name: 'Daily Planner', exact: true }));
   await waitFor(() => expect(within(screen.getByRole('navigation', { name: 'Notes and reminders navigation' }))
     .getByRole('button', { name: 'Notes' })).toHaveAttribute('aria-current', 'page'));
 });
@@ -278,7 +278,7 @@ test('sidebar reset keeps unsaved note edits when saving fails', async () => {
   ));
   render(<App />);
   const sidebar = await screen.findByRole('navigation', { name: 'Main navigation' });
-  fireEvent.click(within(sidebar).getByRole('button', { name: 'Notes', exact: true }));
+  fireEvent.click(within(sidebar).getByRole('button', { name: 'Daily Planner', exact: true }));
   await screen.findByText('Plans');
   fireEvent.click(await findNotesMainTab('Notes'));
   const content = await screen.findByRole('textbox', { name: 'Note content' });
@@ -288,7 +288,7 @@ test('sidebar reset keeps unsaved note edits when saving fails', async () => {
   fireEvent.click(within(sidebar).getByRole('button', { name: 'Family', exact: true }));
   expect(await screen.findByText('Failed to save note: Save failed')).toBeInTheDocument();
   expect(within(content).getByRole('heading', { name: 'Before' })).toBeInTheDocument();
-  fireEvent.click(within(sidebar).getByRole('button', { name: 'Notes', exact: true }));
+  fireEvent.click(within(sidebar).getByRole('button', { name: 'Daily Planner', exact: true }));
   expect(await screen.findByText('Failed to save note: Save failed')).toBeInTheDocument();
   expect(within(content).getByRole('heading', { name: 'Before' })).toBeInTheDocument();
   expect(within(screen.getByRole('navigation', { name: 'Notes and reminders navigation' }))
@@ -444,7 +444,7 @@ test('opens introduction from the logo and explains account module access', asyn
   expect(access.getByText('Medical reports').closest('.your-access-group'))
     .toHaveAttribute('aria-label', 'Sections to request');
   expect(access.getByRole('heading', { name: /You can open\s*2/ })).toBeInTheDocument();
-  expect(access.getByRole('heading', { name: /Ask your super admin\s*9/ })).toBeInTheDocument();
+  expect(access.getByRole('heading', { name: /Ask your super admin\s*7/ })).toBeInTheDocument();
   expect(access.getByText(/Ask your super admin to turn on the section you need/i))
     .toBeInTheDocument();
 });
@@ -609,7 +609,7 @@ test('opens notes for a super admin and loads its data', async () => {
   );
   render(<App />);
 
-  fireEvent.click(await findSidebarButton('Notes'));
+  fireEvent.click(await findSidebarButton('Daily Planner'));
   fireEvent.click(await findNotesMainTab('Notes'));
   expect(await screen.findByRole('button', { name: /^Family plans/ })).toBeInTheDocument();
 });
@@ -621,9 +621,9 @@ test('shows notes navigation only when granted and opens it for a notes-only use
   );
   render(<App />);
 
-  fireEvent.click(await findSidebarButton('Notes'));
-  expect(await screen.findByRole('heading', { name: 'Notes, Reminders, Habits' })).toBeInTheDocument();
-  expect(sidebarButton('Notes')).toBeInTheDocument();
+  fireEvent.click(await findSidebarButton('Daily Planner'));
+  expect(await screen.findByRole('heading', { name: 'Daily Planner' })).toBeInTheDocument();
+  expect(sidebarButton('Daily Planner')).toHaveAttribute('aria-current', 'page');
   fireEvent.click(await findNotesMainTab('Notes'));
   expect(await screen.findByText('No notes yet. Create one to get started!')).toBeInTheDocument();
 });
@@ -638,7 +638,7 @@ test('reports a failed note save instead of closing the form', async () => {
     )
   );
   render(<App />);
-  fireEvent.click(await findSidebarButton('Notes'));
+  fireEvent.click(await findSidebarButton('Daily Planner'));
   fireEvent.click(await findNotesMainTab('Notes'));
   await screen.findByText('No notes yet. Create one to get started!');
   fireEvent.click(screen.getByRole('button', { name: 'Note' }));
@@ -661,7 +661,7 @@ test('keeps unsaved note edits when navigating away fails', async () => {
         : url === '/api/notes' ? apiResponse([note]) : apiResponse([])
   ));
   render(<App />);
-  fireEvent.click(await findSidebarButton('Notes'));
+  fireEvent.click(await findSidebarButton('Daily Planner'));
   fireEvent.click(await findNotesMainTab('Notes'));
   await screen.findByRole('button', { name: /^Plans/ });
   const content = await screen.findByRole('textbox', { name: 'Note content' });
@@ -1003,7 +1003,7 @@ test.each([false, true])('habit search opens the matching %s archived view and d
     expect(screen.getByRole('list', { name: 'Health habits' })).toBeInTheDocument();
   }
   fireEvent.click(sidebarButton('Family'));
-  fireEvent.click(sidebarButton('Notes'));
+  fireEvent.click(sidebarButton('Daily Planner'));
   expect(await findNotesMainTab('Notes')).toHaveAttribute('aria-current', 'page');
   expect(screen.queryByRole('navigation', { name: 'Habits sections' })).not.toBeInTheDocument();
 });
@@ -1912,20 +1912,15 @@ test('each side navigation item opens its first section', async () => {
   const nav = await screen.findByRole('navigation', { name: 'Main navigation' });
   const go = (name) => fireEvent.click(within(nav).getByRole('button', { name }));
 
-  // Notes, Reminders and Habits each have their own entry, which opens that
-  // tab and is marked as the current page.
-  const goExact = (name) => fireEvent.click(within(nav).getByRole('button', { name, exact: true }));
-  goExact('Reminders');
-  expect(await findNotesMainTab('Reminders')).toHaveAttribute('aria-current', 'page');
-  await waitFor(() => expect(within(nav).getByRole('button', { name: 'Reminders' })).toHaveAttribute('aria-current', 'page'));
-  go('Family');
-  await screen.findByRole('button', { name: 'Family members' });
-  goExact('Notes');
+  // Daily Planner: one entry for Notes, Reminders and Habits. It opens Notes, stays
+  // marked while any of its tabs is open, and goes back to Notes from Habits.
+  go('Daily Planner');
   expect(await findNotesMainTab('Notes')).toHaveAttribute('aria-current', 'page');
-  // From inside the section, the sidebar switches tabs directly.
-  goExact('Habits');
+  fireEvent.click(await findNotesMainTab('Habits'));
   await waitFor(async () => expect(await findNotesMainTab('Habits')).toHaveAttribute('aria-current', 'page'));
-  await waitFor(() => expect(within(nav).getByRole('button', { name: 'Habits' })).toHaveAttribute('aria-current', 'page'));
+  expect(within(nav).getByRole('button', { name: 'Daily Planner' })).toHaveAttribute('aria-current', 'page');
+  go('Daily Planner');
+  await waitFor(async () => expect(await findNotesMainTab('Notes')).toHaveAttribute('aria-current', 'page'));
 
   // Family: Household, then back to Family members.
   go('Family');
@@ -1970,7 +1965,7 @@ test('Notes, Reminders and Habits come together with Notes access', async () => 
   render(<App />);
   const access = await openYourAccess();
   expect(within(access.getByLabelText('Available sections')).getAllByRole('heading', { level: 4 })
-    .map((heading) => heading.textContent)).toEqual(['Household', 'Notes', 'Reminders', 'Habits']);
+    .map((heading) => heading.textContent)).toEqual(['Household', 'Daily Planner']);
   expect(within(access.getByLabelText('Sections to request')).getAllByRole('heading', { level: 4 })
     .map((heading) => heading.textContent)).toEqual(['Family members & tree', 'Documents Vault', 'Medical reports', 'Gifts', 'Charity', 'Travel & Experiences', 'Expenses']);
 });

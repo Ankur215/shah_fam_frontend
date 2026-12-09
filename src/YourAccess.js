@@ -3,24 +3,20 @@
 // the signed-in account at the foot of the sidebar, so every account can
 // reach it.
 import FormDialog from './FormDialog';
-import { REMINDERS_ICON_COLOR, SECTIONS } from './sections';
+import { SECTIONS } from './sections';
 import { BadgeGlyph } from './icons';
 
 // One entry per place in the sidebar. `access` is the account permission that
-// opens it: Notes, Reminders and Habits share one permission; Gifts and
-// Charity have one each. Sorted into the sidebar's section order.
+// opens it. Gifts and Charity have one each. Sorted into the sidebar's section
+// order.
 const sectionIndex = (item) => SECTIONS.findIndex((section) => section.accessPages.includes(item.access));
 const ACCESS_ITEMS = [
   { id: 'family', access: 'family', title: 'Family members & tree', icon: '⌂', color: 'teal',
     description: 'Family profiles, relationships and the family hierarchy.' },
   { id: 'milestones', access: 'milestones', title: 'Household', icon: '⚑', color: 'purple',
     description: 'Keep milestones, the phone numbers your home relies on and the subscriptions you pay for, and share them with family.' },
-  { id: 'notes', access: 'notes', title: 'Notes', icon: '✎', color: 'blue',
-    description: 'Write and keep notes, recipes, plans and family information.' },
-  { id: 'reminders', access: 'notes', title: 'Reminders', icon: '◷', color: REMINDERS_ICON_COLOR,
-    description: 'Reminder lists with due dates and repeats. Comes with Notes access.' },
-  { id: 'habits', access: 'notes', title: 'Habits', icon: '✓', color: 'green',
-    description: 'Track daily routines and streaks. Comes with Notes access.' },
+  { id: 'notes', access: 'notes', title: 'Daily Planner', icon: '🗓', color: 'blue',
+    description: 'Notes, reminder lists with due dates and repeats, and daily habits with streaks.' },
   { id: 'gifts', access: 'gifts', title: 'Gifts', icon: '🎁', color: 'orange',
     description: 'Gifts given to and received from family and friends.' },
   { id: 'charity', access: 'charity', title: 'Charity', icon: '🤲', color: 'rose',

@@ -2065,8 +2065,6 @@ button {
     font-size: 11px; text-align: center;
   }
   .nav-icon { --icon-badge-size: 26px; }
-  .nav-item-wide-only { display: none; }
-  .nav-item-section-active { background: var(--family-tint); color: var(--family-primary-strong); }
   .nav-label { display: block; overflow: hidden; max-width: 100%; text-overflow: ellipsis; white-space: nowrap; }
   .nav-item:has(.nav-short-label) .nav-label {
     position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap;

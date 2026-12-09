@@ -83,6 +83,11 @@ export function GiftIcon() {
     <path d="M8 6C6.8 3.4 4.4 3.3 4.5 4.8 4.6 6 6.6 6 8 6ZM8 6c1.2-2.6 3.6-2.7 3.5-1.2C11.4 6 9.4 6 8 6Z" /></LineIcon>;
 }
 
+// A planner page: binder rings, a header rule and a ticked line.
+export function PlannerIcon() {
+  return <LineIcon><path d="M3 3.5h10v10H3zM5.5 2v3M10.5 2v3M3 6.5h10" /><path d="m5.5 10 1.6 1.6 3.4-3.4" /></LineIcon>;
+}
+
 export function CharityIcon() {
   return <LineIcon><path d="M8 5.1C7.1 3.7 5 4 5.2 5.6 5.4 6.9 8 8.6 8 8.6s2.6-1.7 2.8-3C11 4 8.9 3.7 8 5.1Z" />
     <path d="M1.8 10.3h2.4l2.4 2.3h4.3c.8 0 1.4-.4 1.8-1.1l1.5-2.4M6.2 10.3h3.2" /></LineIcon>;
@@ -156,7 +161,8 @@ export function TabIcon({ glyph, color, icon }) {
 // fonts are drawn as SVG instead, so they line up in every badge.
 // '🎁' is only a key for the gift drawing; the emoji itself is never shown.
 // '🤲' is only a key for the charity drawing (♡ stays the "coming up" heart).
-const DRAWN_GLYPHS = { '⌂': HomeIcon, '🎁': GiftIcon, '🤲': CharityIcon };
+// '🗓' is only a key for the Daily Planner drawing.
+const DRAWN_GLYPHS = { '⌂': HomeIcon, '🎁': GiftIcon, '🤲': CharityIcon, '🗓': PlannerIcon };
 export function BadgeGlyph({ glyph }) {
   const Drawn = DRAWN_GLYPHS[glyph];
   return Drawn ? <Drawn /> : glyph;

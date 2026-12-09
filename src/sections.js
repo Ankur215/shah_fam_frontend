@@ -9,8 +9,6 @@
 //   shortLabel  – the name under the icon in the phone navigation bar
 //   standalone  – a self-contained module registered in modules.js; Your access
 //                 and User accounts list it automatically
-//   items       – separate sidebar entries for one section's tabs (Notes,
-//                 Reminders and Habits share a page but each gets an entry)
 export const REMINDERS_ICON_COLOR = 'amber';
 export const ACCOUNTS_ICON_COLOR = 'slate';
 
@@ -39,19 +37,14 @@ export const SECTIONS = [
   },
   {
     id: 'notes',
-    label: 'Notes, Reminders, Habits',
-    shortLabel: 'Notes',
-    title: 'Notes, Reminders, Habits',
+    label: 'Daily Planner',
+    shortLabel: 'Planner',
+    title: 'Daily Planner',
     description: 'Write notes, keep reminder lists, and track daily habits.',
-    icon: '✎',
+    icon: '🗓',
     color: 'blue',
     accessPages: ['notes'],
     pages: ['notes'],
-    items: [
-      { view: 'Notes', label: 'Notes', icon: '✎', color: 'blue' },
-      { view: 'Reminders', label: 'Reminders', icon: '◷', color: REMINDERS_ICON_COLOR },
-      { view: 'Habits', label: 'Habits', icon: '✓', color: 'green' },
-    ],
   },
   {
     id: 'documents',

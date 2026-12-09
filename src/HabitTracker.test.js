@@ -96,7 +96,7 @@ test('see all search reveals completed matching habits in their list', async () 
   window.localStorage.removeItem('shahFamily.habits.selectedList');
 });
 
-test('Habits is the fourth tab under Notes, Reminders, Habits and shows its sub-tabs', async () => {
+test('Habits is the fourth tab in the Daily Planner and shows its sub-tabs', async () => {
   global.fetch = jest.fn((url) => Promise.resolve(response(
     url === '/api/habits' ? [habitFixture()] : []
   )));
