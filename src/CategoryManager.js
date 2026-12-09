@@ -9,7 +9,7 @@ import { CATEGORIES_URL, KINDS, KIND_ORDER } from './expensesApi';
 import { CurrencyField, formatMoney, lastUsedCurrency } from './money';
 
 // Budgets are set on top-level expense categories (subcategories count towards their parent's).
-const canBudget = (row, kind) => kind === 'expense' && row.id && !row.parentId;
+const canBudget = (row, kind) => kind === 'expense' && !row.parentId;
 
 export default function CategoryManager({ categories, onChanged, notify }) {
   const [kind, setKind] = useState('expense');

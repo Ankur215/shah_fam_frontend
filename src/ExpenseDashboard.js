@@ -36,17 +36,31 @@ export function PeriodPicker({ period, onChange }) {
   </div>;
 }
 
+// How a card's figure moved since the period before: "↑ 12% vs Feb". For
+// spending, up is shown as bad; for earnings and savings, as good.
+export function compareWith(current, previous, label, upIsGood) {
+  const now = Number(current);
+  const before = Number(previous);
+  if (!(before > 0)) return null;
+  const percent = Math.round(((now - before) / before) * 100);
+  if (percent === 0) return { text: `Same as ${label}`, tone: 'flat', title: `Same as ${label}` };
+  const up = percent > 0;
+  return { text: `${up ? '↑' : '↓'} ${Math.abs(percent)}% vs ${label}`, tone: up === upIsGood ? 'good' : 'bad',
+    title: `${up ? 'Up' : 'Down'} ${Math.abs(percent)}% compared with ${label}` };
+}
+
 export const periodRange = (period) => (period.type === 'range' ? { from: period.from, to: period.to } : monthRange(period.month));
 
 // A summary card in the Gifts and Charity style (icon badge, small label,
 // serif figure): it opens the matching list, or is a plain figure when it mixes kinds.
-function Card({ label, value, detail, glyph, color, tone, onClick }) {
+function Card({ label, value, detail, change, glyph, color, tone, onClick }) {
   const body = <>
     <span className={`charity-summary-icon icon-badge icon-badge-${color}`} aria-hidden="true">{glyph}</span>
     <span className="exp-card-text">
       <span className="summary-label exp-card-label">{label}</span>
       <strong className={`exp-card-value${tone ? ` exp-card-${tone}` : ''}`}>{value}</strong>
       {detail && <small className="exp-card-detail">{detail}</small>}
+      {change && <small className={`exp-card-change exp-change-${change.tone}`} title={change.title}>{change.text}</small>}
     </span>
   </>;
   const className = `exp-card${onClick ? '' : ' exp-card-static'}`;
@@ -107,7 +121,7 @@ function MiniList({ items, empty, onOpen }) {
 }
 
 export default function ExpenseDashboard({
-  view, period, refreshKey, onOpenList, onOpenGiving, onOpenTransaction, onAdd, onRepeat, onSetBudgets,
+  view, period, refreshKey, onOpenList, onOpenGiving, onOpenTransaction, onAdd, onRepeat, onSetBudgets, hasBudgets = false,
 }) {
   const [repeating, setRepeating] = useState(null);
   const [currency, setCurrency] = useState('');
@@ -144,6 +158,9 @@ export default function ExpenseDashboard({
   const net = Number(cards.net);
   const budgets = data.budgets || [];
   const repeat = data.repeat || [];
+  const previous = data.previous;
+  const before = period.type === 'month' ? monthLabel(shiftMonth(period.month, -1), 'short') : 'the period before';
+  const change = (key, upIsGood) => previous && compareWith(cards[key], previous[key], before, upIsGood);
   return <div className="exp-dashboard">
     {data.currencies.length > 1 && <div className="exp-dashboard-bar">
       <label className="exp-currency">Currency
@@ -155,12 +172,12 @@ export default function ExpenseDashboard({
       {' '}{others.map(([code, count]) => `${count} in ${code || 'no currency'}`).join(', ')} not included; amounts are never converted.</p>}
 
     <div className="exp-cards" role="group" aria-label="Summary">
-      <Card label="Total earnings" value={money(cards.income)} glyph="＋" color="blue"
+      <Card label="Total earnings" value={money(cards.income)} glyph="＋" color="blue" change={change('income', true)}
         onClick={() => onOpenList({ ...periodFilters, kind: 'income' })} />
-      <Card label="Total expenses" value={money(cards.expenses)} glyph="−" color="orange"
+      <Card label="Total expenses" value={money(cards.expenses)} glyph="−" color="orange" change={change('expenses', false)}
         detail={Number(cards.giving) > 0 ? `Includes ${money(cards.giving)} gifts & charity` : undefined}
         onClick={() => onOpenList({ ...periodFilters, kind: 'expense' })} />
-      <Card label="Saved" value={money(cards.savings)} glyph="◎" color="green"
+      <Card label="Saved" value={money(cards.savings)} glyph="◎" color="green" change={change('savings', true)}
         detail={cards.savingsRate !== null ? `${cards.savingsRate}% of earnings` : 'No earnings recorded'}
         onClick={() => onOpenList({ ...periodFilters, kind: 'saving' })} />
       <Card label="Left over" value={money(cards.net)} glyph="=" color={net < 0 ? 'red' : 'slate'}
@@ -187,7 +204,9 @@ export default function ExpenseDashboard({
           onOpen={(row) => onOpenList({ ...periodFilters, kind: 'expense', categoryId: row.categoryId })} />
       </section> : onSetBudgets && <section className="tx-panel exp-budget-hint" aria-labelledby="exp-budgets">
         <h3 id="exp-budgets">Budgets</h3>
-        <p className="exp-help">Give a category a monthly budget to see how much of it is left here.</p>
+        <p className="exp-help">{hasBudgets
+          ? `No budgets in ${data.currency || 'this currency'}. Each budget counts spending in the currency it is set in.`
+          : 'Give a category a monthly budget to see how much of it is left here.'}</p>
         <button type="button" className="secondary-button" onClick={onSetBudgets}>Set budgets in Categories</button>
       </section>}
       {repeat.length > 0 && onRepeat && <section className="tx-panel" aria-labelledby="exp-repeat">

@@ -56,7 +56,7 @@ export default function Expenses({
   const [sharing, setSharing] = useState(null);
   const [toast, setToast] = useState(null);
   const refresh = () => setRefreshKey((value) => value + 1);
-  const notify = (message) => setToast({ message, key: Date.now() });
+  const notify = (message, onUndo) => setToast({ message, onUndo, key: Date.now() });
 
   const loadCategories = useCallback(() => fetchCategories().then(setCategories), []);
   useEffect(() => {
@@ -114,12 +114,20 @@ export default function Expenses({
     }
   }
 
-  // Adds a repeating entry again for this month: a copy dated today.
+  // Adds a repeating entry again for this month, on its usual day; Undo removes the copy.
   async function repeatEntry(item) {
     try {
-      await duplicateTransaction(item.id);
+      const copy = await duplicateTransaction(item.id, item.date);
       refresh();
-      notify(`Added “${item.title}” for this month.`);
+      notify(`Added “${item.title}” for this month.`, async () => {
+        try {
+          await deleteTransaction(copy.id);
+          refresh();
+          notify(`Removed “${item.title}”.`);
+        } catch (error) {
+          notify(`Could not undo. ${error.message}`);
+        }
+      });
     } catch (error) {
       notify(`Could not add “${item.title}”. ${error.message}`);
     }
@@ -172,7 +180,8 @@ export default function Expenses({
     {shownTab === 'overview' && <ExpenseDashboard view="family" period={period} refreshKey={refreshKey}
       onOpenList={openList} onOpenGiving={onExtraTab} onOpenTransaction={setDetailId} onAdd={(kind) => setForm({ kind })}
       onRepeat={canEdit ? repeatEntry : undefined}
-      onSetBudgets={categories.canManage ? () => openTab('categories') : undefined} />}
+      onSetBudgets={categories.canManage ? () => openTab('categories') : undefined}
+      hasBudgets={(categories.expense || []).some((category) => category.budget)} />}
     {/* Keys are prefixed: the list and the add form share a parent, and both
         would otherwise be keyed by the kind (e.g. 'income'), leaving a stale copy. */}
     {listKind && <TransactionList key={`list-${listKind}`} kind={listKind} filters={filtersByKind[listKind]}
@@ -200,6 +209,6 @@ export default function Expenses({
     {sharing && <ShareDialog module="expense" itemType="item" item={sharing}
       title={`Share ${sharing.title}`} onClose={() => setSharing(null)}
       privateText="Only you can see this." notice="Only you can delete or share this transaction." />}
-    {toast && <UndoToast key={toast.key} message={toast.message} onDismiss={() => setToast(null)} />}
+    {toast && <UndoToast key={toast.key} message={toast.message} onUndo={toast.onUndo} onDismiss={() => setToast(null)} />}
   </section>;
 }

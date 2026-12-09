@@ -54,6 +54,10 @@ button.exp-card:hover { border-color: var(--family-focus); background: var(--fam
 }
 .exp-card-detail { color: #66706a; font-size: 11px; line-height: 1.2; }
 .exp-card-value.exp-card-negative { color: var(--tx-danger); }
+.exp-card-change { font-size: 11px; font-weight: 600; line-height: 1.2; }
+.exp-change-good { color: var(--exp-saving); }
+.exp-change-bad { color: var(--tx-danger); }
+.exp-change-flat { color: #66706a; }
 @media (max-width: 900px) { .exp-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 740px) {
   .exp-cards { gap: 8px; }

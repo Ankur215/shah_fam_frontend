@@ -505,20 +505,59 @@ test('without budgets, administrators are pointed to Categories', async () => {
   expect(await screen.findByRole('heading', { name: 'Categories' })).toBeInTheDocument();
 });
 
-test('repeating entries can be added again for this month', async () => {
+test('repeating entries are added on their usual day, and can be undone', async () => {
   const calls = mockApi({
     'GET /api/expenses/summary': () => response({ ...SUMMARY, repeat: [
-      { id: 5, kind: 'expense', title: 'Rent', amount: '1000.00', currency: 'USD', lastDate: '2026-02-01' }] }),
+      { id: 5, kind: 'expense', title: 'Rent', amount: '1000.00', currency: 'USD', lastDate: '2026-02-01', date: '2026-03-01' }] }),
     'POST /api/expenses/5/duplicate': () => response({ ...SHOP, id: 77, title: 'Rent' }, 201),
+    'DELETE /api/expenses/77': () => response({}),
   });
   render(<Expenses />);
   const repeat = await screen.findByRole('region', { name: 'Repeat this month' });
-  expect(repeat).toHaveTextContent('Rent');
   expect(repeat).toHaveTextContent('Expense · last added');
   expect(repeat).toHaveTextContent('$1,000.00');
   fireEvent.click(within(repeat).getByRole('button', { name: 'Add Rent for this month' }));
   expect(await screen.findByText('Added “Rent” for this month.')).toBeInTheDocument();
-  expect(calls.some((call) => call.method === 'POST' && call.url === '/api/expenses/5/duplicate')).toBe(true);
+  expect(calls.find((call) => call.method === 'POST' && call.url === '/api/expenses/5/duplicate').body)
+    .toEqual({ date: '2026-03-01' });
+  fireEvent.click(screen.getByRole('button', { name: 'Undo' }));
+  expect(await screen.findByText('Removed “Rent”.')).toBeInTheDocument();
+  expect(calls.some((call) => call.method === 'DELETE' && call.url === '/api/expenses/77')).toBe(true);
+});
+
+test('summary cards compare with the month before', async () => {
+  mockApi({ 'GET /api/expenses/summary': () => response({ ...SUMMARY,
+    previous: { from: '2026-02-01', to: '2026-02-28', income: '4000.00', expenses: '1000.00', savings: '1000.00' } }) });
+  render(<Expenses />);
+  const summary = await screen.findByLabelText('Summary');
+  const month = monthLabel(shiftMonth(thisMonth(), -1), 'short');
+  expect(within(summary).getByRole('button', { name: /Total earnings/ })).toHaveTextContent(`Same as ${month}`);
+  const spent = within(summary).getByText(`↑ 85% vs ${month}`);
+  expect(spent).toHaveClass('exp-change-bad');
+  expect(within(summary).getByText(`↓ 50% vs ${month}`)).toHaveClass('exp-change-bad');
+});
+
+test('the budget hint says when budgets exist only in another currency', async () => {
+  const withBudget = { ...CATEGORIES, expense: [{ ...CATEGORIES.expense[0], budget: { amount: '500.00', currency: 'EUR' } },
+    CATEGORIES.expense[1]] };
+  mockApi({ 'GET /api/expense-categories': () => response(withBudget) });
+  render(<Expenses />);
+  const hint = await screen.findByRole('region', { name: 'Budgets' });
+  await waitFor(() => expect(hint).toHaveTextContent('No budgets in USD.'));
+});
+
+test('a new expense category can be given a budget', async () => {
+  const calls = mockApi({ 'POST /api/expense-categories': () => response({ id: 30 }, 201) });
+  render(<Expenses />);
+  fireEvent.click(await within(screen.getByRole('navigation', { name: 'FinTrack sections' })).findByRole('button', { name: 'Categories' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Add category' }));
+  fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'Pets' } });
+  fireEvent.change(screen.getByLabelText(/Monthly budget/), { target: { value: '60' } });
+  fireEvent.change(screen.getByLabelText('Currency code'), { target: { value: 'USD' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+  await screen.findByText('Category added.');
+  expect(calls.find((call) => call.method === 'POST' && call.url === '/api/expense-categories').body)
+    .toEqual({ name: 'Pets', icon: '', kind: 'expense', parentId: null, budget: { amount: '60', currency: 'USD' } });
 });
 
 test('read-only accounts are not offered repeating entries', async () => {

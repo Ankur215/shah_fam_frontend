@@ -60,7 +60,10 @@ export const fetchCategories = () => apiJson(CATEGORIES_URL);
 export const saveTransaction = (id, payload) => apiJsonMutation(id ? `${EXPENSES_URL}/${id}` : EXPENSES_URL,
   id ? 'PUT' : 'POST', payload);
 export const patchTransaction = (id, payload) => apiJsonMutation(`${EXPENSES_URL}/${id}`, 'PATCH', payload);
-export const duplicateTransaction = (id) => apiJson(`${EXPENSES_URL}/${id}/duplicate`, { method: 'POST' });
+// A copy dated today, or on `date` (YYYY-MM-DD) when given.
+export const duplicateTransaction = (id, date) => (date
+  ? apiJsonMutation(`${EXPENSES_URL}/${id}/duplicate`, 'POST', { date })
+  : apiJson(`${EXPENSES_URL}/${id}/duplicate`, { method: 'POST' }));
 export const deleteTransaction = (id) => apiJson(`${EXPENSES_URL}/${id}`, { method: 'DELETE' });
 export const removeReceipt = (id) => apiJson(`${EXPENSES_URL}/${id}/receipt`, { method: 'DELETE' });
 export const receiptUrl = (id, download = false) => `${EXPENSES_URL}/${id}/receipt${download ? '?download=1' : ''}`;
