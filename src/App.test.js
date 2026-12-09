@@ -96,11 +96,19 @@ afterEach(() => {
 });
 
 // Main tab inside the Daily Planner (the Notes section also has a "Notes" sub-tab).
-// A tab of Expenses (which also holds Gifts and Charity).
-const expensesTab = (name) => within(screen.getByRole('navigation', { name: 'Expenses sections' }))
-  .getByRole('button', { name, exact: true });
+// A tab of Expenses. Gifts and Charity are sub-tabs of its Expenses tab (or
+// main tabs for an account without the Expenses list); this opens that row.
+function expensesTab(name) {
+  const main = within(screen.getByRole('navigation', { name: 'FinTrack sections' }));
+  const tab = main.queryByRole('button', { name, exact: true });
+  if (tab) return tab;
+  if (!screen.queryByRole('navigation', { name: 'Expense types' })) {
+    fireEvent.click(main.getByRole('button', { name: 'Expenses', exact: true }));
+  }
+  return within(screen.getByRole('navigation', { name: 'Expense types' })).getByRole('button', { name, exact: true });
+}
 async function openExpensesTab(name) {
-  fireEvent.click(await findSidebarButton('Expenses'));
+  fireEvent.click(await findSidebarButton('FinTrack'));
   fireEvent.click(expensesTab(name));
 }
 
@@ -129,14 +137,14 @@ test('orders the main sections consistently in navigation and introduction', asy
   render(<App />);
   const nav = await screen.findByRole('navigation', { name: 'Main navigation' });
   const buttons = within(nav).getAllByRole('button');
-  ['Family', 'Household', 'Daily Planner', 'Documents Vault', 'Medical', 'Expenses', 'Travel & Experiences', 'User accounts']
+  ['Family', 'Household', 'Daily Planner', 'Documents Vault', 'Medical', 'FinTrack', 'Travel & Experiences', 'User accounts']
     .forEach((name, index) => expect(buttons[index]).toHaveAccessibleName(name));
   expect(buttons).toHaveLength(8);
 
   await openYourAccess();
   const sections = within(screen.getByRole('dialog', { name: 'Your access' })).getByLabelText('Available sections');
   expect(within(sections).getAllByRole('heading', { level: 4 }).map((heading) => heading.textContent))
-    .toEqual(['Family members & tree', 'Household', 'Daily Planner', 'Documents Vault', 'Medical reports', 'Expenses', 'Gifts', 'Charity', 'Travel & Experiences']);
+    .toEqual(['Family members & tree', 'Household', 'Daily Planner', 'Documents Vault', 'Medical reports', 'FinTrack', 'Gifts', 'Charity', 'Travel & Experiences']);
 });
 
 test('preserves section order for accounts with limited access', async () => {
@@ -149,7 +157,7 @@ test('preserves section order for accounts with limited access', async () => {
   const buttons = within(nav).getAllByRole('button');
   expect(buttons).toHaveLength(4);
   // Charity access alone opens Expenses (its Charity tab).
-  ['Household', 'Daily Planner', 'Medical', 'Expenses']
+  ['Household', 'Daily Planner', 'Medical', 'FinTrack']
     .forEach((name, index) => expect(buttons[index]).toHaveAccessibleName(name));
 });
 
@@ -171,7 +179,7 @@ test('modules keep accessible page titles without repeated banners', async () =>
   for (const [button, heading] of [
     ['Family', 'Family'],
     ['Medical', 'Medical reports'],
-    ['Expenses', 'Expenses'],
+    ['FinTrack', 'FinTrack'],
     ['User accounts', 'User accounts'],
     ['Daily Planner', 'Daily Planner'],
   ]) {
@@ -260,10 +268,10 @@ test('sidebar opens the first tab of family, giving, accounts, and notes', async
   fireEvent.click(within(sidebar).getByRole('button', { name: 'Family', exact: true }));
   expect(screen.getByRole('button', { name: 'Family members' })).toHaveAttribute('aria-pressed', 'true');
 
-  fireEvent.click(within(sidebar).getByRole('button', { name: 'Expenses' }));
+  fireEvent.click(within(sidebar).getByRole('button', { name: 'FinTrack' }));
   fireEvent.click(expensesTab('Charity'));
   expect(expensesTab('Charity')).toHaveAttribute('aria-pressed', 'true');
-  fireEvent.click(within(sidebar).getByRole('button', { name: 'Expenses' }));
+  fireEvent.click(within(sidebar).getByRole('button', { name: 'FinTrack' }));
   expect(expensesTab('Overview')).toHaveAttribute('aria-pressed', 'true');
 
   fireEvent.click(within(sidebar).getByRole('button', { name: 'User accounts' }));
@@ -602,7 +610,7 @@ test('shows only pages granted to a regular user', async () => {
   expect(
     screen.queryByRole('button', { name: 'Family', exact: true })
   ).not.toBeInTheDocument();
-  expect(screen.queryByRole('button', { name: 'Expenses' })).not.toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: 'FinTrack' })).not.toBeInTheDocument();
   expect(screen.queryByRole('button', { name: 'Habits' })).not.toBeInTheDocument();
   expect(global.fetch).not.toHaveBeenCalledWith('/api/family-members');
 });
@@ -699,7 +707,7 @@ test('shows only the gifts and charity modules granted to a regular user', async
   render(<App />);
 
   // Gifts access alone shows Expenses with only its Gifts tab.
-  fireEvent.click(await findSidebarButton('Expenses'));
+  fireEvent.click(await findSidebarButton('FinTrack'));
   expect(expensesTab('Gifts')).toHaveAttribute('aria-pressed', 'true');
   expect(screen.queryByRole('button', { name: 'Overview' })).not.toBeInTheDocument();
   expect(screen.queryByRole('button', { name: 'Charity' })).not.toBeInTheDocument();
@@ -715,13 +723,13 @@ test('opens charity directly when it is the only giving section granted', async 
     url === '/api/auth/me' ? apiResponse({ user }) : apiResponse([])
   ));
   render(<App />);
-  fireEvent.click(await findSidebarButton('Expenses'));
+  fireEvent.click(await findSidebarButton('FinTrack'));
   expect(await screen.findByRole('region', { name: 'Charity' })).toBeInTheDocument();
   expect(screen.getByRole('button', { name: 'Charity' })).toHaveAttribute('aria-pressed', 'true');
   expect(screen.queryByRole('button', { name: 'Gifts', exact: true })).not.toBeInTheDocument();
   expect(screen.queryByRole('button', { name: /record a gift/i })).not.toBeInTheDocument();
   expect(global.fetch).not.toHaveBeenCalledWith('/api/gifts');
-  fireEvent.click(sidebarButton('Expenses'));
+  fireEvent.click(sidebarButton('FinTrack'));
   expect(screen.getByRole('button', { name: 'Charity' })).toHaveAttribute('aria-pressed', 'true');
 });
 
@@ -887,7 +895,7 @@ test('records gifts and charity from their respective panels', async () => {
   await openExpensesTab('Gifts');
   await screen.findByText('No gifts logged yet');
   await waitFor(() => expect(global.fetch).toHaveBeenCalledWith('/api/charity-records'));
-  expect(screen.getByRole('heading', { name: 'Expenses', level: 1 })).toHaveClass('visually-hidden');
+  expect(screen.getByRole('heading', { name: 'FinTrack', level: 1 })).toHaveClass('visually-hidden');
   const giftPanel = screen.getByRole('region', { name: 'Gifts by person' });
   const giftButton = within(giftPanel).getByRole('button', { name: /record a gift/i });
   expect(screen.queryByRole('button', { name: /record charity/i })).not.toBeInTheDocument();
@@ -1941,10 +1949,10 @@ test('each side navigation item opens its first section', async () => {
   expect(screen.getByRole('button', { name: 'Family members' })).toHaveAttribute('aria-pressed', 'true');
 
   // Expenses: Charity, then back to the overview.
-  go('Expenses');
+  go('FinTrack');
   fireEvent.click(expensesTab('Charity'));
   expect(expensesTab('Charity')).toHaveAttribute('aria-pressed', 'true');
-  go('Expenses');
+  go('FinTrack');
   expect(expensesTab('Overview')).toHaveAttribute('aria-pressed', 'true');
 });
 
@@ -1977,7 +1985,7 @@ test('Notes, Reminders and Habits come together with Notes access', async () => 
   expect(within(access.getByLabelText('Available sections')).getAllByRole('heading', { level: 4 })
     .map((heading) => heading.textContent)).toEqual(['Household', 'Daily Planner']);
   expect(within(access.getByLabelText('Sections to request')).getAllByRole('heading', { level: 4 })
-    .map((heading) => heading.textContent)).toEqual(['Family members & tree', 'Documents Vault', 'Medical reports', 'Expenses', 'Gifts', 'Charity', 'Travel & Experiences']);
+    .map((heading) => heading.textContent)).toEqual(['Family members & tree', 'Documents Vault', 'Medical reports', 'FinTrack', 'Gifts', 'Charity', 'Travel & Experiences']);
 });
 
 test('a charity-only account sees Expenses in the sidebar and Charity in Your access', async () => {
@@ -1985,7 +1993,22 @@ test('a charity-only account sees Expenses in the sidebar and Charity in Your ac
   global.fetch = jest.fn((url) => Promise.resolve(url === '/api/auth/me' ? apiResponse({ user }) : apiResponse([])));
   render(<App />);
   const nav = await screen.findByRole('navigation', { name: 'Main navigation' });
-  expect(within(nav).getAllByRole('button').map((button) => button.title)).toEqual(['Household', 'Expenses']);
+  expect(within(nav).getAllByRole('button').map((button) => button.title)).toEqual(['Household', 'FinTrack']);
   expect(within((await openYourAccess()).getByLabelText('Available sections')).getAllByRole('heading', { level: 4 })
     .map((heading) => heading.textContent)).toEqual(['Household', 'Charity']);
+});
+
+test('Gifts and Charity are sub-tabs of the Expenses tab', async () => {
+  render(<App />);
+  fireEvent.click(await findSidebarButton('FinTrack'));
+  const main = within(screen.getByRole('navigation', { name: 'FinTrack sections' }));
+  expect(main.queryByRole('button', { name: 'Gifts', exact: true })).toBeNull();
+  expect(screen.queryByRole('navigation', { name: 'Expense types' })).toBeNull();
+  fireEvent.click(main.getByRole('button', { name: 'Expenses', exact: true }));
+  const types = within(screen.getByRole('navigation', { name: 'Expense types' }));
+  expect(types.getAllByRole('button').map((button) => button.textContent)).toEqual(['Expenses', 'Gifts', 'Charity']);
+  expect(types.getByRole('button', { name: 'Expenses' })).toHaveAttribute('aria-pressed', 'true');
+  fireEvent.click(types.getByRole('button', { name: 'Gifts' }));
+  expect(await screen.findByRole('heading', { name: 'Gifts by person' })).toBeInTheDocument();
+  expect(main.getByRole('button', { name: 'Expenses', exact: true })).toHaveAttribute('aria-pressed', 'true');
 });

@@ -51,7 +51,7 @@ function totalsText(totals, kind) {
 
 export default function TransactionList({
   kind, filters, onFiltersChange, sort, onSortChange, view, onViewChange, categories, categoryById, members,
-  refreshKey, onOpen, onEdit, onDelete, canAdd, onAdd,
+  refreshKey, onOpen, onEdit, onDelete, onShare, canAdd, onAdd,
 }) {
   const [search, setSearch] = useState(filters.q || '');
   const query = useDebounced(search);
@@ -238,7 +238,7 @@ export default function TransactionList({
             {/* Record cards, as in Charity. */}
             <div className="charity-record-list exp-record-list" role="list" aria-label={meta.plural}>
               {items.map((item) => <TransactionEntry key={item.id} item={item} kind={kind} meta={meta}
-                onOpen={onOpen} onEdit={onEdit} onDelete={onDelete} />)}
+                onOpen={onOpen} onEdit={onEdit} onDelete={onDelete} onShare={onShare} />)}
             </div>
             {items.length < result.total && <button type="button" className="secondary-button exp-more-button" disabled={loading}
               onClick={() => setPage((value) => value + 1)}>{loading ? 'Loading…' : `Show more (${result.total - items.length} left)`}</button>}
@@ -250,9 +250,12 @@ export default function TransactionList({
   </section>;
 }
 
+// Who can see a transaction, as on Gifts and Charity records.
+const VISIBILITY = { personal: 'Private', family: 'Family visibility', members: 'Selected members' };
+
 // One transaction as a record card: category icon, title, date and category,
-// what needs attention, and the amount with edit and delete.
-function TransactionEntry({ item, kind, meta, onOpen, onEdit, onDelete }) {
+// who can see it, what needs attention, and the amount with share, edit and delete.
+function TransactionEntry({ item, kind, meta, onOpen, onEdit, onDelete, onShare }) {
   const badge = KIND_BADGES[kind];
   const category = [item.category, item.subcategory].filter(Boolean).join(' › ');
   return <article className="charity-record exp-record" role="listitem">
@@ -273,11 +276,12 @@ function TransactionEntry({ item, kind, meta, onOpen, onEdit, onDelete }) {
             {/* Only what needs attention; everything else is in the details. */}
             {item.status === 'pending' && <span className="exp-status exp-status-pending">{kind === 'saving' ? 'Planned' : 'Pending'}</span>}
             {item.reimbursement === 'pending' && <span className="exp-status exp-status-pending">To reimburse</span>}
-            {!item.isOwner && <span className="exp-status">Shared with you</span>}
+            <span className="giving-visibility-tag">{item.isOwner ? VISIBILITY[item.scope] || 'Private' : 'Shared with you'}</span>
           </div>
         </div>
         <div className="charity-record-actions">
           <strong className={`exp-record-amount exp-amount-${item.kind}`}>{meta.sign}{formatMoney(item.amount, item.currency)}</strong>
+          {item.isOwner && <ActionIconButton action="share" label={`Share ${item.title}`} onClick={() => onShare(item)} />}
           {item.access === 'edit' && <ActionIconButton action="edit" label={`Edit ${item.title}`} onClick={() => onEdit(item)} />}
           {item.isOwner && <ActionIconButton action="delete" label={`Delete ${item.title}`} onClick={() => onDelete(item)} />}
         </div>

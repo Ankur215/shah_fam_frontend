@@ -71,11 +71,11 @@ export const SECTIONS = [
   },
   {
     id: 'expenses',
-    label: 'Expenses',
-    shortLabel: 'Expenses',
-    title: 'Expenses',
+    label: 'FinTrack',
+    shortLabel: 'FinTrack',
+    title: 'FinTrack',
     description: 'Track earnings, savings and expenses with categories, receipts and a monthly overview, plus gifts given and received and charity.',
-    icon: '💳',
+    icon: '👛',
     color: 'yellow',
     // Gifts and Charity are tabs of Expenses, each with its own access.
     accessPages: ['expenses', 'gifts', 'charity'],

@@ -4,7 +4,8 @@ import { localDateString } from './dates';
 
 export const EXPENSES_URL = `${API_URL}/api/expenses`;
 export const CATEGORIES_URL = `${API_URL}/api/expense-categories`;
-export const EXPENSES_ICON = '💳';
+// A key for the drawn wallet (see BadgeGlyph in icons.js).
+export const EXPENSES_ICON = '👛';
 export const EXPENSES_COLOR = 'yellow';
 
 // The three kinds of transaction, each with its own tab. Earnings are stored

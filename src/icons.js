@@ -83,6 +83,12 @@ export function GiftIcon() {
     <path d="M8 6C6.8 3.4 4.4 3.3 4.5 4.8 4.6 6 6.6 6 8 6ZM8 6c1.2-2.6 3.6-2.7 3.5-1.2C11.4 6 9.4 6 8 6Z" /></LineIcon>;
 }
 
+// FinTrack: a wallet, its flap and the clasp pocket on the side.
+export function WalletIcon() {
+  return <LineIcon><path d="M2.5 5.5h10.3c.4 0 .7.3.7.7v6.6c0 .4-.3.7-.7.7H3.2c-.4 0-.7-.3-.7-.7V5.5Z" />
+    <path d="M2.5 5.5 9.6 2.6c.5-.2 1 .2 1 .7v2.2" /><path d="M13.5 8h-2.7a1.2 1.2 0 0 0 0 2.4h2.7" /></LineIcon>;
+}
+
 // A planner page: binder rings, a header rule and a ticked line.
 export function PlannerIcon() {
   return <LineIcon><path d="M3 3.5h10v10H3zM5.5 2v3M10.5 2v3M3 6.5h10" /><path d="m5.5 10 1.6 1.6 3.4-3.4" /></LineIcon>;
@@ -175,8 +181,8 @@ export function TabIcon({ glyph, color, icon }) {
 // fonts are drawn as SVG instead, so they line up in every badge.
 // '🎁' is only a key for the gift drawing; the emoji itself is never shown.
 // '🤲' is only a key for the charity drawing (♡ stays the "coming up" heart).
-// '🗓' is only a key for the Daily Planner drawing.
-const DRAWN_GLYPHS = { '⌂': HomeIcon, '🎁': GiftIcon, '🤲': CharityIcon, '🗓': PlannerIcon };
+// '🗓' is only a key for the Daily Planner drawing; '👛' for the FinTrack wallet.
+const DRAWN_GLYPHS = { '⌂': HomeIcon, '🎁': GiftIcon, '🤲': CharityIcon, '🗓': PlannerIcon, '👛': WalletIcon };
 export function BadgeGlyph({ glyph }) {
   const Drawn = DRAWN_GLYPHS[glyph];
   return Drawn ? <Drawn /> : glyph;

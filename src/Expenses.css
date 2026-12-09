@@ -197,3 +197,8 @@ button.exp-card:hover { border-color: var(--family-focus); background: var(--fam
   .exp-record .charity-record-top { flex-wrap: wrap; }
   .exp-record .charity-record-actions { width: 100%; justify-content: flex-end; }
 }
+
+/* Expenses · Gifts · Charity, under the Expenses tab: a smaller second row. */
+.exp-subtabs { width: fit-content; max-width: 100%; margin-top: -4px; }
+.exp-subtabs button { padding: 5px 11px; font-size: 12px; }
+.exp-subtabs .tab-icon { --icon-badge-size: 18px; }

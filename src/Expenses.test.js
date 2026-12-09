@@ -70,7 +70,7 @@ function mockApi(overrides = {}) {
 
 // Expenses always opens on the overview; this switches to a list tab.
 const TAB_LABELS = { income: 'Earnings', saving: 'Savings', expense: 'Expenses' };
-const openTab = (name) => fireEvent.click(within(screen.getByRole('navigation', { name: 'Expenses sections' }))
+const openTab = (name) => fireEvent.click(within(screen.getByRole('navigation', { name: 'FinTrack sections' }))
   .getByRole('button', { name: TAB_LABELS[name] }));
 const listCalls = (calls) => calls.filter((call) => call.method === 'GET' && call.url.startsWith('/api/expenses?'));
 
@@ -170,9 +170,13 @@ test('lists transactions with totals and limits actions on view-only ones', asyn
   expect(screen.queryByText('Salary', { selector: 'button' })).toBeNull();
   const shared = screen.getByText('Electricity').closest('article');
   expect(shared).toHaveTextContent('Shared with you');
-  expect(within(shared).queryByRole('button', { name: /Edit|Delete|favorites/ })).toBeNull();
+  expect(within(shared).queryByRole('button', { name: /Share|Edit|Delete|favorites/ })).toBeNull();
   // The list stays short: favorite and duplicate live in the details.
   expect(within(row).queryByRole('button', { name: /Duplicate|favorites/ })).toBeNull();
+  // Like Gifts and Charity: who can see it, and a share button for its owner.
+  expect(row).toHaveTextContent('Family visibility');
+  fireEvent.click(within(row).getByRole('button', { name: 'Share Weekly shop' }));
+  expect(await screen.findByRole('dialog', { name: 'Share Weekly shop' })).toBeInTheDocument();
 });
 
 test('filters, search and sorting are sent to the server and can be cleared', async () => {
@@ -415,7 +419,7 @@ test('always opens on the overview, even after a list tab was used', async () =>
   expect(await screen.findByText('Salary', { selector: 'button' })).toBeVisible();
   unmount();
   render(<Expenses />);
-  expect(within(screen.getByRole('navigation', { name: 'Expenses sections' })).getByRole('button', { name: 'Overview' }))
+  expect(within(screen.getByRole('navigation', { name: 'FinTrack sections' })).getByRole('button', { name: 'Overview' }))
     .toHaveAttribute('aria-pressed', 'true');
 });
 

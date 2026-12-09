@@ -1,4 +1,4 @@
-// Expenses: the family's money. An overview (of everything the account can see), then one
+// FinTrack (the Expenses module): the family's money. An overview (of everything the account can see), then one
 // tab each for earnings, savings and expenses (each with its own filters and
 // three views), and category management for administrators. Savings are money
 // set aside and are never counted as spending. Transactions are private to whoever adds
@@ -121,19 +121,32 @@ export default function Expenses({
         onClick={() => setForm({ kind })}>+ {KINDS[kind].label}</button>)}
   </div>;
 
+  // With the Expenses list available, Gifts and Charity are sub-tabs of it;
+  // an account with only Gifts or Charity access gets them as main tabs.
+  const nestExtras = extraTabs.length > 0 && tabs.some((item) => item.id === 'expense');
+  const inExpenseGroup = Boolean(activeExtra) || shownTab === 'expense';
+  const renderExtraTab = (item) => <button type="button" key={item.id} className={activeExtra === item.id ? 'active' : ''}
+    aria-pressed={activeExtra === item.id} onClick={() => onExtraTab(item.id)}>
+    <TabIcon glyph={item.glyph} color={item.color} />{item.label}</button>;
+
   return <section className="page-content expenses-page" aria-labelledby="expenses-heading">
-    <h1 id="expenses-heading" className="visually-hidden">Expenses</h1>
-    <nav className="section-tabs" aria-label="Expenses sections">
+    <h1 id="expenses-heading" className="visually-hidden">FinTrack</h1>
+    <nav className="section-tabs" aria-label="FinTrack sections">
       {tabs.map((item) => {
-        const isOpen = !activeExtra && shownTab === item.id;
+        // With Gifts and Charity nested, the Expenses tab stays open on any of its three.
+        const isOpen = item.id === 'expense' && nestExtras ? inExpenseGroup : !activeExtra && shownTab === item.id;
         return <button type="button" key={item.id} className={isOpen ? 'active' : ''}
           aria-pressed={isOpen} onClick={() => openTab(item.id)}>
           <TabIcon glyph={item.glyph} color={item.color} />{item.label}</button>;
       })}
-      {extraTabs.map((item) => <button type="button" key={item.id} className={activeExtra === item.id ? 'active' : ''}
-        aria-pressed={activeExtra === item.id} onClick={() => onExtraTab(item.id)}>
-        <TabIcon glyph={item.glyph} color={item.color} />{item.label}</button>)}
+      {!nestExtras && extraTabs.map(renderExtraTab)}
     </nav>
+    {/* Gifts and Charity are kinds of spending, so they sit under Expenses. */}
+    {nestExtras && inExpenseGroup && <nav className="section-tabs exp-subtabs" aria-label="Expense types">
+      <button type="button" className={activeExtra ? '' : 'active'} aria-pressed={!activeExtra} onClick={() => openTab('expense')}>
+        <TabIcon glyph="−" color="orange" />Expenses</button>
+      {extraTabs.map(renderExtraTab)}
+    </nav>}
 
     {!activeExtra && canUseExpenses && <>
     {/* On a list tab the add buttons sit beside its search; Categories has none. */}
@@ -148,7 +161,7 @@ export default function Expenses({
     {listKind && <TransactionList key={`list-${listKind}`} kind={listKind} filters={filtersByKind[listKind]}
       onFiltersChange={(next) => setFiltersByKind((previous) => ({ ...previous, [listKind]: next }))} sort={sort} onSortChange={setSort}
       view={listView} onViewChange={setListView} categories={categories} categoryById={categoryById} members={members}
-      refreshKey={refreshKey} onOpen={setDetailId} onEdit={setForm} onDelete={remove}
+      refreshKey={refreshKey} onOpen={setDetailId} onEdit={setForm} onDelete={remove} onShare={setSharing}
       canAdd={canEdit} onAdd={(kind) => setForm({ kind })} />}
     {shownTab === 'categories' && <CategoryManager categories={categories} notify={notify}
       onChanged={() => loadCategories().then(refresh)} />}
