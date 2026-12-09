@@ -181,7 +181,7 @@ export default function Expenses({
       onOpenList={openList} onOpenGiving={onExtraTab} onOpenTransaction={setDetailId} onAdd={(kind) => setForm({ kind })}
       onRepeat={canEdit ? repeatEntry : undefined}
       onSetBudgets={categories.canManage ? () => openTab('categories') : undefined}
-      hasBudgets={(categories.expense || []).some((category) => category.budget)} />}
+      hasBudgets={(categories.expense || []).some((category) => category.budget && category.isActive)} />}
     {/* Keys are prefixed: the list and the add form share a parent, and both
         would otherwise be keyed by the kind (e.g. 'income'), leaving a stale copy. */}
     {listKind && <TransactionList key={`list-${listKind}`} kind={listKind} filters={filtersByKind[listKind]}
