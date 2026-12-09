@@ -8,7 +8,8 @@ import { BadgeGlyph } from './icons';
 
 // One entry per place in the sidebar. `access` is the account permission that
 // opens it: Notes, Reminders and Habits share one permission; Gifts and
-// Charity have one each.
+// Charity have one each. Sorted into the sidebar's section order.
+const sectionIndex = (item) => SECTIONS.findIndex((section) => section.accessPages.includes(item.access));
 const ACCESS_ITEMS = [
   { id: 'family', access: 'family', title: 'Family members & tree', icon: '⌂', color: 'teal',
     description: 'Family profiles, relationships and the family hierarchy.' },
@@ -32,7 +33,7 @@ const ACCESS_ITEMS = [
     id: section.id, access: section.accessPages[0], title: section.title, icon: section.icon,
     color: section.color, description: section.description,
   })),
-];
+].sort((a, b) => sectionIndex(a) - sectionIndex(b));
 
 function AccessGroup({ heading, label, items, status, enabled }) {
   if (!items.length) return null;

@@ -121,14 +121,14 @@ test('orders the main sections consistently in navigation and introduction', asy
   render(<App />);
   const nav = await screen.findByRole('navigation', { name: 'Main navigation' });
   const buttons = within(nav).getAllByRole('button');
-  ['Family', 'Household', 'Notes', 'Reminders', 'Habits', 'Gifts & Giving', 'Medical', 'Travel & Experiences', 'Expenses', 'Documents Vault', 'User accounts']
+  ['Family', 'Household', 'Notes', 'Reminders', 'Habits', 'Documents Vault', 'Medical', 'Gifts & Giving', 'Travel & Experiences', 'Expenses', 'User accounts']
     .forEach((name, index) => expect(buttons[index]).toHaveAccessibleName(name));
   expect(buttons).toHaveLength(11);
 
   await openYourAccess();
   const sections = within(screen.getByRole('dialog', { name: 'Your access' })).getByLabelText('Available sections');
   expect(within(sections).getAllByRole('heading', { level: 4 }).map((heading) => heading.textContent))
-    .toEqual(['Family members & tree', 'Household', 'Notes', 'Reminders', 'Habits', 'Gifts', 'Charity', 'Medical reports', 'Travel & Experiences', 'Expenses', 'Documents Vault']);
+    .toEqual(['Family members & tree', 'Household', 'Notes', 'Reminders', 'Habits', 'Documents Vault', 'Medical reports', 'Gifts', 'Charity', 'Travel & Experiences', 'Expenses']);
 });
 
 test('preserves section order for accounts with limited access', async () => {
@@ -140,7 +140,7 @@ test('preserves section order for accounts with limited access', async () => {
   const nav = await screen.findByRole('navigation', { name: 'Main navigation' });
   const buttons = within(nav).getAllByRole('button');
   expect(buttons).toHaveLength(6);
-  ['Household', 'Notes', 'Reminders', 'Habits', 'Gifts & Giving', 'Medical']
+  ['Household', 'Notes', 'Reminders', 'Habits', 'Medical', 'Gifts & Giving']
     .forEach((name, index) => expect(buttons[index]).toHaveAccessibleName(name));
 });
 
@@ -1972,7 +1972,7 @@ test('Notes, Reminders and Habits come together with Notes access', async () => 
   expect(within(access.getByLabelText('Available sections')).getAllByRole('heading', { level: 4 })
     .map((heading) => heading.textContent)).toEqual(['Household', 'Notes', 'Reminders', 'Habits']);
   expect(within(access.getByLabelText('Sections to request')).getAllByRole('heading', { level: 4 })
-    .map((heading) => heading.textContent)).toEqual(['Family members & tree', 'Gifts', 'Charity', 'Medical reports', 'Travel & Experiences', 'Expenses', 'Documents Vault']);
+    .map((heading) => heading.textContent)).toEqual(['Family members & tree', 'Documents Vault', 'Medical reports', 'Gifts', 'Charity', 'Travel & Experiences', 'Expenses']);
 });
 
 test('a charity-only account sees one Gifts & Giving section in both places', async () => {
