@@ -1,93 +1,399 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import Expenses, { categoryTotals } from './Expenses';
-import { localDateString } from './dates';
+import Expenses from './Expenses';
+import { flattenCategories, monthRange, queryString, shiftMonth } from './expensesApi';
 
-const response = (data, status = 200) => ({
-  ok: status < 400, status, text: async () => JSON.stringify(data),
-});
+const response = (data, status = 200) => ({ ok: status < 400, status, text: async () => JSON.stringify(data) });
 
-const TODAY = localDateString();
-const THIS_MONTH = TODAY.slice(0, 7);
-const GROCERIES = { id: 1, title: 'Weekly shop', amount: '80.00', currency: 'USD', date: TODAY, category: 'Groceries',
-  paymentMethod: 'Card', notes: null, isOwner: true, access: 'edit' };
-const DINNER = { id: 2, title: 'Dinner out', amount: '45.50', currency: 'USD', date: TODAY, category: 'Dining out',
-  paymentMethod: null, notes: 'Birthday', isOwner: true, access: 'edit' };
-const SHARED = { id: 3, title: 'Electricity', amount: '120.00', currency: 'USD', date: TODAY, category: 'Utilities',
-  paymentMethod: 'Bank transfer', notes: null, isOwner: false, access: 'view' };
-const OLD = { id: 4, title: 'School fees', amount: '300.00', currency: 'USD', date: '2020-01-15', category: 'Education',
-  paymentMethod: null, notes: null, isOwner: true, access: 'edit' };
+const CATEGORIES = {
+  canManage: true,
+  expense: [
+    { id: 1, name: 'Food & Dining', icon: '🍽', kind: 'expense', parentId: null, isActive: true, transactionCount: 2,
+      subcategories: [{ id: 2, name: 'Groceries', kind: 'expense', parentId: 1, isActive: true, transactionCount: 1 }] },
+    { id: 3, name: 'Shopping', icon: '🛍', kind: 'expense', parentId: null, isActive: true, transactionCount: 0, subcategories: [] },
+  ],
+  income: [{ id: 9, name: 'Salary', icon: '💼', kind: 'income', parentId: null, isActive: true, transactionCount: 1, subcategories: [] }],
+  saving: [{ id: 20, name: 'Emergency Fund', icon: '☂', kind: 'saving', parentId: null, isActive: true, transactionCount: 1, subcategories: [] }],
+};
+const MEMBERS = [{ id: 50, firstName: 'Asha', lastName: 'Shah', isSelf: true }, { id: 51, firstName: 'Ravi', lastName: 'Shah', isSelf: false }];
+const SHOP = {
+  id: 1, kind: 'expense', title: 'Weekly shop', amount: '80.00', currency: 'USD', date: '2026-03-02', categoryId: 1,
+  category: 'Food & Dining', categoryIcon: '🍽', subcategoryId: 2, subcategory: 'Groceries', paymentMethod: 'Cash',
+  paidByMemberId: 50, paidBy: 'Asha Shah', scope: 'family', memberIds: [], members: [], merchant: 'Bazaar', description: null,
+  tags: [], location: null, notes: null, status: 'pending', reimbursement: 'none', isRecurring: false, isFavorite: false,
+  receipt: null, isOwner: true, access: 'edit',
+};
+const SALARY = { ...SHOP, id: 2, kind: 'income', title: 'Salary', amount: '4000.00', categoryId: 9, category: 'Salary',
+  subcategoryId: null, subcategory: null, scope: 'personal', status: 'paid', merchant: 'Acme' };
+const SHARED = { ...SHOP, id: 3, title: 'Electricity', scope: 'personal', isOwner: false, access: 'view', status: 'paid' };
+const FUND = { ...SHOP, id: 4, kind: 'saving', title: 'Rainy day', amount: '500.00', categoryId: 20, category: 'Emergency Fund',
+  subcategoryId: null, subcategory: null, scope: 'personal', status: 'paid', merchant: 'Savings account' };
+const ALL = [SHOP, SALARY, SHARED, FUND];
+const SUMMARY = {
+  from: '2026-03-01', to: '2026-03-31', view: 'family', currency: 'USD', currencies: ['EUR', 'USD'], otherCurrencies: { EUR: 2 },
+  cards: { income: '4000.00', expenses: '1850.00', savings: '500.00', net: '1650.00', savingsRate: 12.5 },
+  monthly: Array.from({ length: 12 }, (_, index) => ({ month: shiftMonth('2026-03', index - 11), income: index === 11 ? '4000.00' : '0.00',
+    expense: index === 11 ? '1850.00' : '0.00', saving: index === 11 ? '500.00' : '0.00' })),
+  byCategory: [{ categoryId: 1, name: 'Food & Dining', icon: '🍽', amount: '300.00', count: 2 }],
+  recent: [SHOP],
+  upcoming: [{ type: 'subscription', id: 7, title: 'Streaming', date: '2026-03-20', amount: '15.00', currency: 'USD', overdue: false }],
+};
+const DETAIL = { ...SHOP, history: [
+  { action: 'updated', changes: { Amount: ['70.00', '80.00'] }, by: 'Asha Shah', at: '2026-03-03T10:00:00' },
+  { action: 'created', changes: {}, by: 'Asha Shah', at: '2026-03-02T10:00:00' }] };
 
+function mockApi(overrides = {}) {
+  const calls = [];
+  global.fetch = jest.fn((url, options = {}) => {
+    const method = options.method || 'GET';
+    calls.push({ url, method, body: options.body ? JSON.parse(options.body) : undefined });
+    for (const [pattern, handler] of Object.entries(overrides)) {
+      if (`${method} ${url}`.startsWith(pattern)) return Promise.resolve(handler(url, options));
+    }
+    if (url.startsWith('/api/expense-categories')) return Promise.resolve(response(CATEGORIES));
+    if (url.startsWith('/api/expenses/family-members')) return Promise.resolve(response(MEMBERS));
+    if (url.startsWith('/api/expenses/summary')) return Promise.resolve(response(SUMMARY));
+    if (/\/api\/expenses\/\d+$/.test(url) && method === 'GET') return Promise.resolve(response(DETAIL));
+    if (url.startsWith('/api/expenses?') || url === '/api/expenses') {
+      if (method === 'POST') return Promise.resolve(response({ ...SHOP, id: 99, ...JSON.parse(options.body) }, 201));
+      // Like the server: only the requested kind.
+      const kind = new URLSearchParams(url.split('?')[1]).get('kind');
+      const transactions = ALL.filter((item) => !kind || item.kind === kind);
+      const sum = (rows) => (rows.length ? { USD: rows.reduce((total, row) => total + Number(row.amount), 0).toFixed(2) } : {});
+      return Promise.resolve(response({ transactions, total: transactions.length, page: 1, perPage: 50,
+        totals: Object.fromEntries(['expense', 'income', 'saving'].map((name) => [name, sum(transactions.filter((row) => row.kind === name))])),
+        categories: [{ kind: 'expense', categoryId: 1, name: 'Food & Dining', icon: '🍽', currency: 'USD', amount: '160.00', count: 2 }] }));
+    }
+    return Promise.resolve(response({}));
+  });
+  return calls;
+}
+
+const openTab = (name) => window.localStorage.setItem('shahFamily.expenses.tab', JSON.stringify(name));
+const listCalls = (calls) => calls.filter((call) => call.method === 'GET' && call.url.startsWith('/api/expenses?'));
+
+beforeEach(() => window.localStorage.clear());
 afterEach(() => jest.restoreAllMocks());
 
-test('totals expenses per category, largest first', () => {
-  expect(categoryTotals([GROCERIES, DINNER, { ...GROCERIES, id: 9, amount: '20' }, { ...DINNER, id: 8, category: null }])
-    .map((row) => [row.category, row.count])).toEqual([['Groceries', 2], ['Dining out', 1], ['Uncategorized', 1]]);
+test('helpers build queries, month ranges and a category index', () => {
+  expect(queryString({ kind: 'expense', q: '', page: 2, favorite: false })).toBe('?kind=expense&page=2');
+  expect(monthRange('2024-02')).toEqual({ from: '2024-02-01', to: '2024-02-29' });
+  expect(shiftMonth('2026-01', -1)).toBe('2025-12');
+  expect(shiftMonth('2026-12', 1)).toBe('2027-01');
+  const index = flattenCategories(CATEGORIES);
+  expect(index.get(2).parent.name).toBe('Food & Dining');
+  expect(index.get(9).name).toBe('Salary');
+  expect(index.get(20).name).toBe('Emergency Fund');
 });
 
-test('shows this month with a total and category breakdown, filters by month and search, and limits shared ones', async () => {
-  global.fetch = jest.fn(() => Promise.resolve(response([GROCERIES, DINNER, SHARED, OLD])));
+test('overview shows the summary cards and opens filtered transactions from a card', async () => {
+  const calls = mockApi();
   render(<Expenses />);
-  const list = screen.getByRole('region', { name: 'Expense list' });
-  await within(list).findByText('Weekly shop');
-  expect(within(list).queryByText('School fees')).toBeNull();
-  const summary = screen.getByLabelText('Expense summary');
-  expect(summary).toHaveTextContent('$245.50');
-  expect(summary).toHaveTextContent('3 expenses');
-  expect(within(summary).getByRole('list', { name: 'By category' }).textContent).toMatch(/^Utilities.*Groceries.*Dining out/);
+  const summary = await screen.findByLabelText('Summary');
+  expect(within(summary).getByRole('button', { name: /Total earnings\s*\$4,000.00/ })).toBeInTheDocument();
+  expect(within(summary).getByRole('button', { name: /Saved\s*\$500.00\s*12.5% of earnings/ })).toBeInTheDocument();
+  // Left over mixes kinds, so it is a figure, not a link to one list.
+  expect(summary).toHaveTextContent('Left over$1,650.00Earnings minus expenses and savings');
+  expect(within(summary).queryByRole('button', { name: /Left over/ })).toBeNull();
+  // Just the four figures that matter.
+  expect(within(summary).getAllByText(/^(Total earnings|Total expenses|Saved|Left over)$/)).toHaveLength(4);
+  expect(screen.getByRole('region', { name: 'Coming up' })).toHaveTextContent('Streaming');
+  expect(screen.getByText(/2 in EUR not included; amounts are never converted/)).toBeInTheDocument();
+  expect(screen.getByRole('img', { name: /Earnings, savings and expenses by month/ })).toBeInTheDocument();
+  expect(calls.find((call) => call.url.startsWith('/api/expenses/summary')).url).toContain('view=family');
 
-  const shared = within(list).getByText('Electricity').closest('article');
-  expect(shared).toHaveTextContent('Utilities · Bank transfer · Shared with you');
-  expect(within(shared).queryByRole('button', { name: /Edit|Delete|Share/ })).toBeNull();
+  fireEvent.click(screen.getByRole('button', { name: 'Personal' }));
+  await waitFor(() => expect(calls.some((call) => call.url.includes('view=personal'))).toBe(true));
 
-  fireEvent.change(screen.getByLabelText('Period'), { target: { value: '2020-01' } });
-  expect(within(list).getByText('School fees')).toBeInTheDocument();
-  expect(within(list).queryByText('Groceries')).toBeNull();
-  fireEvent.change(screen.getByLabelText('Period'), { target: { value: 'all' } });
-  fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'birthday' } });
-  expect(within(list).getAllByRole('article')).toHaveLength(1);
-  expect(within(list).getByText('Dinner out')).toBeInTheDocument();
+  fireEvent.click(within(await screen.findByLabelText('Summary')).getByRole('button', { name: /Total expenses/ }));
+  await screen.findByText('Weekly shop');
+  expect(screen.getByRole('button', { name: 'Expenses', pressed: true })).toBeInTheDocument();
+  const last = listCalls(calls).at(-1).url;
+  expect(last).toContain('kind=expense');
+  expect(last).toContain('currency=USD');
+  expect(screen.getByRole('list', { name: 'Active filters' })).toHaveTextContent('Currency: USD');
+
+  fireEvent.click(screen.getByRole('button', { name: 'Overview' }));
+  fireEvent.click(within(await screen.findByLabelText('Summary')).getByRole('button', { name: /Saved/ }));
+  await screen.findByText('Rainy day');
+  expect(screen.getByRole('button', { name: 'Savings', pressed: true })).toBeInTheDocument();
+  expect(listCalls(calls).at(-1).url).toContain('kind=saving');
 });
 
-test('adds, edits, shares and deletes expenses', async () => {
-  global.fetch = jest.fn((url, options = {}) => {
-    if (options.method === 'POST') return Promise.resolve(response({ id: 10, ...JSON.parse(options.body), isOwner: true, access: 'edit' }, 201));
-    if (options.method === 'PUT') return Promise.resolve(response({ ...GROCERIES, ...JSON.parse(options.body) }));
-    if (options.method === 'DELETE') return Promise.resolve(response({ id: 2 }));
-    return Promise.resolve(response([GROCERIES, DINNER]));
+test('earnings, savings and expenses each have their own tab and list', async () => {
+  const calls = mockApi();
+  openTab('income');
+  render(<Expenses />);
+  const salary = (await screen.findByText('Salary', { selector: 'button' })).closest('tr');
+  expect(salary).toHaveTextContent('+$4,000.00');
+  expect(screen.getByText(/1 earning/)).toHaveTextContent('Earned $4,000.00');
+  expect(screen.queryByText('Weekly shop')).toBeNull();
+  expect(screen.getByRole('button', { name: '+ Earning' })).toHaveClass('primary-button');
+
+  fireEvent.click(screen.getByRole('button', { name: 'Savings' }));
+  const fund = (await screen.findByText('Rainy day')).closest('tr');
+  expect(fund).toHaveTextContent('Emergency Fund');
+  expect(screen.getByText(/1 saving/)).toHaveTextContent('Saved $500.00');
+  expect(screen.queryByText('Salary', { selector: 'button' })).toBeNull();
+  expect(listCalls(calls).at(-1).url).toContain('kind=saving');
+  // Savings are never reimbursed, so that filter is not offered.
+  expect(screen.queryByLabelText('Reimbursement')).toBeNull();
+  expect(screen.getByRole('button', { name: '+ Saving' })).toHaveClass('primary-button');
+});
+
+test('lists transactions with totals and limits actions on view-only ones', async () => {
+  mockApi();
+  openTab('expense');
+  render(<Expenses />);
+  const row = (await screen.findByText('Weekly shop')).closest('tr');
+  expect(row).toHaveTextContent('Food & Dining › Groceries');
+  expect(row).toHaveTextContent('Pending');
+  expect(within(row).getByRole('button', { name: 'Edit Weekly shop' })).toBeInTheDocument();
+  expect(screen.getByText(/2 expenses/)).toHaveTextContent('Spent $160.00');
+  expect(screen.queryByText('Salary', { selector: 'button' })).toBeNull();
+  const shared = screen.getByText('Electricity').closest('tr');
+  expect(shared).toHaveTextContent('Shared with you');
+  expect(within(shared).queryByRole('button', { name: /Edit|Delete|favorites/ })).toBeNull();
+  // The list stays short: favorite and duplicate live in the details.
+  expect(screen.queryByRole('columnheader', { name: 'Payment' })).toBeNull();
+  expect(within(row).queryByRole('button', { name: /Duplicate|favorites/ })).toBeNull();
+});
+
+test('filters, search and sorting are sent to the server and can be cleared', async () => {
+  const calls = mockApi();
+  openTab('expense');
+  render(<Expenses />);
+  await screen.findByText('Weekly shop');
+  expect(screen.queryByLabelText('Type')).toBeNull();
+  fireEvent.change(screen.getByLabelText('Category'), { target: { value: '1' } });
+  await waitFor(() => expect(listCalls(calls).at(-1).url).toContain('categoryId=1'));
+  fireEvent.change(screen.getByLabelText('Sort'), { target: { value: 'amount_desc' } });
+  await waitFor(() => expect(listCalls(calls).at(-1).url).toContain('sort=amount_desc'));
+  fireEvent.change(screen.getByLabelText('Status'), { target: { value: 'pending' } });
+  await waitFor(() => expect(listCalls(calls).at(-1).url).toContain('status=pending'));
+  fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'bazaar' } });
+  await waitFor(() => expect(listCalls(calls).at(-1).url).toContain('q=bazaar'));
+
+  // Each tab keeps its own filters.
+  fireEvent.click(screen.getByRole('button', { name: 'Earnings' }));
+  await waitFor(() => expect(listCalls(calls).at(-1).url).toMatch(/^\/api\/expenses\?kind=income&sort=amount_desc&per_page=50&page=1$/));
+  expect(screen.getByRole('searchbox')).toHaveValue('');
+  fireEvent.click(screen.getByRole('button', { name: 'Expenses' }));
+  await waitFor(() => expect(screen.getByRole('searchbox')).toHaveValue('bazaar'));
+
+  fireEvent.click(screen.getByRole('button', { name: 'Remove Category filter' }));
+  await waitFor(() => expect(listCalls(calls).at(-1).url).not.toContain('categoryId='));
+  fireEvent.click(screen.getByRole('button', { name: 'Clear all' }));
+  await waitFor(() => expect(listCalls(calls).at(-1).url).not.toContain('status'));
+  expect(listCalls(calls).at(-1).url).toContain('kind=expense');
+  expect(screen.getByRole('searchbox')).toHaveValue('');
+});
+
+test('loads more transactions a page at a time', async () => {
+  const calls = mockApi({
+    'GET /api/expenses?': (url) => response({
+      transactions: url.includes('page=2') ? [SHARED] : [SHOP], total: 2, page: url.includes('page=2') ? 2 : 1, perPage: 50,
+      totals: { expense: {}, income: {}, saving: {} } }),
+  });
+  openTab('expense');
+  render(<Expenses />);
+  await screen.findByText('Weekly shop');
+  fireEvent.click(screen.getByRole('button', { name: 'Show more (1 left)' }));
+  expect(await screen.findByText('Electricity')).toBeInTheDocument();
+  expect(screen.getByText('Weekly shop')).toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: /Show more/ })).toBeNull();
+  expect(listCalls(calls).at(-1).url).toContain('page=2');
+});
+
+test('calendar and category views', async () => {
+  const calls = mockApi();
+  openTab('expense');
+  render(<Expenses />);
+  await screen.findByText('Weekly shop');
+  fireEvent.click(screen.getByRole('button', { name: 'By category' }));
+  await waitFor(() => expect(listCalls(calls).at(-1).url).toContain('groups=category'));
+  const groups = await screen.findByRole('region', { name: 'Expenses by category' });
+  fireEvent.click(within(groups).getByRole('button', { name: /Food & Dining/ }));
+  await waitFor(() => expect(listCalls(calls).at(-1).url).toContain('categoryId=1'));
+
+  fireEvent.click(screen.getByRole('button', { name: 'Calendar' }));
+  await waitFor(() => expect(listCalls(calls).at(-1).url).toContain('per_page=200'));
+  const grid = await screen.findByRole('grid');
+  expect(within(grid).getAllByRole('gridcell').length).toBeGreaterThanOrEqual(28);
+});
+
+test('adds an expense in a few steps, with the signed-in member as payer', async () => {
+  const calls = mockApi();
+  render(<Expenses />);
+  await screen.findByLabelText('Summary');
+  fireEvent.click(screen.getByRole('button', { name: '+ Expense' }));
+  const dialog = await screen.findByRole('dialog', { name: 'Add expense' });
+  await waitFor(() => expect(within(dialog).getByLabelText('Paid by')).toHaveValue('50'));
+  fireEvent.change(within(dialog).getByLabelText('Amount'), { target: { value: '12.5' } });
+  fireEvent.change(within(dialog).getByLabelText('What for'), { target: { value: 'Coffee' } });
+  fireEvent.change(within(dialog).getByLabelText('Category'), { target: { value: '1' } });
+  fireEvent.change(within(dialog).getByLabelText(/Subcategory/), { target: { value: '2' } });
+  fireEvent.click(within(dialog).getByLabelText('Whole family'));
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Save expense' }));
+  await screen.findByText('Saved “Coffee”.');
+  const post = calls.find((call) => call.method === 'POST');
+  expect(post.body).toMatchObject({ kind: 'expense', title: 'Coffee', amount: '12.5', categoryId: 1, subcategoryId: 2,
+    paidByMemberId: 50, scope: 'family', status: 'paid', reimbursement: 'none' });
+  // Fields the form does not show are left out, so an edit never clears them.
+  expect(post.body).not.toHaveProperty('tags');
+  expect(post.body).not.toHaveProperty('location');
+  expect(screen.queryByRole('dialog')).toBeNull();
+});
+
+test('earnings use earning categories, and selected members must be chosen', async () => {
+  const calls = mockApi();
+  render(<Expenses />);
+  await screen.findByLabelText('Summary');
+  fireEvent.click(screen.getByRole('button', { name: '+ Earning' }));
+  const dialog = await screen.findByRole('dialog', { name: 'Add earning' });
+  expect(within(dialog).getByLabelText('Category')).toHaveTextContent('Salary');
+  expect(within(dialog).getByLabelText('Category')).not.toHaveTextContent('Shopping');
+  fireEvent.change(within(dialog).getByLabelText('Amount'), { target: { value: '100' } });
+  fireEvent.change(within(dialog).getByLabelText('What it was'), { target: { value: 'Refund' } });
+  fireEvent.click(within(dialog).getByLabelText('Selected members'));
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Save earning' }));
+  expect(await within(dialog).findByRole('alert')).toHaveTextContent('Choose the family members it belongs to.');
+  fireEvent.change(within(dialog).getByLabelText('Add a member'), { target: { value: '51' } });
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Save earning' }));
+  await waitFor(() => expect(calls.find((call) => call.method === 'POST')?.body)
+    .toMatchObject({ kind: 'income', scope: 'members', memberIds: [51], status: 'paid' }));
+});
+
+test('adds a saving with savings categories, which can be planned ahead', async () => {
+  const calls = mockApi();
+  openTab('saving');
+  render(<Expenses />);
+  await screen.findByText('Rainy day');
+  fireEvent.click(screen.getByRole('button', { name: '+ Saving' }));
+  const dialog = await screen.findByRole('dialog', { name: 'Add saving' });
+  const category = within(dialog).getByLabelText('Category');
+  expect(category).toHaveTextContent('Emergency Fund');
+  expect(category).not.toHaveTextContent('Salary');
+  expect(within(dialog).getByLabelText('Saved by')).toBeInTheDocument();
+  expect(within(dialog).queryByLabelText('Reimbursement')).toBeNull();
+  fireEvent.change(within(dialog).getByLabelText('Amount'), { target: { value: '250' } });
+  fireEvent.change(within(dialog).getByLabelText('What for'), { target: { value: 'Top-up' } });
+  fireEvent.change(category, { target: { value: '20' } });
+  fireEvent.change(within(dialog).getByLabelText('Status'), { target: { value: 'pending' } });
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Save saving' }));
+  await screen.findByText('Saved “Top-up”.');
+  expect(calls.find((call) => call.method === 'POST').body).toMatchObject({ kind: 'saving', title: 'Top-up', categoryId: 20,
+    status: 'pending', reimbursement: 'none' });
+});
+
+test('details show history and run quick actions, duplicate and delete', async () => {
+  const calls = mockApi({
+    'PATCH /api/expenses/1': () => response({ ...SHOP, status: 'paid' }),
+    'POST /api/expenses/1/duplicate': () => response({ ...SHOP, id: 5, status: 'paid' }, 201),
+    'DELETE /api/expenses/1': () => response({ id: 1 }),
   });
   jest.spyOn(window, 'confirm').mockReturnValue(true);
+  openTab('expense');
   render(<Expenses />);
-  const list = screen.getByRole('region', { name: 'Expense list' });
-  await within(list).findByText('Weekly shop');
+  fireEvent.click(await screen.findByRole('button', { name: 'Weekly shop' }));
+  const dialog = await screen.findByRole('dialog', { name: 'Weekly shop' });
+  const history = await within(dialog).findByRole('region', { name: 'History' });
+  expect(history).toHaveTextContent('Changed by Asha Shah');
+  expect(history).toHaveTextContent('Amount: 70.00 → 80.00');
+  expect(within(dialog).getByRole('region', { name: 'Receipt' })).toHaveTextContent('No receipt attached.');
 
-  fireEvent.click(screen.getByRole('button', { name: 'Add expense' }));
-  let dialog = screen.getByRole('dialog', { name: 'Add expense' });
-  expect(within(dialog).getByLabelText('Date')).toHaveValue(TODAY);
-  fireEvent.change(within(dialog).getByLabelText('What'), { target: { value: 'Bus pass' } });
-  fireEvent.submit(within(dialog).getByRole('button', { name: 'Save expense' }).closest('form'));
-  expect(within(dialog).getByRole('alert')).toHaveTextContent('Enter an amount greater than zero.');
-  fireEvent.change(within(dialog).getByLabelText('Amount'), { target: { value: '30' } });
-  fireEvent.change(within(dialog).getByLabelText('Currency code'), { target: { value: 'usd' } });
-  fireEvent.change(within(dialog).getByLabelText(/^Category/), { target: { value: 'Transport' } });
-  fireEvent.click(within(dialog).getByRole('button', { name: 'Save expense' }));
-  expect(await within(list).findByText('Bus pass')).toBeInTheDocument();
-  const post = global.fetch.mock.calls.find(([, options]) => options?.method === 'POST');
-  expect(JSON.parse(post[1].body)).toEqual({
-    title: 'Bus pass', amount: '30', currency: 'USD', date: TODAY, category: 'Transport', paymentMethod: '', notes: '',
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Mark as paid' }));
+  await waitFor(() => expect(calls.find((call) => call.method === 'PATCH').body).toEqual({ status: 'paid' }));
+  await waitFor(() => expect(within(dialog).getByRole('button', { name: 'Mark as reimbursed' })).toBeEnabled());
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Mark as reimbursed' }));
+  await waitFor(() => expect(calls.filter((call) => call.method === 'PATCH').at(-1).body).toEqual({ reimbursement: 'reimbursed' }));
+
+  await waitFor(() => expect(within(dialog).getByRole('button', { name: 'Duplicate' })).toBeEnabled());
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Duplicate' }));
+  expect(await screen.findByRole('dialog', { name: 'Edit expense' })).toBeInTheDocument();
+  expect(screen.getByText(/Copied “Weekly shop” with today’s date/)).toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+
+  fireEvent.click(screen.getByRole('button', { name: 'Delete Weekly shop' }));
+  await screen.findByText('Deleted “Weekly shop”.');
+  expect(calls.some((call) => call.method === 'DELETE' && call.url === '/api/expenses/1')).toBe(true);
+});
+
+test('shows a receipt preview and removes it after confirming', async () => {
+  const withReceipt = { ...DETAIL, receipt: { id: 4, name: 'Receipt', mimeType: 'image/png', size: 2048 } };
+  const calls = mockApi({
+    'GET /api/expenses/1': () => response(withReceipt),
+    'DELETE /api/expenses/1/receipt': () => response({ ...SHOP, receipt: null }),
   });
-  expect(screen.getByLabelText('Period')).toHaveValue(THIS_MONTH);
+  const confirm = jest.spyOn(window, 'confirm').mockReturnValueOnce(false).mockReturnValue(true);
+  openTab('expense');
+  render(<Expenses />);
+  fireEvent.click(await screen.findByRole('button', { name: 'Weekly shop' }));
+  const receipt = await screen.findByRole('region', { name: 'Receipt' });
+  await within(receipt).findByRole('img', { name: 'Receipt for Weekly shop' });
+  expect(within(receipt).getByRole('link', { name: 'Download' })).toHaveAttribute('href', '/api/expenses/1/receipt?download=1');
+  fireEvent.click(within(receipt).getByRole('button', { name: 'Remove' }));
+  expect(calls.some((call) => call.method === 'DELETE')).toBe(false);
+  fireEvent.click(within(receipt).getByRole('button', { name: 'Remove' }));
+  await waitFor(() => expect(calls.some((call) => call.method === 'DELETE' && call.url.endsWith('/receipt'))).toBe(true));
+  expect(confirm).toHaveBeenCalledTimes(2);
+});
 
-  fireEvent.click(screen.getByRole('button', { name: 'Edit Weekly shop' }));
-  dialog = screen.getByRole('dialog', { name: 'Edit expense' });
-  expect(within(dialog).getByLabelText('Amount')).toHaveValue(80);
-  fireEvent.change(within(dialog).getByLabelText('What'), { target: { value: 'Big grocery run' } });
-  fireEvent.click(within(dialog).getByRole('button', { name: 'Save expense' }));
-  expect(await within(list).findByText('Big grocery run')).toBeInTheDocument();
+test('administrators manage categories; deleting a used one asks where its transactions go', async () => {
+  const calls = mockApi({
+    'DELETE /api/expense-categories/1': () => response({ id: 1, moved: 2 }),
+    'PUT /api/expense-categories/order': () => response({ ids: [3, 1] }),
+  });
+  render(<Expenses />);
+  fireEvent.click(await screen.findByRole('button', { name: 'Categories' }));
+  const manager = await screen.findByRole('region', { name: 'Categories' });
+  expect(manager).toHaveTextContent('Food & Dining · 2 transactions');
+  fireEvent.click(within(manager).getByRole('button', { name: 'Savings' }));
+  expect(manager).toHaveTextContent('Emergency Fund');
+  fireEvent.click(within(manager).getByRole('button', { name: 'Expenses' }));
+  fireEvent.click(within(manager).getByRole('button', { name: 'Move Shopping up' }));
+  await waitFor(() => expect(calls.find((call) => call.method === 'PUT').body).toEqual({ ids: [3, 1] }));
 
-  fireEvent.click(screen.getByRole('button', { name: 'Delete Dinner out' }));
-  await waitFor(() => expect(within(list).queryByText('Dinner out')).toBeNull());
-  expect(global.fetch).toHaveBeenCalledWith('/api/expenses/2', { method: 'DELETE' });
+  await waitFor(() => expect(within(manager).getAllByRole('button', { name: 'Delete' })[0]).toBeEnabled());
+  fireEvent.click(within(manager).getAllByRole('button', { name: 'Delete' })[0]);
+  const dialog = await screen.findByRole('dialog', { name: 'Delete Food & Dining' });
+  expect(dialog).toHaveTextContent('2 transactions use this category.');
+  const target = within(dialog).getByLabelText('Move to');
+  expect(within(target).queryByRole('option', { name: 'Food & Dining › Groceries' })).toBeNull();
+  fireEvent.change(target, { target: { value: '3' } });
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Move and delete' }));
+  await screen.findByText('Deleted “Food & Dining”.');
+  expect(calls.some((call) => call.method === 'DELETE' && call.url === '/api/expense-categories/1?reassignTo=3')).toBe(true);
+});
 
-  fireEvent.click(screen.getByRole('button', { name: 'Share Big grocery run' }));
-  expect(await screen.findByRole('dialog', { name: 'Share Big grocery run' })).toBeInTheDocument();
+test('people who are not administrators do not see category management', async () => {
+  mockApi({ 'GET /api/expense-categories': () => response({ ...CATEGORIES, canManage: false }) });
+  render(<Expenses />);
+  await screen.findByLabelText('Summary');
+  await waitFor(() => expect(global.fetch).toHaveBeenCalledWith('/api/expense-categories'));
+  expect(screen.queryByRole('button', { name: 'Categories' })).toBeNull();
+});
+
+test('a search from Search everything opens matching transactions in their tab', async () => {
+  const calls = mockApi();
+  render(<Expenses searchRequest={{ query: 'bazaar', section: 'expenses' }} />);
+  await screen.findByText('Weekly shop');
+  expect(listCalls(calls).at(-1).url).toContain('q=bazaar');
+  expect(screen.getByRole('searchbox')).toHaveValue('bazaar');
+  expect(screen.getByRole('button', { name: 'Expenses', pressed: true })).toBeInTheDocument();
+});
+
+test('a search whose first match is an earning opens the Earnings tab', async () => {
+  const calls = mockApi({ 'GET /api/expenses?q=acme&per_page=1': () => response({ transactions: [SALARY], total: 1 }) });
+  render(<Expenses searchRequest={{ query: 'acme', section: 'expenses' }} />);
+  expect(await screen.findByRole('button', { name: 'Earnings', pressed: true })).toBeInTheDocument();
+  await waitFor(() => expect(listCalls(calls).at(-1).url).toContain('kind=income'));
+  expect(listCalls(calls).at(-1).url).toContain('q=acme');
+});
+
+test('shows an empty state with a way to start', async () => {
+  mockApi({ 'GET /api/expenses/summary': () => response({ ...SUMMARY, currencies: [], otherCurrencies: {} }) });
+  render(<Expenses />);
+  expect(await screen.findByText('No transactions yet')).toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button', { name: 'Add your first expense' }));
+  expect(await screen.findByRole('dialog', { name: 'Add expense' })).toBeInTheDocument();
 });

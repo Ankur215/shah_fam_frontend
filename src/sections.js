@@ -91,7 +91,7 @@ export const SECTIONS = [
     label: 'Expenses',
     shortLabel: 'Expenses',
     title: 'Expenses',
-    description: 'Track what the family spends, by month and category, and share it with family.',
+    description: 'Track earnings, savings and expenses, personal or shared, with categories, receipts and a monthly overview.',
     icon: '💳',
     color: 'yellow',
     accessPages: ['expenses'],

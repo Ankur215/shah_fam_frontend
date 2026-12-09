@@ -1,262 +1,153 @@
-// Expenses: money the family spends, by month and category. Private to
-// whoever adds them, and shareable one by one or as a whole section.
-// A standalone module (see modules.js); it stands apart from Travel for now.
-import { useEffect, useState } from 'react';
-import FormDialog from './FormDialog';
-import { API_URL, apiJson } from './api';
-import { downloadCsv } from './csv';
-import { formatDate, localDateString } from './dates';
-import { ActionIconButton, AddIcon, DownloadIcon } from './icons';
-import { CurrencyField, formatMoney, formatTotals, lastUsedCurrency, rememberCurrency } from './money';
-import EmptyState from './EmptyState';
+// Expenses: the family's money. An overview (personal or family), then one
+// tab each for earnings, savings and expenses (each with its own filters and
+// three views), and category management for administrators. Savings are money
+// set aside and are never counted as spending. Transactions are private to whoever adds
+// them unless they belong to the family or to chosen members, or are shared.
+// A standalone module (see modules.js).
+import { useCallback, useEffect, useState } from 'react';
+import CategoryManager from './CategoryManager';
+import ExpenseDashboard from './ExpenseDashboard';
 import ShareDialog from './Sharing';
+import TransactionDetail from './TransactionDetail';
+import TransactionForm from './TransactionForm';
+import TransactionList from './TransactionList';
+import UndoToast from './UndoToast';
+import { API_URL, apiJson } from './api';
+import { TabIcon } from './icons';
+import usePersistentState from './persistentState';
+import {
+  EXPENSES_COLOR, EXPENSES_ICON, KINDS, KIND_ORDER, deleteTransaction, duplicateTransaction, fetchCategories,
+  fetchTransactions, flattenCategories, thisMonth,
+} from './expensesApi';
+import './Expenses.css';
 
-const endpoint = `${API_URL}/api/expenses`;
+export { EXPENSES_COLOR, EXPENSES_ICON };
 
-export const EXPENSES_ICON = '💳';
-export const EXPENSES_COLOR = 'yellow';
-export const EXPENSE_CATEGORIES = [
-  'Groceries', 'Dining out', 'Housing', 'Utilities', 'Transport', 'Fuel', 'Health', 'Insurance',
-  'Education', 'Childcare', 'Shopping', 'Clothing', 'Entertainment', 'Subscriptions', 'Travel',
-  'Gifts', 'Personal care', 'Home maintenance', 'Pets', 'Taxes', 'Other',
+const TABS = [
+  { id: 'overview', label: 'Overview', glyph: '◔', color: 'yellow' },
+  { id: 'income', label: 'Earnings', glyph: '＋', color: 'blue', kind: 'income' },
+  { id: 'saving', label: 'Savings', glyph: '◎', color: 'green', kind: 'saving' },
+  { id: 'expense', label: 'Expenses', glyph: '−', color: 'orange', kind: 'expense' },
+  { id: 'categories', label: 'Categories', glyph: '▦', color: 'slate', adminOnly: true },
 ];
-export const PAYMENT_METHODS = ['Cash', 'Credit card', 'Debit card', 'Bank transfer', 'Online wallet', 'Cheque'];
-const ALL = 'all';
-const UNCATEGORIZED = 'Uncategorized';
-
-const monthOf = (date) => date.slice(0, 7);
-function monthLabel(month) {
-  const [year, number] = month.split('-').map(Number);
-  return new Intl.DateTimeFormat('en', { month: 'long', year: 'numeric', timeZone: 'UTC' })
-    .format(new Date(Date.UTC(year, number - 1, 1)));
-}
-
-// Totals per category for the shown expenses, largest first (by item count
-// when currencies differ), as [{ category, total, count }].
-export function categoryTotals(items) {
-  const groups = new Map();
-  items.forEach((item) => {
-    const category = item.category || UNCATEGORIZED;
-    groups.set(category, [...(groups.get(category) || []), item]);
-  });
-  return [...groups.entries()].map(([category, rows]) => ({
-    category, total: formatTotals(rows), count: rows.length,
-    sum: rows.reduce((sum, row) => sum + Number(row.amount), 0),
-  })).sort((a, b) => b.sum - a.sum || a.category.localeCompare(b.category));
-}
-
-function Suggestions({ id, values }) {
-  return <datalist id={id}>{values.map((value) => <option key={value} value={value} />)}</datalist>;
-}
+const NO_FILTERS = { income: {}, saving: {}, expense: {} };
+const VIEWS = ['list', 'calendar', 'category'];
 
 export default function Expenses({ canEdit = true, searchRequest }) {
-  const [items, setItems] = useState([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState('');
-  const [attempt, setAttempt] = useState(0);
-  const [editing, setEditing] = useState(null);
+  const [tab, setTab] = usePersistentState('expenses.tab', 'overview', (value) => TABS.some((item) => item.id === value));
+  const [overview, setOverview] = usePersistentState('expenses.overview', 'family', (value) => ['personal', 'family'].includes(value));
+  const [listView, setListView] = usePersistentState('expenses.listView', 'list', (value) => VIEWS.includes(value));
+  const [period, setPeriod] = useState({ type: 'month', month: thisMonth() });
+  const [filtersByKind, setFiltersByKind] = useState(NO_FILTERS);
+  const [sort, setSort] = useState('newest');
+  const [categories, setCategories] = useState({ expense: [], income: [], canManage: false });
+  const [members, setMembers] = useState([]);
+  const [setupError, setSetupError] = useState('');
+  const [refreshKey, setRefreshKey] = useState(0);
+  const [form, setForm] = useState(null);
+  const [detailId, setDetailId] = useState(null);
   const [sharing, setSharing] = useState(null);
-  const [search, setSearch] = useState('');
-  const [period, setPeriod] = useState(monthOf(localDateString()));
-  const [busy, setBusy] = useState(false);
-  const [formError, setFormError] = useState('');
-  const today = localDateString();
+  const [toast, setToast] = useState(null);
+  const refresh = () => setRefreshKey((value) => value + 1);
+  const notify = (message) => setToast({ message, key: Date.now() });
 
+  const loadCategories = useCallback(() => fetchCategories().then(setCategories), []);
   useEffect(() => {
-    if (searchRequest) {
-      setSearch(searchRequest.query);
-      setPeriod(ALL);
-    }
-  }, [searchRequest]);
+    Promise.all([loadCategories(), apiJson(`${API_URL}/api/expenses/family-members`).then(setMembers)])
+      .catch((error) => setSetupError(`Some details could not be loaded. ${error.message}`));
+  }, [loadCategories]);
 
+  // A search from "Search everything" opens the tab of the first match.
   useEffect(() => {
-    let current = true;
-    setLoading(true);
-    setError('');
-    apiJson(endpoint).then((data) => {
-      if (!Array.isArray(data)) throw new Error('Unexpected response from the server.');
-      if (current) setItems(data);
-    }).catch((failure) => {
-      if (current) setError(`Could not load expenses. ${failure.message}`);
-    }).finally(() => {
-      if (current) setLoading(false);
-    });
-    return () => { current = false; };
-  }, [attempt]);
+    if (!searchRequest) return;
+    const q = searchRequest.query;
+    fetchTransactions({ q, per_page: 1 }).then((data) => data.transactions[0]?.kind).catch(() => null)
+      .then((kind) => openList({ kind: KINDS[kind] ? kind : 'expense', q }));
+  }, [searchRequest]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  async function save(event) {
-    event.preventDefault();
-    const form = new FormData(event.currentTarget);
-    const value = (key) => (form.get(key) || '').trim();
-    if (!value('title')) return setFormError('Enter what it was for.');
-    if (!(Number(value('amount')) > 0)) return setFormError('Enter an amount greater than zero.');
-    if (!value('date')) return setFormError('Enter the date.');
-    setBusy(true);
-    setFormError('');
-    try {
-      const saved = await apiJson(editing.id ? `${endpoint}/${editing.id}` : endpoint, {
-        method: editing.id ? 'PUT' : 'POST',
-        body: JSON.stringify({
-          title: value('title'), amount: value('amount'), currency: value('currency').toUpperCase(),
-          date: value('date'), category: value('category'), paymentMethod: value('paymentMethod'),
-          notes: value('notes'),
-        }),
-      });
-      rememberCurrency(saved.currency);
-      setItems((previous) => (editing.id
-        ? previous.map((item) => (item.id === saved.id ? saved : item))
-        : [saved, ...previous]));
-      // Show the month the expense was saved in.
-      if (period !== ALL) setPeriod(monthOf(saved.date));
-      setEditing(null);
-    } catch (saveError) {
-      setFormError(`Could not save expense. ${saveError.message}`);
-    } finally {
-      setBusy(false);
-    }
+  const categoryById = flattenCategories(categories);
+  const tabs = TABS.filter((item) => !item.adminOnly || categories.canManage);
+  const shownTab = tabs.some((item) => item.id === tab) ? tab : 'overview';
+  const listKind = tabs.find((item) => item.id === shownTab)?.kind;
+  const mainKind = listKind || 'expense';
+
+  // Opens a kind's tab with these filters (from the overview's cards and charts).
+  function openList({ kind = 'expense', ...nextFilters }) {
+    setFiltersByKind((previous) => ({ ...previous, [kind]: nextFilters }));
+    setListView('list');
+    setTab(kind);
   }
 
   async function remove(item) {
-    if (!window.confirm(`Delete "${item.title}"?`)) return;
-    setBusy(true);
-    setError('');
+    if (!window.confirm(`Delete “${item.title}”? This cannot be undone.`)) return;
     try {
-      await apiJson(`${endpoint}/${item.id}`, { method: 'DELETE' });
-      setItems((previous) => previous.filter((other) => other.id !== item.id));
-    } catch (deleteError) {
-      setError(`Could not delete expense. ${deleteError.message}`);
-    } finally {
-      setBusy(false);
+      await deleteTransaction(item.id);
+      setDetailId(null);
+      refresh();
+      notify(`Deleted “${item.title}”.`);
+    } catch (error) {
+      notify(`Could not delete. ${error.message}`);
     }
   }
 
-  // Newest first; the server's order, kept after local adds and edits.
-  const ordered = [...items].sort((a, b) => (a.date === b.date ? b.id - a.id : a.date < b.date ? 1 : -1));
-  const months = [...new Set([monthOf(today), ...items.map((item) => monthOf(item.date))])].sort().reverse();
-  const query = search.trim().toLowerCase();
-  const shown = ordered.filter((item) => (period === ALL || monthOf(item.date) === period)
-    && (!query || [item.title, item.category, item.paymentMethod, item.notes].filter(Boolean).join(' ').toLowerCase().includes(query)));
-  const total = formatTotals(shown);
-  const byCategory = categoryTotals(shown);
-  const usedCategories = [...new Set(items.map((item) => item.category).filter(Boolean))];
-  const periodName = period === ALL ? 'all time' : monthLabel(period);
-
-  function exportCsv() {
-    downloadCsv(`expenses-${period === ALL ? 'all' : period}.csv`,
-      ['Date', 'What', 'Amount', 'Currency', 'Category', 'Payment method', 'Notes', 'Shared with you'],
-      shown.map((item) => [item.date, item.title, item.amount, item.currency, item.category, item.paymentMethod,
-        item.notes, item.isOwner ? '' : 'Yes']));
+  async function duplicate(item) {
+    try {
+      const copy = await duplicateTransaction(item.id);
+      setDetailId(null);
+      refresh();
+      setForm(copy);
+      notify(`Copied “${item.title}” with today’s date. Adjust it if needed.`);
+    } catch (error) {
+      notify(`Could not duplicate. ${error.message}`);
+    }
   }
 
-  return <section className="page-content">
-    <h1 className="visually-hidden">Expenses</h1>
-    <section className="family-list-section important-dates expenses" aria-labelledby="expenses-heading">
-      <h2 id="expenses-heading" className="visually-hidden">Expense list</h2>
-      <div className="members-panel nr-search-panel family-list-toolbar">
-        <div className="member-toolbar nr-search-toolbar">
-          <label className="search-box">
-            <span className="search-icon" aria-hidden="true">⌕</span>
-            <span className="visually-hidden">Search expenses</span>
-            <input type="search" placeholder="Search by what, category, or payment method..." value={search}
-              onChange={(event) => setSearch(event.target.value)} />
-          </label>
-          <div className="nr-search-actions">
-            <label className="expense-period">
-              <span className="visually-hidden">Period</span>
-              <select value={period} onChange={(event) => setPeriod(event.target.value)}>
-                {months.map((month) => <option key={month} value={month}>{monthLabel(month)}</option>)}
-                <option value={ALL}>All time</option>
-              </select>
-            </label>
-            <button type="button" className="secondary-button" disabled={!shown.length} onClick={exportCsv}
-              aria-label="Export shown expenses as CSV"><DownloadIcon />CSV</button>
-            {canEdit && <button aria-label="Add expense" className="primary-button" type="button" disabled={busy} onClick={() => {
-              setFormError('');
-              setEditing({});
-            }}><AddIcon />Expense</button>}
-          </div>
-        </div>
-      </div>
+  return <section className="page-content expenses-page" aria-labelledby="expenses-heading">
+    <h1 id="expenses-heading" className="visually-hidden">Expenses</h1>
+    <nav className="section-tabs" aria-label="Expenses sections">
+      {tabs.map((item) => <button type="button" key={item.id} className={shownTab === item.id ? 'active' : ''}
+        aria-pressed={shownTab === item.id} onClick={() => setTab(item.id)}>
+        <TabIcon glyph={item.glyph} color={item.color} />{item.label}</button>)}
+    </nav>
 
-      {!loading && shown.length > 0 && <div className="members-panel expense-summary" aria-label="Expense summary">
-        <div className="expense-summary-total">
-          <span>Spent in {periodName}</span>
-          <strong>{total}</strong>
-          <span>{shown.length} {shown.length === 1 ? 'expense' : 'expenses'}</span>
-        </div>
-        <ul className="expense-categories" aria-label="By category">
-          {byCategory.map((row) => <li key={row.category}>
-            <span>{row.category}</span> <strong>{row.total}</strong>
-          </li>)}
-        </ul>
+    <div className="exp-header">
+      {shownTab === 'overview' && <div className="exp-view-switch" role="group" aria-label="Overview for">
+        {[['personal', 'Personal'], ['family', 'Family']].map(([value, label]) => <button key={value} type="button"
+          aria-pressed={overview === value} className={overview === value ? 'active' : ''} onClick={() => setOverview(value)}>{label}</button>)}
       </div>}
+      {canEdit && <div className="exp-quick-actions" role="group" aria-label="Quick actions">
+        {/* The current tab's kind comes first as the main action. */}
+        {[mainKind, ...KIND_ORDER.filter((kind) => kind !== mainKind)].map((kind, index) =>
+          <button key={kind} type="button" className={index === 0 ? 'primary-button' : 'secondary-button'}
+            onClick={() => setForm({ kind })}>+ {KINDS[kind].label}</button>)}
+      </div>}
+    </div>
+    {!canEdit && <p className="family-readonly-note">Expenses are read-only.</p>}
+    {setupError && <p className="error-message" role="alert">{setupError}</p>}
 
-      <div className="members-panel">
-        {!canEdit && <p className="family-readonly-note">Expenses are read-only.</p>}
-        {error && <div className="error-message" role="alert">
-          <span>{error}</span>
-          <button className="retry-button" type="button" onClick={() => setAttempt((value) => value + 1)}>Reload</button>
-        </div>}
-        {loading ? <div role="status"><EmptyState icon={EXPENSES_ICON} color={EXPENSES_COLOR} title="Loading expenses…" /></div>
-          : shown.length ? <div className="important-date-list">
-            {shown.map((item) => <article className="important-date-row expense-row" key={item.id}>
-              <span className={`important-date-icon icon-badge icon-badge-${EXPENSES_COLOR}`} aria-hidden="true">{EXPENSES_ICON}</span>
-              <div className="important-date-details">
-                <div className="important-date-label">
-                  <strong className="important-date-title">{item.title}</strong>
-                  <span>{[item.category, item.paymentMethod, !item.isOwner && 'Shared with you'].filter(Boolean).join(' · ')}</span>
-                  {item.notes && <span className="contact-notes">{item.notes}</span>}
-                </div>
-                <div className="important-date-when expense-amount">
-                  <strong>{formatMoney(item.amount, item.currency)}</strong>
-                  <span>{formatDate(item.date)}</span>
-                </div>
-              </div>
-              {canEdit && (item.isOwner || item.access === 'edit') && <div className="member-actions">
-                {item.isOwner && <ActionIconButton action="share" label={`Share ${item.title}`} disabled={busy} onClick={() => setSharing(item)} />}
-                <ActionIconButton action="edit" label={`Edit ${item.title}`} disabled={busy} onClick={() => { setFormError(''); setEditing(item); }} />
-                {item.isOwner && <ActionIconButton action="delete" label={`Delete ${item.title}`} disabled={busy} onClick={() => remove(item)} />}
-              </div>}
-            </article>)}
-          </div> : !error && <EmptyState icon={query ? '⌕' : EXPENSES_ICON} color={query ? 'gray' : EXPENSES_COLOR}
-            title={query ? 'No expenses found' : `No expenses in ${periodName}`}>
-            {query ? 'Try another word, or choose All time.'
-              : 'Add what the family spends, like groceries, bills or school fees, to see where the money goes each month.'}
-          </EmptyState>}
-      </div>
-    </section>
-    {editing && <FormDialog title={editing.id ? 'Edit expense' : 'Add expense'} onClose={() => setEditing(null)} isBusy={busy}>
-      <form onSubmit={save}>
-        <div className="form-grid">
-          <label className="form-full-width">What<input name="title" defaultValue={editing.title || ''} maxLength={150} required
-            placeholder="e.g. Weekly groceries" /></label>
-          <label>Amount<input name="amount" type="number" min="0.01" step="0.01" inputMode="decimal" required
-            defaultValue={editing.amount || ''} /></label>
-          <CurrencyField id="expense-currency" defaultValue={editing.id ? editing.currency || '' : lastUsedCurrency()} />
-          <label>Date<input name="date" type="date" max={today} required defaultValue={editing.date || today} /></label>
-          <label>Category <span className="field-optional">(optional)</span>
-            <input name="category" defaultValue={editing.category || ''} maxLength={50} list="expense-categories"
-              autoComplete="off" placeholder="e.g. Groceries" />
-            <Suggestions id="expense-categories"
-              values={[...EXPENSE_CATEGORIES, ...usedCategories.filter((name) => !EXPENSE_CATEGORIES.includes(name))]} />
-          </label>
-          <label>Paid with <span className="field-optional">(optional)</span>
-            <input name="paymentMethod" defaultValue={editing.paymentMethod || ''} maxLength={40} list="expense-payment-methods"
-              autoComplete="off" placeholder="e.g. Credit card" />
-            <Suggestions id="expense-payment-methods" values={PAYMENT_METHODS} />
-          </label>
-          <label className="form-full-width">Notes <span className="field-optional">(optional)</span>
-            <textarea name="notes" defaultValue={editing.notes || ''} maxLength={1000} rows={3} /></label>
-        </div>
-        {formError && <p className="error-message" role="alert">{formError}</p>}
-        <div className="form-actions">
-          <button type="button" className="secondary-button" disabled={busy} onClick={() => setEditing(null)}>Cancel</button>
-          <button type="submit" className="primary-button" disabled={busy}>{busy ? 'Saving…' : 'Save expense'}</button>
-        </div>
-      </form>
-    </FormDialog>}
+    {shownTab === 'overview' && <ExpenseDashboard view={overview} period={period} onPeriodChange={setPeriod} refreshKey={refreshKey}
+      onOpenList={openList} onOpenTransaction={setDetailId} onAdd={(kind) => setForm({ kind })} />}
+    {listKind && <TransactionList key={listKind} kind={listKind} filters={filtersByKind[listKind]}
+      onFiltersChange={(next) => setFiltersByKind((previous) => ({ ...previous, [listKind]: next }))} sort={sort} onSortChange={setSort}
+      view={listView} onViewChange={setListView} categories={categories} categoryById={categoryById} members={members}
+      refreshKey={refreshKey} onOpen={setDetailId} onEdit={setForm} onDelete={remove}
+      canAdd={canEdit} onAdd={(kind) => setForm({ kind })} />}
+    {shownTab === 'categories' && <CategoryManager categories={categories} notify={notify}
+      onChanged={() => loadCategories().then(refresh)} />}
+
+    {form && <TransactionForm key={form.id || form.kind} initial={form} categories={categories} members={members}
+      onClose={() => setForm(null)} onSaved={(saved, { receiptError } = {}) => {
+        refresh();
+        setForm(null);
+        // The receipt can be attached again from the transaction's details.
+        if (receiptError) setDetailId(saved.id);
+        notify(receiptError || `Saved “${saved.title}”.`);
+      }} />}
+    {detailId && !form && <TransactionDetail id={detailId} onClose={() => setDetailId(null)} onChanged={refresh}
+      onEdit={setForm} onDuplicate={duplicate} onDelete={remove} onShare={setSharing} />}
     {sharing && <ShareDialog module="expense" itemType="item" item={sharing}
       title={`Share ${sharing.title}`} onClose={() => setSharing(null)}
-      privateText="Only you can see this." notice="Only you can delete or share this expense." />}
+      privateText="Only you can see this." notice="Only you can delete or share this transaction." />}
+    {toast && <UndoToast key={toast.key} message={toast.message} onDismiss={() => setToast(null)} />}
   </section>;
 }

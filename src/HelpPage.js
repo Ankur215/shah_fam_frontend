@@ -22,7 +22,7 @@ const SECTIONS = [
   { id: 'travel', access: 'travel', title: 'Travel & Experiences', icon: '✈', color: 'indigo',
     text: 'Trips day by day, restaurants and dishes you loved, a map of everywhere you’ve been, a year in review, and a wishlist of places to go.' },
   { id: 'expenses', access: 'expenses', title: 'Expenses', icon: '💳', color: 'yellow',
-    text: 'Record what the family spends, with a category and how it was paid. Pick a month to see the total and a breakdown by category, and export it as CSV. Expenses are private unless you share them, one by one or the whole section.' },
+    text: 'Earnings, Savings and Expenses each have their own tab. Record each with a category, who paid or received it, and a receipt. Savings (an emergency fund, a deposit, investments) are money set aside and are never counted as spending. The Overview shows a month (or any dates) for you or the whole family: earnings, expenses, savings, what is left over, pending bills and where the money went. Each tab can be searched, filtered and seen as a list, a calendar or by category, and exported as CSV. Each one is private unless it belongs to the family or to chosen members, or you share it. Administrators manage the categories.' },
 ];
 
 const QUESTIONS = [

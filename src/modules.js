@@ -15,11 +15,14 @@ export const STANDALONE_MODULES = [
     page: 'expenses',
     Component: Expenses,
     search: {
-      url: '/api/expenses',
+      // Transactions are paged (200 is the server cap) and returned as { transactions: [...] }.
+      url: '/api/expenses?per_page=200',
+      listKey: 'transactions',
       describe: (item) => ({
         title: item.title,
-        detail: [item.category, item.date].filter(Boolean).join(' · '),
-        text: [item.title, item.category, item.paymentMethod, item.notes],
+        detail: [{ income: 'Earning', saving: 'Saving' }[item.kind], item.category, item.date].filter(Boolean).join(' · '),
+        text: [item.title, item.category, item.subcategory, item.merchant, item.paymentMethod, item.notes,
+          item.description, ...(item.tags || [])],
         query: item.title,
       }),
     },
