@@ -78,9 +78,6 @@ button.exp-card:hover { border-color: var(--family-focus); background: var(--fam
 
 /* Transactions */
 .exp-transactions { display: grid; gap: 10px; min-width: 0; }
-.exp-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
-.exp-toolbar .search-box { flex: 1 1 260px; max-width: 420px; }
-.exp-search-row { justify-content: space-between; }
 .exp-filters { padding: 8px 12px; border: 1px solid var(--family-border); border-radius: 10px; background: #fff; }
 .exp-filters summary { cursor: pointer; color: var(--family-primary-strong); font-size: 13px; font-weight: 700; }
 .exp-filter-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 10px; margin-top: 10px; }
@@ -91,8 +88,6 @@ button.exp-card:hover { border-color: var(--family-focus); background: var(--fam
   background: var(--family-tint); color: var(--family-primary-strong); font-size: 12px; }
 .exp-chips li button:not(.tx-link-button) { width: 22px; height: 22px; border: 0; border-radius: 50%; background: none; cursor: pointer; }
 .exp-chips li:last-child { background: none; }
-.exp-result-summary { margin: 0; color: var(--tx-muted); font-size: 13px; }
-.exp-result-summary strong { color: var(--family-heading); font-variant-numeric: tabular-nums; }
 .exp-table { width: 100%; border-collapse: collapse; border: 1px solid var(--family-border); border-radius: 12px; overflow: hidden; background: #fff; font-size: 13px; }
 .exp-table th, .exp-table td { padding: 9px 10px; border-bottom: 1px solid var(--family-border); text-align: left; vertical-align: top; }
 .exp-table thead th { color: var(--tx-muted); font-size: 12px; background: var(--family-canvas); }
@@ -184,4 +179,21 @@ button.exp-card:hover { border-color: var(--family-focus); background: var(--fam
   .exp-calendar-day { min-height: 54px; padding: 4px; font-size: 10px; }
   .exp-category-groups button { grid-template-columns: 1fr auto; }
   .exp-category-groups .tx-rank-bar { grid-column: 1 / -1; grid-row: 2; }
+}
+
+/* Earnings, Savings and Expenses lists use the Gifts and Charity look (see
+   Giving.css): summary cards, a search toolbar panel and record cards. */
+.exp-summary { margin-bottom: 0; }
+.giving-list-toolbar .exp-filters { margin-top: 10px; padding: 8px 0 0; border: 0; border-top: 1px solid var(--family-border); border-radius: 0; }
+.giving-list-toolbar .exp-chips { margin-top: 10px; }
+.exp-record { padding: 12px 0; }
+.exp-record .charity-record-top { flex-wrap: nowrap; margin-bottom: 0; }
+.exp-record .charity-record-organization { display: flex; align-items: center; gap: 2px; margin: 0; }
+.exp-record .charity-record-organization .exp-badge { margin-left: 4px; }
+.exp-record .exp-status { margin: 0; }
+.exp-record-amount { margin-right: 4px; font-size: 15px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.giving-list-panel .exp-more-button { display: flex; margin: 12px auto 4px; }
+@media (max-width: 520px) {
+  .exp-record .charity-record-top { flex-wrap: wrap; }
+  .exp-record .charity-record-actions { width: 100%; justify-content: flex-end; }
 }

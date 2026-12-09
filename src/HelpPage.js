@@ -15,14 +15,14 @@ const SECTIONS = [
     text: 'Keep tasks in lists, with due dates and repeats. Today, Flagged and the other tiles collect reminders from your lists; Reminder Calendar shows them by date.' },
   { id: 'Habits', access: 'notes', title: 'Habits', icon: '✓', color: 'green',
     text: 'Routines you want to keep up, ticked off day by day to build streaks. Add vacations so missed days don’t break a streak.' },
-  { id: 'giving', access: ['gifts', 'charity'], title: 'Gifts & Giving', icon: '🎁', color: 'orange',
-    text: 'Gifts given to and received from family and friends, grouped by person, and charity: donations, volunteering and fundraising.' },
   { id: 'medical', access: 'medical', title: 'Medical', icon: '✚', color: 'red',
     text: 'Upload lab reports and other records, or type in readings. See results over time and print a visit summary. Medical records are always private unless you share them.' },
   { id: 'travel', access: 'travel', title: 'Travel & Experiences', icon: '✈', color: 'indigo',
     text: 'Trips day by day, restaurants and dishes you loved, a map of everywhere you’ve been, a year in review, and a wishlist of places to go.' },
   { id: 'expenses', access: 'expenses', title: 'Expenses', icon: '💳', color: 'yellow',
     text: 'Earnings, Savings and Expenses each have their own tab. Record each with a category, who paid or received it, and a receipt. Savings (an emergency fund, a deposit, investments) are money set aside and are never counted as spending. The Overview shows a month (or any dates) for you or the whole family: earnings, expenses, savings, what is left over, pending bills and where the money went. Each tab can be searched, filtered and seen as a list, a calendar or by category, and exported as CSV. Each one is private unless it belongs to the family or to chosen members, or you share it. Administrators manage the categories.' },
+  { id: 'giving', access: ['gifts', 'charity'], title: 'Gifts & Charity', icon: '🎁', color: 'orange',
+    text: 'Two tabs in Expenses. Gifts keeps what you gave to and received from family and friends, grouped by person; Charity keeps donations, volunteering and fundraising. Each has its own access, so an account can have them without the rest of Expenses.' },
 ];
 
 const QUESTIONS = [

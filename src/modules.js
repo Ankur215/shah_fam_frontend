@@ -10,6 +10,8 @@ import Expenses from './Expenses';
 //      account access-page list
 // App.js then handles access checks, the first-page fallback, sidebar opening
 // and rendering from this list, so it needs no other change.
+// (Expenses is the exception: App renders it itself, to add the Gifts and
+// Charity tabs.)
 export const STANDALONE_MODULES = [
   {
     page: 'expenses',

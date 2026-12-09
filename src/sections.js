@@ -3,7 +3,7 @@
 // sections, grouped the same way, with the same icon and color.
 //
 //   accessPages – the account access pages that open this section (any one is
-//                 enough; Gifts & Giving covers both "gifts" and "charity")
+//                 enough; Expenses also covers "gifts" and "charity")
 //   pages       – the app pages that belong to it (used to highlight the
 //                 sidebar item while one of them is open)
 //   shortLabel  – the name under the icon in the phone navigation bar
@@ -74,23 +74,13 @@ export const SECTIONS = [
     label: 'Expenses',
     shortLabel: 'Expenses',
     title: 'Expenses',
-    description: 'Track earnings, savings and expenses, personal or shared, with categories, receipts and a monthly overview.',
+    description: 'Track earnings, savings and expenses with categories, receipts and a monthly overview, plus gifts given and received and charity.',
     icon: '💳',
     color: 'yellow',
-    accessPages: ['expenses'],
-    pages: ['expenses'],
+    // Gifts and Charity are tabs of Expenses, each with its own access.
+    accessPages: ['expenses', 'gifts', 'charity'],
+    pages: ['expenses', 'gifts', 'charity'],
     standalone: true,
-  },
-  {
-    id: 'giving',
-    label: 'Gifts & Giving',
-    shortLabel: 'Gifts',
-    title: 'Gifts & Giving',
-    description: 'Record gifts given to or received from family and friends, and keep track of charity and contributions.',
-    icon: '🎁',
-    color: 'orange',
-    accessPages: ['gifts', 'charity'],
-    pages: ['gifts', 'charity'],
   },
   {
     id: 'travel',

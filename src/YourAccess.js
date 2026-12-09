@@ -17,10 +17,6 @@ const ACCESS_ITEMS = [
     description: 'Keep milestones, the phone numbers your home relies on and the subscriptions you pay for, and share them with family.' },
   { id: 'notes', access: 'notes', title: 'Daily Planner', icon: '🗓', color: 'blue',
     description: 'Notes, reminder lists with due dates and repeats, and daily habits with streaks.' },
-  { id: 'gifts', access: 'gifts', title: 'Gifts', icon: '🎁', color: 'orange',
-    description: 'Gifts given to and received from family and friends.' },
-  { id: 'charity', access: 'charity', title: 'Charity', icon: '🤲', color: 'rose',
-    description: 'Donations, volunteering and other contributions.' },
   { id: 'medical', access: 'medical', title: 'Medical reports', icon: '✚', color: 'red',
     description: 'Family health information, medical reports and readings.' },
   { id: 'travel', access: 'travel', title: 'Travel & Experiences', icon: '✈', color: 'indigo',
@@ -29,6 +25,11 @@ const ACCESS_ITEMS = [
     id: section.id, access: section.accessPages[0], title: section.title, icon: section.icon,
     color: section.color, description: section.description,
   })),
+  // Tabs of Expenses, with their own access.
+  { id: 'gifts', access: 'gifts', title: 'Gifts', icon: '🎁', color: 'orange',
+    description: 'Gifts given to and received from family and friends.' },
+  { id: 'charity', access: 'charity', title: 'Charity', icon: '🤲', color: 'rose',
+    description: 'Donations, volunteering and other contributions.' },
 ].sort((a, b) => sectionIndex(a) - sectionIndex(b));
 
 function AccessGroup({ heading, label, items, status, enabled }) {

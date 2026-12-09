@@ -5,6 +5,11 @@
 // filtered list.
 import { useEffect, useState } from 'react';
 import EmptyState from './EmptyState';
+import { ActionIconButton, AddIcon, DownloadIcon } from './icons';
+// The list uses the same look as Gifts and Charity: summary cards, a search
+// toolbar panel, and record cards.
+import './Giving.css';
+import './CharityLog.css';
 import { downloadCsv } from './csv';
 import { formatDate, localDateString } from './dates';
 import { memberFullName } from './members';
@@ -15,6 +20,12 @@ import {
 } from './expensesApi';
 
 const PAGE_SIZE = 50;
+// The badge for each kind, as on the Expenses tabs.
+const KIND_BADGES = {
+  income: { glyph: '＋', color: 'blue' },
+  saving: { glyph: '◎', color: 'green' },
+  expense: { glyph: '−', color: 'orange' },
+};
 const VIEWS = [['list', 'List'], ['calendar', 'Calendar'], ['category', 'By category']];
 // Filters shown as removable chips, with how each value reads.
 const FILTER_LABELS = {
@@ -40,7 +51,7 @@ function totalsText(totals, kind) {
 
 export default function TransactionList({
   kind, filters, onFiltersChange, sort, onSortChange, view, onViewChange, categories, categoryById, members,
-  refreshKey, onOpen, onEdit, onDelete, canAdd, onAdd, actions = null,
+  refreshKey, onOpen, onEdit, onDelete, canAdd, onAdd,
 }) {
   const [search, setSearch] = useState(filters.q || '');
   const query = useDebounced(search);
@@ -114,36 +125,78 @@ export default function TransactionList({
     }
   }
 
-  return <section className="exp-transactions" aria-labelledby="exp-transactions-heading">
-    <h2 id="exp-transactions-heading" className="visually-hidden">{meta.plural}</h2>
-    {/* Search and the add buttons on one row; the list's filters below. */}
-    <div className="exp-toolbar exp-search-row">
-      <label className="search-box">
-        <span className="search-icon" aria-hidden="true">⌕</span>
-        <span className="visually-hidden">Search {plural}</span>
-        <input type="search" placeholder={`Search ${plural}…`} value={search}
-          onChange={(event) => setSearch(event.target.value)} />
-      </label>
-      {actions}
-    </div>
-    <div className="exp-toolbar exp-filter-row">
-      <label><span className="visually-hidden">Category</span>
-        <select aria-label="Category" value={filters.categoryId || ''} onChange={(event) => set('categoryId', event.target.value)}>
-          <option value="">All categories</option>
-          {kindCategories.map((row) => <option key={row.id} value={row.id}>{row.name}</option>)}
-        </select></label>
-      {view !== 'calendar' && <label><span className="visually-hidden">Sort</span>
-        <select aria-label="Sort" value={sort} onChange={(event) => onSortChange(event.target.value)}>
-          {Object.entries(SORT_LABELS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
-        </select></label>}
-      <div className="exp-view-switch" role="group" aria-label="View">
-        {VIEWS.map(([value, label]) => <button key={value} type="button" aria-pressed={view === value}
-          className={view === value ? 'active' : ''} onClick={() => onViewChange(value)}>{label}</button>)}
-      </div>
-    </div>
+  const total = result?.total ?? 0;
+  const totals = Object.entries(result?.totals?.[kind] || {});
+  // The average only makes sense in one currency; amounts are never added across currencies.
+  const average = totals.length === 1 && total > 0 ? formatMoney(Number(totals[0][1]) / total, totals[0][0]) : '';
+  const badge = KIND_BADGES[kind];
+  const isSearching = active.length > 0 || Boolean(filters.q);
 
-    <details className="exp-filters">
-      <summary>More filters</summary>
+  return <section className="exp-transactions giving-list-section" aria-labelledby="exp-transactions-heading">
+    <h2 id="exp-transactions-heading" className="visually-hidden">{meta.plural}</h2>
+
+    {/* The same summary cards as Gifts and Charity. */}
+    {result && view !== 'calendar' && <div className="charity-summary exp-summary" role="group" aria-label={`${meta.plural} summary`}>
+      <div>
+        <span className={`charity-summary-icon icon-badge icon-badge-${badge.color}`} aria-hidden="true">{badge.glyph}</span>
+        <div>
+          <span className="summary-label">{meta.plural.toUpperCase()}{isSearching ? ' (FILTERED)' : ''}</span>
+          <strong>{total}</strong>
+        </div>
+      </div>
+      <div>
+        <span className="charity-summary-icon icon-badge icon-badge-amber" aria-hidden="true">✦</span>
+        <div>
+          <span className="summary-label">{meta.total.toUpperCase()}</span>
+          <strong className={`exp-amount-${kind}${totals.length ? '' : ' giving-summary-empty'}`}>
+            {totalsText(result.totals, kind) || 'No amounts yet'}</strong>
+        </div>
+      </div>
+      <div>
+        <span className="charity-summary-icon icon-badge icon-badge-slate" aria-hidden="true">≈</span>
+        <div>
+          <span className="summary-label">AVERAGE</span>
+          <strong className={average ? undefined : 'giving-summary-empty'}>{average || (totals.length > 1 ? 'Several currencies' : '—')}</strong>
+        </div>
+      </div>
+    </div>}
+
+    <div className="members-panel nr-search-panel giving-list-toolbar">
+      <div className="member-toolbar nr-search-toolbar giving-toolbar">
+        <label className="search-box">
+          <span className="search-icon" aria-hidden="true">⌕</span>
+          <span className="visually-hidden">Search {plural}</span>
+          <input type="search" placeholder={`Search ${plural}…`} value={search}
+            onChange={(event) => setSearch(event.target.value)} />
+        </label>
+        <div className="giving-filters">
+          <div className="giving-chips" role="group" aria-label="View">
+            {VIEWS.map(([value, label]) => <button key={value} type="button" aria-pressed={view === value}
+              className={`giving-chip${view === value ? ' giving-chip-active' : ''}`} onClick={() => onViewChange(value)}>{label}</button>)}
+          </div>
+          <select className="giving-select" aria-label="Category" value={filters.categoryId || ''}
+            onChange={(event) => set('categoryId', event.target.value)}>
+            <option value="">All categories</option>
+            {kindCategories.map((row) => <option key={row.id} value={row.id}>{row.name}</option>)}
+          </select>
+          {view !== 'calendar' && <select className="giving-select" aria-label="Sort" value={sort}
+            onChange={(event) => onSortChange(event.target.value)}>
+            {Object.entries(SORT_LABELS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+          </select>}
+        </div>
+        <div className="nr-search-actions">
+          {result && <span className="member-count">{total} {total === 1 ? meta.label.toLowerCase() : plural}</span>}
+          <button className="secondary-button" type="button" aria-label={`Export ${plural} as CSV`}
+            disabled={!items.length || exporting} onClick={exportCsv}>
+            <DownloadIcon />{exporting ? 'Exporting…' : 'Export'}
+          </button>
+          {canAdd && <button className="primary-button" type="button" aria-label={`Add ${meta.label.toLowerCase()}`}
+            onClick={() => onAdd(kind)}><AddIcon />{meta.label}</button>}
+        </div>
+      </div>
+
+      <details className="exp-filters">
+        <summary>More filters</summary>
       <div className="exp-filter-grid">
         <label>From<input type="date" value={filters.from || ''} onChange={(event) => set('from', event.target.value)} /></label>
         <label>To<input type="date" value={filters.to || ''} onChange={(event) => set('to', event.target.value)} /></label>
@@ -169,17 +222,12 @@ export default function TransactionList({
         <button type="button" aria-label={`Remove ${FILTER_LABELS[name]} filter`} onClick={() => set(name, '')}>×</button></li>)}
       <li><button type="button" className="tx-link-button" onClick={() => { setSearch(''); onFiltersChange({}); }}>Clear all</button></li>
     </ul>}
+    </div>
 
     {error && <div className="error-message" role="alert"><span>{error}</span>
       <button type="button" className="retry-button" onClick={() => setAttempt((value) => value + 1)}>Reload</button></div>}
 
-    {result && view !== 'calendar' && <p className="exp-result-summary" aria-live="polite">
-      {result.total} {result.total === 1 ? meta.label.toLowerCase() : plural}
-      {totalsText(result.totals, kind) && <> · {meta.total} <strong className={`exp-amount-${kind}`}>{totalsText(result.totals, kind)}</strong></>}
-      {items.length > 0 && <> · <button type="button" className="tx-link-button" disabled={exporting} onClick={exportCsv}>
-        {exporting ? 'Exporting…' : 'Export CSV'}</button></>}
-    </p>}
-
+    <div className="members-panel giving-list-panel">
     {!result && loading ? <div className="exp-skeleton exp-skeleton-rows" role="status" aria-label="Loading transactions">
       {Array.from({ length: 5 }, (_, index) => <span key={index} />)}</div>
       : view === 'calendar' ? <CalendarView kind={kind} month={calendarMonth} onMonth={setCalendarMonth} items={items} truncated={result && result.total > items.length}
@@ -187,45 +235,55 @@ export default function TransactionList({
         : view === 'category' ? <CategoryView kind={kind} groups={result?.categories || []}
           onPick={(group) => { onFiltersChange({ ...filters, categoryId: group.categoryId || '' }); onViewChange('list'); }} />
           : items.length ? <>
-            <table className="exp-table">
-              <thead><tr>
-                <th scope="col">Date</th><th scope="col">{meta.label}</th><th scope="col">Category</th>
-                <th scope="col" className="exp-num">Amount</th><th scope="col"><span className="visually-hidden">Actions</span></th>
-              </tr></thead>
-              <tbody>{items.map((item) => <tr key={item.id} className={`exp-row exp-row-${item.kind}`}>
-                <td data-label="Date">{formatDate(item.date)}</td>
-                <td data-label={meta.label}>
-                  <button type="button" className="tx-title-button" onClick={() => onOpen(item.id)}>{item.title}</button>
-                  {item.isFavorite && <span className="exp-badge" title="Favorite">★</span>}
-                  {item.receipt && <span className="exp-badge" title="Has a receipt">🧾</span>}
-                  {/* Only what needs attention; everything else is in the details. */}
-                  {(item.status === 'pending' || item.reimbursement === 'pending' || !item.isOwner) && <div className="exp-flags">
-                    {item.status === 'pending' && <span className="exp-status exp-status-pending">{kind === 'saving' ? 'Planned' : 'Pending'}</span>}
-                    {item.reimbursement === 'pending' && <span className="exp-status exp-status-pending">To reimburse</span>}
-                    {!item.isOwner && <span className="exp-status">Shared with you</span>}
-                  </div>}
-                </td>
-                <td data-label="Category">{item.categoryIcon && <span aria-hidden="true">{item.categoryIcon} </span>}
-                  {[item.category, item.subcategory].filter(Boolean).join(' › ') || '—'}</td>
-                <td data-label="Amount" className={`exp-num exp-amount-${item.kind}`}>
-                  {meta.sign}{formatMoney(item.amount, item.currency)}</td>
-                <td className="exp-row-actions">
-                  {item.access === 'edit' && <button type="button" className="exp-icon-button" aria-label={`Edit ${item.title}`}
-                    onClick={() => onEdit(item)}>✎</button>}
-                  {item.isOwner && <button type="button" className="exp-icon-button exp-danger" aria-label={`Delete ${item.title}`}
-                    onClick={() => onDelete(item)}>🗑</button>}
-                </td>
-              </tr>)}</tbody>
-            </table>
+            {/* Record cards, as in Charity. */}
+            <div className="charity-record-list exp-record-list" role="list" aria-label={meta.plural}>
+              {items.map((item) => <TransactionEntry key={item.id} item={item} kind={kind} meta={meta}
+                onOpen={onOpen} onEdit={onEdit} onDelete={onDelete} />)}
+            </div>
             {items.length < result.total && <button type="button" className="secondary-button exp-more-button" disabled={loading}
               onClick={() => setPage((value) => value + 1)}>{loading ? 'Loading…' : `Show more (${result.total - items.length} left)`}</button>}
-          </> : !error && <EmptyState icon={active.length || filters.q ? '⌕' : EXPENSES_ICON} color={active.length || filters.q ? 'gray' : EXPENSES_COLOR}
-            title={active.length || filters.q ? `No matching ${plural}` : `No ${plural} yet`}
-            action={canAdd && !active.length && !filters.q
-              ? <button type="button" className="primary-button" onClick={() => onAdd(kind)}>Add {meta.label.toLowerCase()}</button> : null}>
-            {active.length || filters.q ? 'Try removing a filter or searching for another word.' : EMPTY_TEXT[kind]}
+          </> : !error && <EmptyState icon={isSearching ? '⌕' : EXPENSES_ICON} color={isSearching ? 'gray' : EXPENSES_COLOR}
+            title={isSearching ? `No matching ${plural}` : `No ${plural} yet`}>
+            {isSearching ? 'Try removing a filter or searching for another word.' : EMPTY_TEXT[kind]}
           </EmptyState>}
+    </div>
   </section>;
+}
+
+// One transaction as a record card: category icon, title, date and category,
+// what needs attention, and the amount with edit and delete.
+function TransactionEntry({ item, kind, meta, onOpen, onEdit, onDelete }) {
+  const badge = KIND_BADGES[kind];
+  const category = [item.category, item.subcategory].filter(Boolean).join(' › ');
+  return <article className="charity-record exp-record" role="listitem">
+    <span className={`charity-record-icon icon-badge icon-badge-${badge.color}`} aria-hidden="true">
+      {item.categoryIcon || badge.glyph}
+    </span>
+    <div className="charity-record-body">
+      <header className="charity-record-top">
+        <div>
+          <h3 className="charity-record-organization">
+            <button type="button" className="tx-title-button" onClick={() => onOpen(item.id)}>{item.title}</button>
+            {item.isFavorite && <span className="exp-badge" title="Favorite">★</span>}
+            {item.receipt && <span className="exp-badge" title="Has a receipt">🧾</span>}
+          </h3>
+          <div className="charity-record-meta">
+            <time dateTime={item.date}>{formatDate(item.date)}</time>
+            {category && <span className="charity-record-type">{category}</span>}
+            {/* Only what needs attention; everything else is in the details. */}
+            {item.status === 'pending' && <span className="exp-status exp-status-pending">{kind === 'saving' ? 'Planned' : 'Pending'}</span>}
+            {item.reimbursement === 'pending' && <span className="exp-status exp-status-pending">To reimburse</span>}
+            {!item.isOwner && <span className="exp-status">Shared with you</span>}
+          </div>
+        </div>
+        <div className="charity-record-actions">
+          <strong className={`exp-record-amount exp-amount-${item.kind}`}>{meta.sign}{formatMoney(item.amount, item.currency)}</strong>
+          {item.access === 'edit' && <ActionIconButton action="edit" label={`Edit ${item.title}`} onClick={() => onEdit(item)} />}
+          {item.isOwner && <ActionIconButton action="delete" label={`Delete ${item.title}`} onClick={() => onDelete(item)} />}
+        </div>
+      </header>
+    </div>
+  </article>;
 }
 
 const EMPTY_TEXT = {

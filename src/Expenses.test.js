@@ -107,8 +107,8 @@ test('overview shows the summary cards and opens filtered transactions from a ca
   expect(screen.getByRole('img', { name: /Earnings, savings and expenses by month/ })).toBeInTheDocument();
   expect(calls.find((call) => call.url.startsWith('/api/expenses/summary')).url).toContain('view=family');
 
-  fireEvent.click(screen.getByRole('button', { name: 'Personal' }));
-  await waitFor(() => expect(calls.some((call) => call.url.includes('view=personal'))).toBe(true));
+  // The overview covers everything this account can see; there is no Personal/Family switch.
+  expect(screen.queryByRole('group', { name: 'Overview for' })).toBeNull();
 
   fireEvent.click(within(await screen.findByLabelText('Summary')).getByRole('button', { name: /Total expenses/ }));
   await screen.findByText('Weekly shop');
@@ -129,46 +129,49 @@ test('earnings, savings and expenses each have their own tab and list', async ()
   const calls = mockApi();
   render(<Expenses />);
   openTab('income');
-  const salary = (await screen.findByText('Salary', { selector: 'button' })).closest('tr');
+  const salary = (await screen.findByText('Salary', { selector: 'button' })).closest('article');
   expect(salary).toHaveTextContent('+$4,000.00');
-  expect(screen.getByText(/1 earning/)).toHaveTextContent('Earned $4,000.00');
+  // The same summary cards as Gifts and Charity.
+  const earned = screen.getByRole('group', { name: 'Earnings summary' });
+  expect(earned).toHaveTextContent('EARNINGS1');
+  expect(earned).toHaveTextContent('EARNED$4,000.00');
+  expect(earned).toHaveTextContent('AVERAGE$4,000.00');
   expect(screen.queryByText('Weekly shop')).toBeNull();
-  expect(screen.getByRole('button', { name: '+ Earning' })).toHaveClass('primary-button');
-  // A list tab adds only its own kind.
-  expect(screen.queryByRole('button', { name: '+ Saving' })).toBeNull();
-  expect(screen.queryByRole('button', { name: '+ Expense' })).toBeNull();
-  // One list: one search, one set of add buttons beside it.
+  // A list tab adds only its own kind, from its toolbar.
+  expect(screen.getByRole('button', { name: 'Add earning' })).toHaveClass('primary-button');
+  expect(screen.queryByRole('button', { name: 'Add saving' })).toBeNull();
+  expect(screen.queryByRole('group', { name: 'Quick actions' })).toBeNull();
+  // One list: one search, one set of records.
   expect(screen.getAllByRole('searchbox')).toHaveLength(1);
-  expect(screen.getAllByRole('group', { name: 'Quick actions' })).toHaveLength(1);
-  expect(screen.getAllByRole('table')).toHaveLength(1);
+  expect(screen.getAllByRole('list', { name: 'Earnings' })).toHaveLength(1);
 
   fireEvent.click(screen.getByRole('button', { name: 'Savings' }));
-  const fund = (await screen.findByText('Rainy day')).closest('tr');
+  const fund = (await screen.findByText('Rainy day')).closest('article');
   expect(fund).toHaveTextContent('Emergency Fund');
-  expect(screen.getByText(/1 saving/)).toHaveTextContent('Saved $500.00');
+  expect(screen.getByRole('group', { name: 'Savings summary' })).toHaveTextContent('SAVED$500.00');
   expect(screen.queryByText('Salary', { selector: 'button' })).toBeNull();
   expect(listCalls(calls).at(-1).url).toContain('kind=saving');
   // Savings are never reimbursed, so that filter is not offered.
   expect(screen.queryByLabelText('Reimbursement')).toBeNull();
-  expect(screen.getByRole('button', { name: '+ Saving' })).toHaveClass('primary-button');
-  expect(screen.queryByRole('button', { name: '+ Earning' })).toBeNull();
+  expect(screen.getByRole('button', { name: 'Add saving' })).toHaveClass('primary-button');
+  expect(screen.queryByRole('button', { name: 'Add earning' })).toBeNull();
 });
 
 test('lists transactions with totals and limits actions on view-only ones', async () => {
   mockApi();
   render(<Expenses />);
   openTab('expense');
-  const row = (await screen.findByText('Weekly shop')).closest('tr');
+  const row = (await screen.findByText('Weekly shop')).closest('article');
   expect(row).toHaveTextContent('Food & Dining › Groceries');
   expect(row).toHaveTextContent('Pending');
   expect(within(row).getByRole('button', { name: 'Edit Weekly shop' })).toBeInTheDocument();
-  expect(screen.getByText(/2 expenses/)).toHaveTextContent('Spent $160.00');
+  expect(screen.getByRole('group', { name: 'Expenses summary' })).toHaveTextContent('SPENT$160.00');
+  expect(screen.getByText('2 expenses')).toBeVisible();
   expect(screen.queryByText('Salary', { selector: 'button' })).toBeNull();
-  const shared = screen.getByText('Electricity').closest('tr');
+  const shared = screen.getByText('Electricity').closest('article');
   expect(shared).toHaveTextContent('Shared with you');
   expect(within(shared).queryByRole('button', { name: /Edit|Delete|favorites/ })).toBeNull();
   // The list stays short: favorite and duplicate live in the details.
-  expect(screen.queryByRole('columnheader', { name: 'Payment' })).toBeNull();
   expect(within(row).queryByRole('button', { name: /Duplicate|favorites/ })).toBeNull();
 });
 
@@ -282,7 +285,7 @@ test('adds a saving with savings categories, which can be planned ahead', async 
   render(<Expenses />);
   openTab('saving');
   await screen.findByText('Rainy day');
-  fireEvent.click(screen.getByRole('button', { name: '+ Saving' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Add saving' }));
   const dialog = await screen.findByRole('dialog', { name: 'Add saving' });
   const category = within(dialog).getByLabelText('Category');
   expect(category).toHaveTextContent('Emergency Fund');
@@ -429,7 +432,7 @@ test('saving a new earning from its tab keeps a single list', async () => {
   render(<Expenses />);
   openTab('income');
   await screen.findByText('Salary', { selector: 'button' });
-  fireEvent.click(screen.getByRole('button', { name: '+ Earning' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Add earning' }));
   const dialog = await screen.findByRole('dialog', { name: 'Add earning' });
   fireEvent.change(within(dialog).getByLabelText('Amount'), { target: { value: '100' } });
   fireEvent.change(within(dialog).getByLabelText('What it was'), { target: { value: 'Refund' } });
@@ -437,6 +440,6 @@ test('saving a new earning from its tab keeps a single list', async () => {
   await waitFor(() => expect(calls.some((call) => call.method === 'POST')).toBe(true));
   await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
   await waitFor(() => expect(listCalls(calls).length).toBeGreaterThan(1));
-  expect(screen.getAllByRole('table')).toHaveLength(1);
+  expect(screen.getAllByRole('list', { name: 'Earnings' })).toHaveLength(1);
   expect(screen.getAllByRole('searchbox')).toHaveLength(1);
 });

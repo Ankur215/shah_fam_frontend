@@ -1,10 +1,11 @@
-// Expenses: the family's money. An overview (personal or family), then one
+// Expenses: the family's money. An overview (of everything the account can see), then one
 // tab each for earnings, savings and expenses (each with its own filters and
 // three views), and category management for administrators. Savings are money
 // set aside and are never counted as spending. Transactions are private to whoever adds
 // them unless they belong to the family or to chosen members, or are shared.
-// A standalone module (see modules.js).
-import { useCallback, useEffect, useState } from 'react';
+// Gifts and Charity (their own logs, with their own access) appear as more tabs
+// here; App passes them in as extraTabs. A standalone module (see modules.js).
+import { Fragment, useCallback, useEffect, useState } from 'react';
 import CategoryManager from './CategoryManager';
 import ExpenseDashboard from './ExpenseDashboard';
 import ShareDialog from './Sharing';
@@ -33,10 +34,15 @@ const TABS = [
 const NO_FILTERS = { income: {}, saving: {}, expense: {} };
 const VIEWS = ['list', 'calendar', 'category'];
 
-export default function Expenses({ canEdit = true, searchRequest }) {
+// extraTabs: [{ id, label, glyph, color, content }], shown after the expense
+// tabs; activeExtra is the one open (or null), and onExtraTab(id | null) asks
+// App to open one or go back to the expense tabs. canUseExpenses is false for
+// an account with only Gifts or Charity access: just those tabs show.
+export default function Expenses({
+  canEdit = true, searchRequest, canUseExpenses = true, extraTabs = [], activeExtra = null, onExtraTab = () => {},
+}) {
   // Always opens on the overview; a search from Search everything can open a list tab.
   const [tab, setTab] = useState('overview');
-  const [overview, setOverview] = usePersistentState('expenses.overview', 'family', (value) => ['personal', 'family'].includes(value));
   const [listView, setListView] = usePersistentState('expenses.listView', 'list', (value) => VIEWS.includes(value));
   const [period, setPeriod] = useState({ type: 'month', month: thisMonth() });
   const [filtersByKind, setFiltersByKind] = useState(NO_FILTERS);
@@ -54,20 +60,21 @@ export default function Expenses({ canEdit = true, searchRequest }) {
 
   const loadCategories = useCallback(() => fetchCategories().then(setCategories), []);
   useEffect(() => {
+    if (!canUseExpenses) return;
     Promise.all([loadCategories(), apiJson(`${API_URL}/api/expenses/family-members`).then(setMembers)])
       .catch((error) => setSetupError(`Some details could not be loaded. ${error.message}`));
-  }, [loadCategories]);
+  }, [loadCategories, canUseExpenses]);
 
   // A search from "Search everything" opens the tab of the first match.
   useEffect(() => {
-    if (!searchRequest) return;
+    if (!searchRequest || !canUseExpenses) return;
     const q = searchRequest.query;
     fetchTransactions({ q, per_page: 1 }).then((data) => data.transactions[0]?.kind).catch(() => null)
       .then((kind) => openList({ kind: KINDS[kind] ? kind : 'expense', q }));
   }, [searchRequest]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const categoryById = flattenCategories(categories);
-  const tabs = TABS.filter((item) => !item.adminOnly || categories.canManage);
+  const tabs = canUseExpenses ? TABS.filter((item) => !item.adminOnly || categories.canManage) : [];
   const shownTab = tabs.some((item) => item.id === tab) ? tab : 'overview';
   const listKind = tabs.find((item) => item.id === shownTab)?.kind;
 
@@ -75,7 +82,12 @@ export default function Expenses({ canEdit = true, searchRequest }) {
   function openList({ kind = 'expense', ...nextFilters }) {
     setFiltersByKind((previous) => ({ ...previous, [kind]: nextFilters }));
     setListView('list');
-    setTab(kind);
+    openTab(kind);
+  }
+
+  function openTab(id) {
+    setTab(id);
+    if (activeExtra) onExtraTab(null);
   }
 
   async function remove(item) {
@@ -102,9 +114,9 @@ export default function Expenses({ canEdit = true, searchRequest }) {
     }
   }
 
-  // A list tab adds only its own kind; the overview offers all three.
+  // The overview offers all three; each list tab has its own add button.
   const quickActions = canEdit && <div className="exp-quick-actions" role="group" aria-label="Quick actions">
-    {(listKind ? [listKind] : ['expense', ...KIND_ORDER.filter((kind) => kind !== 'expense')]).map((kind, index) =>
+    {['expense', ...KIND_ORDER.filter((kind) => kind !== 'expense')].map((kind, index) =>
       <button key={kind} type="button" className={index === 0 ? 'primary-button' : 'secondary-button'}
         onClick={() => setForm({ kind })}>+ {KINDS[kind].label}</button>)}
   </div>;
@@ -112,23 +124,24 @@ export default function Expenses({ canEdit = true, searchRequest }) {
   return <section className="page-content expenses-page" aria-labelledby="expenses-heading">
     <h1 id="expenses-heading" className="visually-hidden">Expenses</h1>
     <nav className="section-tabs" aria-label="Expenses sections">
-      {tabs.map((item) => <button type="button" key={item.id} className={shownTab === item.id ? 'active' : ''}
-        aria-pressed={shownTab === item.id} onClick={() => setTab(item.id)}>
+      {tabs.map((item) => {
+        const isOpen = !activeExtra && shownTab === item.id;
+        return <button type="button" key={item.id} className={isOpen ? 'active' : ''}
+          aria-pressed={isOpen} onClick={() => openTab(item.id)}>
+          <TabIcon glyph={item.glyph} color={item.color} />{item.label}</button>;
+      })}
+      {extraTabs.map((item) => <button type="button" key={item.id} className={activeExtra === item.id ? 'active' : ''}
+        aria-pressed={activeExtra === item.id} onClick={() => onExtraTab(item.id)}>
         <TabIcon glyph={item.glyph} color={item.color} />{item.label}</button>)}
     </nav>
 
+    {!activeExtra && canUseExpenses && <>
     {/* On a list tab the add buttons sit beside its search; Categories has none. */}
-    {shownTab === 'overview' && <div className="exp-header">
-      <div className="exp-view-switch" role="group" aria-label="Overview for">
-        {[['personal', 'Personal'], ['family', 'Family']].map(([value, label]) => <button key={value} type="button"
-          aria-pressed={overview === value} className={overview === value ? 'active' : ''} onClick={() => setOverview(value)}>{label}</button>)}
-      </div>
-      {quickActions}
-    </div>}
+    {shownTab === 'overview' && <div className="exp-header">{quickActions}</div>}
     {!canEdit && <p className="family-readonly-note">Expenses are read-only.</p>}
     {setupError && <p className="error-message" role="alert">{setupError}</p>}
 
-    {shownTab === 'overview' && <ExpenseDashboard view={overview} period={period} onPeriodChange={setPeriod} refreshKey={refreshKey}
+    {shownTab === 'overview' && <ExpenseDashboard view="family" period={period} onPeriodChange={setPeriod} refreshKey={refreshKey}
       onOpenList={openList} onOpenTransaction={setDetailId} onAdd={(kind) => setForm({ kind })} />}
     {/* Keys are prefixed: the list and the add form share a parent, and both
         would otherwise be keyed by the kind (e.g. 'income'), leaving a stale copy. */}
@@ -136,9 +149,12 @@ export default function Expenses({ canEdit = true, searchRequest }) {
       onFiltersChange={(next) => setFiltersByKind((previous) => ({ ...previous, [listKind]: next }))} sort={sort} onSortChange={setSort}
       view={listView} onViewChange={setListView} categories={categories} categoryById={categoryById} members={members}
       refreshKey={refreshKey} onOpen={setDetailId} onEdit={setForm} onDelete={remove}
-      canAdd={canEdit} onAdd={(kind) => setForm({ kind })} actions={quickActions} />}
+      canAdd={canEdit} onAdd={(kind) => setForm({ kind })} />}
     {shownTab === 'categories' && <CategoryManager categories={categories} notify={notify}
       onChanged={() => loadCategories().then(refresh)} />}
+    </>}
+    {/* Gifts and Charity stay mounted (each hides itself) so they keep their place. */}
+    {extraTabs.map((item) => <Fragment key={`extra-${item.id}`}>{item.content}</Fragment>)}
 
     {form && <TransactionForm key={`form-${form.id || form.kind}`} initial={form} categories={categories} members={members}
       onClose={() => setForm(null)} onSaved={(saved, { receiptError } = {}) => {

@@ -24,9 +24,9 @@ test('shows which sections this account can open, and opens them', async () => {
   expect(onOpenSection).toHaveBeenCalledWith('family');
 });
 
-test('Gifts & Giving opens with either gifts or charity access', () => {
+test('Gifts & Charity opens with either gifts or charity access', () => {
   renderHelp(['charity']);
-  expect(screen.getByRole('button', { name: 'Open Gifts & Giving' })).toBeInTheDocument();
+  expect(screen.getByRole('button', { name: 'Open Gifts & Charity' })).toBeInTheDocument();
 });
 
 test('links to Sharing and Your access, and answers common questions', async () => {

@@ -1,6 +1,7 @@
 import { Suspense, lazy, useEffect, useMemo, useRef, useState } from 'react';
 import './App.css';
 import CharityLog from './CharityLog';
+import Expenses from './Expenses';
 import { STANDALONE_MODULES, standaloneModule } from './modules';
 import FamilyGraph from './FamilyGraph';
 import GiftLog from './GiftLog';
@@ -107,6 +108,7 @@ function App() {
   const hasMedicalPageAccess = accessPages.includes('medical');
   const hasGiftsPageAccess = accessPages.includes('gifts');
   const hasCharityPageAccess = accessPages.includes('charity');
+  const hasExpensesPageAccess = accessPages.includes('expenses');
   const hasNotesPageAccess = accessPages.includes('notes');
   const hasTravelPageAccess = accessPages.includes('travel');
   const standaloneAccess = STANDALONE_MODULES.filter((module) => accessPages.includes(module.page))
@@ -544,7 +546,12 @@ function App() {
   function openSection(section) {
     if (section.id === 'family') navigateTo('members', { resetFamily: true });
     else if (section.id === 'notes') openNotesView('Notes');
-    else if (section.id === 'giving') navigateTo(hasGiftsPageAccess ? 'gifts' : 'charity');
+    else if (section.id === 'expenses') {
+      // Gifts and Charity are tabs of Expenses; an account without Expenses
+      // access opens the first of them. Opened again, it starts over.
+      if (section.pages.includes(activePage)) setModuleVisit((value) => value + 1);
+      navigateTo(hasExpensesPageAccess ? 'expenses' : hasGiftsPageAccess ? 'gifts' : 'charity');
+    }
     else if (standaloneModule(section.pages[0])) {
       // Opened again from the sidebar, a module starts over at its first tab.
       if (activePage === section.pages[0]) setModuleVisit((value) => value + 1);
@@ -1119,33 +1126,36 @@ function App() {
           </section>
           </>}
         </section>
-        ) : (activePage === 'gifts' && hasGiftsPageAccess) ||
+        ) : (activePage === 'expenses' && hasExpensesPageAccess) || (activePage === 'gifts' && hasGiftsPageAccess) ||
             (activePage === 'charity' && hasCharityPageAccess) ? (
-          <section className="page-content" aria-labelledby="giving-heading">
-            <h1 id="giving-heading" className="visually-hidden">Gifts &amp; Giving</h1>
-            <nav className="section-tabs" aria-label="Gifts and giving sections">
-              {hasGiftsPageAccess && <button type="button" className={activePage === 'gifts' ? 'active' : ''} aria-pressed={activePage === 'gifts'} onClick={() => navigateTo('gifts')}><TabIcon glyph="🎁" color="orange" />Gifts</button>}
-              {hasCharityPageAccess && <button type="button" className={activePage === 'charity' ? 'active' : ''} aria-pressed={activePage === 'charity'} onClick={() => navigateTo('charity')}><TabIcon glyph="🤲" color="rose" />Charity</button>}
-            </nav>
-            {hasGiftsPageAccess && (
-              <GiftLog
-                familyMembers={members}
-                searchRequest={searchRequest?.section === 'gifts' ? searchRequest : null}
-                key={`gifts-${authUser.currentWorkspaceId || authUser.workspaceId}`}
-                loadFamilyMembers={!hasFamilyPageAccess}
-                hidden={activePage !== 'gifts'}
-              />
-            )}
-            {hasCharityPageAccess && (
-              <CharityLog
-                familyMembers={members}
-                searchRequest={searchRequest?.section === 'charity' ? searchRequest : null}
-                key={`charity-${authUser.currentWorkspaceId || authUser.workspaceId}`}
-                loadFamilyMembers={!hasFamilyPageAccess}
-                hidden={activePage !== 'charity'}
-              />
-            )}
-          </section>
+          // Expenses, with Gifts and Charity as two more tabs.
+          <Expenses
+            key={`expenses-${authUser.currentWorkspaceId || authUser.workspaceId}-${moduleVisit}`}
+            canUseExpenses={hasExpensesPageAccess}
+            searchRequest={searchRequest?.section === 'expenses' ? searchRequest : null}
+            activeExtra={activePage === 'expenses' ? null : activePage}
+            onExtraTab={(id) => navigateTo(id || 'expenses')}
+            extraTabs={[
+              hasGiftsPageAccess && { id: 'gifts', label: 'Gifts', glyph: '🎁', color: 'orange', content: (
+                <GiftLog
+                  familyMembers={members}
+                  searchRequest={searchRequest?.section === 'gifts' ? searchRequest : null}
+                  key={`gifts-${authUser.currentWorkspaceId || authUser.workspaceId}`}
+                  loadFamilyMembers={!hasFamilyPageAccess}
+                  hidden={activePage !== 'gifts'}
+                />
+              ) },
+              hasCharityPageAccess && { id: 'charity', label: 'Charity', glyph: '🤲', color: 'rose', content: (
+                <CharityLog
+                  familyMembers={members}
+                  searchRequest={searchRequest?.section === 'charity' ? searchRequest : null}
+                  key={`charity-${authUser.currentWorkspaceId || authUser.workspaceId}`}
+                  loadFamilyMembers={!hasFamilyPageAccess}
+                  hidden={activePage !== 'charity'}
+                />
+              ) },
+            ].filter(Boolean)}
+          />
         ) : activePage === 'notes' && hasNotesPageAccess ? (
           <NotesReminders
             ref={notesModuleRef}
