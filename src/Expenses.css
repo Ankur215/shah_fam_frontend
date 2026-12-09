@@ -37,20 +37,49 @@
 .exp-period strong { min-width: 130px; color: var(--family-heading); text-align: center; }
 .exp-period label, .exp-currency { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; }
 .exp-step { min-width: 36px; padding: 0 10px; }
-.exp-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 10px; }
+.exp-cards { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+/* The Gifts and Charity summary card look: icon badge, small label, serif figure. */
 .exp-card {
-  display: grid; gap: 4px; padding: 14px 16px; border: 1px solid var(--family-border); border-radius: 12px; background: #fff;
-  color: var(--family-text); text-align: left; cursor: pointer;
+  display: flex; min-width: 0; min-height: 74px; align-items: center; gap: 10px; padding: 8px 12px;
+  border: 1px solid var(--family-border); border-radius: 10px; background: #fff;
+  color: var(--family-text); font: inherit; text-align: left; cursor: pointer;
 }
 button.exp-card:hover { border-color: var(--family-focus); background: var(--family-canvas); }
 .exp-card-static { cursor: default; }
-.exp-card-label { color: var(--tx-muted); font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: .03em; }
-.exp-card-value { color: var(--family-heading); font-size: 22px; font-variant-numeric: tabular-nums; }
-.exp-card-detail { color: var(--tx-muted); font-size: 12px; }
-.exp-card-income { border-top: 3px solid var(--exp-income); }
-.exp-card-expense { border-top: 3px solid var(--exp-expense); }
-.exp-card-saving { border-top: 3px solid var(--exp-saving); }
-.exp-card-negative .exp-card-value { color: var(--tx-danger); }
+.exp-card-text { display: grid; min-width: 0; gap: 1px; }
+.exp-card .summary-label { margin-bottom: 0; line-height: 1.15; text-transform: uppercase; }
+.exp-card-value {
+  overflow-wrap: anywhere; color: var(--family-heading); font: 500 19px/1.15 Georgia, 'Times New Roman', serif;
+  font-variant-numeric: tabular-nums;
+}
+.exp-card-detail { color: #66706a; font-size: 11px; line-height: 1.2; }
+.exp-card-value.exp-card-negative { color: var(--tx-danger); }
+@media (max-width: 900px) { .exp-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 740px) {
+  .exp-cards { gap: 8px; }
+  .exp-card { min-height: 64px; padding: 6px 8px; }
+  .exp-card .charity-summary-icon { display: none; }
+  .exp-card-value { font-size: 17px; }
+}
+/* Budgets: spent against each category's limit. */
+.exp-budget-list { display: grid; gap: 4px; margin: 0; padding: 0; list-style: none; }
+.exp-budget-row {
+  display: grid; width: 100%; gap: 5px; padding: 8px 6px; border: 0; border-radius: 8px; background: none;
+  color: var(--family-text); font: inherit; text-align: left; cursor: pointer;
+}
+.exp-budget-row:hover { background: var(--family-canvas); }
+.exp-budget-top { display: flex; justify-content: space-between; gap: 10px; font-size: 13px; }
+.exp-budget-top strong { color: var(--family-heading); font-variant-numeric: tabular-nums; }
+.exp-budget-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+.exp-budget-bar { display: block; height: 8px; overflow: hidden; border-radius: 999px; background: #edf0ec; }
+.exp-budget-bar i { display: block; height: 100%; border-radius: inherit; background: var(--exp-saving); }
+.exp-budget-row small { color: var(--tx-muted); font-size: 12px; }
+.exp-budget-over .exp-budget-bar i { background: var(--tx-danger); }
+.exp-budget-over small { color: var(--tx-danger); font-weight: 600; }
+.exp-budget-hint .secondary-button { justify-self: start; }
+/* Repeating entries to add again this month. */
+.exp-repeat-row { display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto; align-items: center; gap: 10px; padding: 6px; }
+.exp-repeat-add { min-height: 30px; padding: 0 12px; }
 .exp-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
 .exp-wide { grid-column: 1 / -1; }
 .exp-legend { display: flex; gap: 16px; margin: 6px 0 0; padding: 0; list-style: none; font-size: 12px; color: var(--family-text); }

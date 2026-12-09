@@ -1,7 +1,9 @@
-// The Expenses overview: four summary cards for a month or a custom range, in
-// one currency, the monthly chart, top spending categories, recent entries,
-// and unpaid bills or renewals when there are any. Each card and ranked row opens the
-// matching transactions.
+// The FinTrack overview: four summary cards for a month or a custom range, in
+// one currency, the monthly chart, top spending categories, budgets, repeating
+// entries still to add this month, recent entries, and unpaid bills or renewals when there are any. Each card and ranked row opens the
+// matching transactions. Gifts given and charity count as spending (the server
+// adds them); their rows open the Gifts and Charity tabs. The period is chosen
+// above FinTrack's tabs (PeriodPicker), so the lists show the same dates.
 import { useEffect, useState } from 'react';
 import EmptyState from './EmptyState';
 import { IncomeExpenseChart } from './ExpenseCharts';
@@ -36,16 +38,55 @@ export function PeriodPicker({ period, onChange }) {
 
 export const periodRange = (period) => (period.type === 'range' ? { from: period.from, to: period.to } : monthRange(period.month));
 
-// A card that opens the matching list, or a plain figure when it mixes kinds.
-function Card({ label, value, detail, tone, onClick }) {
+// A summary card in the Gifts and Charity style (icon badge, small label,
+// serif figure): it opens the matching list, or is a plain figure when it mixes kinds.
+function Card({ label, value, detail, glyph, color, tone, onClick }) {
   const body = <>
-    <span className="exp-card-label">{label}</span>
-    <strong className="exp-card-value">{value}</strong>
-    {detail && <span className="exp-card-detail">{detail}</span>}
+    <span className={`charity-summary-icon icon-badge icon-badge-${color}`} aria-hidden="true">{glyph}</span>
+    <span className="exp-card-text">
+      <span className="summary-label exp-card-label">{label}</span>
+      <strong className={`exp-card-value${tone ? ` exp-card-${tone}` : ''}`}>{value}</strong>
+      {detail && <small className="exp-card-detail">{detail}</small>}
+    </span>
   </>;
-  const className = `exp-card${tone ? ` exp-card-${tone}` : ''}${onClick ? '' : ' exp-card-static'}`;
+  const className = `exp-card${onClick ? '' : ' exp-card-static'}`;
   return onClick ? <button type="button" className={className} onClick={onClick}>{body}</button>
     : <div className={className}>{body}</div>;
+}
+
+// Each budgeted category: spent against its limit for the period, red when over.
+function BudgetList({ rows, money, onOpen }) {
+  return <ul className="exp-budget-list">
+    {rows.map((row) => {
+      const spent = Number(row.spent);
+      const limit = Number(row.limit);
+      const share = limit > 0 ? Math.min(100, Math.round((spent / limit) * 100)) : 100;
+      return <li key={row.categoryId}>
+        <button type="button" className={`exp-budget-row${row.over ? ' exp-budget-over' : ''}`} onClick={() => onOpen(row)}>
+          <span className="exp-budget-top">
+            <span className="exp-budget-name">{row.icon ? `${row.icon} ` : ''}{row.name}</span>
+            <span><strong>{money(row.spent)}</strong> of {money(row.limit)}</span>
+          </span>
+          <span className="exp-budget-bar" aria-hidden="true"><i style={{ width: `${share}%` }} /></span>
+          <small>{row.over ? `${money(spent - limit)} over budget` : `${money(limit - spent)} left`}</small>
+        </button>
+      </li>;
+    })}
+  </ul>;
+}
+
+// Repeating entries from earlier months not yet added this month.
+function RepeatList({ items, onAdd, busyId }) {
+  return <ul className="exp-mini-list exp-repeat-list">
+    {items.map((item) => <li key={item.id} className="exp-repeat-row">
+      <span aria-hidden="true">↻</span>
+      <span className="exp-mini-title">{item.title}
+        <small>{KINDS[item.kind]?.label} · last added {formatDate(item.lastDate)}</small></span>
+      <strong className={`exp-amount-${item.kind}`}>{KINDS[item.kind]?.sign}{formatMoney(item.amount, item.currency)}</strong>
+      <button type="button" className="secondary-button exp-repeat-add" disabled={busyId === item.id}
+        aria-label={`Add ${item.title} for this month`} onClick={() => onAdd(item)}>Add</button>
+    </li>)}
+  </ul>;
 }
 
 function MiniList({ items, empty, onOpen }) {
@@ -65,7 +106,10 @@ function MiniList({ items, empty, onOpen }) {
   </ul>;
 }
 
-export default function ExpenseDashboard({ view, period, onPeriodChange, refreshKey, onOpenList, onOpenTransaction, onAdd }) {
+export default function ExpenseDashboard({
+  view, period, refreshKey, onOpenList, onOpenGiving, onOpenTransaction, onAdd, onRepeat, onSetBudgets,
+}) {
+  const [repeating, setRepeating] = useState(null);
   const [currency, setCurrency] = useState('');
   const [data, setData] = useState(null);
   const [error, setError] = useState('');
@@ -82,7 +126,8 @@ export default function ExpenseDashboard({ view, period, onPeriodChange, refresh
   }, [range.from, range.to, view, currency, refreshKey, attempt]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const money = (value) => formatMoney(value, data?.currency);
-  const periodFilters = { from: range.from, to: range.to, currency: data?.currency };
+  // The lists already show the chosen period; only the currency carries over.
+  const periodFilters = { currency: data?.currency };
   if (error) return <div className="error-message" role="alert"><span>{error}</span>
     <button type="button" className="retry-button" onClick={() => setAttempt((value) => value + 1)}>Retry</button></div>;
   if (!data) return <div className="exp-skeleton" role="status" aria-label="Loading overview">
@@ -97,25 +142,29 @@ export default function ExpenseDashboard({ view, period, onPeriodChange, refresh
   const { cards } = data;
   const others = Object.entries(data.otherCurrencies);
   const net = Number(cards.net);
+  const budgets = data.budgets || [];
+  const repeat = data.repeat || [];
   return <div className="exp-dashboard">
-    <div className="exp-dashboard-bar">
-      <PeriodPicker period={period} onChange={onPeriodChange} />
-      {data.currencies.length > 1 && <label className="exp-currency">Currency
+    {data.currencies.length > 1 && <div className="exp-dashboard-bar">
+      <label className="exp-currency">Currency
         <select value={data.currency} onChange={(event) => setCurrency(event.target.value)}>
           {data.currencies.map((code) => <option key={code} value={code}>{code || 'No currency'}</option>)}
-        </select></label>}
-    </div>
+        </select></label>
+    </div>}
     {others.length > 0 && <p className="exp-help">Showing {data.currency || 'amounts without a currency'} only.
       {' '}{others.map(([code, count]) => `${count} in ${code || 'no currency'}`).join(', ')} not included; amounts are never converted.</p>}
 
-    <div className="exp-cards" aria-label="Summary">
-      <Card label="Total earnings" value={money(cards.income)} tone="income" onClick={() => onOpenList({ ...periodFilters, kind: 'income' })} />
-      <Card label="Total expenses" value={money(cards.expenses)} tone="expense" onClick={() => onOpenList({ ...periodFilters, kind: 'expense' })} />
-      <Card label="Saved" value={money(cards.savings)} tone="saving"
+    <div className="exp-cards" role="group" aria-label="Summary">
+      <Card label="Total earnings" value={money(cards.income)} glyph="＋" color="blue"
+        onClick={() => onOpenList({ ...periodFilters, kind: 'income' })} />
+      <Card label="Total expenses" value={money(cards.expenses)} glyph="−" color="orange"
+        detail={Number(cards.giving) > 0 ? `Includes ${money(cards.giving)} gifts & charity` : undefined}
+        onClick={() => onOpenList({ ...periodFilters, kind: 'expense' })} />
+      <Card label="Saved" value={money(cards.savings)} glyph="◎" color="green"
         detail={cards.savingsRate !== null ? `${cards.savingsRate}% of earnings` : 'No earnings recorded'}
         onClick={() => onOpenList({ ...periodFilters, kind: 'saving' })} />
-      <Card label="Left over" value={money(cards.net)} tone={net < 0 ? 'negative' : undefined}
-        detail="Earnings minus expenses and savings" />
+      <Card label="Left over" value={money(cards.net)} glyph="=" color={net < 0 ? 'red' : 'slate'}
+        tone={net < 0 ? 'negative' : undefined} detail="Earnings minus expenses and savings" />
     </div>
 
     <div className="exp-grid">
@@ -125,10 +174,30 @@ export default function ExpenseDashboard({ view, period, onPeriodChange, refresh
       <section className="tx-panel" aria-label="Spending by category">
         {data.byCategory.length ? <RankBars title="Spending by category" valueLabel="spent"
           items={data.byCategory.map((row) => ({ ...row, label: `${row.icon ? `${row.icon} ` : ''}${row.name}`,
-            value: Number(row.amount), detail: `${row.count} ${row.count === 1 ? 'expense' : 'expenses'}` }))}
-          formatValue={money} onSelect={(row) => onOpenList({ ...periodFilters, kind: 'expense', categoryId: row.categoryId || '' })} />
+            value: Number(row.amount), detail: `${row.count} ${row.source === 'gifts' ? (row.count === 1 ? 'gift' : 'gifts')
+              : row.source === 'charity' ? (row.count === 1 ? 'donation' : 'donations')
+                : row.count === 1 ? 'expense' : 'expenses'}` }))}
+          formatValue={money} onSelect={(row) => (row.source ? onOpenGiving(row.source)
+            : onOpenList({ ...periodFilters, kind: 'expense', categoryId: row.categoryId || '' }))} />
           : <p className="exp-help">No expenses in this period.</p>}
       </section>
+      {budgets.length > 0 ? <section className="tx-panel" aria-labelledby="exp-budgets">
+        <h3 id="exp-budgets">Budgets</h3>
+        <BudgetList rows={budgets} money={money}
+          onOpen={(row) => onOpenList({ ...periodFilters, kind: 'expense', categoryId: row.categoryId })} />
+      </section> : onSetBudgets && <section className="tx-panel exp-budget-hint" aria-labelledby="exp-budgets">
+        <h3 id="exp-budgets">Budgets</h3>
+        <p className="exp-help">Give a category a monthly budget to see how much of it is left here.</p>
+        <button type="button" className="secondary-button" onClick={onSetBudgets}>Set budgets in Categories</button>
+      </section>}
+      {repeat.length > 0 && onRepeat && <section className="tx-panel" aria-labelledby="exp-repeat">
+        <h3 id="exp-repeat">Repeat this month</h3>
+        <p className="exp-help">Repeating entries you have not added yet this month.</p>
+        <RepeatList items={repeat} busyId={repeating} onAdd={async (item) => {
+          setRepeating(item.id);
+          try { await onRepeat(item); } finally { setRepeating(null); }
+        }} />
+      </section>}
       <section className="tx-panel" aria-labelledby="exp-recent">
         <h3 id="exp-recent">Recent</h3>
         <MiniList items={data.recent} empty="Nothing recorded in this period." onOpen={(item) => onOpenTransaction(item.id)} />

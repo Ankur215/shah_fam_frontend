@@ -1,6 +1,6 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import Expenses from './Expenses';
-import { flattenCategories, monthRange, queryString, shiftMonth } from './expensesApi';
+import { flattenCategories, monthLabel, monthRange, queryString, shiftMonth, thisMonth } from './expensesApi';
 
 const response = (data, status = 200) => ({ ok: status < 400, status, text: async () => JSON.stringify(data) });
 
@@ -61,6 +61,7 @@ function mockApi(overrides = {}) {
       const sum = (rows) => (rows.length ? { USD: rows.reduce((total, row) => total + Number(row.amount), 0).toFixed(2) } : {});
       return Promise.resolve(response({ transactions, total: transactions.length, page: 1, perPage: 50,
         totals: Object.fromEntries(['expense', 'income', 'saving'].map((name) => [name, sum(transactions.filter((row) => row.kind === name))])),
+        largest: transactions.length ? { USD: Math.max(...transactions.map((row) => Number(row.amount))).toFixed(2) } : {},
         categories: [{ kind: 'expense', categoryId: 1, name: 'Food & Dining', icon: '🍽', currency: 'USD', amount: '160.00', count: 2 }] }));
     }
     return Promise.resolve(response({}));
@@ -135,7 +136,7 @@ test('earnings, savings and expenses each have their own tab and list', async ()
   const earned = screen.getByRole('group', { name: 'Earnings summary' });
   expect(earned).toHaveTextContent('EARNINGS1');
   expect(earned).toHaveTextContent('EARNED$4,000.00');
-  expect(earned).toHaveTextContent('AVERAGE$4,000.00');
+  expect(earned).toHaveTextContent('LARGEST$4,000.00');
   expect(screen.queryByText('Weekly shop')).toBeNull();
   // A list tab adds only its own kind, from its toolbar.
   expect(screen.getByRole('button', { name: 'Add earning' })).toHaveClass('primary-button');
@@ -196,7 +197,7 @@ test('filters, search and sorting are sent to the server and can be cleared', as
 
   // Each tab keeps its own filters.
   fireEvent.click(screen.getByRole('button', { name: 'Earnings' }));
-  await waitFor(() => expect(listCalls(calls).at(-1).url).toMatch(/^\/api\/expenses\?kind=income&sort=amount_desc&per_page=50&page=1$/));
+  await waitFor(() => expect(listCalls(calls).at(-1).url).toMatch(/^\/api\/expenses\?from=\d{4}-\d{2}-01&to=\d{4}-\d{2}-\d{2}&kind=income&sort=amount_desc&per_page=50&page=1$/));
   expect(screen.getByRole('searchbox')).toHaveValue('');
   fireEvent.click(screen.getByRole('button', { name: 'Expenses' }));
   await waitFor(() => expect(screen.getByRole('searchbox')).toHaveValue('bazaar'));
@@ -423,6 +424,38 @@ test('always opens on the overview, even after a list tab was used', async () =>
     .toHaveAttribute('aria-pressed', 'true');
 });
 
+test('the overview and the lists share one period; a search looks across all dates', async () => {
+  const calls = mockApi();
+  render(<Expenses />);
+  await screen.findByLabelText('Summary');
+  fireEvent.click(screen.getByRole('button', { name: 'Previous month' }));
+  const month = shiftMonth(thisMonth(), -1);
+  const { from, to } = monthRange(month);
+  await waitFor(() => expect(calls.at(-1).url).toContain(`from=${from}`));
+  openTab('expense');
+  // The same period above the list, and in its request.
+  expect(screen.getByText(monthLabel(month))).toBeVisible();
+  await waitFor(() => expect(listCalls(calls).at(-1).url).toContain(`from=${from}&to=${to}`));
+  fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'shop' } });
+  await waitFor(() => expect(listCalls(calls).at(-1).url).toContain('q=shop'));
+  expect(listCalls(calls).at(-1).url).not.toContain('from=');
+  expect(screen.getByRole('group', { name: 'Expenses summary' })).toHaveTextContent('ALL DATES');
+});
+
+test('gifts and charity count as spending on the overview, and their rows open their tabs', async () => {
+  mockApi({
+    'GET /api/expenses/summary': () => response({ ...SUMMARY,
+      cards: { ...SUMMARY.cards, expenses: '2150.00', giving: '300.00' },
+      byCategory: [...SUMMARY.byCategory, { categoryId: null, source: 'gifts', name: 'Gifts', icon: '🎁', amount: '100.00', count: 1 }] }),
+  });
+  const onExtraTab = jest.fn();
+  render(<Expenses onExtraTab={onExtraTab} />);
+  const summary = await screen.findByLabelText('Summary');
+  expect(within(summary).getByRole('button', { name: /Total expenses/ })).toHaveTextContent('Includes $300.00 gifts & charity');
+  fireEvent.click(screen.getByRole('button', { name: /Gifts/ }));
+  expect(onExtraTab).toHaveBeenCalledWith('gifts');
+});
+
 test('shows an empty state with a way to start', async () => {
   mockApi({ 'GET /api/expenses/summary': () => response({ ...SUMMARY, currencies: [], otherCurrencies: {} }) });
   render(<Expenses />);
@@ -446,4 +479,69 @@ test('saving a new earning from its tab keeps a single list', async () => {
   await waitFor(() => expect(listCalls(calls).length).toBeGreaterThan(1));
   expect(screen.getAllByRole('list', { name: 'Earnings' })).toHaveLength(1);
   expect(screen.getAllByRole('searchbox')).toHaveLength(1);
+});
+
+test('the overview compares spending with each category budget', async () => {
+  const calls = mockApi({ 'GET /api/expenses/summary': () => response({ ...SUMMARY, budgets: [
+    { categoryId: 3, name: 'Shopping', icon: '🛍', monthly: '100.00', limit: '100.00', spent: '150.00', over: true },
+    { categoryId: 1, name: 'Food & Dining', icon: '🍽', monthly: '500.00', limit: '500.00', spent: '420.00', over: false },
+  ] }) });
+  render(<Expenses />);
+  const budgets = await screen.findByRole('region', { name: 'Budgets' });
+  const rows = within(budgets).getAllByRole('button');
+  expect(rows[0]).toHaveTextContent('🛍 Shopping$150.00 of $100.00$50.00 over budget');
+  expect(rows[0]).toHaveClass('exp-budget-over');
+  expect(rows[1]).toHaveTextContent('Food & Dining$420.00 of $500.00$80.00 left');
+  fireEvent.click(rows[1]);
+  await screen.findByText('Weekly shop');
+  expect(listCalls(calls).at(-1).url).toContain('categoryId=1');
+});
+
+test('without budgets, administrators are pointed to Categories', async () => {
+  mockApi();
+  render(<Expenses />);
+  const hint = await screen.findByRole('region', { name: 'Budgets' });
+  fireEvent.click(within(hint).getByRole('button', { name: 'Set budgets in Categories' }));
+  expect(await screen.findByRole('heading', { name: 'Categories' })).toBeInTheDocument();
+});
+
+test('repeating entries can be added again for this month', async () => {
+  const calls = mockApi({
+    'GET /api/expenses/summary': () => response({ ...SUMMARY, repeat: [
+      { id: 5, kind: 'expense', title: 'Rent', amount: '1000.00', currency: 'USD', lastDate: '2026-02-01' }] }),
+    'POST /api/expenses/5/duplicate': () => response({ ...SHOP, id: 77, title: 'Rent' }, 201),
+  });
+  render(<Expenses />);
+  const repeat = await screen.findByRole('region', { name: 'Repeat this month' });
+  expect(repeat).toHaveTextContent('Rent');
+  expect(repeat).toHaveTextContent('Expense · last added');
+  expect(repeat).toHaveTextContent('$1,000.00');
+  fireEvent.click(within(repeat).getByRole('button', { name: 'Add Rent for this month' }));
+  expect(await screen.findByText('Added “Rent” for this month.')).toBeInTheDocument();
+  expect(calls.some((call) => call.method === 'POST' && call.url === '/api/expenses/5/duplicate')).toBe(true);
+});
+
+test('read-only accounts are not offered repeating entries', async () => {
+  mockApi({ 'GET /api/expenses/summary': () => response({ ...SUMMARY, repeat: [
+    { id: 5, kind: 'expense', title: 'Rent', amount: '1000.00', currency: 'USD', lastDate: '2026-02-01' }] }) });
+  render(<Expenses canEdit={false} />);
+  await screen.findByLabelText('Summary');
+  expect(screen.queryByRole('region', { name: 'Repeat this month' })).toBeNull();
+});
+
+test('administrators set a monthly budget on a top-level expense category', async () => {
+  const calls = mockApi({ 'PUT /api/expense-categories/1': () => response({ id: 1 }) });
+  render(<Expenses />);
+  fireEvent.click(await within(screen.getByRole('navigation', { name: 'FinTrack sections' })).findByRole('button', { name: 'Categories' }));
+  await screen.findByRole('heading', { name: 'Categories' });
+  fireEvent.click(screen.getAllByRole('button', { name: 'Edit' })[0]);
+  fireEvent.change(screen.getByLabelText(/Monthly budget/), { target: { value: '500' } });
+  fireEvent.change(screen.getByLabelText('Currency code'), { target: { value: 'usd' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+  await screen.findByText('Category saved.');
+  const put = calls.find((call) => call.method === 'PUT' && call.url === '/api/expense-categories/1');
+  expect(put.body).toEqual({ name: 'Food & Dining', icon: '🍽', isActive: true, budget: { amount: '500', currency: 'USD' } });
+  // Subcategories have no budget of their own.
+  fireEvent.click(screen.getAllByRole('button', { name: 'Edit' })[1]);
+  expect(screen.queryByLabelText(/Monthly budget/)).toBeNull();
 });

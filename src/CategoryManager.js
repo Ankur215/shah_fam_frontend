@@ -1,10 +1,15 @@
 // Family administrators manage transaction categories here: add, rename,
 // reorder, deactivate and delete. A category that transactions use can only
-// be deleted after choosing where those transactions move.
+// be deleted after choosing where those transactions move. Top-level expense
+// categories can have a monthly budget, shown on the FinTrack overview.
 import { useState } from 'react';
 import FormDialog from './FormDialog';
 import { apiJson, apiJsonMutation } from './api';
 import { CATEGORIES_URL, KINDS, KIND_ORDER } from './expensesApi';
+import { CurrencyField, formatMoney, lastUsedCurrency } from './money';
+
+// Budgets are set on top-level expense categories (subcategories count towards their parent's).
+const canBudget = (row, kind) => kind === 'expense' && row.id && !row.parentId;
 
 export default function CategoryManager({ categories, onChanged, notify }) {
   const [kind, setKind] = useState('expense');
@@ -40,6 +45,10 @@ export default function CategoryManager({ categories, onChanged, notify }) {
     event.preventDefault();
     const form = new FormData(event.currentTarget);
     const payload = { name: (form.get('name') || '').trim(), icon: (form.get('icon') || '').trim() };
+    if (canBudget(editing, kind)) {
+      const amount = (form.get('budget') || '').trim();
+      payload.budget = amount ? { amount, currency: (form.get('currency') || '').trim().toUpperCase() } : null;
+    }
     const done = await run(() => (editing.id
       ? apiJsonMutation(`${CATEGORIES_URL}/${editing.id}`, 'PUT', { ...payload, isActive: editing.isActive })
       : apiJsonMutation(CATEGORIES_URL, 'POST', { ...payload, kind, parentId: editing.parentId || null })),
@@ -69,7 +78,8 @@ export default function CategoryManager({ categories, onChanged, notify }) {
     return <div className={`exp-category-row${row.isActive ? '' : ' exp-inactive'}`}>
       <span className="exp-category-name">{row.icon && <span aria-hidden="true">{row.icon} </span>}{row.name}
         {!row.isActive && <small> (inactive)</small>}
-        <small> · {row.transactionCount} {row.transactionCount === 1 ? 'transaction' : 'transactions'}</small></span>
+        <small> · {row.transactionCount} {row.transactionCount === 1 ? 'transaction' : 'transactions'}</small>
+        {row.budget && <small className="exp-category-budget"> · Budget {formatMoney(row.budget.amount, row.budget.currency)} a month</small>}</span>
       <span className="exp-category-actions">
         <button type="button" className="exp-icon-button" disabled={busy || index === 0} aria-label={`Move ${row.name} up`}
           onClick={() => move(siblings, index, -1)}>↑</button>
@@ -117,7 +127,15 @@ export default function CategoryManager({ categories, onChanged, notify }) {
           <label>Name<input name="name" required maxLength={50} defaultValue={editing.name || ''} autoFocus /></label>
           <label>Icon <span className="field-optional">(optional symbol)</span>
             <input name="icon" maxLength={8} defaultValue={editing.icon || ''} placeholder="e.g. 🧸" /></label>
+          {canBudget(editing, kind) && <>
+            <label>Monthly budget <span className="field-optional">(optional)</span>
+              <input name="budget" type="number" min="0" step="0.01" inputMode="decimal"
+                defaultValue={editing.budget?.amount || ''} placeholder="No budget" /></label>
+            <CurrencyField id="category-budget-currency" defaultValue={editing.budget?.currency || lastUsedCurrency()} />
+          </>}
         </div>
+        {canBudget(editing, kind) && <p className="exp-help">Spending in this category and its subcategories is compared
+          with the budget on the overview. Leave it empty for no budget.</p>}
         {error && <p className="error-message" role="alert">{error}</p>}
         <div className="form-actions">
           <button type="button" className="secondary-button" onClick={() => setEditing(null)}>Cancel</button>

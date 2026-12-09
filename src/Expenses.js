@@ -7,7 +7,7 @@
 // here; App passes them in as extraTabs. A standalone module (see modules.js).
 import { Fragment, useCallback, useEffect, useState } from 'react';
 import CategoryManager from './CategoryManager';
-import ExpenseDashboard from './ExpenseDashboard';
+import ExpenseDashboard, { PeriodPicker } from './ExpenseDashboard';
 import ShareDialog from './Sharing';
 import TransactionDetail from './TransactionDetail';
 import TransactionForm from './TransactionForm';
@@ -114,6 +114,17 @@ export default function Expenses({
     }
   }
 
+  // Adds a repeating entry again for this month: a copy dated today.
+  async function repeatEntry(item) {
+    try {
+      await duplicateTransaction(item.id);
+      refresh();
+      notify(`Added “${item.title}” for this month.`);
+    } catch (error) {
+      notify(`Could not add “${item.title}”. ${error.message}`);
+    }
+  }
+
   // The overview offers all three; each list tab has its own add button.
   const quickActions = canEdit && <div className="exp-quick-actions" role="group" aria-label="Quick actions">
     {['expense', ...KIND_ORDER.filter((kind) => kind !== 'expense')].map((kind, index) =>
@@ -149,17 +160,24 @@ export default function Expenses({
     </nav>}
 
     {!activeExtra && canUseExpenses && <>
-    {/* On a list tab the add buttons sit beside its search; Categories has none. */}
-    {shownTab === 'overview' && <div className="exp-header">{quickActions}</div>}
+    {/* One period for the overview and the three lists, so their totals agree.
+        On a list tab the add buttons sit beside its search; Categories has none. */}
+    {(shownTab === 'overview' || listKind) && <div className="exp-header">
+      <PeriodPicker period={period} onChange={setPeriod} />
+      {shownTab === 'overview' && quickActions}
+    </div>}
     {!canEdit && <p className="family-readonly-note">Expenses are read-only.</p>}
     {setupError && <p className="error-message" role="alert">{setupError}</p>}
 
-    {shownTab === 'overview' && <ExpenseDashboard view="family" period={period} onPeriodChange={setPeriod} refreshKey={refreshKey}
-      onOpenList={openList} onOpenTransaction={setDetailId} onAdd={(kind) => setForm({ kind })} />}
+    {shownTab === 'overview' && <ExpenseDashboard view="family" period={period} refreshKey={refreshKey}
+      onOpenList={openList} onOpenGiving={onExtraTab} onOpenTransaction={setDetailId} onAdd={(kind) => setForm({ kind })}
+      onRepeat={canEdit ? repeatEntry : undefined}
+      onSetBudgets={categories.canManage ? () => openTab('categories') : undefined} />}
     {/* Keys are prefixed: the list and the add form share a parent, and both
         would otherwise be keyed by the kind (e.g. 'income'), leaving a stale copy. */}
     {listKind && <TransactionList key={`list-${listKind}`} kind={listKind} filters={filtersByKind[listKind]}
       onFiltersChange={(next) => setFiltersByKind((previous) => ({ ...previous, [listKind]: next }))} sort={sort} onSortChange={setSort}
+      period={period} onPeriodChange={setPeriod}
       view={listView} onViewChange={setListView} categories={categories} categoryById={categoryById} members={members}
       refreshKey={refreshKey} onOpen={setDetailId} onEdit={setForm} onDelete={remove} onShare={setSharing}
       canAdd={canEdit} onAdd={(kind) => setForm({ kind })} />}

@@ -2,9 +2,11 @@
 // combinable filters (all applied by the server), sorting, and three views of
 // the result: a list loaded 50 at a time, a month calendar, and totals by
 // category. Filters live in the parent so the overview's cards can open a
-// filtered list.
+// filtered list. The list shows FinTrack's period (the same as the overview);
+// a keyword search looks across all dates.
 import { useEffect, useState } from 'react';
 import EmptyState from './EmptyState';
+import { periodRange } from './ExpenseDashboard';
 import { ActionIconButton, AddIcon, DownloadIcon } from './icons';
 // The list uses the same look as Gifts and Charity: summary cards, a search
 // toolbar panel, and record cards.
@@ -50,12 +52,11 @@ function totalsText(totals, kind) {
 }
 
 export default function TransactionList({
-  kind, filters, onFiltersChange, sort, onSortChange, view, onViewChange, categories, categoryById, members,
+  kind, filters, onFiltersChange, period, onPeriodChange, sort, onSortChange, view, onViewChange, categories, categoryById, members,
   refreshKey, onOpen, onEdit, onDelete, onShare, canAdd, onAdd,
 }) {
   const [search, setSearch] = useState(filters.q || '');
   const query = useDebounced(search);
-  const [calendarMonth, setCalendarMonth] = useState(monthOf(filters.from || localDateString()));
   const [result, setResult] = useState(null);
   const [page, setPage] = useState(1);
   const [loading, setLoading] = useState(true);
@@ -70,9 +71,14 @@ export default function TransactionList({
     if ((filters.q || '') !== query) onFiltersChange({ ...filters, q: query });
   }, [query]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  // The period's dates, unless a day was picked (from the calendar) or a search
+  // looks across all dates.
+  const range = periodRange(period);
+  const dated = filters.q ? filters : { ...filters, from: filters.from || range.from, to: filters.to || range.to };
+  const calendarMonth = period.type === 'month' ? period.month : monthOf(range.from);
   const params = view === 'calendar'
     ? { ...filters, kind, ...monthRange(calendarMonth), sort: 'oldest', per_page: 200 }
-    : { ...filters, kind, sort, per_page: PAGE_SIZE, groups: view === 'category' ? 'category' : '' };
+    : { ...dated, kind, sort, per_page: PAGE_SIZE, groups: view === 'category' ? 'category' : '' };
   const key = JSON.stringify(params);
   useEffect(() => { setPage(1); }, [key, refreshKey]);
   useEffect(() => {
@@ -108,7 +114,7 @@ export default function TransactionList({
     try {
       const rows = [];
       for (let next = 1; next <= 50; next += 1) {
-        const data = await fetchTransactions({ ...filters, kind, sort, per_page: 200, page: next });
+        const data = await fetchTransactions({ ...dated, kind, sort, per_page: 200, page: next });
         rows.push(...data.transactions);
         if (rows.length >= data.total || !data.transactions.length) break;
       }
@@ -127,8 +133,9 @@ export default function TransactionList({
 
   const total = result?.total ?? 0;
   const totals = Object.entries(result?.totals?.[kind] || {});
-  // The average only makes sense in one currency; amounts are never added across currencies.
-  const average = totals.length === 1 && total > 0 ? formatMoney(Number(totals[0][1]) / total, totals[0][0]) : '';
+  // The largest single entry, in one currency; amounts are never compared across currencies.
+  const largestEntries = Object.entries(result?.largest || {});
+  const largest = largestEntries.length === 1 && total > 0 ? formatMoney(largestEntries[0][1], largestEntries[0][0]) : '';
   const badge = KIND_BADGES[kind];
   const isSearching = active.length > 0 || Boolean(filters.q);
 
@@ -140,7 +147,7 @@ export default function TransactionList({
       <div>
         <span className={`charity-summary-icon icon-badge icon-badge-${badge.color}`} aria-hidden="true">{badge.glyph}</span>
         <div>
-          <span className="summary-label">{meta.plural.toUpperCase()}{isSearching ? ' (FILTERED)' : ''}</span>
+          <span className="summary-label">{meta.plural.toUpperCase()}{filters.q ? ' · ALL DATES' : isSearching ? ' (FILTERED)' : ''}</span>
           <strong>{total}</strong>
         </div>
       </div>
@@ -153,10 +160,10 @@ export default function TransactionList({
         </div>
       </div>
       <div>
-        <span className="charity-summary-icon icon-badge icon-badge-slate" aria-hidden="true">≈</span>
+        <span className="charity-summary-icon icon-badge icon-badge-slate" aria-hidden="true">▲</span>
         <div>
-          <span className="summary-label">AVERAGE</span>
-          <strong className={average ? undefined : 'giving-summary-empty'}>{average || (totals.length > 1 ? 'Several currencies' : '—')}</strong>
+          <span className="summary-label">LARGEST</span>
+          <strong className={largest ? undefined : 'giving-summary-empty'}>{largest || (largestEntries.length > 1 ? 'Several currencies' : '—')}</strong>
         </div>
       </div>
     </div>}
@@ -198,8 +205,6 @@ export default function TransactionList({
       <details className="exp-filters">
         <summary>More filters</summary>
       <div className="exp-filter-grid">
-        <label>From<input type="date" value={filters.from || ''} onChange={(event) => set('from', event.target.value)} /></label>
-        <label>To<input type="date" value={filters.to || ''} onChange={(event) => set('to', event.target.value)} /></label>
         <label>Subcategory<select value={filters.subcategoryId || ''} disabled={!subcategories.length}
           onChange={(event) => set('subcategoryId', event.target.value)}>
           <option value="">All</option>{subcategories.map((row) => <option key={row.id} value={row.id}>{row.name}</option>)}
@@ -230,7 +235,8 @@ export default function TransactionList({
     <div className="members-panel giving-list-panel">
     {!result && loading ? <div className="exp-skeleton exp-skeleton-rows" role="status" aria-label="Loading transactions">
       {Array.from({ length: 5 }, (_, index) => <span key={index} />)}</div>
-      : view === 'calendar' ? <CalendarView kind={kind} month={calendarMonth} onMonth={setCalendarMonth} items={items} truncated={result && result.total > items.length}
+      : view === 'calendar' ? <CalendarView kind={kind} month={calendarMonth}
+        onMonth={(month) => onPeriodChange({ type: 'month', month })} items={items} truncated={result && result.total > items.length}
         onDay={(day) => { onFiltersChange({ ...filters, from: day, to: day }); onViewChange('list'); }} />
         : view === 'category' ? <CategoryView kind={kind} groups={result?.categories || []}
           onPick={(group) => { onFiltersChange({ ...filters, categoryId: group.categoryId || '' }); onViewChange('list'); }} />
@@ -259,9 +265,9 @@ function TransactionEntry({ item, kind, meta, onOpen, onEdit, onDelete, onShare 
   const badge = KIND_BADGES[kind];
   const category = [item.category, item.subcategory].filter(Boolean).join(' › ');
   return <article className="charity-record exp-record" role="listitem">
-    <span className={`charity-record-icon icon-badge icon-badge-${badge.color}`} aria-hidden="true">
-      {item.categoryIcon || badge.glyph}
-    </span>
+    {/* A category's own symbol sits on a plain circle; without one, the kind's coloured badge. */}
+    {item.categoryIcon ? <span className="gift-record-icon exp-record-icon" aria-hidden="true">{item.categoryIcon}</span>
+      : <span className={`charity-record-icon icon-badge icon-badge-${badge.color}`} aria-hidden="true">{badge.glyph}</span>}
     <div className="charity-record-body">
       <header className="charity-record-top">
         <div>
