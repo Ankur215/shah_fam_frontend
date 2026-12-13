@@ -123,7 +123,7 @@ test('a restaurant added while a folder is open is saved in that folder, with it
   });
   render(<RestaurantsPage />);
   fireEvent.click(within(await screen.findByRole('navigation', { name: 'Restaurant folders' })).getByRole('button', { name: /NC/ }));
-  fireEvent.click(screen.getByRole('button', { name: 'Add visit' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Add restaurant' }));
   const dialog = await screen.findByRole('dialog', { name: 'Add a restaurant visit' });
   expect(await within(dialog).findByRole('option', { name: 'NC' })).toBeInTheDocument();
   expect(within(dialog).getByRole('combobox', { name: /^Folder/ })).toHaveValue('3');
@@ -222,7 +222,7 @@ test('restaurants can be filed only in your folders or ones shared with you for 
     { ...NC, id: 5, name: 'Pune', isOwner: false, canManage: false, access: 'view', ownerName: 'Ravi' }];
   mockApi((url) => (url === '/api/travel/restaurant-folders' ? { data: folders } : undefined));
   render(<RestaurantsPage />);
-  fireEvent.click(await screen.findByRole('button', { name: 'Add visit' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Add restaurant' }));
   const dialog = await screen.findByRole('dialog', { name: 'Add a restaurant visit' });
   expect(await within(dialog).findByRole('option', { name: 'Goa (Asha)' })).toBeInTheDocument();
   expect(within(dialog).getByRole('option', { name: 'NC' })).toBeInTheDocument();
@@ -238,4 +238,25 @@ test('a folder holding only restaurants to try points to Want to try instead of 
   expect(screen.queryByText('Start your restaurant journal')).not.toBeInTheDocument();
   fireEvent.click(screen.getByRole('button', { name: 'Show Want to try (1)' }));
   expect(await screen.findByRole('heading', { name: 'Taco Spot' })).toBeInTheDocument();
+});
+
+test('restaurants can be shown as a list or as cards, and the choice is remembered', async () => {
+  mockRestaurants();
+  const { unmount } = render(<RestaurantsPage />);
+  await screen.findByRole('heading', { name: 'Bean There' });
+  expect(screen.getByRole('button', { name: 'Card view' })).toHaveAttribute('aria-pressed', 'true');
+  expect(screen.queryByRole('list', { name: 'Restaurants' })).toBeNull();
+
+  fireEvent.click(screen.getByRole('button', { name: 'List view' }));
+  const list = within(screen.getByRole('list', { name: 'Restaurants' }));
+  expect(list.getAllByRole('listitem').filter((row) => row.classList.contains('rf-row'))).toHaveLength(3);
+  // Each row still opens the restaurant and shows its tags.
+  expect(list.getByRole('button', { name: 'Open Bean There' })).toBeInTheDocument();
+  expect(list.getByRole('button', { name: 'Show restaurants tagged coffee' })).toBeInTheDocument();
+
+  unmount();
+  render(<RestaurantsPage />);
+  await screen.findByRole('heading', { name: 'Bean There' });
+  expect(screen.getByRole('button', { name: 'List view' })).toHaveAttribute('aria-pressed', 'true');
+  expect(screen.getByRole('list', { name: 'Restaurants' })).toBeInTheDocument();
 });

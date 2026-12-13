@@ -76,6 +76,18 @@ span.icon-badge, i.icon-badge {
 .icon-badge-cyan, .section-tabs button:has(.icon-badge-cyan) { --icon-badge-color: #0e8aa8; }
 .icon-badge-fuchsia, .section-tabs button:has(.icon-badge-fuchsia) { --icon-badge-color: #b03fc0; }
 
+/* Group heading with a count and its controls (see GroupHeader.js). */
+.group-header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; min-height: 34px; }
+.group-heading { margin: 0; color: #66706a; font-size: 12px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; }
+.group-heading span { margin-left: 4px; font-weight: 600; opacity: 0.8; }
+.group-header-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+
+/* List / Cards switch (see ViewToggle.js). */
+.view-toggle { display: inline-flex; gap: 2px; padding: 3px; border: 1px solid var(--family-border); border-radius: 8px; background: var(--family-canvas); }
+.view-toggle-btn { display: grid; width: 30px; height: 26px; place-items: center; border: 0; border-radius: 6px; background: none; color: #66706a; cursor: pointer; }
+.view-toggle-btn .button-icon { margin: 0; }
+.view-toggle-btn.active { background: #fff; color: var(--family-primary-strong); box-shadow: 0 1px 2px rgb(0 0 0 / 10%); }
+
 /* Shared empty state (see EmptyState.js). */
 .empty-panel { display: grid; justify-items: center; gap: 6px; padding: 34px 16px; text-align: center; }
 .empty-panel-compact { padding: 18px 12px; }

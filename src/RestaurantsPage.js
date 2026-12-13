@@ -8,6 +8,7 @@ import ShareDialog from './Sharing';
 import { ConfirmDialog } from './MedicalDialogs';
 import { ActionIconButton, AddIcon, DocumentIcon, FolderIcon, RestaurantIcon, ShareIcon, TabIcon } from './icons';
 import EmptyState from './EmptyState';
+import GroupHeader from './GroupHeader';
 import RestaurantJournal, { RestaurantDetail } from './RestaurantJournal';
 import { AddVisitDialog, RestaurantDialog } from './RestaurantDialogs';
 import { DialogActions, TextField } from './TravelFields';
@@ -44,7 +45,9 @@ function FolderNameDialog({ folder, onSaved, onClose }) {
 
 // Who sees a folder, for the line above its restaurants.
 function folderSharing(folder) {
-  if (!folder.isOwner) return `shared by ${folder.ownerName}${folder.access === 'view' ? ' (view only)' : ''}`;
+  if (folder.isOwner === false) {
+    return `shared by ${folder.ownerName || 'a family member'}${folder.access === 'view' ? ' (view only)' : ''}`;
+  }
   return folder.shareCount ? `shared with ${plural(folder.shareCount, 'person', 'people')}` : 'only you';
 }
 
@@ -57,27 +60,34 @@ function FolderTab({ folder, restaurants, selected, onSelect, icon, color }) {
   </button>;
 }
 
-// Two rows: the fixed views on top, the folders you can open underneath, so
-// new folders do not crowd the main tabs. "New folder" is a toolbar button,
-// as in Documents.
-function FolderBar({ folders, restaurants, selected, onSelect }) {
+// The fixed views ("All restaurants", "Not in a folder") as the page's tabs.
+function ViewTabs({ restaurants, selected, onSelect }) {
+  const tabProps = { restaurants, selected, onSelect };
+  return <nav className="section-tabs" aria-label="Restaurant views">
+    <FolderTab folder={{ id: ALL_FOLDERS, name: 'All restaurants' }} icon={RestaurantIcon} color="orange" {...tabProps} />
+    <FolderTab folder={{ id: UNFILED, name: 'Not in a folder' }} icon={DocumentIcon} color="slate" {...tabProps} />
+  </nav>;
+}
+
+// The folders you can open, under a "Folders" heading as in Documents. The
+// open folder's sharing and its share, rename and delete buttons sit on the
+// heading's right.
+function FolderGroup({ folders, restaurants, selected, onSelect, folder, folderActions }) {
   const tabProps = { restaurants, selected, onSelect };
   const folderRow = useRef(null);
-  // The folder row scrolls sideways when there are many folders: keep the
-  // open one (such as a folder just created, added at the end) in view.
+  // The row scrolls sideways when there are many folders: keep the open one
+  // (such as a folder just created, added at the end) in view.
   useEffect(() => {
     folderRow.current?.querySelector('[aria-pressed="true"]')?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
   }, [selected, folders]);
-  return <div className="rf-navigation">
-    <nav className="section-tabs" aria-label="Restaurant views">
-      <FolderTab folder={{ id: ALL_FOLDERS, name: 'All restaurants' }} icon={RestaurantIcon} color="orange" {...tabProps} />
-      <FolderTab folder={{ id: UNFILED, name: 'Not in a folder' }} icon={DocumentIcon} color="slate" {...tabProps} />
+  if (!folders.length) return null;
+  return <section className="rf-folder-group" aria-labelledby="rf-folders-heading">
+    <GroupHeader id="rf-folders-heading" title="Folders" count={folders.length}>{folder && folderActions}</GroupHeader>
+    <nav ref={folderRow} className="section-tabs section-subtabs rf-folder-tabs" aria-label="Restaurant folders">
+      {folders.map((item) => <FolderTab key={item.id} folder={item} {...tabProps}
+        icon={item.isOwner === false ? ShareIcon : FolderIcon} color={item.isOwner === false ? 'teal' : 'amber'} />)}
     </nav>
-    {folders.length > 0 && <nav ref={folderRow} className="section-tabs section-subtabs rf-folder-tabs" aria-label="Restaurant folders">
-      {folders.map((folder) => <FolderTab key={folder.id} folder={folder} {...tabProps}
-        icon={folder.isOwner === false ? ShareIcon : FolderIcon} color={folder.isOwner === false ? 'teal' : 'amber'} />)}
-    </nav>}
-  </div>;
+  </section>;
 }
 
 function TagFilter({ tags, selected, onSelect }) {
@@ -183,17 +193,9 @@ export default function RestaurantsPage({ onOpenTrip }) {
 
   return <section className="page-content travel-page" aria-labelledby="restaurants-heading">
     <h1 id="restaurants-heading" className="visually-hidden">Restaurants</h1>
-    <FolderBar folders={folders} restaurants={restaurants} selected={selected} onSelect={selectFolder} />
+    <ViewTabs restaurants={restaurants} selected={selected} onSelect={selectFolder} />
     {folderError && <p className="error-message" role="alert">Could not load restaurant folders. {folderError}
       <button type="button" className="retry-button" onClick={reloadFolders}>Retry</button></p>}
-    {folder && <div className="tx-actions">
-      <p className="tx-help">{plural(inFolder.length, 'restaurant')} in {folder.name} · {folderSharing(folder)}</p>
-      {folder.canManage && <>
-        <ActionIconButton action="share" label={`Share ${folder.name}`} onClick={() => setDialog({ type: 'shareFolder', folder })} />
-        <ActionIconButton action="edit" label={`Rename ${folder.name}`} onClick={() => setDialog({ type: 'folder', folder })} />
-        <ActionIconButton action="delete" label={`Delete ${folder.name}`} onClick={() => setDialog({ type: 'deleteFolder', folder })} />
-      </>}
-    </div>}
     {loadError && <p className="error-message" role="alert">Could not load your restaurants. {loadError}
       <button type="button" className="retry-button" onClick={load}>Retry</button></p>}
 
@@ -201,7 +203,17 @@ export default function RestaurantsPage({ onOpenTrip }) {
       companions={companions} backLabel={folder ? folder.name : 'Restaurants'} onBack={() => setDetailId(null)}
       onChanged={load} onDeleted={deleted} onOpenTrip={onOpenTrip} notify={notify} />
       : <>
-        <RestaurantJournal restaurants={shown} tagFilter={<TagFilter tags={tags} selected={tag} onSelect={setTag} />} isLoading={loading} onOpen={setDetailId} emptyState={emptyState}
+        <RestaurantJournal restaurants={shown} tagFilter={<TagFilter tags={tags} selected={tag} onSelect={setTag} />}
+          folderGroup={<FolderGroup folders={folders} restaurants={restaurants} selected={selected} onSelect={selectFolder}
+            folder={folder} folderActions={folder && <>
+              <span className="tx-help">{plural(inFolder.length, 'restaurant')} in {folder.name} · {folderSharing(folder)}</span>
+              {folder.canManage && <>
+                <ActionIconButton action="share" label={`Share ${folder.name}`} onClick={() => setDialog({ type: 'shareFolder', folder })} />
+                <ActionIconButton action="edit" label={`Rename ${folder.name}`} onClick={() => setDialog({ type: 'folder', folder })} />
+                <ActionIconButton action="delete" label={`Delete ${folder.name}`} onClick={() => setDialog({ type: 'deleteFolder', folder })} />
+              </>}
+            </>} />}
+          isLoading={loading} onOpen={setDetailId} emptyState={emptyState}
           onAdd={(restaurant) => setDialog({ type: 'visit', restaurant })}
           onAddWishlist={() => setDialog({ type: 'restaurantWish' })}
           onNewFolder={() => setDialog({ type: 'folder' })}

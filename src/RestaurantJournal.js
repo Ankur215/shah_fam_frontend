@@ -2,7 +2,9 @@
 // restaurant's page with its full visit history.
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import EmptyState from './EmptyState';
+import GroupHeader from './GroupHeader';
 import ModuleToolbar from './ModuleToolbar';
+import ViewToggle from './ViewToggle';
 import ShareDialog from './Sharing';
 import { ConfirmDialog } from './MedicalDialogs';
 import { ActionIconButton, AddIcon, FilterIcon } from './icons';
@@ -77,12 +79,34 @@ export function RestaurantCard({ restaurant, onOpen, onToggleFavorite, onAddVisi
   </article>;
 }
 
+// One restaurant as a compact row, for the list layout.
+function RestaurantRow({ restaurant, onOpen, onToggleFavorite, onTagClick }) {
+  return <li className="rf-row">
+    <button type="button" className="rf-row-thumb" onClick={() => onOpen(restaurant.id)} aria-label={`Open ${restaurant.name}`}>
+      <Thumb photoId={restaurant.coverPhotoId} className="rf-row-image" fallback="🍽" />
+    </button>
+    <div className="rf-row-body">
+      <h3><button type="button" className="tx-title-button" onClick={() => onOpen(restaurant.id)}>{restaurant.name}</button></h3>
+      <p className="tx-card-meta">{[restaurant.cuisine, PRICE_LABELS[restaurant.priceRange], locationText(restaurant)].filter(Boolean).join(' · ')}</p>
+      <TagList tags={tagsOf(restaurant)} onTagClick={onTagClick} />
+    </div>
+    <div className="rf-row-rating">
+      {restaurant.averageRating !== null ? <StarDisplay rating={restaurant.averageRating} label="Average rating" />
+        : <span className="tx-help">{restaurant.visitCount ? 'Not rated' : 'Not visited yet'}</span>}
+      {restaurant.visitCount > 0 && <span className="tx-help">{plural(restaurant.visitCount, 'visit')} · last {shortDate(restaurant.lastVisit)}</span>}
+      {!restaurant.isOwner && <span className="tx-tag">Shared with you</span>}
+    </div>
+    <FavoriteButton item={restaurant} onToggle={onToggleFavorite} noun="restaurant" />
+  </li>;
+}
+
 export default function RestaurantJournal({
-  restaurants, isLoading, onOpen, onAdd, onAddWishlist, onToggleFavorite, onTagClick, hidden, emptyState, tagFilter, onNewFolder,
+  restaurants, isLoading, onOpen, onAdd, onAddWishlist, onToggleFavorite, onTagClick, hidden, emptyState, tagFilter, onNewFolder, folderGroup,
 }) {
   const [filters, setFilters] = useState(EMPTY_FILTERS);
   const [sort, setSort] = usePersistentState('travel.restaurantSort', 'recent', (value) => SORTS.some((item) => item.id === value));
   const [view, setView] = useState('journal');
+  const [layout, setLayout] = usePersistentState('restaurants.layout', 'grid', (value) => ['grid', 'list'].includes(value));
   const [showFilters, setShowFilters] = useState(false);
   const set = (key) => (event) => setFilters((current) => ({
     ...current, [key]: event.target.type === 'checkbox' ? event.target.checked : event.target.value,
@@ -104,25 +128,25 @@ export default function RestaurantJournal({
       {onNewFolder && <button type="button" className="secondary-button" onClick={onNewFolder}><AddIcon />New folder</button>}
       {view === 'wishlist'
         ? <button type="button" className="primary-button" onClick={onAddWishlist}><AddIcon />Restaurant to try</button>
-        : <button type="button" className="primary-button" onClick={() => onAdd()}><AddIcon />Add visit</button>}
+        : <button type="button" className="primary-button" onClick={() => onAdd()}><AddIcon />Add restaurant</button>}
     </ModuleToolbar>
-    {/* What the list shows: under the toolbar, like the view switch in Documents. */}
-    <div className="rf-list-controls">
+    {folderGroup}
+    {/* The list's heading, with what it shows on the right, as Files in Documents. */}
+    <GroupHeader id="rf-restaurants-heading" title={view === 'wishlist' ? 'Want to try' : 'Restaurants'} count={shown.length}>
       <div className="tx-segmented" role="group" aria-label="Which restaurants">
         <button type="button" aria-pressed={view === 'journal'} onClick={() => setView('journal')}>Visited</button>
         <button type="button" aria-pressed={view === 'wishlist'} onClick={() => setView('wishlist')}>Want to try{wishlistCount ? ` (${wishlistCount})` : ''}</button>
       </div>
-      <div className="rf-list-controls-end">
-        <label className="tx-inline-select">Sort
-          <select value={sort} onChange={(event) => setSort(event.target.value)}>
-            {SORTS.map((item) => <option key={item.id} value={item.id}>{item.label}</option>)}
-          </select>
-        </label>
-        <button type="button" className="secondary-button" aria-expanded={showFilters} onClick={() => setShowFilters((value) => !value)}>
-          <FilterIcon />Filters{activeFilters ? ` (${activeFilters})` : ''}
-        </button>
-      </div>
-    </div>
+      <label className="tx-inline-select">Sort
+        <select value={sort} onChange={(event) => setSort(event.target.value)}>
+          {SORTS.map((item) => <option key={item.id} value={item.id}>{item.label}</option>)}
+        </select>
+      </label>
+      <button type="button" className="secondary-button" aria-expanded={showFilters} onClick={() => setShowFilters((value) => !value)}>
+        <FilterIcon />Filters{activeFilters ? ` (${activeFilters})` : ''}
+      </button>
+      <ViewToggle viewMode={layout} onChange={setLayout} />
+    </GroupHeader>
     {showFilters && <div className="tx-filters" role="group" aria-label="Restaurant filters">
       {['city', 'state', 'country', 'cuisine'].map((key) => <label key={key}>{key[0].toUpperCase() + key.slice(1)}
         <select value={filters[key]} onChange={set(key)}>
@@ -148,11 +172,16 @@ export default function RestaurantJournal({
 
     {isLoading && !restaurants.length ? <SkeletonCards label="Loading restaurants…" />
       : shown.length ? <>
-        <p className="tx-count" role="status">{plural(shown.length, 'restaurant')}</p>
-        <div className="tx-card-grid">
-          {shown.map((restaurant) => <RestaurantCard key={restaurant.id} restaurant={restaurant} onOpen={onOpen}
-            onToggleFavorite={() => onToggleFavorite(restaurant)} onAddVisit={onAdd} onTagClick={onTagClick} />)}
-        </div>
+        <p className="visually-hidden" role="status">{plural(shown.length, 'restaurant')}</p>
+        {layout === 'list'
+          ? <ul className="rf-list" aria-label="Restaurants">
+            {shown.map((restaurant) => <RestaurantRow key={restaurant.id} restaurant={restaurant} onOpen={onOpen}
+              onToggleFavorite={() => onToggleFavorite(restaurant)} onTagClick={onTagClick} />)}
+          </ul>
+          : <div className="tx-card-grid">
+            {shown.map((restaurant) => <RestaurantCard key={restaurant.id} restaurant={restaurant} onOpen={onOpen}
+              onToggleFavorite={() => onToggleFavorite(restaurant)} onAddVisit={onAdd} onTagClick={onTagClick} />)}
+          </div>}
       </> : emptyState && !restaurants.length ? emptyState
       : restaurants.length && (filters.query || activeFilters)
         ? <EmptyState icon="⌕" title="No restaurants match">Try clearing a filter or searching for something else.</EmptyState>

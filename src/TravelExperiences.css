@@ -19,8 +19,7 @@
   gap: 12px;
 }
 .travel-page > .section-tabs { margin-bottom: 0; }
-.rf-navigation { display: grid; gap: 6px; }
-.rf-navigation .section-tabs { min-width: 0; flex-wrap: wrap; margin-bottom: 0; }
+.rf-folder-group .section-tabs { min-width: 0; margin-bottom: 0; }
 .travel-page [hidden] { display: none !important; }
 .travel-page h2, .travel-page h3, .travel-page h4 { color: var(--family-heading); }
 .travel-page h3 { margin: 0 0 12px; font: 500 19px Georgia, 'Times New Roman', serif; }
@@ -128,8 +127,17 @@ p.tx-help { margin: 4px 0; }
 .tx-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
 .tx-search { flex: 1 1 240px; width: auto; max-width: 420px; height: 37px; background: #fff; }
 .tx-inline-select { display: inline-flex; align-items: center; gap: 6px; color: var(--tx-muted); font-size: 13px; font-weight: 600; }
-.rf-list-controls { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; }
-.rf-list-controls-end { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.rf-folder-group { display: grid; gap: 4px; min-width: 0; }
+/* Restaurants as a list (List / Cards switch): one row each, like Files. */
+.rf-list { display: grid; margin: 0; padding: 0; overflow: hidden; border: 1px solid var(--family-border); border-radius: 12px; background: #fff; list-style: none; }
+.rf-row { display: grid; grid-template-columns: 48px minmax(0, 1fr) auto auto; align-items: center; gap: 14px; padding: 10px 14px; }
+.rf-row + .rf-row { border-top: 1px solid var(--family-border); }
+.rf-row-thumb { padding: 0; overflow: hidden; border: 0; border-radius: 10px; background: var(--family-tint); cursor: pointer; }
+.rf-row-image { display: grid; width: 48px; height: 48px; object-fit: cover; place-items: center; font-size: 22px; }
+.rf-row-body { display: grid; gap: 3px; min-width: 0; }
+.rf-row-body h3 { margin: 0; font-size: 15px; }
+.rf-row-body .tx-card-meta { margin: 0; }
+.rf-row-rating { display: grid; justify-items: end; gap: 3px; text-align: right; }
 .tx-segmented { display: inline-flex; padding: 3px; border: 1px solid var(--family-border); border-radius: 9px; background: #fff; }
 .tx-segmented button { padding: 6px 12px; border: 0; border-radius: 7px; background: none; color: #586a5d; font-size: 13px; font-weight: 600; }
 .tx-segmented button[aria-pressed='true'] { background: var(--family-tint); color: var(--family-primary-strong); }
@@ -447,14 +455,17 @@ button.tx-rank-row { cursor: pointer; }
   .tx-lightbox-stage { grid-template-columns: 1fr; }
   .tx-lightbox-nav { display: none; }
   .tx-card-grid { grid-template-columns: 1fr; }
+  .rf-row { grid-template-columns: 44px minmax(0, 1fr) auto; gap: 10px; }
+  .rf-row-rating { grid-column: 2; grid-row: 2; justify-items: start; text-align: left; }
   /* Restaurant toolbar and list controls on phones: even rows. */
   .tx-section .module-toolbar-search { max-width: none; }
   .tx-section .module-toolbar-actions { width: 100%; }
   .tx-section .module-toolbar-actions > * { flex: 1 1 calc(50% - 4px); justify-content: center; }
-  .rf-list-controls > .tx-segmented, .rf-list-controls-end { width: 100%; }
-  .rf-list-controls .tx-segmented button { flex: 1; justify-content: center; }
-  .rf-list-controls-end .tx-inline-select { flex: 1; min-width: 0; }
-  .rf-list-controls-end .tx-inline-select select { flex: 1; min-width: 0; white-space: nowrap; }
+  .tx-section > .group-header .group-header-actions { width: 100%; }
+  .tx-section > .group-header .tx-segmented { width: 100%; }
+  .tx-section > .group-header .tx-segmented button { flex: 1; justify-content: center; }
+  .tx-section > .group-header .tx-inline-select { flex: 1; min-width: 0; }
+  .tx-section > .group-header .tx-inline-select select { flex: 1; min-width: 0; white-space: nowrap; }
 }
 
 /* Print / Save as PDF: only the open trip, without buttons. */
@@ -677,5 +688,4 @@ button.tx-rank-row { cursor: pointer; }
 }
 .tx-wish-shared { margin-left: 8px; vertical-align: middle; }
 @media (max-width: 740px) {
-  .rf-navigation .section-tabs:not(.section-subtabs) { padding-right: 3px; -webkit-mask-image: none; mask-image: none; }
 }

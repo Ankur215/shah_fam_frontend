@@ -2,13 +2,15 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import './DocumentsVault.css';
 import { formatDate } from './dates';
 import {
-  AddIcon, DocumentIcon, DownloadIcon, EditIcon, FolderIcon, GridIcon, ListIcon, MoveIcon, ShareIcon, StarIcon, TabIcon, TrashIcon,
+  AddIcon, DocumentIcon, DownloadIcon, EditIcon, FolderIcon, MoveIcon, ShareIcon, StarIcon, TabIcon, TrashIcon,
   UploadIcon,
 } from './icons';
 import {
   createDocument, createFolder, deleteDocument, deleteFolder, downloadDocument, fetchDocuments, fetchFolders, getDocument, replaceDocumentFile, toggleStarDocument, updateDocument, updateFolder,
 } from './documentsApi';
 import EmptyState from './EmptyState';
+import GroupHeader from './GroupHeader';
+import ViewToggle from './ViewToggle';
 import FileDropzone from './FileDropzone';
 import FormDialog from './FormDialog';
 import { fileRules, formatFileSize, isCancelled, nameFromFile } from './uploads';
@@ -166,15 +168,6 @@ function DocumentLibrary({ documents, folders, showFolder, viewMode, onDocumentC
       </li>
     ))}
   </ul>;
-}
-
-function ViewToggle({ viewMode, onChange }) {
-  return <div className="doc-view-controls" role="group" aria-label="Layout">
-    <button type="button" className={`doc-view-btn${viewMode === 'list' ? ' active' : ''}`} aria-pressed={viewMode === 'list'}
-      onClick={() => onChange('list')} title="List" aria-label="List view"><ListIcon /></button>
-    <button type="button" className={`doc-view-btn${viewMode === 'grid' ? ' active' : ''}`} aria-pressed={viewMode === 'grid'}
-      onClick={() => onChange('grid')} title="Cards" aria-label="Card view"><GridIcon /></button>
-  </div>;
 }
 
 // Upload dialog
@@ -763,14 +756,13 @@ export default function DocumentsVault({ searchRequest = null }) {
 
       {isLoading ? <div className="doc-loading">Loading documents…</div> : <div className="doc-content">
         {shownFolders.length > 0 && <section className="doc-group" aria-labelledby="doc-folders-heading">
-          <h2 id="doc-folders-heading" className="doc-group-heading">Folders <span>{shownFolders.length}</span></h2>
+          <GroupHeader id="doc-folders-heading" title="Folders" count={shownFolders.length} />
           <ul className="doc-folder-list">{shownFolders.map(renderFolderCard)}</ul>
         </section>}
         {shownDocuments.length > 0 && <section className="doc-group" aria-labelledby="doc-files-heading">
-          <div className="doc-group-header">
-            <h2 id="doc-files-heading" className="doc-group-heading">Files <span>{shownDocuments.length}</span></h2>
+          <GroupHeader id="doc-files-heading" title="Files" count={shownDocuments.length}>
             <ViewToggle viewMode={viewMode} onChange={setViewMode} />
-          </div>
+          </GroupHeader>
           <DocumentLibrary documents={shownDocuments} folders={folders} showFolder={showsEveryDocument} viewMode={viewMode}
             onDocumentClick={setPreviewDocument} actions={actions} />
         </section>}
