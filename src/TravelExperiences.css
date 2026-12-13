@@ -667,5 +667,5 @@ button.tx-rank-row { cursor: pointer; }
 }
 .tx-wish-shared { margin-left: 8px; vertical-align: middle; }
 @media (max-width: 740px) {
-  .rf-navigation .section-tabs { padding-right: 3px; -webkit-mask-image: none; mask-image: none; }
+  .rf-navigation .section-tabs:not(.section-subtabs) { padding-right: 3px; -webkit-mask-image: none; mask-image: none; }
 }

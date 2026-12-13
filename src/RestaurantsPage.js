@@ -1,6 +1,6 @@
 // Restaurants: the family's restaurant journal on its own page, organised in
 // family-wide folders (such as "NC") and filtered by tags (such as "coffee").
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import './TravelExperiences.css';
 import FormDialog from './FormDialog';
 import UndoToast from './UndoToast';
@@ -53,13 +53,19 @@ function FolderTab({ folder, restaurants, selected, onSelect, icon }) {
 // underneath, so new folders do not crowd the main tabs.
 function FolderBar({ folders, restaurants, selected, onSelect, onNew }) {
   const tabProps = { restaurants, selected, onSelect };
+  const folderRow = useRef(null);
+  // The folder row scrolls sideways when there are many folders: keep the
+  // open one (such as a folder just created, added at the end) in view.
+  useEffect(() => {
+    folderRow.current?.querySelector('[aria-pressed="true"]')?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
+  }, [selected, folders]);
   return <div className="rf-navigation">
     <nav className="section-tabs" aria-label="Restaurant views">
       <FolderTab folder={{ id: ALL_FOLDERS, name: 'All restaurants' }} icon="🍽" {...tabProps} />
       <FolderTab folder={{ id: UNFILED, name: 'Not in a folder' }} icon="📄" {...tabProps} />
       <button type="button" onClick={onNew}><AddIcon />New folder</button>
     </nav>
-    {folders.length > 0 && <nav className="section-tabs section-subtabs rf-folder-tabs" aria-label="Restaurant folders">
+    {folders.length > 0 && <nav ref={folderRow} className="section-tabs section-subtabs rf-folder-tabs" aria-label="Restaurant folders">
       {folders.map((folder) => <FolderTab key={folder.id} folder={folder} icon="📁" {...tabProps} />)}
     </nav>}
   </div>;

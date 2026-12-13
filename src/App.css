@@ -1402,23 +1402,44 @@ button {
 }
 
 /* A second row of tabs inside a section (Notes views, expense types,
-   restaurant folders): lighter outlined pills with no box, so it reads as
-   part of the tab above it rather than another main tab bar. */
-.section-tabs.section-subtabs {
-  gap: 6px;
-  padding: 0 2px;
+   restaurant folders): plain text on a thin line, the selected tab
+   underlined, so it reads as part of the tab above it rather than another
+   main tab bar. */
+/* `nav.` outranks the page rules that let main tab bars wrap: an
+   underlined row stays on one line and scrolls sideways when it holds many
+   tabs (such as lots of restaurant folders), fading out at the right edge. */
+nav.section-tabs.section-subtabs {
+  flex-wrap: nowrap;
+  gap: 2px;
+  overflow-x: auto;
+  padding: 0 28px 0 0;
   border: 0;
   border-radius: 0;
   background: transparent;
+  box-shadow: inset 0 -1px 0 var(--family-border);
+  -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent);
+  mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent);
+  scrollbar-width: none;
 }
-.section-tabs.section-subtabs button {
-  padding: 4px 11px;
-  border: 1px solid var(--family-border);
-  border-radius: 999px;
-  font-size: 12px;
+nav.section-tabs.section-subtabs::-webkit-scrollbar { display: none; }
+.section-tabs.section-subtabs button,
+.section-tabs.section-subtabs button:hover,
+.section-tabs.section-subtabs button.active {
+  padding: 6px 10px 7px;
+  border-bottom: 2px solid transparent;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  font-size: 12.5px;
   font-weight: 500;
+  white-space: nowrap;
 }
-.section-tabs.section-subtabs button.active { font-weight: 600; }
+.section-tabs.section-subtabs button:hover { color: #27352f; border-bottom-color: var(--family-border); }
+.section-tabs.section-subtabs button.active {
+  border-bottom-color: var(--icon-badge-color, var(--family-primary));
+  color: #27352f;
+  font-weight: 650;
+}
 .section-tabs.section-subtabs .tab-icon { --icon-badge-size: 18px; }
 
 .important-date-list { display: grid; }
