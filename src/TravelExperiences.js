@@ -8,11 +8,11 @@ import FormDialog from './FormDialog';
 import UndoToast from './UndoToast';
 import {
   AddIcon, DownloadIcon, MapIcon, OverviewIcon, PlaneIcon,
-  SettingsIcon, StarIcon, TabIcon, UploadIcon,
+  HeartIcon, SettingsIcon, TabIcon, UploadIcon,
 } from './icons';
 import usePersistentState from './persistentState';
 import { RestaurantDetail } from './RestaurantJournal';
-import { AddVisitDialog, RestaurantDialog } from './RestaurantDialogs';
+import { AddVisitDialog } from './RestaurantDialogs';
 import TripJournal, { TripDetail } from './TripJournal';
 import { TripDialog } from './TripDialogs';
 import { TravelDashboard } from './TravelAnalytics';
@@ -28,10 +28,10 @@ const TABS = [
   { id: 'dashboard', label: 'Overview', icon: OverviewIcon, color: 'indigo' },
   { id: 'trips', label: 'Trips', icon: PlaneIcon, color: 'blue' },
   { id: 'map', label: 'Map', icon: MapIcon, color: 'teal' },
-  { id: 'wishlist', label: 'Wishlist', icon: StarIcon, color: 'rose' },
+  { id: 'wishlist', label: 'Wishlist', icon: HeartIcon, color: 'rose' },
 ];
 const RESULT_TYPES = { trip: ['🧳', 'Trip'], journal: ['📖', 'Journal'], place: ['📍', 'Place'], hotel: ['🏨', 'Hotel'],
-  restaurant: ['🍽', 'Restaurant'], wishlist: ['☆', 'Wishlist'] };
+  restaurant: ['🍽', 'Restaurant'], wishlist: ['♡', 'Wishlist'] };
 
 function AddMenu({ onPick }) {
   const menu = useRef(null);
@@ -52,8 +52,6 @@ function AddMenu({ onPick }) {
         <span><strong>Trip</strong><small>A vacation, getaway or journey</small></span></button>
       <button type="button" role="menuitem" onClick={() => pick('wishlist')}><span aria-hidden="true">🌍</span>
         <span><strong>Place to go</strong><small>Add to your travel wishlist</small></span></button>
-      <button type="button" role="menuitem" onClick={() => pick('restaurantWish')}><span aria-hidden="true">☆</span>
-        <span><strong>Restaurant to try</strong><small>Save it for later</small></span></button>
     </div>
   </details>;
 }
@@ -142,7 +140,7 @@ function SearchResults({ query, results, error, loading, onOpen }) {
         <button type="button" className="tx-recent-row" onClick={() => onOpen(item)}>
           <Thumb photoId={item.photoId} className="tx-brief-thumb" fallback={RESULT_TYPES[item.type][0]} />
           <span className="tx-recent-text">
-            <strong>{item.title}{item.isFavorite && <span aria-label="Favorite"> ♥</span>}</strong>
+            <strong>{item.title}{item.isFavorite && <span aria-label="Favorite"> ★</span>}</strong>
             <span className="tx-help">{[RESULT_TYPES[item.type][1], item.subtitle, item.date && shortDate(item.date)].filter(Boolean).join(' · ')}</span>
             <span className="tx-snippet"><em>{item.matched}:</em> {item.snippet}</span>
           </span>
@@ -324,8 +322,8 @@ const TravelExperiences = forwardRef(function TravelExperiences({
             <TripJournal hidden={tab !== 'trips'} trips={trips} isLoading={loading} onOpen={openTrip}
               onAdd={() => setDialog({ type: 'trip' })} onToggleFavorite={toggleTripFavorite} />
             {tab === 'map' && <TravelMap refreshKey={refreshKey} onOpenTrip={openTrip} onOpenRestaurant={openRestaurant} />}
-            {tab === 'wishlist' && <TravelWishlist items={wishlist} restaurants={restaurants} onChanged={refresh} notify={notify}
-              onOpenRestaurant={openRestaurant} onAddRestaurant={() => setDialog({ type: 'restaurantWish' })}
+            {tab === 'wishlist' && <TravelWishlist items={wishlist} onChanged={refresh} notify={notify}
+              onOpenRestaurants={onOpenRestaurants}
               onPlanTrip={(item) => setDialog({ type: 'trip', preset: {
                 name: `Trip to ${item.name}`, destination: item.city || item.name, city: item.city, state: item.state,
                 country: item.country, latitude: item.latitude, longitude: item.longitude,
@@ -336,8 +334,6 @@ const TravelExperiences = forwardRef(function TravelExperiences({
       presetRestaurant={dialog.restaurant} onSaved={saved('restaurant')} onClose={() => setDialog(null)} />}
     {dialog?.type === 'trip' && <TripDialog preset={dialog.preset} companions={companions} onSaved={saved('trip')} onClose={() => setDialog(null)} />}
     {dialog?.type === 'wishlist' && <WishlistDialog onSaved={(record, message) => { saved()(record, message); showTab('wishlist'); }}
-      onClose={() => setDialog(null)} />}
-    {dialog?.type === 'restaurantWish' && <RestaurantDialog wishlist restaurants={restaurants} onSaved={(record, message) => { saved()(record, message); showTab('wishlist'); }}
       onClose={() => setDialog(null)} />}
     {dialog?.type === 'settings' && <SettingsDialog onClose={() => setDialog(null)} notify={notify} onImported={refresh} />}
 

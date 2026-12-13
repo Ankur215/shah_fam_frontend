@@ -45,38 +45,6 @@
 
 .doc-btn:disabled { cursor: default; opacity: 0.6; }
 
-/* Folder path */
-.doc-folder-breadcrumbs {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 8px;
-  color: var(--doc-muted);
-  font-size: 14px;
-}
-
-.doc-folder-crumb {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  min-width: 0;
-  overflow-wrap: anywhere;
-}
-
-.doc-folder-crumb [aria-current] { color: var(--family-heading); font-weight: 700; }
-
-.doc-folder-breadcrumbs button {
-  padding: 2px 0;
-  border: 0;
-  background: none;
-  color: var(--family-primary-strong);
-  font: inherit;
-  font-weight: 600;
-  cursor: pointer;
-}
-
-.doc-folder-breadcrumbs button:hover { text-decoration: underline; }
-
 /* Folders and Files groups */
 .doc-content {
   display: grid;
@@ -98,106 +66,12 @@
   list-style: none;
 }
 
-.doc-folder-list {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 240px), 1fr));
-  gap: 10px;
-}
-
-.doc-folder-item {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  min-width: 0;
-  padding-right: 6px;
-  border: 1px solid var(--family-border);
-  border-radius: var(--doc-radius);
-  background: #fff;
-  transition: border-color 140ms ease, background 140ms ease;
-}
-
-.doc-folder-item:hover { border-color: var(--family-primary); background: var(--family-canvas); }
-
-.doc-folder-open {
-  display: flex;
-  flex: 1;
-  align-items: center;
-  gap: 12px;
-  min-width: 0;
-  padding: 12px;
-  border: 0;
-  background: none;
-  color: var(--family-text);
-  font: inherit;
-  text-align: left;
-  cursor: pointer;
-}
-
-.doc-folder-icon {
-  display: grid;
-  width: 38px;
-  height: 38px;
-  flex: 0 0 auto;
-  place-items: center;
-  border-radius: 10px;
-  background: #fbf1df;
-  color: #a16207;
-}
-
-.doc-folder-icon svg { width: 20px; height: 20px; }
-
-.doc-folder-card-text {
-  display: grid;
-  min-width: 0;
-  gap: 2px;
-}
-
-.doc-folder-card-text strong {
-  overflow: hidden;
-  font-size: 14px;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.doc-folder-card-text span { color: var(--doc-muted); font-size: 12px; }
-
-/* Icon buttons on folders and files */
-.doc-actions {
-  display: flex;
-  flex: 0 0 auto;
-  align-items: center;
-  gap: 2px;
-}
-
-.doc-action-btn {
-  display: grid;
-  width: 32px;
-  height: 32px;
-  place-items: center;
-  border: 0;
-  border-radius: 8px;
-  background: none;
-  color: var(--doc-muted);
-  cursor: pointer;
-  transition: background 140ms ease, color 140ms ease;
-}
-
-.doc-action-btn:hover { background: var(--family-tint); color: var(--family-primary-strong); }
-.doc-action-danger:hover { background: #fdecea; color: #b42318; }
-
-.doc-starred { color: #b7791f; }
-.doc-starred svg path { fill: currentColor; }
-
 /* On wide screens, a row's buttons stay quiet until the row is hovered or
-   focused; a set star always shows. */
+   focused; a set star always shows. (Folder cards: see FolderCards.css.) */
 @media (hover: hover) and (min-width: 741px) {
   .doc-list-item .doc-action-btn:not(.doc-starred) { opacity: 0; }
   .doc-list-item:hover .doc-action-btn,
   .doc-list-item:focus-within .doc-action-btn { opacity: 1; }
-  /* Folder cards are narrow: hidden buttons take no room, so the name shows in full. */
-  .doc-folder-item .doc-action-btn:not(.doc-starred) { display: none; }
-  .doc-folder-item:hover .doc-action-btn,
-  .doc-folder-item:focus-within .doc-action-btn { display: grid; }
 }
 
 /* File type badge: PDF, IMG, DOC, XLS */
@@ -283,17 +157,6 @@
   color: var(--doc-muted);
   font-size: 12px;
   text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.doc-shared-tag {
-  flex: 0 0 auto;
-  padding: 1px 8px;
-  border-radius: 999px;
-  background: var(--family-tint);
-  color: var(--family-primary-strong);
-  font-size: 11px;
-  font-weight: 600;
   white-space: nowrap;
 }
 
@@ -534,6 +397,9 @@
 
 /* Phones */
 @media (max-width: 740px) {
+  /* A shared tag goes under the file name, so the name is not cut short. */
+  .doc-item-title { flex-wrap: wrap; row-gap: 2px; }
+  .doc-item-title .doc-item-name { max-width: 100%; }
   .doc-list-item { flex-wrap: wrap; }
   .doc-list-item .doc-item-text { flex-basis: calc(100% - 60px); }
   .doc-list-item .doc-actions { width: 100%; justify-content: flex-end; margin-top: -4px; }

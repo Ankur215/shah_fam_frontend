@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import './DocumentsVault.css';
 import { formatDate } from './dates';
 import {
-  AddIcon, DocumentIcon, DownloadIcon, EditIcon, FolderIcon, MoveIcon, ShareIcon, StarIcon, TabIcon, TrashIcon,
+  AddIcon, DocumentIcon, DownloadIcon, EditIcon, MoveIcon, ShareIcon, StarIcon, TabIcon, TrashIcon,
   UploadIcon,
 } from './icons';
 import {
@@ -16,14 +16,9 @@ import FormDialog from './FormDialog';
 import { fileRules, formatFileSize, isCancelled, nameFromFile } from './uploads';
 import ModuleToolbar from './ModuleToolbar';
 import ShareDialog from './Sharing';
+import FolderCard, { FolderActionButton, FolderPath, SharedTag, StarFolderButton } from './FolderCard';
 
 // People see these on anything shared: "Shared" for the owner, "Shared by X" for everyone else.
-function SharedTag({ item }) {
-  if (item.isOwner === false) {
-    return <span className="doc-shared-tag">Shared by {item.ownerName}{item.access === 'view' ? ' · view only' : ''}</span>;
-  }
-  return item.shareCount > 0 ? <span className="doc-shared-tag">Shared</span> : null;
-}
 
 // The tabs above the library. "All" lists every document; the others narrow it.
 const FILTERS = [
@@ -633,40 +628,16 @@ export default function DocumentsVault({ searchRequest = null }) {
   const renderFolderCard = (folder) => {
     const count = documents.filter((doc) => doc.folderId === folder.id).length
       + folders.filter((item) => item.parentFolderId === folder.id).length;
-    return (
-      <li className="doc-folder-item" key={folder.id}>
-        <button type="button" className="doc-folder-open" aria-label={folder.name} onClick={() => openFolder(folder.id)}>
-          <span className="doc-folder-icon" aria-hidden="true"><FolderIcon /></span>
-          <span className="doc-folder-card-text">
-            <strong>{folder.name}</strong>
-            <span>{count ? `${count} ${count === 1 ? 'item' : 'items'}` : 'Empty'}</span>
-          </span>
-        </button>
-        <SharedTag item={folder} />
-        {folder.isOwner !== false && <div className="doc-actions">
-          <button type="button"
-            className={`doc-action-btn${folder.isFavorite ? ' doc-starred' : ''}`}
-            title={folder.isFavorite ? 'Unstar folder' : 'Star folder'}
-            aria-label={`${folder.isFavorite ? 'Unstar' : 'Star'} folder ${folder.name}`}
-            onClick={() => handleFolderStar(folder)}>
-            <StarIcon />
-          </button>
-          <button type="button" className="doc-action-btn"
-            title="Share folder" aria-label={`Share folder ${folder.name}`}
-            onClick={() => setSharingTarget({ module: 'document_folder', item: folder, title: `Share ${folder.name}` })}>
-            <ShareIcon />
-          </button>
-          <button type="button" className="doc-action-btn" title="Rename folder" aria-label={`Rename folder ${folder.name}`}
-            onClick={() => setRenamingFolder(folder)}>
-            <EditIcon />
-          </button>
-          <button type="button" className="doc-action-btn doc-action-danger" title="Delete folder"
-            aria-label={`Delete folder ${folder.name}`} onClick={() => handleFolderDelete(folder)}>
-            <TrashIcon />
-          </button>
-        </div>}
-      </li>
-    );
+    return <FolderCard key={folder.id} folder={folder} onOpen={() => openFolder(folder.id)}
+      detail={count ? `${count} ${count === 1 ? 'item' : 'items'}` : 'Empty'}>
+      {folder.isOwner !== false && <>
+        <StarFolderButton folder={folder} onToggle={handleFolderStar} />
+        <FolderActionButton label={`Share folder ${folder.name}`}
+          onClick={() => setSharingTarget({ module: 'document_folder', item: folder, title: `Share ${folder.name}` })}><ShareIcon /></FolderActionButton>
+        <FolderActionButton label={`Rename folder ${folder.name}`} onClick={() => setRenamingFolder(folder)}><EditIcon /></FolderActionButton>
+        <FolderActionButton label={`Delete folder ${folder.name}`} danger onClick={() => handleFolderDelete(folder)}><TrashIcon /></FolderActionButton>
+      </>}
+    </FolderCard>;
   };
 
   const uploadButton = (label = 'Upload documents') => (
@@ -739,17 +710,7 @@ export default function DocumentsVault({ searchRequest = null }) {
       </ModuleToolbar>
 
       {!isFiltering && currentFolder && (
-        <nav className="doc-folder-breadcrumbs" aria-label="Folder path">
-          <button type="button" onClick={() => setCurrentFolderId(null)}>All documents</button>
-          {folderPath(currentFolder, folders).map((folder) => (
-            <span className="doc-folder-crumb" key={folder.id}>
-              <span aria-hidden="true">›</span>
-              {folder.id === currentFolderId
-                ? <span aria-current="page">{folder.name}</span>
-                : <button type="button" onClick={() => setCurrentFolderId(folder.id)}>{folder.name}</button>}
-            </span>
-          ))}
-        </nav>
+        <FolderPath rootLabel="All documents" path={folderPath(currentFolder, folders)} onOpen={setCurrentFolderId} />
       )}
 
       {actionError && <p className="doc-upload-error" role="alert">{actionError}</p>}

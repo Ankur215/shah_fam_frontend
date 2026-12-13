@@ -20,7 +20,7 @@ export const MARKER_TYPES = [
   { id: 'hotel', label: 'Hotels', single: 'Hotel', glyph: '🏨' },
   { id: 'attraction', label: 'Attractions', single: 'Attraction', glyph: '🎡' },
   { id: 'activity', label: 'Activities', single: 'Activity', glyph: '🎟' },
-  { id: 'wishlist', label: 'Wishlist (not visited yet)', single: 'Wishlist', glyph: '☆' },
+  { id: 'wishlist', label: 'Wishlist (not visited yet)', single: 'Wishlist', glyph: '♡' },
 ];
 const GLYPHS = Object.fromEntries(MARKER_TYPES.map((type) => [type.id, type.glyph]));
 

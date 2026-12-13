@@ -19,7 +19,6 @@
   gap: 12px;
 }
 .travel-page > .section-tabs { margin-bottom: 0; }
-.rf-folder-group .section-tabs { min-width: 0; margin-bottom: 0; }
 .travel-page [hidden] { display: none !important; }
 .travel-page h2, .travel-page h3, .travel-page h4 { color: var(--family-heading); }
 .travel-page h3 { margin: 0 0 12px; font: 500 19px Georgia, 'Times New Roman', serif; }
@@ -120,14 +119,14 @@ p.tx-help { margin: 4px 0; }
 .tx-stars-off { color: #d9ddd8; }
 .tx-stars-number { color: var(--tx-muted); font-size: 11px; letter-spacing: 0; }
 .tx-fav { border: 0; background: none; color: #c9cfca; font-size: 20px; line-height: 1; cursor: pointer; }
-.tx-fav-on { color: #c2416b; }
+.tx-fav-on { color: var(--tx-star); }
 .tx-plain-list { margin: 0; padding-left: 18px; font-size: 13px; line-height: 1.7; }
 
 /* Toolbars & filters */
 .tx-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
 .tx-search { flex: 1 1 240px; width: auto; max-width: 420px; height: 37px; background: #fff; }
 .tx-inline-select { display: inline-flex; align-items: center; gap: 6px; color: var(--tx-muted); font-size: 13px; font-weight: 600; }
-.rf-folder-group { display: grid; gap: 4px; min-width: 0; }
+.rf-folder-group { display: grid; gap: 10px; min-width: 0; }
 /* Restaurants as a list (List / Cards switch): one row each, like Files. */
 .rf-list { display: grid; margin: 0; padding: 0; overflow: hidden; border: 1px solid var(--family-border); border-radius: 12px; background: #fff; list-style: none; }
 .rf-row { display: grid; grid-template-columns: 48px minmax(0, 1fr) auto auto; align-items: center; gap: 14px; padding: 10px 14px; }
@@ -665,13 +664,18 @@ button.tx-rank-row { cursor: pointer; }
 .tx-wish-shared { margin-left: 8px; vertical-align: middle; }
 @media (max-width: 740px) {
 }
-/* Inside a folder: the path to it, and a row of the folders inside it. */
-.rf-folder-path { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; color: var(--tx-muted); font-size: 14px; }
-.rf-folder-path > span { display: inline-flex; align-items: center; gap: 8px; }
-.rf-folder-path [aria-current='page'] { color: var(--family-heading); font-weight: 600; }
-.rf-folder-path button { padding: 2px 0; border: 0; background: none; color: var(--family-primary-strong); font: inherit; font-weight: 600; cursor: pointer; }
-.rf-folder-path button:hover { text-decoration: underline; }
-.rf-folder-inside { align-items: center; }
+/* Inside a folder: the path to it, with its sharing and buttons on the right. */
+.rf-folder-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; }
+.rf-folder-bar-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 4px; }
 .tx-card-title h3 { flex: 1 1 auto; min-width: 0; }
 .rf-row-actions { display: flex; align-items: center; gap: 4px; }
 .rf-year-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.tx-wish-restaurants { margin: 12px 0 0; }
+/* Starred restaurant folders: a filled gold star, as in Documents. */
+.rf-starred { color: var(--tx-star); }
+.rf-starred svg path { fill: currentColor; }
+@media (max-width: 740px) {
+  /* On phones the open folder's sharing line sits above its buttons. */
+  .rf-folder-bar-actions { justify-content: flex-start; }
+  .rf-folder-bar-actions .tx-help { flex-basis: 100%; }
+}

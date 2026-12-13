@@ -5,6 +5,8 @@ import { travelApi } from './travelApi';
 // Folder filter values besides a folder id.
 export const ALL_FOLDERS = 'all';
 export const UNFILED = 'unfiled';
+// The restaurants you starred (marked as a favorite).
+export const STARRED = 'starred';
 
 // Loads the family's restaurant folders. `reload` fetches them again.
 export function useRestaurantFolders() {
@@ -47,10 +49,11 @@ export function hasTag(restaurant, tag) {
   return tagsOf(restaurant).some((item) => item.toLowerCase() === tag.toLowerCase());
 }
 
-// Restaurants in a folder (an id, ALL_FOLDERS or UNFILED) that carry `tag` (when given).
+// Restaurants in a folder (an id, ALL_FOLDERS, UNFILED or STARRED) that carry `tag` (when given).
 export function restaurantsIn(restaurants, folder, tag = '') {
   return restaurants.filter((restaurant) => (
-    (folder === ALL_FOLDERS || (folder === UNFILED ? !restaurant.folderId : restaurant.folderId === folder))
+    (folder === ALL_FOLDERS || (folder === STARRED ? restaurant.isFavorite
+      : folder === UNFILED ? !restaurant.folderId : restaurant.folderId === folder))
     && (!tag || hasTag(restaurant, tag))
   ));
 }

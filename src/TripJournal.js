@@ -26,10 +26,10 @@ import {
 const EMPTY_FILTERS = { query: '', year: '', country: '', state: '', tripType: '', minRating: '', favorites: false, from: '', to: '' };
 
 function FavoriteTripButton({ trip, onToggle }) {
-  if (trip.access !== 'edit') return trip.isFavorite ? <span className="tx-fav tx-fav-on" aria-label="Favorite">♥</span> : null;
+  if (trip.access !== 'edit') return trip.isFavorite ? <span className="tx-fav tx-fav-on" aria-label="Favorite">★</span> : null;
   return <button type="button" className={`tx-fav${trip.isFavorite ? ' tx-fav-on' : ''}`}
     aria-pressed={trip.isFavorite} aria-label={trip.isFavorite ? `Remove ${trip.name} from favorites` : `Mark ${trip.name} as a favorite`}
-    onClick={() => onToggle(trip)}>♥</button>;
+    onClick={() => onToggle(trip)}>★</button>;
 }
 
 // "3 places · 5 meals · 2 stays · 40 photos" for a trip.
@@ -296,7 +296,7 @@ export function TripDetail({ tripId, trips, restaurants, companions, aiEnabled, 
       {trip.coverPhotoId && <Thumb photoId={trip.coverPhotoId} full className="tx-story-image" fallback="" />}
       <div className="tx-story-text">
         <p className="tx-eyebrow">{[trip.tripType, dateRange(trip.startDate, trip.endDate)].filter(Boolean).join(' · ')}</p>
-        <h2 id="tx-trip-title">{trip.name}{trip.isFavorite && <span className="tx-fav tx-fav-on" aria-label="Favorite"> ♥</span>}</h2>
+        <h2 id="tx-trip-title">{trip.name}{trip.isFavorite && <span className="tx-fav tx-fav-on" aria-label="Favorite"> ★</span>}</h2>
         {(trip.destination || locationText(trip)) && <p className="tx-story-place">
           <span aria-hidden="true">📍 </span>{[trip.destination, locationText(trip)].filter(Boolean).join(' · ')}</p>}
         <ul className="tx-story-facts" aria-label="Trip at a glance">

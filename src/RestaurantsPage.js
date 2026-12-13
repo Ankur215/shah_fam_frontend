@@ -1,13 +1,16 @@
 // Restaurants: the family's restaurant journal on its own page, organised in
 // folders (such as "NC", with folders inside, such as "Raleigh") that each
 // person shares as they choose, and filtered by tags (such as "coffee").
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import './TravelExperiences.css';
 import FormDialog from './FormDialog';
 import UndoToast from './UndoToast';
 import ShareDialog from './Sharing';
 import { ConfirmDialog } from './MedicalDialogs';
-import { ActionIconButton, AddIcon, DocumentIcon, FolderIcon, RestaurantIcon, ShareIcon, TabIcon } from './icons';
+import {
+  ActionIconButton, AddIcon, DocumentIcon, EditIcon, MoveIcon, RestaurantIcon, ShareIcon, StarIcon, TabIcon, TrashIcon,
+} from './icons';
+import FolderCard, { FolderActionButton, FolderPath, StarFolderButton } from './FolderCard';
 import EmptyState from './EmptyState';
 import GroupHeader from './GroupHeader';
 import RestaurantJournal, { RestaurantDetail } from './RestaurantJournal';
@@ -16,7 +19,7 @@ import { DialogActions, SelectField, TextField } from './TravelFields';
 import { travelApi } from './travelApi';
 import { knownCompanions, plural } from './travelFormat';
 import {
-  ALL_FOLDERS, UNFILED, fileableFolders, folderAndInside, folderLabel, folderPath, foldersIn, parentOf, restaurantTags,
+  ALL_FOLDERS, STARRED, UNFILED, fileableFolders, folderAndInside, folderLabel, folderPath, foldersIn, parentOf, restaurantTags,
   restaurantsIn, restaurantsUnder, useRestaurantFolders,
 } from './restaurantFolders';
 
@@ -117,10 +120,10 @@ function folderSharing(folder) {
   return folder.shareCount ? `shared with ${plural(folder.shareCount, 'person', 'people')}` : 'only you';
 }
 
-// A folder's count includes the restaurants in the folders inside it.
-function FolderTab({ folder, restaurants, folders, selected, onSelect, icon, color }) {
+// One of the page's view tabs (All restaurants, Starred, Not in a folder) with its count.
+function FolderTab({ folder, restaurants, selected, onSelect, icon, color, count: fixedCount }) {
   const active = selected === folder.id;
-  const count = folders ? restaurantsUnder(restaurants, folders, folder.id).length : restaurantsIn(restaurants, folder.id).length;
+  const count = fixedCount ?? restaurantsIn(restaurants, folder.id).length;
   return <button type="button" className={active ? 'active' : ''} aria-pressed={active} onClick={() => onSelect(folder.id)}>
     <TabIcon icon={icon} color={color} />
     {folderLabel(folder)}
@@ -129,55 +132,50 @@ function FolderTab({ folder, restaurants, folders, selected, onSelect, icon, col
 }
 
 // The fixed views ("All restaurants", "Not in a folder") as the page's tabs.
-function ViewTabs({ restaurants, selected, onSelect }) {
+function ViewTabs({ restaurants, starredFolders, selected, onSelect }) {
   const tabProps = { restaurants, selected, onSelect };
   return <nav className="section-tabs" aria-label="Restaurant views">
     <FolderTab folder={{ id: ALL_FOLDERS, name: 'All restaurants' }} icon={RestaurantIcon} color="orange" {...tabProps} />
+    {/* Starred counts starred restaurants and starred folders, as in Documents. */}
+    <FolderTab folder={{ id: STARRED, name: 'Starred' }} icon={StarIcon} color="amber" {...tabProps}
+      count={restaurantsIn(restaurants, STARRED).length + starredFolders.length} />
     <FolderTab folder={{ id: UNFILED, name: 'Not in a folder' }} icon={DocumentIcon} color="slate" {...tabProps} />
   </nav>;
 }
 
-function FolderTabs({ label, folders, tabProps }) {
-  return folders.map((item) => <FolderTab key={item.id} folder={item} {...tabProps}
-    icon={item.isOwner === false ? ShareIcon : FolderIcon} color={item.isOwner === false ? 'teal' : 'amber'} />);
+// Starred folders first, then A–Z, as in Documents.
+const byStarThenName = (a, b) => Number(Boolean(b.isFavorite)) - Number(Boolean(a.isFavorite)) || a.name.localeCompare(b.name);
+
+// What a folder card says is inside: "3 restaurants · 2 folders".
+function folderDetail(item, folders, restaurants) {
+  const count = restaurantsUnder(restaurants, folders, item.id).length;
+  const inside = foldersIn(folders, item.id).length;
+  return [count && plural(count, 'restaurant'), inside && plural(inside, 'folder')].filter(Boolean).join(' · ') || 'Empty';
 }
 
-// The folders you can open, under a "Folders" heading as in Documents: the
-// open folder beside the others at its level, then the folders inside it.
-// Inside another folder, the path to it comes first. The open folder's
-// sharing and its share, rename and delete buttons sit on the heading's right.
-function FolderGroup({ folders, restaurants, selected, onSelect, folder, folderActions }) {
-  const tabProps = { restaurants, folders, selected, onSelect };
-  const folderRow = useRef(null);
-  // The row scrolls sideways when there are many folders: keep the open one
-  // (such as a folder just created, added at the end) in view.
-  useEffect(() => {
-    folderRow.current?.querySelector('[aria-pressed="true"]')?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
-  }, [selected, folders]);
-  const level = folder ? parentOf(folder, folders) : null;
-  const beside = foldersIn(folders, level);
-  const inside = folder ? foldersIn(folders, folder.id) : [];
-  const path = folder ? folderPath(folder, folders) : [];
-  if (!beside.length) return null;
-  return <section className="rf-folder-group" aria-labelledby="rf-folders-heading">
-    <GroupHeader id="rf-folders-heading" title="Folders" count={beside.length}>{folder && folderActions}</GroupHeader>
-    {path.length > 1 && <nav className="rf-folder-path" aria-label="Folder path">
-      <button type="button" onClick={() => onSelect(ALL_FOLDERS)}>All restaurants</button>
-      {path.map((item) => <span key={item.id}>
-        <span aria-hidden="true">›</span>
-        {item.id === folder.id ? <span aria-current="page">{item.name}</span>
-          : <button type="button" onClick={() => onSelect(item.id)}>{item.name}</button>}
-      </span>)}
-    </nav>}
-    <nav ref={folderRow} className="section-tabs section-subtabs rf-folder-tabs" aria-label="Restaurant folders">
-      <FolderTabs folders={beside} tabProps={tabProps} />
-    </nav>
-    {inside.length > 0 && <nav className="section-tabs section-subtabs rf-folder-tabs rf-folder-inside"
-      aria-label={`Folders in ${folder.name}`}>
-      <span className="tx-help">In {folder.name}:</span>
-      <FolderTabs folders={inside} tabProps={tabProps} />
-    </nav>}
-  </section>;
+// Folders as cards, as in Documents: the top-level folders, or the folders
+// inside the open one (with the path to it above, and its sharing and
+// buttons beside the path). On the Starred tab, `only` (your starred
+// folders) are the cards. `cardActions(folder)` gives each card's buttons.
+function FolderGroup({ folders, restaurants, onSelect, folder, folderActions, only, cardActions }) {
+  const shown = [...(only || foldersIn(folders, folder ? folder.id : null))].sort(byStarThenName);
+  return <>
+    {folder && <div className="rf-folder-bar">
+      <FolderPath rootLabel="All restaurants" path={folderPath(folder, folders)} onOpen={(id) => onSelect(id ?? ALL_FOLDERS)} />
+      <div className="rf-folder-bar-actions">{folderActions}</div>
+    </div>}
+    {shown.length > 0 && <section className="rf-folder-group" aria-labelledby="rf-folders-heading">
+      <GroupHeader id="rf-folders-heading" count={shown.length}
+        title={only ? 'Starred folders' : folder ? `Folders in ${folder.name}` : 'Folders'} />
+      <ul className="doc-folder-list" aria-label="Restaurant folders">
+        {shown.map((item) => {
+          const detail = folderDetail(item, folders, restaurants);
+          return <FolderCard key={item.id} folder={item} detail={detail} label={`${folderLabel(item)}, ${detail}`}
+            onOpen={() => onSelect(item.id)}>{cardActions(item)}</FolderCard>;
+        })}
+      </ul>
+    </section>}
+  </>;
 }
 
 function TagFilter({ tags, selected, onSelect }) {
@@ -223,7 +221,7 @@ export default function RestaurantsPage({ onOpenTrip }) {
 
   // A deleted folder (here or by family) falls back to every restaurant.
   const folder = folders.find((item) => item.id === folderId);
-  const selected = folder || folderId === UNFILED ? folderId : ALL_FOLDERS;
+  const selected = folder || folderId === UNFILED || folderId === STARRED ? folderId : ALL_FOLDERS;
   // A folder shows its restaurants and those in the folders inside it.
   const inFolder = useMemo(() => (folder ? restaurantsUnder(restaurants, folders, folder.id)
     : restaurantsIn(restaurants, selected)), [restaurants, folders, folder, selected]);
@@ -231,6 +229,7 @@ export default function RestaurantsPage({ onOpenTrip }) {
   const shown = useMemo(() => restaurantsIn(inFolder, ALL_FOLDERS, tag), [inFolder, tag]);
   const companions = useMemo(() => knownCompanions(trips), [trips]);
   const presetFolderId = folder ? folder.id : undefined;
+  const starredFolders = useMemo(() => folders.filter((item) => item.isFavorite), [folders]);
 
   function selectFolder(id) {
     setFolderId(id);
@@ -250,6 +249,15 @@ export default function RestaurantsPage({ onOpenTrip }) {
     notify(message);
     reloadFolders();
     setFolderId(record.id);
+  }
+
+  async function toggleFolderStar(item) {
+    try {
+      await travelApi.starRestaurantFolder(item.id, !item.isFavorite);
+      reloadFolders();
+    } catch (error) {
+      notify(error.message);
+    }
   }
 
   async function toggleFavorite(restaurant) {
@@ -275,7 +283,9 @@ export default function RestaurantsPage({ onOpenTrip }) {
     });
   }
 
-  const emptyState = selected !== ALL_FOLDERS ? <EmptyState icon="📁" color="orange"
+  const emptyState = selected === STARRED ? <EmptyState icon="★" color="amber" title="No starred restaurants yet">
+    Tap the ★ on a restaurant to star it, and it shows up here.</EmptyState>
+    : selected !== ALL_FOLDERS ? <EmptyState icon="📁" color="orange"
     title={folder ? `Nothing in ${folder.name} yet` : 'Every restaurant is in a folder'}
     action={folder && <button type="button" className="primary-button" onClick={() => setDialog({ type: 'visit' })}>
       <AddIcon />Add a restaurant to {folder.name}</button>}>
@@ -285,7 +295,7 @@ export default function RestaurantsPage({ onOpenTrip }) {
 
   return <section className="page-content travel-page" aria-labelledby="restaurants-heading">
     <h1 id="restaurants-heading" className="visually-hidden">Restaurants</h1>
-    <ViewTabs restaurants={restaurants} selected={selected} onSelect={selectFolder} />
+    <ViewTabs restaurants={restaurants} starredFolders={starredFolders} selected={selected} onSelect={selectFolder} />
     {folderError && <p className="error-message" role="alert">Could not load restaurant folders. {folderError}
       <button type="button" className="retry-button" onClick={reloadFolders}>Retry</button></p>}
     {loadError && <p className="error-message" role="alert">Could not load your restaurants. {loadError}
@@ -296,10 +306,21 @@ export default function RestaurantsPage({ onOpenTrip }) {
       onChanged={load} onDeleted={deleted} onOpenTrip={onOpenTrip} notify={notify} />
       : <>
         <RestaurantJournal restaurants={shown} tagFilter={<TagFilter tags={tags} selected={tag} onSelect={setTag} />}
-          folderGroup={<FolderGroup folders={folders} restaurants={restaurants} selected={selected} onSelect={selectFolder}
+          folderGroup={<FolderGroup folders={folders} restaurants={restaurants} onSelect={selectFolder}
+            only={selected === STARRED ? starredFolders : undefined}
+            cardActions={(item) => item.canManage && <>
+              <StarFolderButton folder={item} onToggle={toggleFolderStar} />
+              <FolderActionButton label={`Move folder ${item.name}`} onClick={() => setDialog({ type: 'moveFolder', folder: item })}><MoveIcon /></FolderActionButton>
+              <FolderActionButton label={`Share folder ${item.name}`} onClick={() => setDialog({ type: 'shareFolder', folder: item })}><ShareIcon /></FolderActionButton>
+              <FolderActionButton label={`Rename folder ${item.name}`} onClick={() => setDialog({ type: 'folder', folder: item })}><EditIcon /></FolderActionButton>
+              <FolderActionButton label={`Delete folder ${item.name}`} danger onClick={() => setDialog({ type: 'deleteFolder', folder: item })}><TrashIcon /></FolderActionButton>
+            </>}
             folder={folder} folderActions={folder && <>
               <span className="tx-help">{plural(inFolder.length, 'restaurant')} in {folder.name} · {folderSharing(folder)}</span>
               {folder.canManage && <>
+                <ActionIconButton action="star" label={`${folder.isFavorite ? 'Unstar' : 'Star'} ${folder.name}`}
+                  aria-pressed={Boolean(folder.isFavorite)} className={folder.isFavorite ? 'rf-starred' : ''}
+                  onClick={() => toggleFolderStar(folder)} />
                 <ActionIconButton action="move" label={`Move ${folder.name}`} onClick={() => setDialog({ type: 'moveFolder', folder })} />
                 <ActionIconButton action="share" label={`Share ${folder.name}`} onClick={() => setDialog({ type: 'shareFolder', folder })} />
                 <ActionIconButton action="edit" label={`Rename ${folder.name}`} onClick={() => setDialog({ type: 'folder', folder })} />

@@ -1,4 +1,5 @@
-// Places the family wants to go, and restaurants it wants to try.
+// Places the family wants to go. Restaurants to try live on the Restaurants
+// page (its "Want to try" list), with the rest of the restaurants.
 import { useState } from 'react';
 import EmptyState from './EmptyState';
 import FormDialog from './FormDialog';
@@ -47,9 +48,8 @@ export function WishlistDialog({ item, onSaved, onClose }) {
   </FormDialog>;
 }
 
-export default function TravelWishlist({ items, restaurants, onChanged, onPlanTrip, onOpenRestaurant, onAddRestaurant, notify }) {
+export default function TravelWishlist({ items, onChanged, onPlanTrip, onOpenRestaurants, notify }) {
   const [dialog, setDialog] = useState(null);
-  const toTry = restaurants.filter((restaurant) => restaurant.isWishlist && !restaurant.visitCount);
 
   function saved(_, message) {
     setDialog(null);
@@ -57,7 +57,7 @@ export default function TravelWishlist({ items, restaurants, onChanged, onPlanTr
     onChanged();
   }
 
-  return <div className="tx-two-col tx-wishlist">
+  return <div className="tx-wishlist">
     <section className="tx-panel" aria-labelledby="tx-wish-places">
       <div className="tx-panel-head">
         <h3 id="tx-wish-places">Places to go ({items.length})</h3>
@@ -83,21 +83,8 @@ export default function TravelWishlist({ items, restaurants, onChanged, onPlanTr
         </li>)}</ul>}
     </section>
 
-    <section className="tx-panel" aria-labelledby="tx-wish-food">
-      <div className="tx-panel-head">
-        <h3 id="tx-wish-food">Restaurants to try ({toTry.length})</h3>
-        <button type="button" className="secondary-button" onClick={onAddRestaurant}><AddIcon />Restaurant</button>
-      </div>
-      {toTry.length === 0 ? <p className="tx-help">Heard about a great place? Add it here — it moves to your journal when you visit.</p>
-        : <ul className="tx-wish-list">{toTry.map((restaurant) => <li key={restaurant.id}>
-          <span className="tx-wish-icon" aria-hidden="true">🍽</span>
-          <div>
-            <button type="button" className="tx-title-button" onClick={() => onOpenRestaurant(restaurant.id)}>{restaurant.name}</button>
-            <span className="tx-help">{[restaurant.cuisine, locationText(restaurant)].filter(Boolean).join(' · ')}</span>
-            {restaurant.notes && <p>{restaurant.notes}</p>}
-          </div>
-        </li>)}</ul>}
-    </section>
+    <p className="tx-help tx-wish-restaurants">Restaurants you want to try are kept with your restaurants.
+      {' '}<button type="button" className="tx-link-button" onClick={onOpenRestaurants}>Open Restaurants ›</button></p>
 
     {dialog?.type === 'share' && <ShareDialog module="wishlist" itemType="item" item={dialog.item}
       title={`Share ${dialog.item.name}`} onClose={() => { setDialog(null); onChanged(); }} />}

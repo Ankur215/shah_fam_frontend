@@ -112,6 +112,9 @@ test('the overview has the insights too, with no AI panel until AI is turned on 
     .toHaveAttribute('aria-pressed', 'true');
   expect(within(screen.getByRole('navigation', { name: 'Travel sections' })).getAllByRole('button').map((tab) => tab.textContent))
     .toEqual(['Overview', 'Trips', 'Map', 'Wishlist']);
+  // The wishlist tab has a heart; stars are for favorites and ratings.
+  const wishlistTab = within(screen.getByRole('navigation', { name: 'Travel sections' })).getByRole('button', { name: 'Wishlist' });
+  expect(wishlistTab.querySelector('svg path').getAttribute('d')).toMatch(/^M8 13\.?/);
   expect(screen.queryByText(/AI features are not turned on/)).not.toBeInTheDocument();
   expect(screen.queryByRole('heading', { name: /Ask your memories/ })).not.toBeInTheDocument();
 });
@@ -252,4 +255,18 @@ test('the trip list has one search bar: its own, with the Trip button', async ()
   // Opening a trip brings the Travel bar back.
   fireEvent.click(screen.getByRole('button', { name: 'Asheville weekend' }));
   expect(await screen.findByRole('searchbox', { name: 'Search all travel and restaurant memories' })).toBeInTheDocument();
+});
+
+test('the Travel wishlist keeps places to go and points to Restaurants for restaurants to try', async () => {
+  const onOpenRestaurants = jest.fn();
+  mockApi((url) => (url === '/api/travel/restaurants' ? { data: [{ ...RESTAURANT, isWishlist: true, visitCount: 0 }] } : undefined));
+  window.localStorage.setItem('shahFamily.travel.tab', JSON.stringify('wishlist'));
+  render(<TravelExperiences onOpenRestaurants={onOpenRestaurants} />);
+  expect(await screen.findByRole('heading', { name: /Places to go/ })).toBeInTheDocument();
+  expect(screen.queryByRole('heading', { name: /Restaurants to try/ })).not.toBeInTheDocument();
+  expect(screen.queryByText('Pasta House')).not.toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button', { name: 'Open Restaurants ›' }));
+  expect(onOpenRestaurants).toHaveBeenCalled();
+  // The Experience menu no longer adds restaurants to try; that is on the Restaurants page.
+  expect(screen.queryByRole('menuitem', { name: /Restaurant to try/, hidden: true })).not.toBeInTheDocument();
 });

@@ -26,10 +26,10 @@ const EMPTY_FILTERS = {
 };
 
 function FavoriteButton({ item, onToggle, noun }) {
-  if (item.access !== 'edit') return item.isFavorite ? <span className="tx-fav tx-fav-on" aria-label="Favorite">♥</span> : null;
+  if (item.access !== 'edit') return item.isFavorite ? <span className="tx-fav tx-fav-on" aria-label="Favorite">★</span> : null;
   return <button type="button" className={`tx-fav${item.isFavorite ? ' tx-fav-on' : ''}`} aria-pressed={item.isFavorite}
     aria-label={item.isFavorite ? `Remove ${item.name} from favorite ${noun}s` : `Mark ${item.name} as a favorite ${noun}`}
-    onClick={(event) => { event.stopPropagation(); onToggle(); }}>♥</button>;
+    onClick={(event) => { event.stopPropagation(); onToggle(); }}>★</button>;
 }
 
 // Files a restaurant you can change in another folder.
@@ -179,7 +179,7 @@ export default function RestaurantJournal({
       </select></label>
       <label>Visited from<input type="date" value={filters.from} onChange={set('from')} /></label>
       <label>to<input type="date" value={filters.to} onChange={set('to')} /></label>
-      <label className="tx-check"><input type="checkbox" checked={filters.favorites} onChange={set('favorites')} />Favorites</label>
+      <label className="tx-check"><input type="checkbox" checked={filters.favorites} onChange={set('favorites')} />Starred</label>
       <label className="tx-check"><input type="checkbox" checked={filters.vegetarian} onChange={set('vegetarian')} />Vegetarian-friendly</label>
       <button type="button" className="tx-link-button" onClick={() => setFilters({ ...EMPTY_FILTERS, query: filters.query })}>Clear filters</button>
     </div>}
@@ -206,12 +206,12 @@ export default function RestaurantJournal({
             : 'Try clearing a filter or searching for something else.'}</EmptyState>
         // Counts include restaurants to try, which Visited hides: point to them.
         : view === 'journal' && wishlistCount
-          ? <EmptyState icon="☆" color="orange" title="Nothing visited here yet"
+          ? <EmptyState icon="♡" color="rose" title="Nothing visited here yet"
             action={<button type="button" className="secondary-button" onClick={() => setView('wishlist')}>
               Show Want to try ({wishlistCount})</button>}>
             {plural(wishlistCount, 'restaurant')} here {wishlistCount === 1 ? 'is' : 'are'} on your Want to try list.</EmptyState>
         : view === 'wishlist'
-          ? <EmptyState icon="☆" color="orange" title="No restaurants on your list yet"
+          ? <EmptyState icon="♡" color="rose" title="No restaurants on your list yet"
             action={<button type="button" className="primary-button" onClick={onAddWishlist}><AddIcon />Restaurant to try</button>}>
             Keep track of places you’ve heard about and want to try.</EmptyState>
           : <EmptyState icon="🍽" color="orange" title="Start your restaurant journal"
@@ -279,7 +279,7 @@ function VisitCard({ visit, canEdit, onEdit, onDelete, onPhotosChanged, onOpenTr
     </ul>}
     {visit.dishes.length > 0 && <ul className="tx-dish-list" aria-label="Dishes">
       {visit.dishes.map((dish) => <li key={dish.id}>
-        <span>{dish.isFavorite && <span aria-label="Favorite">♥ </span>}{dish.name}</span>
+        <span>{dish.isFavorite && <span aria-label="Favorite">★ </span>}{dish.name}</span>
         {dish.rating && <StarDisplay rating={dish.rating} label={dish.name} />}
         {dish.notes && <small>{dish.notes}</small>}
       </li>)}
@@ -344,7 +344,7 @@ export function RestaurantDetail({
       <div className="tx-hero-text">
         <p className="tx-eyebrow">{[restaurant.cuisine, PRICE_LABELS[restaurant.priceRange]].filter(Boolean).join(' · ') || 'Restaurant'}</p>
         <h2 id="tx-restaurant-title">{restaurant.name}
-          {restaurant.isFavorite && <span className="tx-fav tx-fav-on" aria-label="Favorite"> ♥</span>}</h2>
+          {restaurant.isFavorite && <span className="tx-fav tx-fav-on" aria-label="Favorite"> ★</span>}</h2>
         <p>{locationText(restaurant, { withAddress: true })}</p>
         <div className="tx-hero-stats">
           {restaurant.averageRating !== null && <StarDisplay rating={restaurant.averageRating} label="Average rating" />}

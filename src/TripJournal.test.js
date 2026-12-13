@@ -37,7 +37,8 @@ test('trips switch between cards and a list, and the choice is remembered', () =
   expect(list.getByText('3 places · 2 meals')).toBeInTheDocument();
   expect(list.getByText('Shared with you')).toBeInTheDocument();
   // Only a trip you can edit can be marked as a favorite.
-  expect(list.getByRole('button', { name: 'Mark Asheville weekend as a favorite' })).toBeInTheDocument();
+  // Favorites are marked with a star (a heart means the wishlist).
+  expect(list.getByRole('button', { name: 'Mark Asheville weekend as a favorite' })).toHaveTextContent('★');
   expect(list.queryByRole('button', { name: 'Mark Goa beaches as a favorite' })).toBeNull();
   fireEvent.click(list.getByRole('button', { name: 'Open Goa beaches' }));
   expect(onOpen).toHaveBeenCalledWith(2);
