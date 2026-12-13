@@ -1393,8 +1393,12 @@ button {
   }
 }
 
+/* A count after a tab's name, such as "Starred (2)". */
+.section-tabs .section-tab-count { color: #66736a; font-weight: 500; }
+
 .medical-reports-page > .section-tabs,
 .travel-page > .section-tabs,
+.doc-vault-container > .section-tabs,
 .milestone-tabs {
   min-width: 0;
   flex-wrap: wrap;
@@ -2129,6 +2133,7 @@ nav.section-tabs.section-subtabs::-webkit-scrollbar { display: none; }
   }
   .medical-reports-page > .section-tabs,
   .travel-page > .section-tabs,
+  .doc-vault-container > .section-tabs,
   .milestone-tabs {
     padding-right: 3px;
     -webkit-mask-image: none;

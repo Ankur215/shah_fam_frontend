@@ -3,7 +3,8 @@ import './DocumentsVault.css';
 import './ModuleToolbar.css';
 import { formatDate } from './dates';
 import {
-  AddIcon, DownloadIcon, EditIcon, FolderIcon, GridIcon, ListIcon, MoveIcon, ShareIcon, StarIcon, TrashIcon, UploadIcon,
+  AddIcon, DocumentIcon, DownloadIcon, EditIcon, FolderIcon, GridIcon, ListIcon, MoveIcon, ShareIcon, StarIcon, TabIcon, TrashIcon,
+  UploadIcon,
 } from './icons';
 import {
   createDocument, createFolder, deleteDocument, deleteFolder, downloadDocument, fetchDocuments, fetchFolders, getDocument, replaceDocumentFile, toggleStarDocument, updateDocument, updateFolder,
@@ -25,9 +26,9 @@ function SharedTag({ item }) {
 
 // The filters above the library. Each narrows every folder at once.
 const FILTERS = [
-  { id: 'all', label: 'All' },
-  { id: 'starred', label: 'Starred' },
-  { id: 'shared', label: 'Shared with me' },
+  { id: 'all', label: 'All', icon: DocumentIcon, color: 'brown' },
+  { id: 'starred', label: 'Starred', icon: StarIcon, color: 'amber' },
+  { id: 'shared', label: 'Shared with me', icon: ShareIcon, color: 'teal' },
 ];
 
 // A colored badge with the kind of file, so a PDF, a photo and a spreadsheet
@@ -718,6 +719,17 @@ export default function DocumentsVault({ searchRequest = null }) {
     <section className="page-content doc-vault-container" aria-labelledby="documents-heading">
       <h1 id="documents-heading" className="visually-hidden">Documents Vault</h1>
 
+      <nav className="section-tabs" aria-label="Show">
+        {FILTERS.map((item) => (
+          <button key={item.id} type="button" className={filter === item.id ? 'active' : ''}
+            aria-pressed={filter === item.id} onClick={() => setFilter(item.id)}>
+            <TabIcon icon={item.icon} color={item.color} />
+            {item.label}
+            {filterCounts[item.id] > 0 && <span className="section-tab-count">({filterCounts[item.id]})</span>}
+          </button>
+        ))}
+      </nav>
+
       <ModuleToolbar
         searchLabel="Search documents and folders"
         searchPlaceholder="Search documents and folders…"
@@ -729,20 +741,6 @@ export default function DocumentsVault({ searchRequest = null }) {
         </button>
         {uploadButton()}
       </ModuleToolbar>
-
-      <div className="doc-filter-bar">
-        <div className="doc-filters" role="group" aria-label="Show">
-          {FILTERS.map((item) => (
-            <button key={item.id} type="button" className={`doc-filter${filter === item.id ? ' active' : ''}`}
-              aria-pressed={filter === item.id} onClick={() => setFilter(item.id)}>
-              {item.id === 'starred' && <StarIcon />}
-              {item.label}
-              {filterCounts[item.id] > 0 && <span className="doc-filter-count">{filterCounts[item.id]}</span>}
-            </button>
-          ))}
-        </div>
-        {shownDocuments.length > 0 && <ViewToggle viewMode={viewMode} onChange={setViewMode} />}
-      </div>
 
       {!isFiltering && currentFolder && (
         <nav className="doc-folder-breadcrumbs" aria-label="Folder path">
@@ -766,7 +764,10 @@ export default function DocumentsVault({ searchRequest = null }) {
           <ul className="doc-folder-list">{shownFolders.map(renderFolderCard)}</ul>
         </section>}
         {shownDocuments.length > 0 && <section className="doc-group" aria-labelledby="doc-files-heading">
-          <h2 id="doc-files-heading" className="doc-group-heading">Files <span>{shownDocuments.length}</span></h2>
+          <div className="doc-group-header">
+            <h2 id="doc-files-heading" className="doc-group-heading">Files <span>{shownDocuments.length}</span></h2>
+            <ViewToggle viewMode={viewMode} onChange={setViewMode} />
+          </div>
           <DocumentLibrary documents={shownDocuments} folders={folders} showFolder={isFiltering} viewMode={viewMode}
             onDocumentClick={setPreviewDocument} actions={actions} />
         </section>}

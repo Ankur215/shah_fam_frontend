@@ -229,7 +229,7 @@ test('the Starred filter shows only starred documents, and All shows everything 
   render(<DocumentsVault />);
   await screen.findByRole('button', { name: 'Lease' });
   const starred = screen.getByRole('button', { name: /^Starred/ });
-  expect(starred).toHaveTextContent('Starred1');
+  expect(starred).toHaveTextContent('Starred(1)');
   fireEvent.click(starred);
   expect(starred).toHaveAttribute('aria-pressed', 'true');
   expect(screen.getByRole('button', { name: 'Passport' })).toBeVisible();

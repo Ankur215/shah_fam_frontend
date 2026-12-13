@@ -45,56 +45,13 @@
 
 .doc-btn:disabled { cursor: default; opacity: 0.6; }
 
-/* Filters (All / Starred / Shared with me) and the list/card switch */
-.doc-filter-bar {
+/* The list/card switch, beside the Files heading */
+.doc-group-header {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  flex-wrap: wrap;
   gap: 10px;
 }
-
-.doc-filters {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-}
-
-.doc-filter {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  min-height: 32px;
-  padding: 0 12px;
-  border: 1px solid var(--family-border);
-  border-radius: 999px;
-  background: #fff;
-  color: var(--family-text);
-  font: inherit;
-  font-size: 13px;
-  font-weight: 600;
-  cursor: pointer;
-}
-
-.doc-filter:hover { border-color: var(--family-primary); }
-
-.doc-filter.active {
-  border-color: var(--family-primary);
-  background: var(--family-primary);
-  color: #fff;
-}
-
-.doc-filter-count {
-  min-width: 18px;
-  padding: 1px 6px;
-  border-radius: 999px;
-  background: var(--family-tint);
-  color: var(--family-primary-strong);
-  font-size: 11px;
-  text-align: center;
-}
-
-.doc-filter.active .doc-filter-count { background: rgb(255 255 255 / 22%); color: #fff; }
 
 .doc-view-controls {
   display: inline-flex;
@@ -280,12 +237,13 @@
 /* On wide screens, a row's buttons stay quiet until the row is hovered or
    focused; a set star always shows. */
 @media (hover: hover) and (min-width: 741px) {
-  .doc-list-item .doc-action-btn:not(.doc-starred),
-  .doc-folder-item .doc-action-btn:not(.doc-starred) { opacity: 0; }
+  .doc-list-item .doc-action-btn:not(.doc-starred) { opacity: 0; }
   .doc-list-item:hover .doc-action-btn,
-  .doc-list-item:focus-within .doc-action-btn,
+  .doc-list-item:focus-within .doc-action-btn { opacity: 1; }
+  /* Folder cards are narrow: hidden buttons take no room, so the name shows in full. */
+  .doc-folder-item .doc-action-btn:not(.doc-starred) { display: none; }
   .doc-folder-item:hover .doc-action-btn,
-  .doc-folder-item:focus-within .doc-action-btn { opacity: 1; }
+  .doc-folder-item:focus-within .doc-action-btn { display: grid; }
 }
 
 /* File type badge: PDF, IMG, DOC, XLS */
@@ -632,7 +590,8 @@
 
 @media print {
   .module-toolbar,
-  .doc-filter-bar,
+  .doc-vault-container > .section-tabs,
+  .doc-view-controls,
   .doc-actions,
   .doc-modal-overlay { display: none; }
   .doc-list-item { break-inside: avoid; }

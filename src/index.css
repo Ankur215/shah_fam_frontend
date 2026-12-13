@@ -63,7 +63,7 @@ span.icon-badge, i.icon-badge {
 .icon-badge-amber, .section-tabs button:has(.icon-badge-amber) { --icon-badge-color: #a16207; }
 /* Habit colors chosen in the editor (see HABIT_COLORS in habits.js). */
 .icon-badge-yellow { --icon-badge-color: #b8930b; }
-.icon-badge-brown { --icon-badge-color: #8a6a4a; }
+.icon-badge-brown, .section-tabs button:has(.icon-badge-brown) { --icon-badge-color: #8a6a4a; }
 .icon-badge-slate, .section-tabs button:has(.icon-badge-slate) { --icon-badge-color: #526274; }
 .icon-badge-blue, .section-tabs button:has(.icon-badge-blue) { --icon-badge-color: #2f6fd6; }
 .icon-badge-red, .section-tabs button:has(.icon-badge-red) { --icon-badge-color: #c2412d; }
