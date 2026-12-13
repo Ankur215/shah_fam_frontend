@@ -696,3 +696,5 @@ button.tx-rank-row { cursor: pointer; }
 .rf-folder-path button { padding: 2px 0; border: 0; background: none; color: var(--family-primary-strong); font: inherit; font-weight: 600; cursor: pointer; }
 .rf-folder-path button:hover { text-decoration: underline; }
 .rf-folder-inside { align-items: center; }
+.tx-card-title h3 { flex: 1 1 auto; min-width: 0; }
+.rf-row-actions { display: flex; align-items: center; gap: 4px; }

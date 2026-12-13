@@ -14,9 +14,9 @@ import { Gallery, PhotoUploadButton, Thumb, uploadSummary } from './TravelPhotos
 import { travelApi } from './travelApi';
 import { SkeletonCards, SkeletonDetail } from './TravelSkeleton';
 import usePersistentState from './persistentState';
-import { tagsOf, useRestaurantFolders } from './restaurantFolders';
+import { folderPath, tagsOf, useRestaurantFolders } from './restaurantFolders';
 import {
-  PRICE_LABELS, RATING_PARTS, SORTS, filterRestaurants, locationText, mapsLink, money, plural, shortDate, sortItems,
+  PRICE_LABELS, RATING_PARTS, RESTAURANT_SORTS as SORTS, filterRestaurants, locationText, mapsLink, money, plural, shortDate, sortItems,
   uniqueValues,
 } from './travelFormat';
 
@@ -32,6 +32,13 @@ function FavoriteButton({ item, onToggle, noun }) {
     onClick={(event) => { event.stopPropagation(); onToggle(); }}>♥</button>;
 }
 
+// Files a restaurant you can change in another folder.
+function MoveButton({ restaurant, onMove }) {
+  if (!onMove || restaurant.access !== 'edit') return null;
+  return <ActionIconButton action="move" label={`Move ${restaurant.name} to a folder`}
+    onClick={(event) => { event.stopPropagation(); onMove(restaurant); }} />;
+}
+
 function TagList({ tags, onTagClick }) {
   if (!tags?.length) return null;
   return <ul className="tx-chips" aria-label="Tags">
@@ -42,7 +49,7 @@ function TagList({ tags, onTagClick }) {
   </ul>;
 }
 
-export function RestaurantCard({ restaurant, onOpen, onToggleFavorite, onAddVisit, onTagClick }) {
+export function RestaurantCard({ restaurant, onOpen, onToggleFavorite, onAddVisit, onTagClick, onMove }) {
   return <article className="tx-card tx-restaurant-card">
     <button type="button" className="tx-card-open" onClick={() => onOpen(restaurant.id)} aria-label={`Open ${restaurant.name}`}>
       <Thumb photoId={restaurant.coverPhotoId} className="tx-card-image" fallback="🍽" />
@@ -50,6 +57,7 @@ export function RestaurantCard({ restaurant, onOpen, onToggleFavorite, onAddVisi
     <div className="tx-card-body">
       <div className="tx-card-title">
         <h3><button type="button" className="tx-title-button" onClick={() => onOpen(restaurant.id)}>{restaurant.name}</button></h3>
+        <MoveButton restaurant={restaurant} onMove={onMove} />
         <FavoriteButton item={restaurant} onToggle={onToggleFavorite} noun="restaurant" />
       </div>
       <p className="tx-card-meta">{[restaurant.cuisine, PRICE_LABELS[restaurant.priceRange], locationText(restaurant)].filter(Boolean).join(' · ')}</p>
@@ -80,7 +88,7 @@ export function RestaurantCard({ restaurant, onOpen, onToggleFavorite, onAddVisi
 }
 
 // One restaurant as a compact row, for the list layout.
-function RestaurantRow({ restaurant, onOpen, onToggleFavorite, onTagClick }) {
+function RestaurantRow({ restaurant, onOpen, onToggleFavorite, onTagClick, onMove }) {
   return <li className="rf-row">
     <button type="button" className="rf-row-thumb" onClick={() => onOpen(restaurant.id)} aria-label={`Open ${restaurant.name}`}>
       <Thumb photoId={restaurant.coverPhotoId} className="rf-row-image" fallback="🍽" />
@@ -96,12 +104,16 @@ function RestaurantRow({ restaurant, onOpen, onToggleFavorite, onTagClick }) {
       {restaurant.visitCount > 0 && <span className="tx-help">{plural(restaurant.visitCount, 'visit')} · last {shortDate(restaurant.lastVisit)}</span>}
       {!restaurant.isOwner && <span className="tx-tag">Shared with you</span>}
     </div>
-    <FavoriteButton item={restaurant} onToggle={onToggleFavorite} noun="restaurant" />
+    <div className="rf-row-actions">
+      <MoveButton restaurant={restaurant} onMove={onMove} />
+      <FavoriteButton item={restaurant} onToggle={onToggleFavorite} noun="restaurant" />
+    </div>
   </li>;
 }
 
 export default function RestaurantJournal({
   restaurants, isLoading, onOpen, onAdd, onAddWishlist, onToggleFavorite, onTagClick, hidden, emptyState, tagFilter, onNewFolder, folderGroup,
+  onMove, onSearchAll,
 }) {
   const [filters, setFilters] = useState(EMPTY_FILTERS);
   const [sort, setSort] = usePersistentState('travel.restaurantSort', 'recent', (value) => SORTS.some((item) => item.id === value));
@@ -117,7 +129,10 @@ export default function RestaurantJournal({
   }), [restaurants]);
   const shown = useMemo(() => sortItems(
     filterRestaurants(restaurants, { ...filters, view }), sort,
-    (item) => ({ name: item.name, rating: item.averageRating, date: sort === 'oldest' ? item.firstVisit : item.lastVisit }),
+    (item) => ({
+      name: item.name, rating: item.averageRating, visits: item.visitCount,
+      date: sort === 'oldest' ? item.firstVisit : item.lastVisit,
+    }),
   ), [restaurants, filters, view, sort]);
   const wishlistCount = restaurants.filter((item) => item.isWishlist && !item.visitCount).length;
   const activeFilters = Object.entries(filters).filter(([key, value]) => key !== 'query' && value).length;
@@ -176,15 +191,19 @@ export default function RestaurantJournal({
         {layout === 'list'
           ? <ul className="rf-list" aria-label="Restaurants">
             {shown.map((restaurant) => <RestaurantRow key={restaurant.id} restaurant={restaurant} onOpen={onOpen}
-              onToggleFavorite={() => onToggleFavorite(restaurant)} onTagClick={onTagClick} />)}
+              onToggleFavorite={() => onToggleFavorite(restaurant)} onTagClick={onTagClick} onMove={onMove} />)}
           </ul>
           : <div className="tx-card-grid">
             {shown.map((restaurant) => <RestaurantCard key={restaurant.id} restaurant={restaurant} onOpen={onOpen}
-              onToggleFavorite={() => onToggleFavorite(restaurant)} onAddVisit={onAdd} onTagClick={onTagClick} />)}
+              onToggleFavorite={() => onToggleFavorite(restaurant)} onAddVisit={onAdd} onTagClick={onTagClick} onMove={onMove} />)}
           </div>}
       </> : emptyState && !restaurants.length ? emptyState
       : restaurants.length && (filters.query || activeFilters)
-        ? <EmptyState icon="⌕" title="No restaurants match">Try clearing a filter or searching for something else.</EmptyState>
+        ? <EmptyState icon="⌕" title="No restaurants match"
+          action={onSearchAll && filters.query && <button type="button" className="secondary-button" onClick={onSearchAll}>
+            Search all restaurants</button>}>
+          {onSearchAll && filters.query ? 'Nothing here matches your search. It may be in another folder.'
+            : 'Try clearing a filter or searching for something else.'}</EmptyState>
         // Counts include restaurants to try, which Visited hides: point to them.
         : view === 'journal' && wishlistCount
           ? <EmptyState icon="☆" color="orange" title="Nothing visited here yet"
@@ -332,7 +351,7 @@ export function RestaurantDetail({
           <span>{restaurant.visitCount ? plural(restaurant.visitCount, 'visit') : 'Not visited yet'}</span>
           {restaurant.firstVisit && <span>Since {shortDate(restaurant.firstVisit)}</span>}
           {restaurant.isVegetarianFriendly && <span className="tx-tag tx-tag-green">Vegetarian-friendly</span>}
-          {folder && <span className="tx-tag">📁 {folder.name}</span>}
+          {folder && <span className="tx-tag">📁 {folderPath(folder, folders).map((item) => item.name).join(' › ')}</span>}
         </div>
         <TagList tags={tagsOf(restaurant)} />
         <div className="tx-hero-links">

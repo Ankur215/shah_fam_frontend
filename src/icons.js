@@ -191,7 +191,7 @@ export function LockIcon() {
 }
 
 export function ActionIconButton({ action, label, status, className = '', ...props }) {
-  const Icon = action === 'edit' ? EditIcon : action === 'delete' ? TrashIcon : action === 'share' ? ShareIcon : null;
+  const Icon = { edit: EditIcon, delete: TrashIcon, share: ShareIcon, move: MoveIcon }[action];
   if (!Icon) throw new Error(`Unknown icon action: ${action}`);
   return <button type="button" className={`action-icon-button action-icon-${action} ${className}`}
     aria-label={label} title={label} {...props}>

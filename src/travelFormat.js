@@ -200,9 +200,13 @@ export const SORTS = [
   { id: 'name', label: 'Alphabetical' },
 ];
 
+// Restaurants can also be sorted by how often the family went.
+export const RESTAURANT_SORTS = [...SORTS.slice(0, 4), { id: 'visits', label: 'Most visited' }, SORTS[4]];
+
 function compare(sort, a, b) {
   const byName = a.name.localeCompare(b.name);
   if (sort === 'name') return byName;
+  if (sort === 'visits') return (b.visits || 0) - (a.visits || 0) || byName;
   if (sort === 'highest' || sort === 'lowest') {
     // Unrated items go last either way.
     if (a.rating === null && b.rating === null) return byName;

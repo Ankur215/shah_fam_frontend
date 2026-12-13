@@ -26,6 +26,7 @@ export const travelApi = {
   restaurantFolders: () => apiJson(`${BASE}/restaurant-folders`),
   createRestaurantFolder: (name, parentFolderId = null) => apiJsonMutation(`${BASE}/restaurant-folders`, 'POST', { name, parentFolderId }),
   renameRestaurantFolder: (id, name) => apiJsonMutation(`${BASE}/restaurant-folders/${id}`, 'PUT', { name }),
+  moveRestaurantFolder: (id, parentFolderId) => apiJsonMutation(`${BASE}/restaurant-folders/${id}/move`, 'POST', { parentFolderId }),
   deleteRestaurantFolder: (id) => apiJson(`${BASE}/restaurant-folders/${id}`, { method: 'DELETE' }),
   createVisit: (restaurantId, visit) => apiJsonMutation(`${BASE}/restaurants/${restaurantId}/visits`, 'POST', visit),
   updateVisit: (id, visit) => apiJsonMutation(`${BASE}/visits/${id}`, 'PUT', visit),

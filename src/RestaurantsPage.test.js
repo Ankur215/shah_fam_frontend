@@ -185,6 +185,88 @@ test('a new folder goes inside the open folder, which then lists it with the pat
   expect(screen.queryByRole('navigation', { name: 'Folder path' })).not.toBeInTheDocument();
 });
 
+test('a folder counts and shows the restaurants in the folders inside it', async () => {
+  const RALEIGH = { ...NC, id: 9, name: 'Raleigh', parentFolderId: 3 };
+  const CAFE = { ...RESTAURANT, id: 11, name: 'Oak Cafe', folderId: 9 };
+  mockRestaurants((url) => (url === '/api/travel/restaurant-folders' ? { data: [NC, RALEIGH] }
+    : url === '/api/travel/restaurants' ? { data: [RESTAURANT, BEAN, DINER, CAFE] } : undefined));
+  render(<RestaurantsPage />);
+  fireEvent.click(within(await screen.findByRole('navigation', { name: 'Restaurant folders' })).getByRole('button', { name: /NC \(2\)/ }));
+  expect(cardNames().sort()).toEqual(['Bean There', 'Oak Cafe']);
+  expect(screen.getByText(/2 restaurants in NC/)).toBeInTheDocument();
+});
+
+test('a restaurant moves to another folder from its card', async () => {
+  const RALEIGH = { ...NC, id: 9, name: 'Raleigh', parentFolderId: 3 };
+  const calls = mockRestaurants((url, method, body) => {
+    if (url === '/api/travel/restaurant-folders') return { data: [NC, RALEIGH] };
+    if (url === '/api/travel/restaurants/6' && method === 'PUT') return { data: { ...BEAN, ...body } };
+    return undefined;
+  });
+  render(<RestaurantsPage />);
+  fireEvent.click(await screen.findByRole('button', { name: 'Move Bean There to a folder' }));
+  const dialog = await screen.findByRole('dialog', { name: 'Move Bean There' });
+  const select = within(dialog).getByLabelText('Folder');
+  expect(select).toHaveValue('3');
+  expect(within(select).getAllByRole('option').map((option) => option.textContent))
+    .toEqual(['Not in a folder', 'NC', 'NC › Raleigh']);
+  fireEvent.change(select, { target: { value: '9' } });
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Move' }));
+  expect(await screen.findByText('Moved “Bean There” to NC › Raleigh.')).toBeInTheDocument();
+  expect(calls.find((call) => call.method === 'PUT').body).toEqual({ folderId: 9 });
+});
+
+test('a restaurant shared with you for viewing has no move button', async () => {
+  mockRestaurants((url) => (url === '/api/travel/restaurants'
+    ? { data: [{ ...RESTAURANT, access: 'view', isOwner: false }] } : undefined));
+  render(<RestaurantsPage />);
+  expect(await screen.findByRole('button', { name: 'Pasta House' })).toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: /Move Pasta House/ })).not.toBeInTheDocument();
+});
+
+test('a folder moves into another of your folders, never into itself or one inside it', async () => {
+  const RALEIGH = { ...NC, id: 9, name: 'Raleigh', parentFolderId: 3 };
+  const GOA = { ...NC, id: 4, name: 'Goa' };
+  const SHARED = { ...NC, id: 5, name: 'Pune', isOwner: false, canManage: false, access: 'edit', ownerName: 'Asha' };
+  const calls = mockRestaurants((url, method) => {
+    if (url === '/api/travel/restaurant-folders/3/move') return { data: { ...NC, parentFolderId: 4 } };
+    if (url === '/api/travel/restaurant-folders') return { data: [NC, GOA, SHARED, RALEIGH] };
+    return undefined;
+  });
+  render(<RestaurantsPage />);
+  fireEvent.click(within(await screen.findByRole('navigation', { name: 'Restaurant folders' })).getByRole('button', { name: /^NC/ }));
+  fireEvent.click(screen.getByRole('button', { name: 'Move NC' }));
+  const dialog = await screen.findByRole('dialog', { name: 'Move NC' });
+  const select = within(dialog).getByLabelText('Put it in');
+  expect(within(select).getAllByRole('option').map((option) => option.textContent)).toEqual(['Top level (no folder)', 'Goa']);
+  fireEvent.change(select, { target: { value: '4' } });
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Move' }));
+  expect(await screen.findByText('Moved “NC” into Goa.')).toBeInTheDocument();
+  expect(calls.find((call) => call.url.endsWith('/move')).body).toEqual({ parentFolderId: 4 });
+});
+
+test('a search with no match in a folder offers to search every restaurant', async () => {
+  mockRestaurants();
+  render(<RestaurantsPage />);
+  fireEvent.click(within(await screen.findByRole('navigation', { name: 'Restaurant folders' })).getByRole('button', { name: /NC/ }));
+  fireEvent.change(screen.getByRole('searchbox', { name: 'Search restaurants' }), { target: { value: 'diner' } });
+  expect(await screen.findByText('No restaurants match')).toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button', { name: 'Search all restaurants' }));
+  expect(cardNames()).toEqual(['Night Diner']);
+  expect(screen.getByRole('searchbox', { name: 'Search restaurants' })).toHaveValue('diner');
+  expect(viewBar().getByRole('button', { name: /All restaurants/ })).toHaveAttribute('aria-pressed', 'true');
+});
+
+test('restaurants can be sorted by how often the family went', async () => {
+  mockRestaurants((url) => (url === '/api/travel/restaurants' ? { data: [
+    { ...RESTAURANT, visitCount: 2 }, { ...BEAN, visitCount: 7 }, { ...DINER, visitCount: 4 }] } : undefined));
+  render(<RestaurantsPage />);
+  await screen.findByRole('button', { name: 'Pasta House' });
+  fireEvent.change(screen.getByRole('combobox', { name: 'Sort' }), { target: { value: 'visits' } });
+  expect(cardNames()).toEqual(['Bean There', 'Night Diner', 'Pasta House']);
+  expect(screen.getByRole('combobox', { name: 'Sort' })).toHaveValue('visits');
+});
+
 test('in a folder someone shared with you, a new folder goes at the top level', async () => {
   const shared = { ...NC, canManage: false, isOwner: false, access: 'edit', ownerName: 'Asha' };
   const calls = mockApi((url, method) => {

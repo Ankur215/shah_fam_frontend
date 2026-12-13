@@ -67,6 +67,26 @@ export function foldersIn(folders, parentId) {
   return folders.filter((folder) => parentOf(folder, folders) === parentId);
 }
 
+// The ids of a folder and every folder inside it, at any depth.
+export function folderAndInside(folders, folderId) {
+  const ids = new Set();
+  const waiting = [folderId];
+  while (waiting.length) {
+    const id = waiting.pop();
+    if (!ids.has(id)) {
+      ids.add(id);
+      waiting.push(...foldersIn(folders, id).map((folder) => folder.id));
+    }
+  }
+  return ids;
+}
+
+// The restaurants in a folder or in any folder inside it.
+export function restaurantsUnder(restaurants, folders, folderId) {
+  const ids = folderAndInside(folders, folderId);
+  return restaurants.filter((restaurant) => ids.has(restaurant.folderId));
+}
+
 // A folder and the folders it sits in, outermost first.
 export function folderPath(folder, folders) {
   const path = [];
