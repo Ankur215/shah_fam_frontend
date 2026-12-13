@@ -18,7 +18,8 @@ export function FlagBadge({ reading }) {
 // rows: [{ id, series, reading, cells: Map(date → reading), previous, comparison }]
 // columns: [{ date, isThisReport }]
 export function TrendsTable({
-  rows, columns, caption, currentReportId = null, onOpenReport, events = [], canAddNote, onAddNote, compact = false,
+  rows, columns, caption, currentReportId = null, onOpenReport, events = [], canAddNote, onAddNote, onEditNote, onDeleteNote,
+  compact = false,
 }) {
   const [openRow, setOpenRow] = useState(null);
   const notes = { calculated: false, rangeChange: false };
@@ -67,7 +68,8 @@ export function TrendsTable({
       </tr>
       {isOpen && <tr className="med-detail-row"><td colSpan={columns.length + (compact ? 2 : 3)}>
         {row.series.otherNames.length > 0 && <p className="med-help">Also recorded as {row.series.otherNames.join(', ')}.</p>}
-        <TrendChart series={row.series} onOpenReport={onOpenReport} events={eventsForSeries(events, row.series)} />
+        <TrendChart series={row.series} onOpenReport={onOpenReport} events={eventsForSeries(events, row.series)}
+          onEditEvent={onEditNote && ((event) => onEditNote(row.series, event))} onDeleteEvent={onDeleteNote} />
         {canAddNote && <button type="button" className="med-link-button" onClick={() => onAddNote(row.series)}>
           + Add a note to this chart</button>}
       </td></tr>}

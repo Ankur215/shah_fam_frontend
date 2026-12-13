@@ -53,7 +53,7 @@ function timeTicks(firstTime, lastTime) {
 
 const CHART = { width: 640, height: 250, left: 52, right: 22, top: 18, bottom: 34 };
 
-export function TrendChart({ series, onOpenReport, events = [], onDeleteEvent }) {
+export function TrendChart({ series, onOpenReport, events = [], onEditEvent, onDeleteEvent }) {
   const all = useMemo(() => trendPoints(series), [series]);
   const spanYears = all.points.length > 1
     ? (all.points[all.points.length - 1].time - all.points[0].time) / (365.25 * DAY) : 0;
@@ -194,6 +194,8 @@ export function TrendChart({ series, onOpenReport, events = [], onDeleteEvent })
         {sortedEvents.map((event) => <li key={event.id}>
           <span className="med-help">{formatDate(event.date)}</span> {event.text}
           {!event.testKey && <span className="med-help"> · all tests</span>}
+          {event.isOwner && onEditEvent && <ActionIconButton action="edit" label={`Edit note: ${event.text}`}
+            onClick={() => onEditEvent(event)} />}
           {event.isOwner && onDeleteEvent && <ActionIconButton action="delete" label={`Remove note: ${event.text}`}
             onClick={() => window.confirm('Remove this note?') && onDeleteEvent(event.id)} />}
         </li>)}

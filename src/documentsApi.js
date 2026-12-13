@@ -78,6 +78,11 @@ export async function updateFolder(folderId, data) {
   return apiJsonMutation(`${FOLDERS_API}/${folderId}`, 'PUT', data);
 }
 
+// Its documents and subfolders move up into its parent folder.
+export async function deleteFolder(folderId) {
+  return apiJsonMutation(`${FOLDERS_API}/${folderId}`, 'DELETE', {});
+}
+
 // --- Category Operations ---
 
 export async function fetchCategories() {

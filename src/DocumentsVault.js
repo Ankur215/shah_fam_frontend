@@ -3,10 +3,10 @@ import './DocumentsVault.css';
 import './ModuleToolbar.css';
 import { formatDate } from './dates';
 import {
-  AddIcon, DownloadIcon, FolderIcon, GridIcon, ListIcon, MoveIcon, ShareIcon, StarIcon, TrashIcon, UploadIcon,
+  AddIcon, DownloadIcon, EditIcon, FolderIcon, GridIcon, ListIcon, MoveIcon, ShareIcon, StarIcon, TrashIcon, UploadIcon,
 } from './icons';
 import {
-  createDocument, createFolder, deleteDocument, downloadDocument, fetchDocuments, fetchFolders, getDocument, replaceDocumentFile, toggleStarDocument, updateDocument, updateFolder,
+  createDocument, createFolder, deleteDocument, deleteFolder, downloadDocument, fetchDocuments, fetchFolders, getDocument, replaceDocumentFile, toggleStarDocument, updateDocument, updateFolder,
 } from './documentsApi';
 import EmptyState from './EmptyState';
 import FileDropzone from './FileDropzone';
@@ -93,14 +93,20 @@ function FolderSelect({ id, value, folders, onChange, label }) {
 }
 
 // The buttons for a document its owner can change: star, share, move, delete.
-function DocumentActions({ doc, onStar, onShare, onMove, onDelete }) {
-  if (doc.isOwner === false) return null;
+function DocumentActions({ doc, onStar, onEdit, onShare, onMove, onDelete }) {
+  const editButton = <button type="button" className="doc-action-btn" onClick={() => onEdit(doc)} title="Edit details"
+    aria-label={`Edit ${doc.name}`}>
+    <EditIcon />
+  </button>;
+  // Someone it is shared with can edit its details with edit access; only the owner can do the rest.
+  if (doc.isOwner === false) return doc.access === 'edit' ? <div className="doc-actions">{editButton}</div> : null;
   return <div className="doc-actions">
     <button type="button" className={`doc-action-btn${doc.isStarred ? ' doc-starred' : ''}`}
       onClick={() => onStar(doc.id)} title={doc.isStarred ? 'Unstar' : 'Star'}
       aria-label={`${doc.isStarred ? 'Unstar' : 'Star'} ${doc.name}`} aria-pressed={Boolean(doc.isStarred)}>
       <StarIcon />
     </button>
+    {editButton}
     <button type="button" className="doc-action-btn" onClick={() => onShare(doc)} title="Share" aria-label={`Share ${doc.name}`}>
       <ShareIcon />
     </button>
@@ -467,6 +473,8 @@ export default function DocumentsVault({ searchRequest = null }) {
   const [previewDocument, setPreviewDocument] = useState(null);
   const [sharingTarget, setSharingTarget] = useState(null);
   const [movingDocument, setMovingDocument] = useState(null);
+  const [editingDocument, setEditingDocument] = useState(null);
+  const [renamingFolder, setRenamingFolder] = useState(null);
   const [reloadKey, setReloadKey] = useState(0);
   const [searchQuery, setSearchQuery] = useState('');
   const [filter, setFilter] = useState('all');
@@ -560,6 +568,24 @@ export default function DocumentsVault({ searchRequest = null }) {
     }
   }, []);
 
+  // Deleting a folder keeps what is inside: its documents and subfolders move
+  // up into the folder that held it.
+  const handleFolderDelete = async (folder) => {
+    const parentId = folder.parentFolderId ?? null;
+    const parentName = folders.find((item) => item.id === parentId)?.name || 'All documents';
+    if (!window.confirm(`Delete the folder “${folder.name}”? Anything inside it moves to ${parentName}.`)) return;
+    try {
+      setActionError('');
+      await deleteFolder(folder.id);
+      setFolders((previous) => previous.filter((item) => item.id !== folder.id)
+        .map((item) => (item.parentFolderId === folder.id ? { ...item, parentFolderId: parentId } : item)));
+      setDocuments((previous) => previous.map((doc) => (doc.folderId === folder.id ? { ...doc, folderId: parentId } : doc)));
+      if (currentFolderId === folder.id) setCurrentFolderId(parentId);
+    } catch (error) {
+      setActionError(`Could not delete the folder: ${error.message}`);
+    }
+  };
+
   const handleCreateFolder = async (event) => {
     event.preventDefault();
     if (!folderName.trim()) {
@@ -633,6 +659,14 @@ export default function DocumentsVault({ searchRequest = null }) {
             onClick={() => setSharingTarget({ module: 'document_folder', item: folder, title: `Share ${folder.name}` })}>
             <ShareIcon />
           </button>
+          <button type="button" className="doc-action-btn" title="Rename folder" aria-label={`Rename folder ${folder.name}`}
+            onClick={() => setRenamingFolder(folder)}>
+            <EditIcon />
+          </button>
+          <button type="button" className="doc-action-btn doc-action-danger" title="Delete folder"
+            aria-label={`Delete folder ${folder.name}`} onClick={() => handleFolderDelete(folder)}>
+            <TrashIcon />
+          </button>
         </div>}
       </li>
     );
@@ -676,6 +710,7 @@ export default function DocumentsVault({ searchRequest = null }) {
     onStar: handleDocumentStar,
     onDelete: handleDocumentDelete,
     onMove: setMovingDocument,
+    onEdit: setEditingDocument,
     onShare: (doc) => setSharingTarget({ module: 'document', item: doc, title: `Share ${doc.name}` }),
   };
 
@@ -751,6 +786,16 @@ export default function DocumentsVault({ searchRequest = null }) {
           setDocuments((previous) => previous.map((doc) => doc.id === movingDocument.id ? { ...doc, folderId } : doc));
           setMovingDocument(null);
         }} />}
+      {editingDocument && <EditDocumentDialog document={editingDocument} onClose={() => setEditingDocument(null)}
+        onSaved={(name) => {
+          setDocuments((previous) => previous.map((doc) => doc.id === editingDocument.id ? { ...doc, name } : doc));
+          setEditingDocument(null);
+        }} />}
+      {renamingFolder && <RenameFolderDialog folder={renamingFolder} onClose={() => setRenamingFolder(null)}
+        onSaved={(name) => {
+          setFolders((previous) => previous.map((item) => item.id === renamingFolder.id ? { ...item, name } : item));
+          setRenamingFolder(null);
+        }} />}
       {sharingTarget && <ShareDialog module={sharingTarget.module} itemType="item" item={sharingTarget.item}
         title={sharingTarget.title}
         privateText="Only you can see this."
@@ -822,3 +867,93 @@ function MoveDialog({ document, folders, onClose, onMoved }) {
     </form>
   </FormDialog>;
 }
+
+// Edits a document's name and notes (the file itself is replaced from its preview).
+function EditDocumentDialog({ document, onClose, onSaved }) {
+  const [name, setName] = useState(document.name);
+  const [notes, setNotes] = useState('');
+  const [isLoading, setIsLoading] = useState(true);
+  const [isSaving, setIsSaving] = useState(false);
+  const [error, setError] = useState('');
+
+  useEffect(() => {
+    let active = true;
+    getDocument(document.id)
+      .then((details) => { if (active) setNotes(details.description || ''); })
+      .catch((failure) => { if (active) setError(`Could not load the notes: ${failure.message}`); })
+      .finally(() => { if (active) setIsLoading(false); });
+    return () => { active = false; };
+  }, [document.id]);
+
+  async function save(event) {
+    event.preventDefault();
+    if (!name.trim()) {
+      setError('Enter a document name.');
+      return;
+    }
+    setIsSaving(true);
+    setError('');
+    try {
+      await updateDocument(document.id, { name: name.trim(), description: notes.trim() });
+      onSaved(name.trim());
+    } catch (failure) {
+      setError(`Could not save the document: ${failure.message}`);
+      setIsSaving(false);
+    }
+  }
+
+  return <FormDialog title={`Edit “${document.name}”`} isBusy={isSaving} onClose={onClose}>
+    <form className="doc-folder-form" onSubmit={save}>
+      <label htmlFor="edit-document-name">Document name</label>
+      <input id="edit-document-name" className="doc-form-input" value={name} maxLength={255}
+        onChange={(event) => setName(event.target.value)} />
+      <label htmlFor="edit-document-notes">Notes <span className="doc-form-hint">(optional)</span></label>
+      <textarea id="edit-document-notes" className="doc-form-input" rows={3} value={notes} disabled={isLoading}
+        onChange={(event) => setNotes(event.target.value)} />
+      {error && <p className="doc-upload-error" role="alert">{error}</p>}
+      <div className="doc-folder-form-actions">
+        <button type="button" className="doc-btn doc-btn-secondary" onClick={onClose} disabled={isSaving}>Cancel</button>
+        <button className="doc-btn doc-btn-primary" disabled={isSaving || isLoading} type="submit">
+          {isSaving ? 'Saving…' : 'Save'}
+        </button>
+      </div>
+    </form>
+  </FormDialog>;
+}
+
+function RenameFolderDialog({ folder, onClose, onSaved }) {
+  const [name, setName] = useState(folder.name);
+  const [isSaving, setIsSaving] = useState(false);
+  const [error, setError] = useState('');
+
+  async function save(event) {
+    event.preventDefault();
+    if (!name.trim()) {
+      setError('Enter a folder name.');
+      return;
+    }
+    setIsSaving(true);
+    setError('');
+    try {
+      const result = await updateFolder(folder.id, { name: name.trim() });
+      onSaved(result.name || name.trim());
+    } catch (failure) {
+      setError(`Could not rename the folder: ${failure.message}`);
+      setIsSaving(false);
+    }
+  }
+
+  return <FormDialog title={`Rename “${folder.name}”`} isBusy={isSaving} onClose={onClose}>
+    <form className="doc-folder-form" onSubmit={save}>
+      <label htmlFor="rename-folder-name">Folder name</label>
+      <input id="rename-folder-name" className="doc-form-input" value={name} maxLength={255}
+        onChange={(event) => setName(event.target.value)} />
+      {error && <p className="doc-upload-error" role="alert">{error}</p>}
+      <div className="doc-folder-form-actions">
+        <button type="button" className="doc-btn doc-btn-secondary" onClick={onClose} disabled={isSaving}>Cancel</button>
+        <button className="doc-btn doc-btn-primary" disabled={isSaving} type="submit">{isSaving ? 'Saving…' : 'Rename'}</button>
+      </div>
+    </form>
+  </FormDialog>;
+}
+

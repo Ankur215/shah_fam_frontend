@@ -380,6 +380,13 @@ const MedicalReports = forwardRef(function MedicalReports({ canUseReminders = fa
     say('Note added.');
   }
 
+  // Errors reach the note form, which shows them.
+  async function updateEvent(id, changes) {
+    await medicalApi.updateEvent(id, changes);
+    setEvents(await medicalApi.events(profile));
+    say('Note saved.');
+  }
+
   async function deleteEvent(id) {
     try {
       await medicalApi.deleteEvent(id);
@@ -490,7 +497,8 @@ const MedicalReports = forwardRef(function MedicalReports({ canUseReminders = fa
           onOpen={openReport} onTab={setTab} onFilterCategory={(name) => { setCategoryFilter(name); setTab('reports'); }} />}
         <MedicalReadingsView hidden={activeTab !== 'readings'} readings={readings} onOpenReport={openReport}
           canShare={isOwn} onShareTest={(testKey) => openShare({ scope: 'test', testKey })}
-          events={events} canAddNote={isOwn} onAddEvent={addEvent} onDeleteEvent={deleteEvent} focus={panelFocus} />
+          events={events} canAddNote={isOwn} onAddEvent={addEvent} onUpdateEvent={updateEvent} onDeleteEvent={deleteEvent}
+          focus={panelFocus} />
         <MedicalReportsList hidden={activeTab !== 'reports'} searchRequest={searchRequest} reports={reports} trashReports={trashReports} readings={readings}
           categories={categories} isOwn={isOwn} initialCategory={categoryFilter} onOpen={openReport}
           showTrash={showTrash} onShowTrash={setShowTrash} onTidy={tidyReports}

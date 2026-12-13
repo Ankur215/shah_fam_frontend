@@ -321,6 +321,30 @@ test('notes can be added to a chart and are listed under it', async () => {
   expect(JSON.parse(post.body)).toEqual({ date: '2023-06-01', text: 'Started iron tablets', testKey: 'hemoglobin', familyMemberId: null });
 });
 
+test('a note on a chart can be edited', async () => {
+  const events = [{ id: 1, isOwner: true, date: '2023-06-01', text: 'Started iron', testKey: 'hemoglobin' }];
+  const calls = mockApi({
+    '/api/medical/events': () => events,
+    '/api/medical/events/1': (url, options) => {
+      Object.assign(events[0], JSON.parse(options.body));
+      return events[0];
+    },
+  });
+  render(<MedicalReports />);
+  await screen.findByRole('list', { name: 'Summary' });
+  fireEvent.click(screen.getByRole('button', { name: 'Health readings' }));
+  const cbc = screen.getByRole('table', { name: 'Blood count (CBC): results over time' });
+  fireEvent.click(within(cbc).getByRole('button', { name: /Hemoglobin/ }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Edit note: Started iron' }));
+  expect(screen.getByLabelText('Note')).toHaveValue('Started iron');
+  fireEvent.change(screen.getByLabelText('Note'), { target: { value: 'Started iron tablets, 65 mg' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Save note' }));
+  const list = await screen.findByRole('list', { name: 'Notes on this chart' });
+  expect(await within(list).findByText('Started iron tablets, 65 mg')).toBeInTheDocument();
+  const put = calls.find((call) => call.url.includes('/api/medical/events/1') && call.method === 'PUT');
+  expect(JSON.parse(put.body)).toEqual({ date: '2023-06-01', text: 'Started iron tablets, 65 mg', testKey: 'hemoglobin' });
+});
+
 test('visit summary lists recent results by panel', async () => {
   mockApi();
   render(<MedicalReports />);

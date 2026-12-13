@@ -31,16 +31,17 @@ function ReadingBadges({ reading }) {
 
 
 // A dated note on the timeline ("Started vitamin D"), for adding or editing.
-export function EventForm({ series, onSave, onCancel }) {
-  const [date, setDate] = useState(localDateString());
-  const [text, setText] = useState('');
-  const [onlyThisTest, setOnlyThisTest] = useState(Boolean(series));
+// Adds a note to the charts, or edits `event` when given.
+export function EventForm({ series, event: existing = null, onSave, onCancel }) {
+  const [date, setDate] = useState(existing?.date || localDateString());
+  const [text, setText] = useState(existing?.text || '');
+  const [onlyThisTest, setOnlyThisTest] = useState(existing ? Boolean(existing.testKey) : Boolean(series));
   const [error, setError] = useState('');
   return <form className="med-form med-event-form" onSubmit={async (event) => {
     event.preventDefault();
     if (!text.trim()) return setError('Write the note.');
     try {
-      await onSave({ date, text: text.trim(), testKey: onlyThisTest && series ? series.testKey : null });
+      await onSave({ date, text: text.trim(), testKey: onlyThisTest ? existing?.testKey || series?.testKey || null : null });
     } catch (saveError) {
       setError(saveError.message);
     }
@@ -57,15 +58,18 @@ export function EventForm({ series, onSave, onCancel }) {
     {error && <p className="med-error" role="alert">{error}</p>}
     <div className="med-form-actions">
       <button type="button" className="cancel-button" onClick={onCancel}>Cancel</button>
-      <button type="submit" className="primary-button">Add note</button>
+      <button type="submit" className="primary-button">{existing ? 'Save note' : 'Add note'}</button>
     </div>
   </form>;
 }
 
 
-function SeriesDetail({ series, onOpenReport, canShare, onShareTest, events, canAddNote, onAddEvent, onDeleteEvent }) {
+function SeriesDetail({
+  series, onOpenReport, canShare, onShareTest, events, canAddNote, onAddEvent, onUpdateEvent, onDeleteEvent,
+}) {
   const [view, setView] = useState('chart');
   const [isAddingNote, setIsAddingNote] = useState(false);
+  const [editingEvent, setEditingEvent] = useState(null);
   return <div className="med-series-detail">
     {series.otherUnits.length > 0 && <p className="med-note" role="note">
       This test is also recorded in {series.otherUnits.join(', ')}. Those results are listed separately
@@ -81,8 +85,11 @@ function SeriesDetail({ series, onOpenReport, canShare, onShareTest, events, can
         onClick={() => onShareTest(series.testKeys)}><ShareIcon /></button>}
     </div>
     {view === 'chart' ? <>
-      <TrendChart series={series} onOpenReport={onOpenReport} events={eventsForSeries(events, series)} onDeleteEvent={onDeleteEvent} />
-      {canAddNote && (isAddingNote
+      <TrendChart series={series} onOpenReport={onOpenReport} events={eventsForSeries(events, series)} onDeleteEvent={onDeleteEvent}
+        onEditEvent={onUpdateEvent ? (event) => { setIsAddingNote(false); setEditingEvent(event); } : undefined} />
+      {editingEvent && <EventForm key={editingEvent.id} series={series} event={editingEvent} onCancel={() => setEditingEvent(null)}
+        onSave={async (changes) => { await onUpdateEvent(editingEvent.id, changes); setEditingEvent(null); }} />}
+      {canAddNote && !editingEvent && (isAddingNote
         ? <EventForm series={series} onCancel={() => setIsAddingNote(false)}
           onSave={async (event) => { await onAddEvent(event); setIsAddingNote(false); }} />
         : <button type="button" className="med-link-button" onClick={() => setIsAddingNote(true)}>
@@ -163,22 +170,29 @@ function ComparePanel({ series, events, initial }) {
   </div>;
 }
 
-function PanelsView({ series, onOpenReport, events, canAddNote, onAddEvent, highlight }) {
+function PanelsView({ series, onOpenReport, events, canAddNote, onAddEvent, onUpdateEvent, onDeleteEvent, highlight }) {
   const panels = useMemo(() => panelTrends(series), [series]);
   const [noteFor, setNoteFor] = useState(null);
+  // { series, event } while a note is being edited.
+  const [editing, setEditing] = useState(null);
   return <div className="med-panels">{panels.map(({ panel, rows, columns }) => <section key={panel.id}
     id={`med-panel-section-${panel.id}`}
     className={`med-panel-group${highlight === panel.id ? ' med-panel-group-focus' : ''}`} aria-labelledby={`med-panel-${panel.id}`}>
     <h3 id={`med-panel-${panel.id}`}>{panel.name} <span className="med-help">· {rows.length} test{rows.length === 1 ? '' : 's'}</span></h3>
     {noteFor && rows.some((row) => row.series.id === noteFor.id) && <EventForm series={noteFor}
       onCancel={() => setNoteFor(null)} onSave={async (event) => { await onAddEvent(event); setNoteFor(null); }} />}
+    {editing && rows.some((row) => row.series.id === editing.series.id) && <EventForm key={editing.event.id}
+      series={editing.series} event={editing.event} onCancel={() => setEditing(null)}
+      onSave={async (changes) => { await onUpdateEvent(editing.event.id, changes); setEditing(null); }} />}
     <TrendsTable rows={rows} columns={columns} onOpenReport={onOpenReport} events={events}
-      canAddNote={canAddNote} onAddNote={setNoteFor} caption={`${panel.name}: results over time`} />
+      canAddNote={canAddNote} onAddNote={(item) => { setEditing(null); setNoteFor(item); }}
+      onEditNote={onUpdateEvent && ((item, event) => { setNoteFor(null); setEditing({ series: item, event }); })}
+      onDeleteNote={onDeleteEvent} caption={`${panel.name}: results over time`} />
   </section>)}</div>;
 }
 
 export default function MedicalReadingsView({
-  readings, onOpenReport, canShare, onShareTest, hidden, events = [], canAddNote, onAddEvent, onDeleteEvent, focus,
+  readings, onOpenReport, canShare, onShareTest, hidden, events = [], canAddNote, onAddEvent, onUpdateEvent, onDeleteEvent, focus,
 }) {
   const [layout, setLayout] = useState('panels');
   const [highlight, setHighlight] = useState(null);
@@ -259,7 +273,8 @@ export default function MedicalReadingsView({
     </EmptyState> : series.length === 0 ? <EmptyState compact icon="⌕" title="No tests match these filters" />
       : layout === 'compare' ? <ComparePanel series={series} events={events} />
       : layout === 'panels' ? <PanelsView series={series} onOpenReport={onOpenReport} events={events}
-        canAddNote={canAddNote} onAddEvent={onAddEvent} highlight={highlight} />
+        canAddNote={canAddNote} onAddEvent={onAddEvent} onUpdateEvent={onUpdateEvent} onDeleteEvent={onDeleteEvent}
+        highlight={highlight} />
       : <div className="med-table-wrap">
         <table className="med-table med-readings-table">
           <caption className="visually-hidden">Latest health readings</caption>
@@ -290,7 +305,8 @@ export default function MedicalReadingsView({
               </tr>,
               isOpen && <tr key={`${item.id}-detail`} className="med-detail-row"><td colSpan={6}>
                 <SeriesDetail series={item} onOpenReport={onOpenReport} canShare={canShare} onShareTest={onShareTest}
-                  events={events} canAddNote={canAddNote} onAddEvent={onAddEvent} onDeleteEvent={onDeleteEvent} />
+                  events={events} canAddNote={canAddNote} onAddEvent={onAddEvent} onUpdateEvent={onUpdateEvent}
+                  onDeleteEvent={onDeleteEvent} />
               </td></tr>,
             ];
           })}</tbody>

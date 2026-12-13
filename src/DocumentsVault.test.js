@@ -285,3 +285,63 @@ test('owned documents and folders can be shared, shared-with-me items are read-o
   fireEvent.click(await screen.findByRole('button', { name: 'Share folder Home' }));
   expect(await screen.findByRole('dialog', { name: 'Share Home' })).toHaveTextContent('document_folder:2');
 });
+
+test('a document’s name and notes can be edited, also by someone with edit access', async () => {
+  api.fetchDocuments.mockResolvedValue({ documents: [
+    existingDocument,
+    { ...existingDocument, id: 5, name: 'Lease', isOwner: false, ownerName: 'Asha', access: 'edit' },
+    { ...existingDocument, id: 6, name: 'Will', isOwner: false, ownerName: 'Asha', access: 'view' },
+  ], pagination: { pages: 1 } });
+  api.getDocument.mockResolvedValue({ ...existingDocument, description: 'Expires 2030' });
+  api.updateDocument.mockResolvedValue({ id: 1 });
+  render(<DocumentsVault />);
+  expect(await screen.findByRole('button', { name: 'Edit Lease' })).toBeVisible();
+  expect(screen.queryByRole('button', { name: 'Edit Will' })).toBeNull();
+  expect(screen.queryByRole('button', { name: 'Delete Lease' })).toBeNull();
+
+  fireEvent.click(screen.getByRole('button', { name: 'Edit Passport' }));
+  const dialog = within(screen.getByRole('dialog', { name: 'Edit “Passport”' }));
+  await waitFor(() => expect(dialog.getByLabelText(/Notes/)).toHaveValue('Expires 2030'));
+  fireEvent.change(dialog.getByLabelText('Document name'), { target: { value: 'Passport (renewed)' } });
+  fireEvent.click(dialog.getByRole('button', { name: 'Save' }));
+  await waitFor(() => expect(api.updateDocument).toHaveBeenCalledWith(1, { name: 'Passport (renewed)', description: 'Expires 2030' }));
+  expect(await screen.findByRole('button', { name: 'Passport (renewed)' })).toBeVisible();
+});
+
+test('a folder can be renamed, and deleting it keeps what was inside', async () => {
+  api.fetchDocuments.mockResolvedValue({ documents: [{ ...existingDocument, folderId: 3 }], pagination: { pages: 1 } });
+  api.fetchFolders.mockResolvedValue({ folders: [
+    { id: 2, name: 'Home', parentFolderId: null },
+    { id: 3, name: 'Old', parentFolderId: 2 },
+    { id: 4, name: 'Receipts', parentFolderId: 3 },
+  ] });
+  api.updateFolder.mockResolvedValue({ id: 2, name: 'House' });
+  api.deleteFolder.mockResolvedValue({ parentFolderId: 2 });
+  const confirm = jest.spyOn(window, 'confirm').mockReturnValue(true);
+  render(<DocumentsVault />);
+
+  fireEvent.click(await screen.findByRole('button', { name: 'Rename folder Home' }));
+  const rename = within(screen.getByRole('dialog', { name: 'Rename “Home”' }));
+  fireEvent.change(rename.getByLabelText('Folder name'), { target: { value: 'House' } });
+  fireEvent.click(rename.getByRole('button', { name: 'Rename' }));
+  await waitFor(() => expect(api.updateFolder).toHaveBeenCalledWith(2, { name: 'House' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'House' }));
+
+  fireEvent.click(screen.getByRole('button', { name: 'Delete folder Old' }));
+  expect(confirm).toHaveBeenCalledWith('Delete the folder “Old”? Anything inside it moves to House.');
+  await waitFor(() => expect(api.deleteFolder).toHaveBeenCalledWith(3));
+  expect(await screen.findByRole('button', { name: 'Receipts' })).toBeVisible();
+  expect(screen.getByRole('button', { name: 'Passport' })).toBeVisible();
+  expect(screen.queryByRole('button', { name: 'Old' })).toBeNull();
+  confirm.mockRestore();
+});
+
+test('a folder is not deleted when the confirmation is cancelled', async () => {
+  api.fetchFolders.mockResolvedValue({ folders: [{ id: 2, name: 'Home', parentFolderId: null }] });
+  const confirm = jest.spyOn(window, 'confirm').mockReturnValue(false);
+  render(<DocumentsVault />);
+  fireEvent.click(await screen.findByRole('button', { name: 'Delete folder Home' }));
+  expect(api.deleteFolder).not.toHaveBeenCalled();
+  expect(screen.getByRole('button', { name: 'Home' })).toBeVisible();
+  confirm.mockRestore();
+});
