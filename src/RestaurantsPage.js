@@ -1,5 +1,6 @@
 // Restaurants: the family's restaurant journal on its own page, organised in
-// family-wide folders (such as "NC") and filtered by tags (such as "coffee").
+// folders (such as "NC", with folders inside, such as "Raleigh") that each
+// person shares as they choose, and filtered by tags (such as "coffee").
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import './TravelExperiences.css';
 import FormDialog from './FormDialog';
@@ -14,9 +15,13 @@ import { AddVisitDialog, RestaurantDialog } from './RestaurantDialogs';
 import { DialogActions, TextField } from './TravelFields';
 import { travelApi } from './travelApi';
 import { knownCompanions, plural } from './travelFormat';
-import { ALL_FOLDERS, UNFILED, folderLabel, restaurantTags, restaurantsIn, useRestaurantFolders } from './restaurantFolders';
+import {
+  ALL_FOLDERS, UNFILED, folderLabel, folderPath, foldersIn, parentOf, restaurantTags, restaurantsIn, useRestaurantFolders,
+} from './restaurantFolders';
 
-function FolderNameDialog({ folder, onSaved, onClose }) {
+// Names a new folder, or renames one. A new folder goes inside `parent` (an
+// open folder you made) or, with none, at the top level.
+function FolderNameDialog({ folder, parent, openFolder, onSaved, onClose }) {
   const [name, setName] = useState(folder?.name || '');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -27,17 +32,20 @@ function FolderNameDialog({ folder, onSaved, onClose }) {
     try {
       const saved = folder
         ? await travelApi.renameRestaurantFolder(folder.id, name)
-        : await travelApi.createRestaurantFolder(name);
+        : await travelApi.createRestaurantFolder(name, parent?.id ?? null);
       onSaved(saved, folder ? `Renamed the folder to “${saved.name}”.` : `Created the “${saved.name}” folder.`);
     } catch (err) {
       setError(err.message);
       setBusy(false);
     }
   }
-  return <FormDialog title={folder ? `Rename ${folder.name}` : 'New restaurant folder'} onClose={onClose} isBusy={busy}
-    description={folder ? '' : 'Folders are shared with your family. Use one per place, such as “NC”.'}>
+  let description = 'Only you see it until you share it. Use one per place, such as “NC”.';
+  if (parent) description = `It goes inside ${parent.name}, and people who see ${parent.name} see it too.`;
+  else if (openFolder) description = `Only ${openFolder.ownerName || 'the person who made it'} can add folders inside ${openFolder.name}, so this one goes at the top level. Only you see it until you share it.`;
+  return <FormDialog title={folder ? `Rename ${folder.name}` : parent ? `New folder in ${parent.name}` : 'New restaurant folder'}
+    onClose={onClose} isBusy={busy} description={folder ? '' : description}>
     <form className="tx-form" onSubmit={submit}>
-      <TextField label="Folder name" value={name} onChange={setName} required maxLength={80} wide placeholder="NC" />
+      <TextField label="Folder name" value={name} onChange={setName} required maxLength={80} wide placeholder={parent ? "" : "NC"} />
       <DialogActions busy={busy} onCancel={onClose} submitLabel={folder ? 'Rename' : 'Create folder'} error={error} />
     </form>
   </FormDialog>;
@@ -69,9 +77,15 @@ function ViewTabs({ restaurants, selected, onSelect }) {
   </nav>;
 }
 
-// The folders you can open, under a "Folders" heading as in Documents. The
-// open folder's sharing and its share, rename and delete buttons sit on the
-// heading's right.
+function FolderTabs({ label, folders, tabProps }) {
+  return folders.map((item) => <FolderTab key={item.id} folder={item} {...tabProps}
+    icon={item.isOwner === false ? ShareIcon : FolderIcon} color={item.isOwner === false ? 'teal' : 'amber'} />);
+}
+
+// The folders you can open, under a "Folders" heading as in Documents: the
+// open folder beside the others at its level, then the folders inside it.
+// Inside another folder, the path to it comes first. The open folder's
+// sharing and its share, rename and delete buttons sit on the heading's right.
 function FolderGroup({ folders, restaurants, selected, onSelect, folder, folderActions }) {
   const tabProps = { restaurants, selected, onSelect };
   const folderRow = useRef(null);
@@ -80,13 +94,29 @@ function FolderGroup({ folders, restaurants, selected, onSelect, folder, folderA
   useEffect(() => {
     folderRow.current?.querySelector('[aria-pressed="true"]')?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
   }, [selected, folders]);
-  if (!folders.length) return null;
+  const level = folder ? parentOf(folder, folders) : null;
+  const beside = foldersIn(folders, level);
+  const inside = folder ? foldersIn(folders, folder.id) : [];
+  const path = folder ? folderPath(folder, folders) : [];
+  if (!beside.length) return null;
   return <section className="rf-folder-group" aria-labelledby="rf-folders-heading">
-    <GroupHeader id="rf-folders-heading" title="Folders" count={folders.length}>{folder && folderActions}</GroupHeader>
+    <GroupHeader id="rf-folders-heading" title="Folders" count={beside.length}>{folder && folderActions}</GroupHeader>
+    {path.length > 1 && <nav className="rf-folder-path" aria-label="Folder path">
+      <button type="button" onClick={() => onSelect(ALL_FOLDERS)}>All restaurants</button>
+      {path.map((item) => <span key={item.id}>
+        <span aria-hidden="true">›</span>
+        {item.id === folder.id ? <span aria-current="page">{item.name}</span>
+          : <button type="button" onClick={() => onSelect(item.id)}>{item.name}</button>}
+      </span>)}
+    </nav>}
     <nav ref={folderRow} className="section-tabs section-subtabs rf-folder-tabs" aria-label="Restaurant folders">
-      {folders.map((item) => <FolderTab key={item.id} folder={item} {...tabProps}
-        icon={item.isOwner === false ? ShareIcon : FolderIcon} color={item.isOwner === false ? 'teal' : 'amber'} />)}
+      <FolderTabs folders={beside} tabProps={tabProps} />
     </nav>
+    {inside.length > 0 && <nav className="section-tabs section-subtabs rf-folder-tabs rf-folder-inside"
+      aria-label={`Folders in ${folder.name}`}>
+      <span className="tx-help">In {folder.name}:</span>
+      <FolderTabs folders={inside} tabProps={tabProps} />
+    </nav>}
   </section>;
 }
 
@@ -216,7 +246,7 @@ export default function RestaurantsPage({ onOpenTrip }) {
           isLoading={loading} onOpen={setDetailId} emptyState={emptyState}
           onAdd={(restaurant) => setDialog({ type: 'visit', restaurant })}
           onAddWishlist={() => setDialog({ type: 'restaurantWish' })}
-          onNewFolder={() => setDialog({ type: 'folder' })}
+          onNewFolder={() => setDialog({ type: 'newFolder' })}
           onToggleFavorite={toggleFavorite} onTagClick={setTag} />
       </>}
 
@@ -225,6 +255,8 @@ export default function RestaurantsPage({ onOpenTrip }) {
     {dialog?.type === 'restaurantWish' && <RestaurantDialog wishlist restaurants={restaurants} presetFolderId={presetFolderId}
       onSaved={(record, message) => saved(null, message)} onClose={() => setDialog(null)} />}
     {dialog?.type === 'folder' && <FolderNameDialog folder={dialog.folder} onSaved={folderSaved} onClose={() => setDialog(null)} />}
+    {dialog?.type === 'newFolder' && <FolderNameDialog parent={folder?.canManage ? folder : null} openFolder={folder}
+      onSaved={folderSaved} onClose={() => setDialog(null)} />}
     {dialog?.type === 'shareFolder' && <ShareDialog module="restaurant_folder" itemType="item" item={dialog.folder}
       title={`Share ${dialog.folder.name}`} privateText="Only you can see this folder."
       notice="People you share a folder with see every restaurant in it. With edit access they can change them and add their own."
@@ -240,6 +272,8 @@ export default function RestaurantsPage({ onOpenTrip }) {
       }}>
       <p>The restaurants in it are kept and move to “Not in a folder”. Trips linked to it lose the link, and people
         you shared the folder with no longer see its restaurants.</p>
+      {foldersIn(folders, dialog.folder.id).length > 0 && <p>The folders inside it are kept and move
+        {' '}{parentOf(dialog.folder, folders) ? `into ${folders.find((item) => item.id === parentOf(dialog.folder, folders)).name}` : 'to the top level'}.</p>}
     </ConfirmDialog>}
 
     {notice && <UndoToast key={notice.id} message={notice.message} onUndo={notice.onUndo} onDismiss={() => setNotice(null)} />}

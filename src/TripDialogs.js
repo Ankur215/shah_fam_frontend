@@ -72,7 +72,7 @@ function RestaurantFolderField({ form, onChange }) {
   const suggestion = form.restaurantFolderId ? null : suggestedFolder(folders, form);
   return <>
     <SelectField label="Restaurant folder" value={form.restaurantFolderId} onChange={onChange} placeholder="None"
-      options={fileableFolders(folders).map((folder) => [String(folder.id), folderLabel(folder)])}
+      options={fileableFolders(folders).map((folder) => [String(folder.id), folderLabel(folder, folders)])}
       hint={error ? `Could not load folders: ${error}` : 'The trip page lists the restaurants saved in this folder.'} />
     {suggestion && <p className="tx-help" role="status">
       <button type="button" className="tx-link-button" onClick={() => onChange(String(suggestion.id))}>

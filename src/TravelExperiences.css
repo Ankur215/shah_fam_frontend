@@ -689,3 +689,10 @@ button.tx-rank-row { cursor: pointer; }
 .tx-wish-shared { margin-left: 8px; vertical-align: middle; }
 @media (max-width: 740px) {
 }
+/* Inside a folder: the path to it, and a row of the folders inside it. */
+.rf-folder-path { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; color: var(--tx-muted); font-size: 14px; }
+.rf-folder-path > span { display: inline-flex; align-items: center; gap: 8px; }
+.rf-folder-path [aria-current='page'] { color: var(--family-heading); font-weight: 600; }
+.rf-folder-path button { padding: 2px 0; border: 0; background: none; color: var(--family-primary-strong); font: inherit; font-weight: 600; cursor: pointer; }
+.rf-folder-path button:hover { text-decoration: underline; }
+.rf-folder-inside { align-items: center; }

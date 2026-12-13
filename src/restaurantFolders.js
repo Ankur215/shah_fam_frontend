@@ -1,4 +1,4 @@
-// Restaurant folders (family-wide, such as "NC") and restaurant tags.
+// Restaurant folders (such as "NC", with folders inside, such as "Raleigh") and restaurant tags.
 import { useCallback, useEffect, useState } from 'react';
 import { travelApi } from './travelApi';
 
@@ -55,9 +55,35 @@ export function restaurantsIn(restaurants, folder, tag = '') {
   ));
 }
 
-// A folder's name, with its owner's when someone shared it with you.
-export function folderLabel(folder) {
-  return folder.ownerName ? `${folder.name} (${folder.ownerName})` : folder.name;
+// The id of the folder this one sits in, or null at the top level (also when
+// you cannot open the folder it sits in).
+export function parentOf(folder, folders) {
+  const parentId = folder.parentFolderId;
+  return parentId != null && folders.some((item) => item.id === parentId) ? parentId : null;
+}
+
+// The folders inside `parentId` (null: the top-level folders).
+export function foldersIn(folders, parentId) {
+  return folders.filter((folder) => parentOf(folder, folders) === parentId);
+}
+
+// A folder and the folders it sits in, outermost first.
+export function folderPath(folder, folders) {
+  const path = [];
+  const seen = new Set();
+  for (let current = folder; current && !seen.has(current.id);
+    current = folders.find((item) => item.id === parentOf(current, folders))) {
+    seen.add(current.id);
+    path.unshift(current);
+  }
+  return path;
+}
+
+// A folder's name, with its owner's when someone shared it with you. Given
+// every folder, it names the folders it sits in too, such as "NC › Raleigh".
+export function folderLabel(folder, folders) {
+  const name = folders ? folderPath(folder, folders).map((item) => item.name).join(' › ') : folder.name;
+  return folder.ownerName ? `${name} (${folder.ownerName})` : name;
 }
 
 // Folders you can file things in: your own, and ones shared with you for editing.

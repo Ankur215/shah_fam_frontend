@@ -133,7 +133,7 @@ function VisitFields({ form, set, trips, companions, part = 'all' }) {
 // Which family folder the restaurant is saved in, such as "NC".
 function FolderField({ value, onChange }) {
   const { folders, error } = useRestaurantFolders();
-  const options = fileableFolders(folders).map((folder) => [String(folder.id), folderLabel(folder)]);
+  const options = fileableFolders(folders).map((folder) => [String(folder.id), folderLabel(folder, folders)]);
   // Keep a saved folder selectable while the list is loading.
   if (value && !options.some(([id]) => id === value)) options.push([value, 'Current folder']);
   return <SelectField label="Folder" value={value} onChange={onChange} placeholder="No folder" options={options}
