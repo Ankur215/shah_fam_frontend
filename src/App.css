@@ -2467,4 +2467,5 @@ body .form-dialog-backdrop, body .modal-backdrop, body .tx-lightbox { z-index: 4
 .section-sharing-text strong { color: var(--family-heading); font-size: 14px; }
 .section-sharing-text small { color: #66706a; font-size: 12px; overflow-wrap: anywhere; }
 .your-access-sharing { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; margin-top: 14px; }
-.your-access-sharing p { margin: 0; }
+.your-access-sharing p { flex: 1 1 260px; margin: 0; }
+.your-access-included { margin: 4px 0 0; color: #66706a; font-size: 12px; font-weight: 600; }

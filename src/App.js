@@ -757,6 +757,7 @@ function App() {
         onOpenSharing={() => { setShowAccess(false); setShowSharing(true); }}
         onOpenHelp={() => { setShowAccess(false); navigateTo('help'); }} />}
       {showSharing && <SectionSharing hasMedical={hasMedicalPageAccess} onClose={() => setShowSharing(false)}
+        onOpenSection={(page) => { setShowSharing(false); navigateTo(page); }}
         onOpenMedicalSharing={() => {
           setShowSharing(false);
           navigateTo('medical', { searchRequest: { section: 'medical', tab: 'sharing', at: Date.now() } });

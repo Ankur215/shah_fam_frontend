@@ -149,6 +149,14 @@ test('orders the main sections consistently in navigation and introduction', asy
   // FinTrack's parts each have their own access.
   expect(within(sections).getByRole('list', { name: 'FinTrack parts' }).textContent)
     .toBe('✓ Earnings, Savings & Expenses: available✓ Gifts: available✓ Charity: available');
+  // Household lists its tabs the same way.
+  expect(within(sections).getByRole('list', { name: 'Household parts' }).textContent)
+    .toBe('✓ Milestones: available✓ Go-to Contacts: available✓ Subscriptions: available');
+  expect(within(sections).getByRole('list', { name: 'Travel & Experiences parts' }).textContent)
+    .toBe('✓ Overview: available✓ Trips: available✓ Map: available✓ Insights & AI: available✓ Year in review: available'
+      + '✓ Wishlist: available');
+  // Restaurants opens with Travel access, and says so.
+  expect(within(sections).getByText('Comes with Travel & Experiences access.')).toBeInTheDocument();
 });
 
 test('preserves section order for accounts with limited access', async () => {

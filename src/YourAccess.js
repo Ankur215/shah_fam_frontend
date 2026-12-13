@@ -25,10 +25,12 @@ function AccessGroup({ heading, label, sections, status, enabled, accessPages, m
             <span className={`introduction-access-status${enabled ? '' : ' your-access-status-locked'}`}>{status}</span>
           </div>
           <p>{section.description}</p>
+          {section.includedIn && <p className="your-access-included">
+            Comes with {SECTIONS.find((item) => item.id === section.includedIn)?.label} access.</p>}
           {section.parts && <ul className="your-access-parts" aria-label={`${section.label} parts`}>
             {section.parts.map((part) => {
               const has = accessPages.includes(part.access);
-              return <li key={part.access} className={has ? 'your-access-part-on' : 'your-access-part-off'}>
+              return <li key={part.label} className={has ? 'your-access-part-on' : 'your-access-part-off'}>
                 <span aria-hidden="true">{has ? '✓' : '–'}</span> {part.label}
                 <span className="visually-hidden">{has ? ': available' : `: ${missingText}`}</span>
               </li>;
@@ -68,7 +70,7 @@ export default function YourAccess({ role, accessPages, onClose, onOpenSharing, 
       </div>
     </aside>
     {onOpenSharing && <div className="your-access-sharing">
-      <p className="nr-help">Want family members to see what you add? Share whole sections or single items.</p>
+      <p className="nr-help">Nothing you add is shared until you share it. Share a whole section, a folder or list, or a single item with the people you choose.</p>
       <button type="button" className="secondary-button" onClick={onOpenSharing}>Manage sharing</button>
     </div>}
     {onOpenHelp && <div className="your-access-sharing">

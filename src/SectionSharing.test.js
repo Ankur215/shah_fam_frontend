@@ -98,3 +98,35 @@ test('reports invalid section metadata rather than hiding a section', async () =
   render(<SectionSharing onClose={jest.fn()} />);
   expect(await screen.findByRole('alert')).toHaveTextContent('unsupported sharing sections');
 });
+
+test('Travel says what it covers, and Restaurants explains it is shared with Travel or by folder', async () => {
+  global.fetch = jest.fn(() => respond({
+    sections: ['travel'],
+    sectionInfo: {
+      travel: { label: 'Travel & Experiences', icon: '✈', color: 'indigo', noun: 'trips, restaurants and wishlist', viewOnly: false },
+    },
+    given: [{ id: 1, section: 'travel', userId: 3, name: 'Mira', permission: 'view' }],
+    received: [],
+  }));
+  const onOpenSection = jest.fn();
+  render(<SectionSharing onOpenSection={onOpenSection} onClose={jest.fn()} />);
+  const yours = within(await screen.findByRole('region', { name: 'Your sections' }));
+  expect(yours.getByText('Trips, restaurants and wishlist · Shared with Mira (can view)')).toBeInTheDocument();
+  const restaurants = within(yours.getByRole('group', { name: 'Restaurants' }));
+  expect(restaurants.getByText(/Shared with Mira \(can view\) as part of Travel & Experiences\. To share only some, share a folder/))
+    .toBeInTheDocument();
+  fireEvent.click(restaurants.getByRole('button', { name: 'Open Restaurants' }));
+  expect(onOpenSection).toHaveBeenCalledWith('restaurants');
+});
+
+test('Restaurants is not listed when Travel cannot be shared', async () => {
+  global.fetch = jest.fn(() => respond({
+    sections: ['notes'],
+    sectionInfo: { notes: { label: 'Notes', icon: '✎', color: 'blue', noun: 'notes', viewOnly: false } },
+    given: [], received: [],
+  }));
+  render(<SectionSharing onClose={jest.fn()} />);
+  const yours = within(await screen.findByRole('region', { name: 'Your sections' }));
+  expect(yours.getByText('Not shared')).toBeInTheDocument();
+  expect(yours.queryByRole('group', { name: 'Restaurants' })).toBeNull();
+});

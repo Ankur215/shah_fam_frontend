@@ -9,11 +9,14 @@
 //   shortLabel  – the name under the icon in the phone navigation bar
 //   standalone  – a self-contained module registered in modules.js; Your access
 //                 and User accounts list it automatically
-//   parts       – for a section whose parts have their own access (FinTrack):
-//                 each part's access page and name, as Your access lists them
+//   parts       – the section's tabs as Your access lists them: each one's
+//                 name and access page (FinTrack's have their own access;
+//                 the others share their section's)
 //   shares      – the server's sharing sections (SECTION_CONFIG) that belong to
 //                 it, in the order Sharing lists them under the section
 //   ownSharing  – the section has its own sharing screen (Medical)
+//   includedIn  – the section whose access opens it and whose sharing covers
+//                 it (Restaurants comes with Travel)
 export const REMINDERS_ICON_COLOR = 'amber';
 export const ACCOUNTS_ICON_COLOR = 'slate';
 
@@ -28,17 +31,26 @@ export const SECTIONS = [
     color: 'teal',
     accessPages: ['family'],
     pages: ['members'],
+    parts: [
+      { access: 'family', label: 'Family members' },
+      { access: 'family', label: 'Family hierarchy' },
+    ],
   },
   {
     id: 'milestones',
     label: 'Household',
     shortLabel: 'Household',
     title: 'Household',
-    description: 'Keep milestones, the phone numbers your home relies on and the subscriptions you pay for, and share them with family.',
+    description: 'Keep milestones, the phone numbers your home relies on and the subscriptions you pay for, and share them with the people you choose.',
     icon: '⚑',
     color: 'purple',
     accessPages: ['milestones'],
     pages: ['milestones'],
+    parts: [
+      { access: 'milestones', label: 'Milestones' },
+      { access: 'milestones', label: 'Go-to Contacts' },
+      { access: 'milestones', label: 'Subscriptions' },
+    ],
     shares: ['milestones', 'contacts', 'subscriptions'],
   },
   {
@@ -51,6 +63,11 @@ export const SECTIONS = [
     color: 'blue',
     accessPages: ['notes'],
     pages: ['notes'],
+    parts: [
+      { access: 'notes', label: 'Notes' },
+      { access: 'notes', label: 'Reminders' },
+      { access: 'notes', label: 'Habits' },
+    ],
     shares: ['notes', 'reminders', 'habits'],
   },
   {
@@ -76,6 +93,12 @@ export const SECTIONS = [
     color: 'red',
     accessPages: ['medical'],
     pages: ['medical'],
+    parts: [
+      { access: 'medical', label: 'Overview' },
+      { access: 'medical', label: 'Health readings' },
+      { access: 'medical', label: 'Reports' },
+      { access: 'medical', label: 'Timeline' },
+    ],
     ownSharing: true,
   },
   {
@@ -102,11 +125,19 @@ export const SECTIONS = [
     label: 'Travel & Experiences',
     shortLabel: 'Travel',
     title: 'Travel & Experiences',
-    description: 'Keep a journal of trips and favorite places, with a map and insights.',
+    description: 'Keep a journal of trips and favorite places, with a map, insights, a year in review and a wishlist of places to go.',
     icon: '✈',
     color: 'indigo',
     accessPages: ['travel'],
     pages: ['travel'],
+    parts: [
+      { access: 'travel', label: 'Overview' },
+      { access: 'travel', label: 'Trips' },
+      { access: 'travel', label: 'Map' },
+      { access: 'travel', label: 'Insights & AI' },
+      { access: 'travel', label: 'Year in review' },
+      { access: 'travel', label: 'Wishlist' },
+    ],
     shares: ['travel'],
   },
   {
@@ -114,12 +145,13 @@ export const SECTIONS = [
     label: 'Restaurants',
     shortLabel: 'Food',
     title: 'Restaurants',
-    description: 'Save restaurants in family folders such as “NC”, tag them (coffee, brunch…) and keep every visit and dish.',
+    description: 'Save restaurants in folders such as “NC”, tag them (coffee, brunch…), keep every visit and dish, and share a folder with the people you choose.',
     icon: '🍽',
     color: 'orange',
     // Part of Travel: the same access opens it, and Travel's sharing covers it.
     accessPages: ['travel'],
     pages: ['restaurants'],
+    includedIn: 'travel',
   },
 ];
 

@@ -1,6 +1,7 @@
-// "Sharing": share everything you add in a section with family members, in
-// one place, and see what others share with you. Single items can still be
-// shared from each section (the Share button on a note, trip, gift…).
+// "Sharing": share everything you add in a section with the people you
+// choose, in one place, and see what others share with you. Folders, lists
+// and single items are shared from each section (the Share button on a
+// folder, note, trip, gift…).
 // Sections are grouped and ordered as in the sidebar (sections.js `shares`);
 // any the sidebar does not list come last, under "Other".
 import { useCallback, useEffect, useState } from 'react';
@@ -26,7 +27,9 @@ function groupBySidebar(ids, hasMedical) {
     id: section.id, label: section.label, icon: section.icon, color: section.color,
     ids: (section.shares || []).filter((id) => ids.includes(id)),
     medical: Boolean(section.ownSharing && hasMedical),
-  })).filter((group) => group.ids.length || group.medical);
+    // Restaurants: covered by Travel's sharing, shown so people know.
+    includedIn: ids.includes(section.includedIn) ? section.includedIn : null,
+  })).filter((group) => group.ids.length || group.medical || group.includedIn);
   const other = ids.filter((id) => !sidebarSection(id));
   if (other.length) groups.push({ id: 'other', label: 'Other', icon: '•', color: 'slate', ids: other, medical: false });
   return groups;
@@ -36,7 +39,15 @@ function listPeople(shares) {
   return shares.map((share) => `${share.name} (${PERMISSION_TEXT[share.permission]})`).join(', ');
 }
 
-export default function SectionSharing({ hasMedical, onOpenMedicalSharing, onClose }) {
+// What a section share covers ("Trips, restaurants and wishlist"), when the
+// name alone does not say it.
+function coverage(section) {
+  const plain = (text) => text.toLowerCase().replace(/&/g, 'and');
+  if (plain(section.noun) === plain(section.label)) return '';
+  return `${section.noun[0].toUpperCase()}${section.noun.slice(1)} · `;
+}
+
+export default function SectionSharing({ hasMedical, onOpenMedicalSharing, onOpenSection, onClose }) {
   const [data, setData] = useState(null);
   const [error, setError] = useState('');
   const [sharing, setSharing] = useState(null);
@@ -74,7 +85,7 @@ export default function SectionSharing({ hasMedical, onOpenMedicalSharing, onClo
   }
 
   return <FormDialog title="Sharing" onClose={onClose}
-    description="Share everything you add in a section with family members, including what you add later. You can also share single items from each section.">
+    description="Nothing you add is shared until you share it. Share a whole section with the people you choose, including what you add later. From each section you can also share one folder or list (with everything in it) or a single item.">
     <div className="section-sharing">
       {error && <p className="error-message" role="alert">{error}</p>}
       {!data && !error && <p className="nr-help" role="status">Loading…</p>}
@@ -82,7 +93,7 @@ export default function SectionSharing({ hasMedical, onOpenMedicalSharing, onClo
         <section aria-label="Your sections">
           <h3 className="section-sharing-heading">Your sections</h3>
           {groupBySidebar(data.sections, hasMedical).map((group) => {
-            const titled = group.ids.length + (group.medical ? 1 : 0) > 1;
+            const titled = group.ids.length + (group.medical ? 1 : 0) + (group.includedIn ? 1 : 0) > 1;
             return <div key={group.id} className="section-sharing-group" role="group" aria-label={group.label}>
               {titled && <h4 className="section-sharing-group-heading">
                 <span className={`section-sharing-group-icon icon-badge icon-badge-${group.color}`} aria-hidden="true">
@@ -95,12 +106,27 @@ export default function SectionSharing({ hasMedical, onOpenMedicalSharing, onClo
                     <span className={`section-sharing-icon icon-badge icon-badge-${section.color}`} aria-hidden="true"><BadgeGlyph glyph={section.icon} /></span>
                     <span className="section-sharing-text">
                       <strong>{section.label}</strong>
-                      <small>{shares.length ? `Shared with ${listPeople(shares)}` : 'Not shared'}</small>
+                      <small>{coverage(section)}{shares.length ? `Shared with ${listPeople(shares)}` : 'Not shared'}</small>
                     </span>
                     <ActionIconButton action="share" onClick={() => setSharing(id)}
                       label={`${shares.length ? 'Manage sharing for' : 'Share'} all your ${section.label}`} />
                   </li>;
                 })}
+                {group.includedIn && (() => {
+                  const parent = data.sectionInfo[group.includedIn];
+                  const shares = data.given.filter((share) => share.section === group.includedIn);
+                  return <li>
+                    <span className={`section-sharing-icon icon-badge icon-badge-${group.color}`} aria-hidden="true"><BadgeGlyph glyph={group.icon} /></span>
+                    <span className="section-sharing-text">
+                      <strong>{group.label}</strong>
+                      <small>{shares.length
+                        ? `Shared with ${listPeople(shares)} as part of ${parent.label}.`
+                        : `Shared when you share ${parent.label}.`} To share only some, share a folder from {group.label}.</small>
+                    </span>
+                    {onOpenSection && <button type="button" className="secondary-button"
+                      aria-label={`Open ${group.label}`} onClick={() => onOpenSection(group.id)}>Open</button>}
+                  </li>;
+                })()}
                 {group.medical && <li>
                   <span className="section-sharing-icon icon-badge icon-badge-red" aria-hidden="true">✚</span>
                   <span className="section-sharing-text">
