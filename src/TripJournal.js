@@ -12,6 +12,7 @@ import { Gallery, PhotoUploadButton, Thumb, uploadSummary } from './TravelPhotos
 import { TripSummaryPanel } from './TravelAI';
 import TripRouteMap from './TripRouteMap';
 import { travelApi } from './travelApi';
+import { restaurantsIn, useRestaurantFolders } from './restaurantFolders';
 import { SkeletonCards, SkeletonDetail } from './TravelSkeleton';
 import usePersistentState from './persistentState';
 import {
@@ -163,6 +164,30 @@ function DayStrip({ days }) {
       <small>{day.dayDate ? shortDate(day.dayDate).replace(/, \d{4}$/, '') : day.title || ' '}</small>
     </button>)}
   </nav>;
+}
+
+// The restaurants saved in the trip's restaurant folder (such as "NC").
+function FolderRestaurants({ folderId, restaurants, onOpenRestaurant }) {
+  const { folders } = useRestaurantFolders();
+  const folder = folders.find((item) => item.id === folderId);
+  const saved = restaurantsIn(restaurants, folderId);
+  if (!folder) return null;
+  return <section className="tx-panel" aria-labelledby="tx-folder-restaurants-heading">
+    <h3 id="tx-folder-restaurants-heading">Restaurants in {folder.name}</h3>
+    {saved.length ? <ul className="tx-place-list">
+      {saved.map((restaurant) => <li key={restaurant.id}>
+        <span aria-hidden="true">🍽</span>
+        <div>
+          <p className="tx-timeline-title">
+            <button type="button" className="tx-title-button" onClick={() => onOpenRestaurant(restaurant.id)}>{restaurant.name}</button>
+            {restaurant.averageRating !== null && <StarDisplay rating={restaurant.averageRating} label={restaurant.name} />}
+          </p>
+          <p className="tx-help">{[restaurant.cuisine, locationText(restaurant), ...(restaurant.tags || []).map((tag) => `#${tag}`)]
+            .filter(Boolean).join(' · ')}</p>
+        </div>
+      </li>)}
+    </ul> : <p className="tx-help">No restaurants saved in {folder.name} yet.</p>}
+  </section>;
 }
 
 export function TripDetail({ tripId, trips, restaurants, companions, aiEnabled, onBack, onChanged, onDeleted, onOpenRestaurant, notify }) {
@@ -382,6 +407,9 @@ export function TripDetail({ tripId, trips, restaurants, companions, aiEnabled, 
         </li>)}
       </ul>
     </section>}
+
+    {trip.restaurantFolderId && <FolderRestaurants folderId={trip.restaurantFolderId} restaurants={restaurants}
+      onOpenRestaurant={onOpenRestaurant} />}
 
     <section className="tx-panel" aria-labelledby="tx-photos-heading">
       <h3 id="tx-photos-heading">Photo gallery ({trip.photos.length})</h3>

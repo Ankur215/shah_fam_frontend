@@ -137,14 +137,15 @@ test('orders the main sections consistently in navigation and introduction', asy
   render(<App />);
   const nav = await screen.findByRole('navigation', { name: 'Main navigation' });
   const buttons = within(nav).getAllByRole('button');
-  ['Family', 'Household', 'Daily Planner', 'Documents Vault', 'Medical', 'FinTrack', 'Travel & Experiences', 'User accounts']
-    .forEach((name, index) => expect(buttons[index]).toHaveAccessibleName(name));
-  expect(buttons).toHaveLength(8);
+  ['Family', 'Household', 'Daily Planner', 'Documents Vault', 'Medical', 'FinTrack', 'Travel & Experiences', 'Restaurants',
+    'User accounts'].forEach((name, index) => expect(buttons[index]).toHaveAccessibleName(name));
+  expect(buttons).toHaveLength(9);
 
   await openYourAccess();
   const sections = within(screen.getByRole('dialog', { name: 'Your access' })).getByLabelText('Available sections');
   expect(within(sections).getAllByRole('heading', { level: 4 }).map((heading) => heading.textContent))
-    .toEqual(['Family', 'Household', 'Daily Planner', 'Documents Vault', 'Medical', 'FinTrack', 'Travel & Experiences']);
+    .toEqual(['Family', 'Household', 'Daily Planner', 'Documents Vault', 'Medical', 'FinTrack', 'Travel & Experiences',
+      'Restaurants']);
   // FinTrack's parts each have their own access.
   expect(within(sections).getByRole('list', { name: 'FinTrack parts' }).textContent)
     .toBe('✓ Earnings, Savings & Expenses: available✓ Gifts: available✓ Charity: available');
@@ -463,7 +464,7 @@ test('opens introduction from the logo and explains account module access', asyn
   expect(access.getByRole('heading', { name: 'FinTrack' }).closest('.your-access-group'))
     .toHaveAttribute('aria-label', 'Sections to request');
   expect(access.getByRole('heading', { name: /You can open\s*2/ })).toBeInTheDocument();
-  expect(access.getByRole('heading', { name: /Ask your super admin\s*5/ })).toBeInTheDocument();
+  expect(access.getByRole('heading', { name: /Ask your super admin\s*6/ })).toBeInTheDocument();
   expect(access.getByText(/Ask your super admin to turn on the section you need/i))
     .toBeInTheDocument();
 });
@@ -941,7 +942,7 @@ test('opens the medical reports dashboard without any sample health data', async
 
 test.each([
   ['Medical', 'Medical report sections', 'medical.tab', 'timeline', 'Timeline'],
-  ['Travel & Experiences', 'Travel sections', 'travel.tab', 'restaurants', 'Restaurants'],
+  ['Travel & Experiences', 'Travel sections', 'travel.tab', 'trips', 'Trips'],
 ])('%s opens Overview on every sidebar click', async (section, navigation, storageKey, savedTab, otherTab) => {
   window.localStorage.setItem(`shahFamily.${storageKey}`, JSON.stringify(savedTab));
   global.fetch = jest.fn((url) => Promise.resolve(
@@ -1994,7 +1995,8 @@ test('Notes, Reminders and Habits come together with Notes access', async () => 
   expect(within(access.getByLabelText('Available sections')).getAllByRole('heading', { level: 4 })
     .map((heading) => heading.textContent)).toEqual(['Household', 'Daily Planner']);
   expect(within(access.getByLabelText('Sections to request')).getAllByRole('heading', { level: 4 })
-    .map((heading) => heading.textContent)).toEqual(['Family', 'Documents Vault', 'Medical', 'FinTrack', 'Travel & Experiences']);
+    .map((heading) => heading.textContent)).toEqual(['Family', 'Documents Vault', 'Medical', 'FinTrack', 'Travel & Experiences',
+    'Restaurants']);
 });
 
 test('a charity-only account sees FinTrack in the sidebar and in Your access, with only Charity', async () => {

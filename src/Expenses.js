@@ -161,7 +161,7 @@ export default function Expenses({
       {!nestExtras && extraTabs.map(renderExtraTab)}
     </nav>
     {/* Gifts and Charity are kinds of spending, so they sit under Expenses. */}
-    {nestExtras && inExpenseGroup && <nav className="section-tabs exp-subtabs" aria-label="Expense types">
+    {nestExtras && inExpenseGroup && <nav className="section-tabs section-subtabs exp-subtabs" aria-label="Expense types">
       <button type="button" className={activeExtra ? '' : 'active'} aria-pressed={!activeExtra} onClick={() => openTab('expense')}>
         <TabIcon glyph="−" color="orange" />Expenses</button>
       {extraTabs.map(renderExtraTab)}

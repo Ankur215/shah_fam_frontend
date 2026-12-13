@@ -35,6 +35,7 @@ import { ACCOUNTS_ICON_COLOR, SECTIONS, hasSectionAccess } from './sections';
 
 // Loaded on first visit: it carries the map library, which other pages don't need.
 const TravelExperiences = lazy(() => import('./TravelExperiences'));
+const RestaurantsPage = lazy(() => import('./RestaurantsPage'));
 
 const FAMILY_MEMBERS_ENDPOINT = `${API_URL}/api/family-members`;
 function getInitials(firstName, lastName) {
@@ -186,6 +187,7 @@ function App() {
       charity: hasCharityPageAccess,
       notes: hasNotesPageAccess,
       travel: hasTravelPageAccess,
+      restaurants: hasTravelPageAccess,
       ...Object.fromEntries(STANDALONE_MODULES.map((module) => [module.page, standaloneAccess.split(',').includes(module.page)])),
       intro: true,
       help: true,
@@ -837,7 +839,13 @@ function App() {
         ) : activePage === 'travel' && hasTravelPageAccess ? (
           <Suspense fallback={<p className="page-content" role="status">Loading Travel & Experiences…</p>}>
             <TravelExperiences key={authUser.currentWorkspaceId || authUser.workspaceId} ref={travelModuleRef} startOnFirstTab
-              searchRequest={searchRequest?.section === 'travel' ? searchRequest : null} />
+              searchRequest={searchRequest?.section === 'travel' ? searchRequest : null}
+              onOpenRestaurants={() => navigateTo('restaurants')} />
+          </Suspense>
+        ) : activePage === 'restaurants' && hasTravelPageAccess ? (
+          <Suspense fallback={<p className="page-content" role="status">Loading Restaurants…</p>}>
+            <RestaurantsPage key={authUser.currentWorkspaceId || authUser.workspaceId}
+              onOpenTrip={(tripId) => navigateTo('travel', { searchRequest: { section: 'travel', tripId, at: Date.now() } })} />
           </Suspense>
         ) : activePage === 'milestones' ? (
           <section className="page-content">

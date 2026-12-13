@@ -1,16 +1,17 @@
-// Travel & Experiences: a family memory book of trips, restaurants, dishes
-// and places — with a dashboard, journals, a map, analytics and AI search.
-// Everything shown comes from records the family has added.
+// Travel & Experiences: a family memory book of trips and places — with a
+// dashboard, a journal, a map, analytics and AI search. The restaurant journal
+// has its own page (RestaurantsPage); restaurants still appear here in the map,
+// insights and trips. Everything shown comes from records the family has added.
 import { forwardRef, useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState } from 'react';
 import './TravelExperiences.css';
 import FormDialog from './FormDialog';
 import UndoToast from './UndoToast';
 import {
-  AddIcon, CalendarIcon, DownloadIcon, MapIcon, OverviewIcon, PlaneIcon, RestaurantIcon,
+  AddIcon, CalendarIcon, DownloadIcon, MapIcon, OverviewIcon, PlaneIcon,
   SettingsIcon, SparkleIcon, StarIcon, TabIcon, UploadIcon,
 } from './icons';
 import usePersistentState from './persistentState';
-import RestaurantJournal, { RestaurantDetail } from './RestaurantJournal';
+import { RestaurantDetail } from './RestaurantJournal';
 import { AddVisitDialog, RestaurantDialog } from './RestaurantDialogs';
 import TripJournal, { TripDetail } from './TripJournal';
 import { TripDialog } from './TripDialogs';
@@ -26,7 +27,6 @@ import { SORTS, knownCompanions, plural, shortDate, sortItems } from './travelFo
 
 const TABS = [
   { id: 'dashboard', label: 'Overview', icon: OverviewIcon, color: 'indigo' },
-  { id: 'restaurants', label: 'Restaurants', icon: RestaurantIcon, color: 'orange' },
   { id: 'trips', label: 'Trips', icon: PlaneIcon, color: 'blue' },
   { id: 'map', label: 'Map', icon: MapIcon, color: 'teal' },
   { id: 'insights', label: 'Insights & AI', icon: SparkleIcon, color: 'purple' },
@@ -156,7 +156,11 @@ function SearchResults({ query, results, error, loading, onOpen }) {
   </section>;
 }
 
-const TravelExperiences = forwardRef(function TravelExperiences({ searchRequest = null, startOnFirstTab = false }, ref) {
+// searchRequest: { query } fills the search, or { tripId } opens that trip.
+// onOpenRestaurants: opens the Restaurants page (its overview tile links there).
+const TravelExperiences = forwardRef(function TravelExperiences({
+  searchRequest = null, startOnFirstTab = false, onOpenRestaurants = () => {},
+}, ref) {
   const [tab, setTab] = usePersistentState('travel.tab', 'dashboard', (value) => TABS.some((item) => item.id === value), startOnFirstTab);
   const [detail, setDetail] = useState(null); // { type: 'trip' | 'restaurant', id }
   const [trips, setTrips] = useState([]);
@@ -172,8 +176,8 @@ const TravelExperiences = forwardRef(function TravelExperiences({ searchRequest 
   // Opened from the search across sections: show this section's results.
   useEffect(() => {
     if (!searchRequest) return;
-    setDetail(null);
-    setQuery(searchRequest.query);
+    setQuery(searchRequest.query || '');
+    setDetail(searchRequest.tripId ? { type: 'trip', id: searchRequest.tripId } : null);
   }, [searchRequest]);
   const [search, setSearch] = useState({ results: [], loading: false, error: '' });
   const scrollRef = useRef(0);
@@ -234,6 +238,7 @@ const TravelExperiences = forwardRef(function TravelExperiences({ searchRequest 
     requestAnimationFrame(() => window.scrollTo?.(0, scrollRef.current));
   }
   function showTab(id) {
+    if (id === 'restaurants') { onOpenRestaurants(); return; }
     setDetail(null);
     setQuery('');
     setTab(id);
@@ -249,10 +254,9 @@ const TravelExperiences = forwardRef(function TravelExperiences({ searchRequest 
     };
   }
 
-  async function toggleFavorite(kind, item) {
+  async function toggleTripFavorite(trip) {
     try {
-      if (kind === 'trip') await travelApi.updateTrip(item.id, { isFavorite: !item.isFavorite });
-      else await travelApi.updateRestaurant(item.id, { isFavorite: !item.isFavorite });
+      await travelApi.updateTrip(trip.id, { isFavorite: !trip.isFavorite });
       refresh();
     } catch (error) {
       notify(error.message);
@@ -316,11 +320,8 @@ const TravelExperiences = forwardRef(function TravelExperiences({ searchRequest 
           : <>
             {tab === 'dashboard' && <TravelDashboard refreshKey={refreshKey} onTab={showTab} onOpenTrip={openTrip}
               onOpenRestaurant={openRestaurant} onAddVisit={() => setDialog({ type: 'visit' })} onAddTrip={() => setDialog({ type: 'trip' })} />}
-            <RestaurantJournal hidden={tab !== 'restaurants'} restaurants={restaurants} isLoading={loading} onOpen={openRestaurant}
-              onAdd={(restaurant) => setDialog({ type: 'visit', restaurant })} onAddWishlist={() => setDialog({ type: 'restaurantWish' })}
-              onToggleFavorite={(item) => toggleFavorite('restaurant', item)} />
             <TripJournal hidden={tab !== 'trips'} trips={trips} isLoading={loading} onOpen={openTrip}
-              onAdd={() => setDialog({ type: 'trip' })} onToggleFavorite={(item) => toggleFavorite('trip', item)} />
+              onAdd={() => setDialog({ type: 'trip' })} onToggleFavorite={toggleTripFavorite} />
             {tab === 'map' && <TravelMap refreshKey={refreshKey} onOpenTrip={openTrip} onOpenRestaurant={openRestaurant} />}
             {tab === 'insights' && <div className="tx-stack">
               <AiPanel enabled={aiEnabled} onOpenRecord={(ref) => open(ref.type, ref.id)} />
@@ -340,7 +341,7 @@ const TravelExperiences = forwardRef(function TravelExperiences({ searchRequest 
     {dialog?.type === 'trip' && <TripDialog preset={dialog.preset} companions={companions} onSaved={saved('trip')} onClose={() => setDialog(null)} />}
     {dialog?.type === 'wishlist' && <WishlistDialog onSaved={(record, message) => { saved()(record, message); showTab('wishlist'); }}
       onClose={() => setDialog(null)} />}
-    {dialog?.type === 'restaurantWish' && <RestaurantDialog wishlist onSaved={(record, message) => { saved()(record, message); showTab('wishlist'); }}
+    {dialog?.type === 'restaurantWish' && <RestaurantDialog wishlist restaurants={restaurants} onSaved={(record, message) => { saved()(record, message); showTab('wishlist'); }}
       onClose={() => setDialog(null)} />}
     {dialog?.type === 'settings' && <SettingsDialog onClose={() => setDialog(null)} notify={notify} onImported={refresh} />}
 

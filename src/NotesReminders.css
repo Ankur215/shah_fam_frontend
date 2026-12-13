@@ -558,11 +558,9 @@
     -webkit-mask-image: none;
     mask-image: none;
   }
-  .nr-navigation .nr-subtabs { border-top: 1px solid var(--family-border); border-radius: 0; }
+  .nr-navigation .nr-subtabs { padding: 6px 2px 3px; border-top: 1px solid var(--family-border); }
   .nr-navigation .section-tabs button { min-height: 40px; }
   .nr-navigation .nr-main-tabs button { padding: 5px; }
-  .nr-navigation .nr-subtabs button { padding: 5px 9px; font-size: 12px; }
-  .nr-navigation .nr-subtabs .tab-icon { --icon-badge-size: 18px; }
   .nr-main-tabs .nr-tab-icon { margin-right: 4px; }
   .nr-main-tabs .nr-tab-badge { margin-left: 3px; padding: 1px 5px; }
 }

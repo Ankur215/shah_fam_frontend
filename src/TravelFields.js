@@ -72,7 +72,7 @@ export function StarDisplay({ rating, label }) {
 }
 
 // Comma-separated names with suggestions from names used before.
-export function NamesField({ label, value, onChange, suggestions = [], hint }) {
+export function NamesField({ label, value, onChange, suggestions = [], hint, placeholder = 'Type a name and press Enter' }) {
   const listId = useId();
   const [draft, setDraft] = useState('');
   const names = value || [];
@@ -86,7 +86,7 @@ export function NamesField({ label, value, onChange, suggestions = [], hint }) {
       {names.map((name) => <span key={name} className="tx-chip">{name}
         <button type="button" aria-label={`Remove ${name}`} onClick={() => onChange(names.filter((item) => item !== name))}>×</button>
       </span>)}
-      <input list={listId} value={draft} placeholder={names.length ? 'Add another…' : 'Type a name and press Enter'}
+      <input list={listId} value={draft} placeholder={names.length ? 'Add another…' : placeholder}
         onChange={(event) => {
           if (event.target.value.endsWith(',')) add(event.target.value);
           else setDraft(event.target.value);

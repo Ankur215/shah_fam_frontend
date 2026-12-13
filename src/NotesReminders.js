@@ -815,7 +815,7 @@ const NotesReminders = forwardRef(function NotesReminders({ startOnFirstTab = fa
           <span key={item} id={`nr-tab-count-${item}`} className="visually-hidden">{tabCountText[item](tabCounts[item])}</span>)}
       </nav>
       <p id="nr-view-description" className="visually-hidden">{MAIN_VIEW_DESCRIPTIONS[activeMainView]}</p>
-      {SUB_VIEWS[activeMainView] && <nav className="section-tabs nr-subtabs" aria-label={`${activeMainView} sections`}>
+      {SUB_VIEWS[activeMainView] && <nav className="section-tabs section-subtabs nr-subtabs" aria-label={`${activeMainView} sections`}>
         {SUB_VIEWS[activeMainView].map((item) => <button key={item} type="button" aria-current={view === item ? 'page' : undefined}
           className={view === item ? 'active' : ''} onClick={() => switchView(item)}>
           {SUB_VIEW_ICONS[item] && (typeof SUB_VIEW_ICONS[item][0] === 'string'

@@ -1401,6 +1401,26 @@ button {
   overflow-x: visible;
 }
 
+/* A second row of tabs inside a section (Notes views, expense types,
+   restaurant folders): lighter outlined pills with no box, so it reads as
+   part of the tab above it rather than another main tab bar. */
+.section-tabs.section-subtabs {
+  gap: 6px;
+  padding: 0 2px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+}
+.section-tabs.section-subtabs button {
+  padding: 4px 11px;
+  border: 1px solid var(--family-border);
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 500;
+}
+.section-tabs.section-subtabs button.active { font-weight: 600; }
+.section-tabs.section-subtabs .tab-icon { --icon-badge-size: 18px; }
+
 .important-date-list { display: grid; }
 .important-date-row {
   display: flex;

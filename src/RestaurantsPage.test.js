@@ -1,0 +1,178 @@
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import RestaurantsPage from './RestaurantsPage';
+import { RESTAURANT, mockApi, visit } from './travelTestFixtures';
+
+const NC = { id: 3, name: 'NC', canManage: true };
+const BEAN = { ...RESTAURANT, id: 6, name: 'Bean There', cuisine: 'Cafe', folderId: 3, tags: ['coffee'] };
+const DINER = { ...RESTAURANT, id: 7, name: 'Night Diner', cuisine: 'American', folderId: null, tags: ['late night', 'Coffee'] };
+
+// The restaurants above, NC as the only folder, plus any extra `routes`.
+function mockRestaurants(routes = () => undefined) {
+  return mockApi((url, method, body) => routes(url, method, body)
+    || (url === '/api/travel/restaurants' && method === 'GET' ? { data: [RESTAURANT, BEAN, DINER] } : undefined)
+    || (url === '/api/travel/restaurant-folders' && method === 'GET' ? { data: [NC] } : undefined));
+}
+
+const viewBar = () => within(screen.getByRole('navigation', { name: 'Restaurant views' }));
+const folderBar = () => within(screen.getByRole('navigation', { name: 'Restaurant folders' }));
+const cardNames = () => screen.queryAllByRole('heading', { level: 3 }).map((heading) => heading.textContent);
+
+beforeEach(() => {
+  window.localStorage.clear();
+  window.scrollTo = jest.fn();
+});
+afterEach(() => jest.resetAllMocks());
+
+test('a repeat visit starts from the card and offers the dishes loved last time', async () => {
+  const calls = mockApi((url, method) => {
+    if (url === '/api/travel/restaurants' && method === 'GET') return { data: [RESTAURANT] };
+    if (url === '/api/travel/restaurants/5/visits' && method === 'POST') {
+      return { data: { ...RESTAURANT, visits: [visit(3, '2026-12-02', 3, 5)], photos: [] }, status: 201 };
+    }
+    if (url === '/api/travel/restaurants/5') return { data: { ...RESTAURANT, visits: [], photos: [] } };
+    return undefined;
+  });
+  render(<RestaurantsPage />);
+  fireEvent.click(await screen.findByRole('button', { name: /Visited again/ }));
+  const dialog = await screen.findByRole('dialog', { name: 'New visit to Pasta House' });
+  expect(within(dialog).getByRole('note')).toHaveTextContent('Last time: Nov 26, 2026');
+  fireEvent.click(within(dialog).getByRole('button', { name: /Lasagna/ }));
+  expect(within(dialog).getByRole('button', { name: /Lasagna/ })).toBeDisabled();
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Save visit' }));
+  await waitFor(() => expect(calls.some((call) => call.method === 'POST')).toBe(true));
+  expect(calls.find((call) => call.method === 'POST').body.dishes).toEqual([{ name: 'Lasagna', rating: null, isFavorite: false, notes: '' }]);
+});
+
+
+test('restaurant page shows visit history and compares repeat visits', async () => {
+  const detail = { ...RESTAURANT, visits: [visit(2, '2026-11-26', 2, 5), visit(1, '2025-06-01', 1, 4)], photos: [] };
+  mockApi((url) => (url === '/api/travel/restaurants/5' ? { data: detail }
+    : url === '/api/travel/restaurants' ? { data: [RESTAURANT] } : undefined));
+
+  render(<RestaurantsPage />);
+  fireEvent.click(await screen.findByRole('button', { name: 'Pasta House' }));
+  expect(await screen.findByRole('heading', { name: 'Compare visits' })).toBeInTheDocument();
+  const table = screen.getByRole('table');
+  expect(within(table).getByRole('row', { name: /Overall 4 5 ▲1/ })).toBeInTheDocument();
+  expect(screen.getByText('First visit')).toBeInTheDocument();
+  expect(screen.getByText('Visit #2')).toBeInTheDocument();
+});
+
+test('folders show their restaurants, with counts and an unfiled view', async () => {
+  mockRestaurants();
+  render(<RestaurantsPage />);
+  expect(await screen.findByRole('button', { name: 'Bean There' })).toBeInTheDocument();
+  expect(viewBar().getByRole('button', { name: /All restaurants \(3\)/ })).toHaveAttribute('aria-pressed', 'true');
+
+  fireEvent.click(await folderBar().findByRole('button', { name: /NC \(1\)/ }));
+  expect(cardNames()).toEqual(['Bean There']);
+  expect(screen.getByText('1 restaurant in NC · shared with your family')).toBeInTheDocument();
+
+  fireEvent.click(viewBar().getByRole('button', { name: /Not in a folder \(2\)/ }));
+  expect(cardNames().sort()).toEqual(['Night Diner', 'Pasta House']);
+});
+
+test('a tag shows every restaurant with it, ignoring case', async () => {
+  mockRestaurants();
+  render(<RestaurantsPage />);
+  const tags = within(await screen.findByRole('group', { name: 'Filter by tag' }));
+  fireEvent.click(tags.getByRole('button', { name: /#coffee/ }));
+  expect(cardNames().sort()).toEqual(['Bean There', 'Night Diner']);
+  expect(tags.getByRole('button', { name: /#coffee/ })).toHaveAttribute('aria-pressed', 'true');
+
+  fireEvent.click(tags.getByRole('button', { name: 'Clear tag' }));
+  expect(cardNames()).toHaveLength(3);
+
+  // A tag on a card filters too.
+  fireEvent.click(screen.getByRole('button', { name: 'Show restaurants tagged late night' }));
+  expect(cardNames()).toEqual(['Night Diner']);
+});
+
+test('creating a folder saves it and opens it, empty', async () => {
+  const MADE = { id: 8, name: 'Goa', canManage: true };
+  let folders = [NC];
+  const calls = mockRestaurants((url, method) => {
+    if (url === '/api/travel/restaurant-folders' && method === 'POST') { folders = [NC, MADE]; return { data: MADE, status: 201 }; }
+    if (url === '/api/travel/restaurant-folders') return { data: folders };
+    return undefined;
+  });
+  render(<RestaurantsPage />);
+  fireEvent.click(await viewBar().findByRole('button', { name: 'New folder' }));
+  const dialog = await screen.findByRole('dialog', { name: 'New restaurant folder' });
+  fireEvent.change(within(dialog).getByLabelText(/Folder name/), { target: { value: 'Goa' } });
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Create folder' }));
+
+  await waitFor(() => expect(calls.some((call) => call.method === 'POST')).toBe(true));
+  expect(calls.find((call) => call.method === 'POST').body).toEqual({ name: 'Goa' });
+  expect(await folderBar().findByRole('button', { name: /Goa \(0\)/ })).toHaveAttribute('aria-pressed', 'true');
+  expect(viewBar().queryByRole('button', { name: /Goa/ })).not.toBeInTheDocument();
+  expect(screen.getByText('Nothing in Goa yet')).toBeInTheDocument();
+});
+
+test('a restaurant added while a folder is open is saved in that folder, with its tags', async () => {
+  const created = { ...BEAN, id: 9, name: 'Daily Grind', visits: [visit(90, '2026-12-01', 1, 4)], photos: [] };
+  const calls = mockRestaurants((url, method) => {
+    if (url === '/api/travel/restaurants' && method === 'POST') return { data: created, status: 201 };
+    if (url === '/api/travel/restaurants/9') return { data: created };
+    return undefined;
+  });
+  render(<RestaurantsPage />);
+  fireEvent.click(within(await screen.findByRole('navigation', { name: 'Restaurant folders' })).getByRole('button', { name: /NC/ }));
+  fireEvent.click(screen.getByRole('button', { name: 'Add visit' }));
+  const dialog = await screen.findByRole('dialog', { name: 'Add a restaurant visit' });
+  expect(await within(dialog).findByRole('option', { name: 'NC' })).toBeInTheDocument();
+  expect(within(dialog).getByRole('combobox', { name: /^Folder/ })).toHaveValue('3');
+  fireEvent.change(within(dialog).getByPlaceholderText(/^Restaurant name/), { target: { value: 'Daily Grind' } });
+  const tagInput = within(dialog).getByPlaceholderText(/Type a tag/);
+  fireEvent.change(tagInput, { target: { value: 'coffee' } });
+  fireEvent.keyDown(tagInput, { key: 'Enter' });
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Save visit' }));
+
+  await waitFor(() => expect(calls.some((call) => call.method === 'POST')).toBe(true));
+  expect(calls.find((call) => call.method === 'POST').body).toMatchObject({ name: 'Daily Grind', folderId: 3, tags: ['coffee'] });
+});
+
+test('deleting a folder asks first and keeps its restaurants', async () => {
+  const calls = mockRestaurants((url, method) => (url === '/api/travel/restaurant-folders/3' && method === 'DELETE'
+    ? { data: { id: 3 } } : undefined));
+  render(<RestaurantsPage />);
+  fireEvent.click(within(await screen.findByRole('navigation', { name: 'Restaurant folders' })).getByRole('button', { name: /NC/ }));
+  fireEvent.click(screen.getByRole('button', { name: 'Delete NC' }));
+  const dialog = await screen.findByRole('dialog', { name: 'Delete the NC folder?' });
+  expect(dialog).toHaveTextContent('The restaurants in it are kept');
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Delete folder' }));
+  await waitFor(() => expect(calls.some((call) => call.method === 'DELETE')).toBe(true));
+  expect(await screen.findByText('Deleted the “NC” folder.')).toBeInTheDocument();
+});
+
+test('someone else’s folder can be used but not renamed or deleted', async () => {
+  mockApi((url) => (url === '/api/travel/restaurant-folders' ? { data: [{ ...NC, canManage: false }] } : undefined));
+  render(<RestaurantsPage />);
+  fireEvent.click(within(await screen.findByRole('navigation', { name: 'Restaurant folders' })).getByRole('button', { name: /NC/ }));
+  expect(screen.queryByRole('button', { name: 'Rename NC' })).not.toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: 'Delete NC' })).not.toBeInTheDocument();
+});
+
+test('a visit’s trip opens in Travel', async () => {
+  const onOpenTrip = jest.fn();
+  const detail = { ...RESTAURANT, visits: [{ ...visit(2, '2026-11-26', 1, 5), tripId: 4, tripName: 'Smokies' }], photos: [] };
+  mockRestaurants((url) => (url === '/api/travel/restaurants/5' ? { data: detail } : undefined));
+  render(<RestaurantsPage onOpenTrip={onOpenTrip} />);
+  fireEvent.click(await screen.findByRole('button', { name: 'Pasta House' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Smokies' }));
+  expect(onOpenTrip).toHaveBeenCalledWith(4);
+});
+
+test('a load failure is shown with a retry', async () => {
+  mockApi((url) => (url === '/api/travel/restaurants' ? { data: { error: 'Database is down.' }, status: 503 } : undefined));
+  render(<RestaurantsPage />);
+  expect(await screen.findByRole('alert')).toHaveTextContent('Could not load your restaurants. Database is down.');
+  expect(screen.getByRole('button', { name: 'Retry' })).toBeInTheDocument();
+});
+
+test('the folder row is hidden until the family has a folder', async () => {
+  mockRestaurants((url) => (url === '/api/travel/restaurant-folders' ? { data: [] } : undefined));
+  render(<RestaurantsPage />);
+  expect(await viewBar().findByRole('button', { name: 'New folder' })).toBeInTheDocument();
+  expect(screen.queryByRole('navigation', { name: 'Restaurant folders' })).not.toBeInTheDocument();
+});

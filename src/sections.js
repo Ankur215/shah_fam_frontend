@@ -102,12 +102,24 @@ export const SECTIONS = [
     label: 'Travel & Experiences',
     shortLabel: 'Travel',
     title: 'Travel & Experiences',
-    description: 'Keep a journal of trips, restaurants, dishes and favorite places, with a map and insights.',
+    description: 'Keep a journal of trips and favorite places, with a map and insights.',
     icon: '✈',
     color: 'indigo',
     accessPages: ['travel'],
     pages: ['travel'],
     shares: ['travel'],
+  },
+  {
+    id: 'restaurants',
+    label: 'Restaurants',
+    shortLabel: 'Food',
+    title: 'Restaurants',
+    description: 'Save restaurants in family folders such as “NC”, tag them (coffee, brunch…) and keep every visit and dish.',
+    icon: '🍽',
+    color: 'orange',
+    // Part of Travel: the same access opens it, and Travel's sharing covers it.
+    accessPages: ['travel'],
+    pages: ['restaurants'],
   },
 ];
 

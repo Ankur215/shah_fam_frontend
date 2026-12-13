@@ -11,6 +11,7 @@ import { Gallery, PhotoUploadButton, Thumb, uploadSummary } from './TravelPhotos
 import { travelApi } from './travelApi';
 import { SkeletonCards, SkeletonDetail } from './TravelSkeleton';
 import usePersistentState from './persistentState';
+import { useRestaurantFolders } from './restaurantFolders';
 import {
   PRICE_LABELS, RATING_PARTS, SORTS, filterRestaurants, locationText, mapsLink, money, plural, shortDate, sortItems,
   uniqueValues,
@@ -28,7 +29,17 @@ function FavoriteButton({ item, onToggle, noun }) {
     onClick={(event) => { event.stopPropagation(); onToggle(); }}>♥</button>;
 }
 
-export function RestaurantCard({ restaurant, onOpen, onToggleFavorite, onAddVisit }) {
+function TagList({ tags, onTagClick }) {
+  if (!tags?.length) return null;
+  return <ul className="tx-chips" aria-label="Tags">
+    {tags.map((tag) => <li key={tag}>{onTagClick
+      ? <button type="button" className="tx-chip tx-chip-button" onClick={() => onTagClick(tag)}
+        aria-label={`Show restaurants tagged ${tag}`}>#{tag}</button>
+      : <span className="tx-chip">#{tag}</span>}</li>)}
+  </ul>;
+}
+
+export function RestaurantCard({ restaurant, onOpen, onToggleFavorite, onAddVisit, onTagClick }) {
   return <article className="tx-card tx-restaurant-card">
     <button type="button" className="tx-card-open" onClick={() => onOpen(restaurant.id)} aria-label={`Open ${restaurant.name}`}>
       <Thumb photoId={restaurant.coverPhotoId} className="tx-card-image" fallback="🍽" />
@@ -49,6 +60,7 @@ export function RestaurantCard({ restaurant, onOpen, onToggleFavorite, onAddVisi
       {restaurant.favoriteDishes.length > 0 && <ul className="tx-chips" aria-label="Favorite dishes">
         {restaurant.favoriteDishes.slice(0, 3).map((dish) => <li key={dish} className="tx-chip">🍴 {dish}</li>)}
       </ul>}
+      <TagList tags={restaurant.tags} onTagClick={onTagClick} />
       {restaurant.latestReview && <p className="tx-card-quote">“{restaurant.latestReview.length > 140
         ? `${restaurant.latestReview.slice(0, 140)}…` : restaurant.latestReview}”</p>}
       <div className="tx-card-tags">
@@ -64,7 +76,9 @@ export function RestaurantCard({ restaurant, onOpen, onToggleFavorite, onAddVisi
   </article>;
 }
 
-export default function RestaurantJournal({ restaurants, isLoading, onOpen, onAdd, onAddWishlist, onToggleFavorite, hidden }) {
+export default function RestaurantJournal({
+  restaurants, isLoading, onOpen, onAdd, onAddWishlist, onToggleFavorite, onTagClick, hidden, emptyState,
+}) {
   const [filters, setFilters] = useState(EMPTY_FILTERS);
   const [sort, setSort] = usePersistentState('travel.restaurantSort', 'recent', (value) => SORTS.some((item) => item.id === value));
   const [view, setView] = useState('journal');
@@ -134,9 +148,10 @@ export default function RestaurantJournal({ restaurants, isLoading, onOpen, onAd
         <p className="tx-count" role="status">{plural(shown.length, 'restaurant')}</p>
         <div className="tx-card-grid">
           {shown.map((restaurant) => <RestaurantCard key={restaurant.id} restaurant={restaurant} onOpen={onOpen}
-            onToggleFavorite={() => onToggleFavorite(restaurant)} onAddVisit={onAdd} />)}
+            onToggleFavorite={() => onToggleFavorite(restaurant)} onAddVisit={onAdd} onTagClick={onTagClick} />)}
         </div>
-      </> : restaurants.length && (filters.query || activeFilters)
+      </> : emptyState && !restaurants.length ? emptyState
+      : restaurants.length && (filters.query || activeFilters)
         ? <EmptyState icon="⌕" title="No restaurants match">Try clearing a filter or searching for something else.</EmptyState>
         : view === 'wishlist'
           ? <EmptyState icon="☆" color="orange" title="No restaurants on your list yet"
@@ -227,7 +242,10 @@ function VisitCard({ visit, canEdit, onEdit, onDelete, onPhotosChanged, onOpenTr
   </article>;
 }
 
-export function RestaurantDetail({ restaurantId, restaurants, trips, companions, onBack, onChanged, onDeleted, onOpenTrip, notify }) {
+export function RestaurantDetail({
+  restaurantId, restaurants, trips, companions, onBack, onChanged, onDeleted, onOpenTrip, notify, backLabel = 'Restaurants',
+}) {
+  const { folders } = useRestaurantFolders();
   const [restaurant, setRestaurant] = useState(null);
   const [loadError, setLoadError] = useState('');
   const [dialog, setDialog] = useState(null);
@@ -255,14 +273,15 @@ export function RestaurantDetail({ restaurantId, restaurants, trips, companions,
     onChanged();
   }
 
-  if (loadError) return <div className="tx-section"><button type="button" className="tx-back" onClick={onBack}>← Restaurants</button>
+  if (loadError) return <div className="tx-section"><button type="button" className="tx-back" onClick={onBack}>← {backLabel}</button>
     <p className="error-message" role="alert">{loadError}</p></div>;
   if (!restaurant) return <SkeletonDetail label="Loading restaurant…" />;
 
   const canEdit = restaurant.access === 'edit';
   const link = mapsLink(restaurant);
+  const folder = folders.find((item) => item.id === restaurant.folderId);
   return <article className="tx-section tx-detail" aria-labelledby="tx-restaurant-title">
-    <button type="button" className="tx-back" onClick={onBack}>← Restaurants</button>
+    <button type="button" className="tx-back" onClick={onBack}>← {backLabel}</button>
     <header className="tx-hero">
       <Thumb photoId={restaurant.coverPhotoId} className="tx-hero-image" fallback="🍽" />
       <div className="tx-hero-text">
@@ -275,7 +294,9 @@ export function RestaurantDetail({ restaurantId, restaurants, trips, companions,
           <span>{restaurant.visitCount ? plural(restaurant.visitCount, 'visit') : 'Not visited yet'}</span>
           {restaurant.firstVisit && <span>Since {shortDate(restaurant.firstVisit)}</span>}
           {restaurant.isVegetarianFriendly && <span className="tx-tag tx-tag-green">Vegetarian-friendly</span>}
+          {folder && <span className="tx-tag">📁 {folder.name}</span>}
         </div>
+        <TagList tags={restaurant.tags} />
         <div className="tx-hero-links">
           {link && <a href={link} target="_blank" rel="noreferrer">Open in Maps ↗</a>}
           {restaurant.website && <a href={restaurant.website} target="_blank" rel="noreferrer">Website ↗</a>}
@@ -325,7 +346,8 @@ export function RestaurantDetail({ restaurantId, restaurants, trips, companions,
       presetRestaurant={restaurant} onSaved={saved} onClose={() => setDialog(null)} />}
     {dialog?.type === 'editVisit' && <EditVisitDialog visit={dialog.visit} restaurantName={restaurant.name} trips={trips}
       companions={companions} onSaved={saved} onClose={() => setDialog(null)} />}
-    {dialog?.type === 'edit' && <RestaurantDialog restaurant={restaurant} onSaved={saved} onClose={() => setDialog(null)} />}
+    {dialog?.type === 'edit' && <RestaurantDialog restaurant={restaurant} restaurants={restaurants} onSaved={saved}
+      onClose={() => setDialog(null)} />}
     {dialog?.type === 'share' && <ShareDialog module="restaurant" itemType="item" item={restaurant}
       title={`Share ${restaurant.name}`} onClose={() => { setDialog(null); load(); }} />}
     {dialog?.type === 'deleteVisit' && <ConfirmDialog title="Delete this visit?" confirmLabel="Delete visit" danger

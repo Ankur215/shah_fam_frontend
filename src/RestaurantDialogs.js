@@ -9,6 +9,7 @@ import {
 import { travelApi } from './travelApi';
 import { uploadAll, uploadSummary } from './TravelPhotos';
 import { localDateString } from './dates';
+import { restaurantTags, useRestaurantFolders } from './restaurantFolders';
 import {
   OCCASIONS, PRICE_LABELS, RATING_PARTS, RESTAURANT_CATEGORIES, dateRange, fromTriState, locationText, parsePlaceLink, shortDate, toPayload, triState,
 } from './travelFormat';
@@ -24,12 +25,13 @@ function restaurantForm(restaurant = {}) {
     priceRange: restaurant.priceRange ? String(restaurant.priceRange) : '', category: restaurant.category || '',
     isVegetarianFriendly: triState(restaurant.isVegetarianFriendly), isFavorite: Boolean(restaurant.isFavorite),
     isWishlist: Boolean(restaurant.isWishlist), notes: restaurant.notes || '', isPrivate: restaurant.isPrivate ?? true,
+    folderId: restaurant.folderId ? String(restaurant.folderId) : '', tags: restaurant.tags || [],
   };
 }
 
 function restaurantPayload(form) {
   return {
-    ...toPayload(form, ['priceRange']),
+    ...toPayload(form, ['priceRange', 'folderId']),
     isVegetarianFriendly: fromTriState(form.isVegetarianFriendly),
   };
 }
@@ -128,9 +130,22 @@ function VisitFields({ form, set, trips, companions, part = 'all' }) {
   </>;
 }
 
-function RestaurantFields({ form, set, setMany, showAll, canChangePrivacy = true }) {
+// Which family folder the restaurant is saved in, such as "NC".
+function FolderField({ value, onChange }) {
+  const { folders, error } = useRestaurantFolders();
+  const options = folders.map((folder) => [String(folder.id), folder.name]);
+  // Keep a saved folder selectable while the list is loading.
+  if (value && !options.some(([id]) => id === value)) options.push([value, 'Current folder']);
+  return <SelectField label="Folder" value={value} onChange={onChange} placeholder="No folder" options={options}
+    hint={error ? `Could not load folders: ${error}` : 'Group restaurants by place, such as “NC”.'} />;
+}
+
+function RestaurantFields({ form, set, setMany, showAll, canChangePrivacy = true, tagSuggestions = [] }) {
   return <>
     <TextField label="Cuisine" value={form.cuisine} onChange={set('cuisine')} placeholder="Italian, Indian, Thai…" maxLength={60} />
+    <FolderField value={form.folderId} onChange={set('folderId')} />
+    <NamesField label="Tags" value={form.tags} onChange={set('tags')} suggestions={tagSuggestions}
+      placeholder="Type a tag, such as coffee, and press Enter" />
     {!showAll && <TextField label="City" value={form.city} onChange={set('city')} maxLength={100} />}
     {showAll && <>
       <SelectField label="Type of restaurant" value={form.category} onChange={set('category')} options={RESTAURANT_CATEGORIES} />
@@ -176,8 +191,13 @@ function LastTime({ restaurant, dishes, onAddDish }) {
 
 // Add a restaurant visit. Picks an existing restaurant when the name matches,
 // so repeat visits stay together.
-export function AddVisitDialog({ restaurants, trips, companions, presetRestaurant, presetTripId, onSaved, onClose }) {
-  const [restaurantForm_, setRestaurant, setRestaurantMany, replaceRestaurant, restaurantStart] = useForm(restaurantForm(presetRestaurant || {}));
+export function AddVisitDialog({
+  restaurants, trips, companions, presetRestaurant, presetTripId, presetFolderId, onSaved, onClose,
+}) {
+  const [restaurantForm_, setRestaurant, setRestaurantMany, replaceRestaurant, restaurantStart] = useForm(
+    restaurantForm(presetRestaurant || { folderId: presetFolderId }),
+  );
+  const tagSuggestions = useMemo(() => restaurantTags(restaurants).map((item) => item.tag), [restaurants]);
   const [visit, setVisit, , replaceVisit, visitStart] = useForm({ ...visitForm(), tripId: presetTripId ? String(presetTripId) : '' });
   const draftKey = `visit-${presetRestaurant?.id || 'new'}-${presetTripId || 'any'}`;
   const drafts = [
@@ -252,7 +272,8 @@ export function AddVisitDialog({ restaurants, trips, companions, presetRestauran
         setVisit('dishes')([...visit.dishes, { name, rating: null, isFavorite: false, notes: '' }]);
       }} />}
       <VisitFields form={visit} set={setVisit} part="essentials" />
-      {!existingId && <RestaurantFields form={restaurantForm_} set={setRestaurant} setMany={setRestaurantMany} showAll={showAll} />}
+      {!existingId && <RestaurantFields form={restaurantForm_} set={setRestaurant} setMany={setRestaurantMany} showAll={showAll}
+        tagSuggestions={tagSuggestions} />}
       {showAll && <VisitFields form={visit} set={setVisit} trips={trips} companions={companions} part="details" />}
       {showAll && <PhotoPicker files={photos} onChange={setPhotos} label="Food & restaurant photos" />}
       <button type="button" className="tx-link-button tx-field-wide tx-more-toggle" aria-expanded={showAll}
@@ -288,8 +309,9 @@ export function EditVisitDialog({ visit, restaurantName, trips, companions, onSa
 }
 
 // Edit a restaurant's details, or add one to the wishlist (no visit yet).
-export function RestaurantDialog({ restaurant, wishlist = false, onSaved, onClose }) {
-  const [form, set, setMany] = useForm(restaurantForm(restaurant || { isWishlist: wishlist }));
+export function RestaurantDialog({ restaurant, wishlist = false, restaurants = [], presetFolderId, onSaved, onClose }) {
+  const [form, set, setMany] = useForm(restaurantForm(restaurant || { isWishlist: wishlist, folderId: presetFolderId }));
+  const tagSuggestions = useMemo(() => restaurantTags(restaurants).map((item) => item.tag), [restaurants]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   async function submit(event) {
@@ -312,7 +334,8 @@ export function RestaurantDialog({ restaurant, wishlist = false, onSaved, onClos
     description={restaurant ? '' : 'It moves to your journal when you add your first visit.'} onClose={onClose} isBusy={busy}>
     <form className="tx-form" onSubmit={submit}>
       <TextField label="Restaurant name" value={form.name} onChange={set('name')} required maxLength={150} wide />
-      <RestaurantFields form={form} set={set} setMany={setMany} showAll canChangePrivacy={!restaurant || restaurant.isOwner} />
+      <RestaurantFields form={form} set={set} setMany={setMany} showAll canChangePrivacy={!restaurant || restaurant.isOwner}
+        tagSuggestions={tagSuggestions} />
       {restaurant && !restaurant.isOwner && <p className="tx-help tx-field-wide">Only the person who added it can change who sees it.</p>}
       <DialogActions busy={busy} onCancel={onClose} submitLabel={restaurant ? 'Save changes' : 'Add to wishlist'} error={error} />
     </form>

@@ -245,7 +245,7 @@ export function filterRestaurants(restaurants, filters) {
     if (filters.year && !(restaurant.firstVisit?.slice(0, 4) <= filters.year && restaurant.lastVisit?.slice(0, 4) >= filters.year)) return false;
     if (query) {
       const text = [restaurant.name, restaurant.cuisine, restaurant.category, locationText(restaurant),
-        restaurant.notes, restaurant.latestReview, ...(restaurant.favoriteDishes || [])].join(' ').toLowerCase();
+        restaurant.notes, restaurant.latestReview, ...(restaurant.favoriteDishes || []), ...(restaurant.tags || [])].join(' ').toLowerCase();
       if (!text.includes(query)) return false;
     }
     return true;

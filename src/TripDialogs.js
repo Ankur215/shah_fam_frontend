@@ -8,6 +8,7 @@ import {
 } from './TravelFields';
 import { travelApi } from './travelApi';
 import { uploadAll, uploadSummary } from './TravelPhotos';
+import { suggestedFolder, useRestaurantFolders } from './restaurantFolders';
 import {
   PLACE_CATEGORIES, TRANSPORTATION, TRIP_TYPES, fromTriState, toPayload, triState,
 } from './travelFormat';
@@ -54,7 +55,23 @@ function tripForm(trip = {}) {
     couldBeBetter: trip.couldBeBetter || '', notes: trip.notes || '', rating: trip.rating ?? null,
     wouldRecommend: triState(trip.wouldRecommend), wouldVisitAgain: triState(trip.wouldVisitAgain),
     isFavorite: Boolean(trip.isFavorite), isPrivate: trip.isPrivate ?? true,
+    restaurantFolderId: trip.restaurantFolderId ? String(trip.restaurantFolderId) : '',
   };
+}
+
+// The restaurant folder for the trip's destination, with a one-tap
+// suggestion when a folder is named after the destination, city or state.
+function RestaurantFolderField({ form, onChange }) {
+  const { folders, error } = useRestaurantFolders();
+  const suggestion = form.restaurantFolderId ? null : suggestedFolder(folders, form);
+  return <>
+    <SelectField label="Restaurant folder" value={form.restaurantFolderId} onChange={onChange} placeholder="None"
+      options={folders.map((folder) => [String(folder.id), folder.name])}
+      hint={error ? `Could not load folders: ${error}` : 'The trip page lists the restaurants saved in this folder.'} />
+    {suggestion && <p className="tx-help" role="status">
+      <button type="button" className="tx-link-button" onClick={() => onChange(String(suggestion.id))}>
+        Use the “{suggestion.name}” folder</button> for this trip’s restaurants?</p>}
+  </>;
 }
 
 // New trip (quick: name, destination, dates) or edit every detail.
@@ -70,7 +87,7 @@ export function TripDialog({ trip, preset, companions, onSaved, onClose }) {
     event.preventDefault();
     submit.run(async () => {
       const payload = {
-        ...toPayload(form, ['travelerCount']),
+        ...toPayload(form, ['travelerCount', 'restaurantFolderId']),
         budget: form.budget === '' ? null : String(form.budget).trim(),
         actualCost: form.actualCost === '' ? null : String(form.actualCost).trim(),
         currency: form.currency.trim().toUpperCase(),
@@ -94,6 +111,7 @@ export function TripDialog({ trip, preset, companions, onSaved, onClose }) {
       <TextField label="Main destination" value={form.destination} onChange={set('destination')} maxLength={150} placeholder="Gatlinburg" />
       <TextField label="Start date" type="date" value={form.startDate} onChange={set('startDate')} required />
       <TextField label="End date" type="date" value={form.endDate} onChange={set('endDate')} min={form.startDate || undefined} />
+      <RestaurantFolderField form={form} onChange={set('restaurantFolderId')} />
       {showAll ? <>
         <LocationFields values={form} onChange={setMany} showAddress={false} />
         <SelectField label="Trip type" value={form.tripType} onChange={set('tripType')} options={TRIP_TYPES} />

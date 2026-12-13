@@ -1,0 +1,53 @@
+// Restaurant folders (family-wide, such as "NC") and restaurant tags.
+import { useCallback, useEffect, useState } from 'react';
+import { travelApi } from './travelApi';
+
+// Folder filter values besides a folder id.
+export const ALL_FOLDERS = 'all';
+export const UNFILED = 'unfiled';
+
+// Loads the family's restaurant folders. `reload` fetches them again.
+export function useRestaurantFolders() {
+  const [folders, setFolders] = useState([]);
+  const [error, setError] = useState('');
+  const reload = useCallback(async () => {
+    try {
+      setFolders(await travelApi.restaurantFolders());
+      setError('');
+    } catch (err) {
+      setError(err.message);
+    }
+  }, []);
+  useEffect(() => { reload(); }, [reload]);
+  return { folders, error, reload };
+}
+
+// Every tag in use, most used first, then A–Z: [{ tag, count }].
+export function restaurantTags(restaurants) {
+  const counts = new Map();
+  restaurants.forEach((restaurant) => (restaurant.tags || []).forEach((tag) => {
+    const key = tag.toLowerCase();
+    const entry = counts.get(key) || { tag, count: 0 };
+    entry.count += 1;
+    counts.set(key, entry);
+  }));
+  return [...counts.values()].sort((a, b) => b.count - a.count || a.tag.localeCompare(b.tag));
+}
+
+export function hasTag(restaurant, tag) {
+  return (restaurant.tags || []).some((item) => item.toLowerCase() === tag.toLowerCase());
+}
+
+// Restaurants in a folder (an id, ALL_FOLDERS or UNFILED) that carry `tag` (when given).
+export function restaurantsIn(restaurants, folder, tag = '') {
+  return restaurants.filter((restaurant) => (
+    (folder === ALL_FOLDERS || (folder === UNFILED ? !restaurant.folderId : restaurant.folderId === folder))
+    && (!tag || hasTag(restaurant, tag))
+  ));
+}
+
+// The folder whose name matches a trip's destination, city or state, if any.
+export function suggestedFolder(folders, trip) {
+  const places = [trip.destination, trip.city, trip.state].filter(Boolean).map((value) => value.trim().toLowerCase());
+  return folders.find((folder) => places.includes(folder.name.toLowerCase())) || null;
+}

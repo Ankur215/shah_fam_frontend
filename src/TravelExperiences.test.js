@@ -2,60 +2,7 @@ import { createRef } from 'react';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import TravelExperiences from './TravelExperiences';
 import { AiResult } from './TravelAI';
-
-function respond(data, status = 200) {
-  return Promise.resolve({
-    ok: status < 400, status, text: () => Promise.resolve(JSON.stringify(data)), json: () => Promise.resolve(data),
-  });
-}
-
-const EMPTY_ANALYTICS = {
-  year: null, years: [], recent: [], insights: [],
-  summary: { trips: 0, countries: 0, cities: 0, restaurants: 0, attractions: 0, hotels: 0, photos: 0, journalEntries: 0, wishlist: 0 },
-  travel: { tripCount: 0, totalDays: 0, averageDuration: null, byYear: [], byMonth: [], countries: [], states: [], cities: [],
-    topDestinations: [], homeCountry: '', domesticInternational: null, memorableTrips: [], expenses: [], budgets: [],
-    tripTypes: [], transportation: [] },
-  restaurants: { restaurantCount: 0, visitCount: 0, averageRating: null, ratedVisitCount: 0, topRated: [], mostVisited: [],
-    mostRecommended: [], cuisines: [], spending: [], ratingsByCity: [], bestByCategory: [], lovedDishes: [],
-    vegetarianFriendlyCount: 0, favoriteCount: 0 },
-};
-
-const RESTAURANT = {
-  id: 5, name: 'Pasta House', city: 'Asheville', state: 'North Carolina', country: 'United States', address: '',
-  latitude: null, longitude: null, website: '', cuisine: 'Italian', priceRange: 2, category: 'Casual Dining',
-  isVegetarianFriendly: true, isFavorite: false, isWishlist: false, notes: '', coverPhotoId: null, visitCount: 2,
-  firstVisit: '2025-06-01', lastVisit: '2026-11-26', averageRating: 4.5,
-  averageRatings: { ratingOverall: 4.5, ratingFood: 5, ratingTaste: null, ratingPresentation: null, ratingService: 4, ratingAmbience: null, ratingValue: null },
-  recommendCount: 1, favoriteDishes: ['Lasagna'], dishCount: 2, latestReview: 'Cozy and delicious',
-  isPrivate: true, access: 'edit', isOwner: true,
-};
-
-function visit(id, date, number, rating) {
-  return {
-    id, restaurantId: 5, tripId: null, tripName: '', dayId: null, visitDate: date, visitTime: null, visitNumber: number,
-    isFirstVisit: number === 1, occasion: 'Family Dinner', companions: [], ratingOverall: rating, ratingFood: 5,
-    ratingTaste: null, ratingPresentation: null, ratingService: 4, ratingAmbience: null, ratingValue: null,
-    wouldRecommend: true, review: '', amountSpent: null, currency: '', dishes: [{ id: id * 10, name: 'Lasagna', rating: 5, isFavorite: true, notes: '' }], photos: [],
-  };
-}
-
-// `routes(url, method, body)` may answer a request; everything else gets the
-// empty defaults. Returns the list of calls made.
-function mockApi(routes = () => undefined) {
-  const calls = [];
-  global.fetch = jest.fn((url, options = {}) => {
-    const method = options.method || 'GET';
-    const body = options.body ? JSON.parse(options.body) : null;
-    calls.push({ url, method, body });
-    const answer = routes(url, method, body);
-    if (answer) return respond(answer.data, answer.status);
-    if (['/api/travel/trips', '/api/travel/restaurants', '/api/travel/wishlist', '/api/travel/photos'].includes(url)) return respond([]);
-    if (url.startsWith('/api/travel/analytics')) return respond(EMPTY_ANALYTICS);
-    if (url === '/api/travel/ai/status') return respond({ enabled: false, model: null });
-    return respond({ error: `Unexpected ${url}` }, 404);
-  });
-  return calls;
-}
+import { EMPTY_ANALYTICS, RESTAURANT, TRIP, mockApi, visit } from './travelTestFixtures';
 
 beforeEach(() => {
   window.localStorage.clear();
@@ -106,27 +53,6 @@ test('adding a restaurant visit needs only a name and date, and saves the visit 
   expect(await screen.findByRole('heading', { name: /Curry Leaf/ })).toBeInTheDocument();
 });
 
-test('a repeat visit starts from the card and offers the dishes loved last time', async () => {
-  const calls = mockApi((url, method) => {
-    if (url === '/api/travel/restaurants' && method === 'GET') return { data: [RESTAURANT] };
-    if (url === '/api/travel/restaurants/5/visits' && method === 'POST') {
-      return { data: { ...RESTAURANT, visits: [visit(3, '2026-12-02', 3, 5)], photos: [] }, status: 201 };
-    }
-    if (url === '/api/travel/restaurants/5') return { data: { ...RESTAURANT, visits: [], photos: [] } };
-    return undefined;
-  });
-  window.localStorage.setItem('shahFamily.travel.tab', JSON.stringify('restaurants'));
-  render(<TravelExperiences />);
-  fireEvent.click(await screen.findByRole('button', { name: /Visited again/ }));
-  const dialog = await screen.findByRole('dialog', { name: 'New visit to Pasta House' });
-  expect(within(dialog).getByRole('note')).toHaveTextContent('Last time: Nov 26, 2026');
-  fireEvent.click(within(dialog).getByRole('button', { name: /Lasagna/ }));
-  expect(within(dialog).getByRole('button', { name: /Lasagna/ })).toBeDisabled();
-  fireEvent.click(within(dialog).getByRole('button', { name: 'Save visit' }));
-  await waitFor(() => expect(calls.some((call) => call.method === 'POST')).toBe(true));
-  expect(calls.find((call) => call.method === 'POST').body.dishes).toEqual([{ name: 'Lasagna', rating: null, isFavorite: false, notes: '' }]);
-});
-
 test('an unsaved trip comes back as a draft after closing the dialog', async () => {
   mockApi();
   render(<TravelExperiences />);
@@ -163,21 +89,6 @@ test('on this day shows trips from the same date in earlier years', async () => 
   expect(panel).toHaveTextContent('Day 2 of 4');
 });
 
-test('restaurant page shows visit history and compares repeat visits', async () => {
-  const detail = { ...RESTAURANT, visits: [visit(2, '2026-11-26', 2, 5), visit(1, '2025-06-01', 1, 4)], photos: [] };
-  mockApi((url) => (url === '/api/travel/restaurants/5' ? { data: detail }
-    : url === '/api/travel/restaurants' ? { data: [RESTAURANT] } : undefined));
-  window.localStorage.setItem('shahFamily.travel.tab', JSON.stringify('restaurants'));
-
-  render(<TravelExperiences />);
-  fireEvent.click(await screen.findByRole('button', { name: 'Pasta House' }));
-  expect(await screen.findByRole('heading', { name: 'Compare visits' })).toBeInTheDocument();
-  const table = screen.getByRole('table');
-  expect(within(table).getByRole('row', { name: /Overall 4 5 ▲1/ })).toBeInTheDocument();
-  expect(screen.getByText('First visit')).toBeInTheDocument();
-  expect(screen.getByText('Visit #2')).toBeInTheDocument();
-});
-
 test('global search shows matches from every part of the journal', async () => {
   mockApi((url) => (url.startsWith('/api/travel/search') ? { data: [
     { type: 'journal', id: 3, tripId: 1, title: 'Day 2', subtitle: 'Smoky Mountains', date: '2026-11-27', rating: null,
@@ -207,4 +118,53 @@ test('AI answers keep memories and outside suggestions apart', () => {
   expect(within(screen.getByRole('region', { name: /not from your records/ })).getByText(/Charleston/)).toBeInTheDocument();
   fireEvent.click(screen.getByRole('button', { name: /Pasta House/ }));
   expect(onOpen).toHaveBeenCalledWith({ type: 'restaurant', id: 5, name: 'Pasta House' });
+});
+
+test('restaurants have their own page: the overview tile opens it instead of a Travel tab', async () => {
+  mockApi((url) => (url.startsWith('/api/travel/analytics')
+    ? { data: { ...EMPTY_ANALYTICS, summary: { ...EMPTY_ANALYTICS.summary, trips: 1, restaurants: 2 } } } : undefined));
+  const onOpenRestaurants = jest.fn();
+  render(<TravelExperiences onOpenRestaurants={onOpenRestaurants} />);
+  const tabs = within(screen.getByRole('navigation', { name: 'Travel sections' }));
+  expect(tabs.queryByRole('button', { name: 'Restaurants' })).not.toBeInTheDocument();
+  fireEvent.click(within(await screen.findByRole('list', { name: 'Summary' })).getByText('Restaurants'));
+  expect(onOpenRestaurants).toHaveBeenCalled();
+});
+
+test('a trip suggests the restaurant folder named after its destination', async () => {
+  const calls = mockApi((url, method) => {
+    if (url === '/api/travel/restaurant-folders') return { data: [{ id: 3, name: 'Asheville', canManage: true }] };
+    if (url === '/api/travel/trips' && method === 'POST') return { data: { ...TRIP, restaurantFolderId: 3 }, status: 201 };
+    if (url === '/api/travel/trips/1') return { data: { ...TRIP, restaurantFolderId: 3 } };
+    return undefined;
+  });
+  render(<TravelExperiences />);
+  fireEvent.click(await screen.findByText('Add experience'));
+  fireEvent.click(screen.getByRole('menuitem', { name: /Trip/ }));
+  const dialog = await screen.findByRole('dialog', { name: 'Add a trip' });
+  fireEvent.change(within(dialog).getByLabelText(/Trip name/), { target: { value: 'Asheville weekend' } });
+  fireEvent.change(within(dialog).getByLabelText(/Main destination/), { target: { value: 'asheville' } });
+  fireEvent.change(within(dialog).getByLabelText(/Start date/), { target: { value: '2026-10-02' } });
+  fireEvent.click(await within(dialog).findByRole('button', { name: 'Use the “Asheville” folder' }));
+  expect(within(dialog).getByRole('combobox', { name: /^Restaurant folder/ })).toHaveValue('3');
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Create trip' }));
+
+  await waitFor(() => expect(calls.some((call) => call.method === 'POST')).toBe(true));
+  expect(calls.find((call) => call.method === 'POST').body).toMatchObject({ destination: 'asheville', restaurantFolderId: 3 });
+});
+
+test('a trip page lists the restaurants saved in its folder', async () => {
+  const filed = { ...RESTAURANT, id: 6, name: 'Bean There', folderId: 3, tags: ['coffee'] };
+  mockApi((url) => {
+    if (url === '/api/travel/restaurant-folders') return { data: [{ id: 3, name: 'NC', canManage: true }] };
+    if (url === '/api/travel/trips') return { data: [{ ...TRIP, restaurantFolderId: 3 }] };
+    if (url === '/api/travel/restaurants') return { data: [RESTAURANT, filed] };
+    if (url === '/api/travel/trips/1') return { data: { ...TRIP, restaurantFolderId: 3 } };
+    return undefined;
+  });
+  render(<TravelExperiences searchRequest={{ section: 'travel', tripId: 1 }} />);
+  const panel = await screen.findByRole('region', { name: 'Restaurants in NC' });
+  expect(within(panel).getByRole('button', { name: 'Bean There' })).toBeInTheDocument();
+  expect(within(panel).queryByRole('button', { name: 'Pasta House' })).not.toBeInTheDocument();
+  expect(panel).toHaveTextContent('#coffee');
 });

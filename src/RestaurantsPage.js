@@ -1,0 +1,215 @@
+// Restaurants: the family's restaurant journal on its own page, organised in
+// family-wide folders (such as "NC") and filtered by tags (such as "coffee").
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import './TravelExperiences.css';
+import FormDialog from './FormDialog';
+import UndoToast from './UndoToast';
+import { ConfirmDialog } from './MedicalDialogs';
+import { ActionIconButton, AddIcon } from './icons';
+import EmptyState from './EmptyState';
+import RestaurantJournal, { RestaurantDetail } from './RestaurantJournal';
+import { AddVisitDialog, RestaurantDialog } from './RestaurantDialogs';
+import { DialogActions, TextField } from './TravelFields';
+import { travelApi } from './travelApi';
+import { knownCompanions, plural } from './travelFormat';
+import { ALL_FOLDERS, UNFILED, restaurantTags, restaurantsIn, useRestaurantFolders } from './restaurantFolders';
+
+function FolderNameDialog({ folder, onSaved, onClose }) {
+  const [name, setName] = useState(folder?.name || '');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  async function submit(event) {
+    event.preventDefault();
+    setBusy(true);
+    setError('');
+    try {
+      const saved = folder
+        ? await travelApi.renameRestaurantFolder(folder.id, name)
+        : await travelApi.createRestaurantFolder(name);
+      onSaved(saved, folder ? `Renamed the folder to “${saved.name}”.` : `Created the “${saved.name}” folder.`);
+    } catch (err) {
+      setError(err.message);
+      setBusy(false);
+    }
+  }
+  return <FormDialog title={folder ? `Rename ${folder.name}` : 'New restaurant folder'} onClose={onClose} isBusy={busy}
+    description={folder ? '' : 'Folders are shared with your family. Use one per place, such as “NC”.'}>
+    <form className="tx-form" onSubmit={submit}>
+      <TextField label="Folder name" value={name} onChange={setName} required maxLength={80} wide placeholder="NC" />
+      <DialogActions busy={busy} onCancel={onClose} submitLabel={folder ? 'Rename' : 'Create folder'} error={error} />
+    </form>
+  </FormDialog>;
+}
+
+function FolderTab({ folder, restaurants, selected, onSelect, icon }) {
+  const active = selected === folder.id;
+  return <button type="button" className={active ? 'active' : ''} aria-pressed={active} onClick={() => onSelect(folder.id)}>
+    <span aria-hidden="true">{icon}</span>
+    {folder.name} <span className="tx-help">({restaurantsIn(restaurants, folder.id).length})</span>
+  </button>;
+}
+
+// Two rows: the fixed views and "New folder" on top, the family's folders
+// underneath, so new folders do not crowd the main tabs.
+function FolderBar({ folders, restaurants, selected, onSelect, onNew }) {
+  const tabProps = { restaurants, selected, onSelect };
+  return <div className="rf-navigation">
+    <nav className="section-tabs" aria-label="Restaurant views">
+      <FolderTab folder={{ id: ALL_FOLDERS, name: 'All restaurants' }} icon="🍽" {...tabProps} />
+      <FolderTab folder={{ id: UNFILED, name: 'Not in a folder' }} icon="📄" {...tabProps} />
+      <button type="button" onClick={onNew}><AddIcon />New folder</button>
+    </nav>
+    {folders.length > 0 && <nav className="section-tabs section-subtabs rf-folder-tabs" aria-label="Restaurant folders">
+      {folders.map((folder) => <FolderTab key={folder.id} folder={folder} icon="📁" {...tabProps} />)}
+    </nav>}
+  </div>;
+}
+
+function TagFilter({ tags, selected, onSelect }) {
+  if (!tags.length) return null;
+  return <div className="tx-matches" role="group" aria-label="Filter by tag">
+    <span className="tx-help">Tags:</span>
+    {tags.map(({ tag, count }) => {
+      const active = selected.toLowerCase() === tag.toLowerCase();
+      return <button type="button" key={tag} className={`tx-chip tx-chip-button${active ? ' tx-chip-on' : ''}`}
+        aria-pressed={active} onClick={() => onSelect(active ? '' : tag)}>#{tag} <span className="tx-help">{count}</span></button>;
+    })}
+    {selected && <button type="button" className="tx-link-button" onClick={() => onSelect('')}>Clear tag</button>}
+  </div>;
+}
+
+export default function RestaurantsPage({ onOpenTrip }) {
+  const [restaurants, setRestaurants] = useState([]);
+  const [trips, setTrips] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState('');
+  const { folders, error: folderError, reload: reloadFolders } = useRestaurantFolders();
+  const [folderId, setFolderId] = useState(ALL_FOLDERS);
+  const [tag, setTag] = useState('');
+  const [detailId, setDetailId] = useState(null);
+  const [dialog, setDialog] = useState(null);
+  const [notice, setNotice] = useState(null);
+
+  const notify = useCallback((message, onUndo) => setNotice({ id: Date.now(), message, onUndo }), []);
+
+  const load = useCallback(async () => {
+    try {
+      const [restaurantRows, tripRows] = await Promise.all([travelApi.restaurants(), travelApi.trips()]);
+      setRestaurants(restaurantRows);
+      setTrips(tripRows);
+      setLoadError('');
+    } catch (error) {
+      setLoadError(error.message);
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+  useEffect(() => { load(); }, [load]);
+
+  // A deleted folder (here or by family) falls back to every restaurant.
+  const folder = folders.find((item) => item.id === folderId);
+  const selected = folder || folderId === UNFILED ? folderId : ALL_FOLDERS;
+  const inFolder = useMemo(() => restaurantsIn(restaurants, selected), [restaurants, selected]);
+  const tags = useMemo(() => restaurantTags(inFolder), [inFolder]);
+  const shown = useMemo(() => restaurantsIn(inFolder, ALL_FOLDERS, tag), [inFolder, tag]);
+  const companions = useMemo(() => knownCompanions(trips), [trips]);
+  const presetFolderId = folder ? folder.id : undefined;
+
+  function selectFolder(id) {
+    setFolderId(id);
+    setTag('');
+    setDetailId(null);
+  }
+
+  function saved(record, message) {
+    setDialog(null);
+    notify(message);
+    load();
+    if (record?.id) setDetailId(record.id);
+  }
+
+  function folderSaved(record, message) {
+    setDialog(null);
+    notify(message);
+    reloadFolders();
+    setFolderId(record.id);
+  }
+
+  async function toggleFavorite(restaurant) {
+    try {
+      await travelApi.updateRestaurant(restaurant.id, { isFavorite: !restaurant.isFavorite });
+      load();
+    } catch (error) {
+      notify(error.message);
+    }
+  }
+
+  function deleted(restaurant) {
+    setDetailId(null);
+    load();
+    notify(`Deleted “${restaurant.name}”.`, async () => {
+      try {
+        await travelApi.restoreRestaurant(restaurant.id);
+        load();
+        setDetailId(restaurant.id);
+      } catch (error) {
+        notify(error.message);
+      }
+    });
+  }
+
+  const emptyState = selected !== ALL_FOLDERS ? <EmptyState icon="📁" color="orange"
+    title={folder ? `Nothing in ${folder.name} yet` : 'Every restaurant is in a folder'}
+    action={folder && <button type="button" className="primary-button" onClick={() => setDialog({ type: 'visit' })}>
+      <AddIcon />Add a restaurant to {folder.name}</button>}>
+    {folder ? 'Restaurants you add while this folder is open are saved in it. You can also move one here from its Edit details.'
+      : 'Restaurants without a folder show up here.'}
+  </EmptyState> : null;
+
+  return <section className="page-content travel-page" aria-labelledby="restaurants-heading">
+    <h1 id="restaurants-heading" className="visually-hidden">Restaurants</h1>
+    <FolderBar folders={folders} restaurants={restaurants} selected={selected} onSelect={selectFolder}
+      onNew={() => setDialog({ type: 'folder' })} />
+    {folderError && <p className="error-message" role="alert">Could not load restaurant folders. {folderError}
+      <button type="button" className="retry-button" onClick={reloadFolders}>Retry</button></p>}
+    {folder && <div className="tx-actions">
+      <p className="tx-help">{plural(inFolder.length, 'restaurant')} in {folder.name} · shared with your family</p>
+      {folder.canManage && <>
+        <ActionIconButton action="edit" label={`Rename ${folder.name}`} onClick={() => setDialog({ type: 'folder', folder })} />
+        <ActionIconButton action="delete" label={`Delete ${folder.name}`} onClick={() => setDialog({ type: 'deleteFolder', folder })} />
+      </>}
+    </div>}
+    {loadError && <p className="error-message" role="alert">Could not load your restaurants. {loadError}
+      <button type="button" className="retry-button" onClick={load}>Retry</button></p>}
+
+    {detailId ? <RestaurantDetail key={detailId} restaurantId={detailId} restaurants={restaurants} trips={trips}
+      companions={companions} backLabel={folder ? folder.name : 'Restaurants'} onBack={() => setDetailId(null)}
+      onChanged={load} onDeleted={deleted} onOpenTrip={onOpenTrip} notify={notify} />
+      : <>
+        <TagFilter tags={tags} selected={tag} onSelect={setTag} />
+        <RestaurantJournal restaurants={shown} isLoading={loading} onOpen={setDetailId} emptyState={emptyState}
+          onAdd={(restaurant) => setDialog({ type: 'visit', restaurant })}
+          onAddWishlist={() => setDialog({ type: 'restaurantWish' })}
+          onToggleFavorite={toggleFavorite} onTagClick={setTag} />
+      </>}
+
+    {dialog?.type === 'visit' && <AddVisitDialog restaurants={restaurants} trips={trips} companions={companions}
+      presetRestaurant={dialog.restaurant} presetFolderId={presetFolderId} onSaved={saved} onClose={() => setDialog(null)} />}
+    {dialog?.type === 'restaurantWish' && <RestaurantDialog wishlist restaurants={restaurants} presetFolderId={presetFolderId}
+      onSaved={(record, message) => saved(null, message)} onClose={() => setDialog(null)} />}
+    {dialog?.type === 'folder' && <FolderNameDialog folder={dialog.folder} onSaved={folderSaved} onClose={() => setDialog(null)} />}
+    {dialog?.type === 'deleteFolder' && <ConfirmDialog title={`Delete the ${dialog.folder.name} folder?`} confirmLabel="Delete folder" danger
+      onClose={() => setDialog(null)} onConfirm={async () => {
+        await travelApi.deleteRestaurantFolder(dialog.folder.id);
+        setDialog(null);
+        selectFolder(ALL_FOLDERS);
+        reloadFolders();
+        load();
+        notify(`Deleted the “${dialog.folder.name}” folder.`);
+      }}>
+      <p>The restaurants in it are kept and move to “Not in a folder”. Trips linked to it lose the link.</p>
+    </ConfirmDialog>}
+
+    {notice && <UndoToast key={notice.id} message={notice.message} onUndo={notice.onUndo} onDismiss={() => setNotice(null)} />}
+  </section>;
+}
