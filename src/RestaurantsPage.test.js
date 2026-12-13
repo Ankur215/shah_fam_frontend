@@ -102,7 +102,7 @@ test('creating a folder saves it and opens it, empty', async () => {
     return undefined;
   });
   render(<RestaurantsPage />);
-  fireEvent.click(await viewBar().findByRole('button', { name: 'New folder' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'New folder' }));
   const dialog = await screen.findByRole('dialog', { name: 'New restaurant folder' });
   fireEvent.change(within(dialog).getByLabelText(/Folder name/), { target: { value: 'Goa' } });
   fireEvent.click(within(dialog).getByRole('button', { name: 'Create folder' }));
@@ -181,7 +181,9 @@ test('a load failure is shown with a retry', async () => {
 test('the folder row is hidden until the family has a folder', async () => {
   mockRestaurants((url) => (url === '/api/travel/restaurant-folders' ? { data: [] } : undefined));
   render(<RestaurantsPage />);
-  expect(await viewBar().findByRole('button', { name: 'New folder' })).toBeInTheDocument();
+  // "New folder" is a toolbar button, as in Documents, not a tab.
+  expect(await screen.findByRole('button', { name: 'New folder' })).toBeInTheDocument();
+  expect(viewBar().queryByRole('button', { name: 'New folder' })).toBeNull();
   expect(screen.queryByRole('navigation', { name: 'Restaurant folders' })).not.toBeInTheDocument();
 });
 

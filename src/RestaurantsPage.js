@@ -57,9 +57,10 @@ function FolderTab({ folder, restaurants, selected, onSelect, icon, color }) {
   </button>;
 }
 
-// Two rows: the fixed views and "New folder" on top, the family's folders
-// underneath, so new folders do not crowd the main tabs.
-function FolderBar({ folders, restaurants, selected, onSelect, onNew }) {
+// Two rows: the fixed views on top, the folders you can open underneath, so
+// new folders do not crowd the main tabs. "New folder" is a toolbar button,
+// as in Documents.
+function FolderBar({ folders, restaurants, selected, onSelect }) {
   const tabProps = { restaurants, selected, onSelect };
   const folderRow = useRef(null);
   // The folder row scrolls sideways when there are many folders: keep the
@@ -71,7 +72,6 @@ function FolderBar({ folders, restaurants, selected, onSelect, onNew }) {
     <nav className="section-tabs" aria-label="Restaurant views">
       <FolderTab folder={{ id: ALL_FOLDERS, name: 'All restaurants' }} icon={RestaurantIcon} color="orange" {...tabProps} />
       <FolderTab folder={{ id: UNFILED, name: 'Not in a folder' }} icon={DocumentIcon} color="slate" {...tabProps} />
-      <button type="button" onClick={onNew}><TabIcon icon={AddIcon} color="green" />New folder</button>
     </nav>
     {folders.length > 0 && <nav ref={folderRow} className="section-tabs section-subtabs rf-folder-tabs" aria-label="Restaurant folders">
       {folders.map((folder) => <FolderTab key={folder.id} folder={folder} {...tabProps}
@@ -183,8 +183,7 @@ export default function RestaurantsPage({ onOpenTrip }) {
 
   return <section className="page-content travel-page" aria-labelledby="restaurants-heading">
     <h1 id="restaurants-heading" className="visually-hidden">Restaurants</h1>
-    <FolderBar folders={folders} restaurants={restaurants} selected={selected} onSelect={selectFolder}
-      onNew={() => setDialog({ type: 'folder' })} />
+    <FolderBar folders={folders} restaurants={restaurants} selected={selected} onSelect={selectFolder} />
     {folderError && <p className="error-message" role="alert">Could not load restaurant folders. {folderError}
       <button type="button" className="retry-button" onClick={reloadFolders}>Retry</button></p>}
     {folder && <div className="tx-actions">
@@ -205,6 +204,7 @@ export default function RestaurantsPage({ onOpenTrip }) {
         <RestaurantJournal restaurants={shown} tagFilter={<TagFilter tags={tags} selected={tag} onSelect={setTag} />} isLoading={loading} onOpen={setDetailId} emptyState={emptyState}
           onAdd={(restaurant) => setDialog({ type: 'visit', restaurant })}
           onAddWishlist={() => setDialog({ type: 'restaurantWish' })}
+          onNewFolder={() => setDialog({ type: 'folder' })}
           onToggleFavorite={toggleFavorite} onTagClick={setTag} />
       </>}
 

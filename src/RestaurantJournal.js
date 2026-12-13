@@ -78,7 +78,7 @@ export function RestaurantCard({ restaurant, onOpen, onToggleFavorite, onAddVisi
 }
 
 export default function RestaurantJournal({
-  restaurants, isLoading, onOpen, onAdd, onAddWishlist, onToggleFavorite, onTagClick, hidden, emptyState, tagFilter,
+  restaurants, isLoading, onOpen, onAdd, onAddWishlist, onToggleFavorite, onTagClick, hidden, emptyState, tagFilter, onNewFolder,
 }) {
   const [filters, setFilters] = useState(EMPTY_FILTERS);
   const [sort, setSort] = usePersistentState('travel.restaurantSort', 'recent', (value) => SORTS.some((item) => item.id === value));
@@ -101,22 +101,28 @@ export default function RestaurantJournal({
   return <section hidden={hidden} aria-label="Restaurant journal" className="tx-section">
     <ModuleToolbar searchLabel="Search restaurants" searchPlaceholder="Search restaurants, dishes, reviews…"
       query={filters.query} onQueryChange={(query) => setFilters((current) => ({ ...current, query }))}>
-      <div className="tx-segmented" role="group" aria-label="Which restaurants">
-        <button type="button" aria-pressed={view === 'journal'} onClick={() => setView('journal')}>Visited</button>
-        <button type="button" aria-pressed={view === 'wishlist'} onClick={() => setView('wishlist')}>Want to try{wishlistCount ? ` (${wishlistCount})` : ''}</button>
-      </div>
-      <label className="tx-inline-select">Sort
-        <select value={sort} onChange={(event) => setSort(event.target.value)}>
-          {SORTS.map((item) => <option key={item.id} value={item.id}>{item.label}</option>)}
-        </select>
-      </label>
-      <button type="button" className="secondary-button" aria-expanded={showFilters} onClick={() => setShowFilters((value) => !value)}>
-        <FilterIcon />Filters{activeFilters ? ` (${activeFilters})` : ''}
-      </button>
+      {onNewFolder && <button type="button" className="secondary-button" onClick={onNewFolder}><AddIcon />New folder</button>}
       {view === 'wishlist'
         ? <button type="button" className="primary-button" onClick={onAddWishlist}><AddIcon />Restaurant to try</button>
         : <button type="button" className="primary-button" onClick={() => onAdd()}><AddIcon />Add visit</button>}
     </ModuleToolbar>
+    {/* What the list shows: under the toolbar, like the view switch in Documents. */}
+    <div className="rf-list-controls">
+      <div className="tx-segmented" role="group" aria-label="Which restaurants">
+        <button type="button" aria-pressed={view === 'journal'} onClick={() => setView('journal')}>Visited</button>
+        <button type="button" aria-pressed={view === 'wishlist'} onClick={() => setView('wishlist')}>Want to try{wishlistCount ? ` (${wishlistCount})` : ''}</button>
+      </div>
+      <div className="rf-list-controls-end">
+        <label className="tx-inline-select">Sort
+          <select value={sort} onChange={(event) => setSort(event.target.value)}>
+            {SORTS.map((item) => <option key={item.id} value={item.id}>{item.label}</option>)}
+          </select>
+        </label>
+        <button type="button" className="secondary-button" aria-expanded={showFilters} onClick={() => setShowFilters((value) => !value)}>
+          <FilterIcon />Filters{activeFilters ? ` (${activeFilters})` : ''}
+        </button>
+      </div>
+    </div>
     {showFilters && <div className="tx-filters" role="group" aria-label="Restaurant filters">
       {['city', 'state', 'country', 'cuisine'].map((key) => <label key={key}>{key[0].toUpperCase() + key.slice(1)}
         <select value={filters[key]} onChange={set(key)}>
