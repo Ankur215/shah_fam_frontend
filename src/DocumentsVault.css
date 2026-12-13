@@ -6,9 +6,15 @@
   --doc-radius: 12px;
   display: flex;
   flex-direction: column;
-  gap: 14px;
+  gap: 12px;
   min-width: 0;
 }
+
+/* Spacing as on the Restaurants page: 12px under the tabs, then 16px
+   between the search bar, folders and files. */
+.doc-vault-container > .section-tabs { margin-bottom: 0; }
+.doc-vault-container > .module-toolbar ~ * { margin-top: 4px; }
+.doc-vault-container > .module-toolbar ~ * ~ * { margin-top: 0; }
 
 /* Buttons */
 .doc-btn {
@@ -48,7 +54,7 @@
 /* Folders and Files groups */
 .doc-content {
   display: grid;
-  gap: 20px;
+  gap: 16px;
   min-width: 0;
 }
 
