@@ -124,8 +124,8 @@ export function TravelDashboard({ refreshKey, onTab, onOpenTrip, onOpenRestauran
       <p>Keep every trip, restaurant, dish and favorite place in one private place — then look back on where you’ve been,
         what you loved, and what to do again.</p>
       <div className="tx-welcome-actions">
-        <button type="button" className="primary-button" onClick={onAddVisit}><AddIcon />Add a restaurant visit</button>
-        <button type="button" className="secondary-button" onClick={onAddTrip}><AddIcon />Add a trip</button>
+        <button type="button" className="primary-button" onClick={onAddVisit}><AddIcon />Restaurant visit</button>
+        <button type="button" className="secondary-button" onClick={onAddTrip}><AddIcon />Trip</button>
       </div>
     </section>;
   }

@@ -47,7 +47,7 @@ function AddMenu({ onPick }) {
   }, []);
   const pick = (type) => { menu.current.open = false; onPick(type); };
   return <details className="tx-add-menu" ref={menu}>
-    <summary className="primary-button"><AddIcon />Add experience</summary>
+    <summary className="primary-button"><AddIcon />Experience</summary>
     <div className="tx-add-options" role="menu">
       <button type="button" role="menuitem" onClick={() => pick('visit')}><span aria-hidden="true">🍽</span>
         <span><strong>Restaurant visit</strong><small>Where you ate and how it was</small></span></button>

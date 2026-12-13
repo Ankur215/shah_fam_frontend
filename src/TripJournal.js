@@ -80,7 +80,7 @@ export default function TripJournal({ trips, isLoading, onOpen, onAdd, onToggleF
       <button type="button" className="secondary-button" aria-expanded={showFilters} onClick={() => setShowFilters((value) => !value)}>
         <FilterIcon />Filters{activeFilters ? ` (${activeFilters})` : ''}
       </button>
-      <button type="button" className="primary-button" onClick={onAdd}><AddIcon />Add trip</button>
+      <button type="button" className="primary-button" onClick={onAdd}><AddIcon />Trip</button>
     </div>
     {showFilters && <div className="tx-filters" role="group" aria-label="Trip filters">
       <label>Year<select value={filters.year} onChange={set('year')}><option value="">Any</option>
@@ -280,7 +280,7 @@ export function TripDetail({ tripId, trips, restaurants, companions, aiEnabled, 
     </header>
 
     <div className="tx-actions">
-      {canEdit && <button type="button" className="primary-button" onClick={() => setDialog({ type: 'day' })}><AddIcon />Add day</button>}
+      {canEdit && <button type="button" className="primary-button" onClick={() => setDialog({ type: 'day' })}><AddIcon />Day</button>}
       {canEdit && <button type="button" className="secondary-button" onClick={() => setDialog({ type: 'place' })}><AddIcon />Place</button>}
       {canEdit && <button type="button" className="secondary-button" onClick={() => setDialog({ type: 'meal' })}><AddIcon />Meal</button>}
       {canEdit && <button type="button" className="secondary-button" onClick={() => setDialog({ type: 'hotel' })}><AddIcon />Stay</button>}

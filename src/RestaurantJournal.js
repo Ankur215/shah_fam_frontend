@@ -128,7 +128,7 @@ export default function RestaurantJournal({
       {onNewFolder && <button type="button" className="secondary-button" onClick={onNewFolder}><AddIcon />New folder</button>}
       {view === 'wishlist'
         ? <button type="button" className="primary-button" onClick={onAddWishlist}><AddIcon />Restaurant to try</button>
-        : <button type="button" className="primary-button" onClick={() => onAdd()}><AddIcon />Add restaurant</button>}
+        : <button type="button" className="primary-button" onClick={() => onAdd()}><AddIcon />Restaurant</button>}
     </ModuleToolbar>
     {folderGroup}
     {/* The list's heading, with what it shows on the right, as Files in Documents. */}

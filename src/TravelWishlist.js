@@ -61,7 +61,7 @@ export default function TravelWishlist({ items, restaurants, onChanged, onPlanTr
     <section className="tx-panel" aria-labelledby="tx-wish-places">
       <div className="tx-panel-head">
         <h3 id="tx-wish-places">Places to go ({items.length})</h3>
-        <button type="button" className="primary-button" onClick={() => setDialog({ type: 'edit' })}><AddIcon />Add a place</button>
+        <button type="button" className="primary-button" onClick={() => setDialog({ type: 'edit' })}><AddIcon />Place</button>
       </div>
       {items.length === 0 ? <EmptyState compact icon="🌍" color="teal" title="Dream a little">
         Add destinations, attractions and experiences you want to have. Pin them to see them on your map.</EmptyState>
@@ -86,7 +86,7 @@ export default function TravelWishlist({ items, restaurants, onChanged, onPlanTr
     <section className="tx-panel" aria-labelledby="tx-wish-food">
       <div className="tx-panel-head">
         <h3 id="tx-wish-food">Restaurants to try ({toTry.length})</h3>
-        <button type="button" className="secondary-button" onClick={onAddRestaurant}><AddIcon />Add a restaurant</button>
+        <button type="button" className="secondary-button" onClick={onAddRestaurant}><AddIcon />Restaurant</button>
       </div>
       {toTry.length === 0 ? <p className="tx-help">Heard about a great place? Add it here — it moves to your journal when you visit.</p>
         : <ul className="tx-wish-list">{toTry.map((restaurant) => <li key={restaurant.id}>

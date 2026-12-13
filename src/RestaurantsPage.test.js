@@ -123,7 +123,7 @@ test('a restaurant added while a folder is open is saved in that folder, with it
   });
   render(<RestaurantsPage />);
   fireEvent.click(within(await screen.findByRole('navigation', { name: 'Restaurant folders' })).getByRole('button', { name: /NC/ }));
-  fireEvent.click(screen.getByRole('button', { name: 'Add restaurant' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Restaurant' }));
   const dialog = await screen.findByRole('dialog', { name: 'Add a restaurant visit' });
   expect(await within(dialog).findByRole('option', { name: 'NC' })).toBeInTheDocument();
   expect(within(dialog).getByRole('combobox', { name: /^Folder/ })).toHaveValue('3');
@@ -222,7 +222,7 @@ test('restaurants can be filed only in your folders or ones shared with you for 
     { ...NC, id: 5, name: 'Pune', isOwner: false, canManage: false, access: 'view', ownerName: 'Ravi' }];
   mockApi((url) => (url === '/api/travel/restaurant-folders' ? { data: folders } : undefined));
   render(<RestaurantsPage />);
-  fireEvent.click(await screen.findByRole('button', { name: 'Add restaurant' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Restaurant' }));
   const dialog = await screen.findByRole('dialog', { name: 'Add a restaurant visit' });
   expect(await within(dialog).findByRole('option', { name: 'Goa (Asha)' })).toBeInTheDocument();
   expect(within(dialog).getByRole('option', { name: 'NC' })).toBeInTheDocument();

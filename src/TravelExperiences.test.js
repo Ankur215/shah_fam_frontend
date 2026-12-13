@@ -14,7 +14,7 @@ test('a new family sees a welcome with ways to start', async () => {
   mockApi();
   render(<TravelExperiences />);
   expect(await screen.findByRole('heading', { name: 'Your family’s memory book for travel and food' })).toBeInTheDocument();
-  expect(screen.getByRole('button', { name: /Add a restaurant visit/ })).toBeInTheDocument();
+  expect(screen.getByRole('button', { name: 'Restaurant visit' })).toBeInTheDocument();
 });
 
 test('a search request opens its results and resetting the section clears the search', async () => {
@@ -39,7 +39,7 @@ test('adding a restaurant visit needs only a name and date, and saves the visit 
   });
 
   render(<TravelExperiences />);
-  fireEvent.click(await screen.findByText('Add experience'));
+  fireEvent.click(await screen.findByText('Experience'));
   fireEvent.click(screen.getByRole('menuitem', { name: /Restaurant visit/ }));
   const dialog = await screen.findByRole('dialog', { name: 'Add a restaurant visit' });
   fireEvent.change(within(dialog).getByPlaceholderText(/^Restaurant name/), { target: { value: 'Curry Leaf' } });
@@ -56,14 +56,14 @@ test('adding a restaurant visit needs only a name and date, and saves the visit 
 test('an unsaved trip comes back as a draft after closing the dialog', async () => {
   mockApi();
   render(<TravelExperiences />);
-  fireEvent.click(await screen.findByText('Add experience'));
+  fireEvent.click(await screen.findByText('Experience'));
   fireEvent.click(screen.getByRole('menuitem', { name: /Trip/ }));
   let dialog = await screen.findByRole('dialog', { name: 'Add a trip' });
   fireEvent.change(within(dialog).getByLabelText('Trip name'), { target: { value: 'Lake weekend' } });
   await waitFor(() => expect(window.localStorage.getItem('shahFamily.travel.draft.trip-new')).toContain('Lake weekend'));
   fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
 
-  fireEvent.click(screen.getByText('Add experience'));
+  fireEvent.click(screen.getByText('Experience'));
   fireEvent.click(screen.getByRole('menuitem', { name: /Trip/ }));
   dialog = await screen.findByRole('dialog', { name: 'Add a trip' });
   expect(within(dialog).getByLabelText('Trip name')).toHaveValue('Lake weekend');
@@ -139,7 +139,7 @@ test('a trip suggests the restaurant folder named after its destination', async 
     return undefined;
   });
   render(<TravelExperiences />);
-  fireEvent.click(await screen.findByText('Add experience'));
+  fireEvent.click(await screen.findByText('Experience'));
   fireEvent.click(screen.getByRole('menuitem', { name: /Trip/ }));
   const dialog = await screen.findByRole('dialog', { name: 'Add a trip' });
   fireEvent.change(within(dialog).getByLabelText(/Trip name/), { target: { value: 'Asheville weekend' } });
@@ -198,7 +198,7 @@ test('editing an older trip moves its highlights into favorite moments and keeps
 test('a new trip asks for companions, not a number of travelers', async () => {
   mockApi();
   render(<TravelExperiences />);
-  fireEvent.click(await screen.findByText('Add experience'));
+  fireEvent.click(await screen.findByText('Experience'));
   fireEvent.click(screen.getByRole('menuitem', { name: /Trip/ }));
   const dialog = await screen.findByRole('dialog', { name: 'Add a trip' });
   fireEvent.click(within(dialog).getByRole('button', { name: /More details/ }));
