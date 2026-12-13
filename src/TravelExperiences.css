@@ -445,6 +445,12 @@ button.tx-rank-row { cursor: pointer; }
   .tx-lightbox-stage { grid-template-columns: 1fr; }
   .tx-lightbox-nav { display: none; }
   .tx-card-grid { grid-template-columns: 1fr; }
+  /* Restaurant toolbar on phones: even rows instead of ragged wrapping. */
+  .tx-section .module-toolbar-search { max-width: none; }
+  .tx-section .module-toolbar-actions > * { flex: 1 1 calc(50% - 4px); justify-content: center; }
+  .tx-section .module-toolbar-actions > :is(.tx-segmented, .tx-inline-select) { flex-basis: 100%; }
+  .tx-section .module-toolbar-actions .tx-segmented button,
+  .tx-section .module-toolbar-actions .tx-inline-select select { flex: 1; }
 }
 
 /* Print / Save as PDF: only the open trip, without buttons. */

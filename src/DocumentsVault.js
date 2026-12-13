@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import './DocumentsVault.css';
-import './ModuleToolbar.css';
 import { formatDate } from './dates';
 import {
   AddIcon, DocumentIcon, DownloadIcon, EditIcon, FolderIcon, GridIcon, ListIcon, MoveIcon, ShareIcon, StarIcon, TabIcon, TrashIcon,

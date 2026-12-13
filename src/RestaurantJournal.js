@@ -2,6 +2,7 @@
 // restaurant's page with its full visit history.
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import EmptyState from './EmptyState';
+import ModuleToolbar from './ModuleToolbar';
 import ShareDialog from './Sharing';
 import { ConfirmDialog } from './MedicalDialogs';
 import { ActionIconButton, AddIcon, FilterIcon } from './icons';
@@ -77,7 +78,7 @@ export function RestaurantCard({ restaurant, onOpen, onToggleFavorite, onAddVisi
 }
 
 export default function RestaurantJournal({
-  restaurants, isLoading, onOpen, onAdd, onAddWishlist, onToggleFavorite, onTagClick, hidden, emptyState,
+  restaurants, isLoading, onOpen, onAdd, onAddWishlist, onToggleFavorite, onTagClick, hidden, emptyState, tagFilter,
 }) {
   const [filters, setFilters] = useState(EMPTY_FILTERS);
   const [sort, setSort] = usePersistentState('travel.restaurantSort', 'recent', (value) => SORTS.some((item) => item.id === value));
@@ -98,12 +99,8 @@ export default function RestaurantJournal({
   const activeFilters = Object.entries(filters).filter(([key, value]) => key !== 'query' && value).length;
 
   return <section hidden={hidden} aria-label="Restaurant journal" className="tx-section">
-    <div className="tx-toolbar">
-      <label className="search-box tx-search">
-        <span className="search-icon" aria-hidden="true">⌕</span>
-        <input type="search" aria-label="Search restaurants" placeholder="Search restaurants, dishes, reviews…"
-          value={filters.query} onChange={set('query')} />
-      </label>
+    <ModuleToolbar searchLabel="Search restaurants" searchPlaceholder="Search restaurants, dishes, reviews…"
+      query={filters.query} onQueryChange={(query) => setFilters((current) => ({ ...current, query }))}>
       <div className="tx-segmented" role="group" aria-label="Which restaurants">
         <button type="button" aria-pressed={view === 'journal'} onClick={() => setView('journal')}>Visited</button>
         <button type="button" aria-pressed={view === 'wishlist'} onClick={() => setView('wishlist')}>Want to try{wishlistCount ? ` (${wishlistCount})` : ''}</button>
@@ -119,7 +116,7 @@ export default function RestaurantJournal({
       {view === 'wishlist'
         ? <button type="button" className="primary-button" onClick={onAddWishlist}><AddIcon />Restaurant to try</button>
         : <button type="button" className="primary-button" onClick={() => onAdd()}><AddIcon />Add visit</button>}
-    </div>
+    </ModuleToolbar>
     {showFilters && <div className="tx-filters" role="group" aria-label="Restaurant filters">
       {['city', 'state', 'country', 'cuisine'].map((key) => <label key={key}>{key[0].toUpperCase() + key.slice(1)}
         <select value={filters[key]} onChange={set(key)}>
@@ -141,6 +138,7 @@ export default function RestaurantJournal({
       <label className="tx-check"><input type="checkbox" checked={filters.vegetarian} onChange={set('vegetarian')} />Vegetarian-friendly</label>
       <button type="button" className="tx-link-button" onClick={() => setFilters({ ...EMPTY_FILTERS, query: filters.query })}>Clear filters</button>
     </div>}
+    {tagFilter}
 
     {isLoading && !restaurants.length ? <SkeletonCards label="Loading restaurants…" />
       : shown.length ? <>

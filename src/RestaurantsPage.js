@@ -202,8 +202,7 @@ export default function RestaurantsPage({ onOpenTrip }) {
       companions={companions} backLabel={folder ? folder.name : 'Restaurants'} onBack={() => setDetailId(null)}
       onChanged={load} onDeleted={deleted} onOpenTrip={onOpenTrip} notify={notify} />
       : <>
-        <TagFilter tags={tags} selected={tag} onSelect={setTag} />
-        <RestaurantJournal restaurants={shown} isLoading={loading} onOpen={setDetailId} emptyState={emptyState}
+        <RestaurantJournal restaurants={shown} tagFilter={<TagFilter tags={tags} selected={tag} onSelect={setTag} />} isLoading={loading} onOpen={setDetailId} emptyState={emptyState}
           onAdd={(restaurant) => setDialog({ type: 'visit', restaurant })}
           onAddWishlist={() => setDialog({ type: 'restaurantWish' })}
           onToggleFavorite={toggleFavorite} onTagClick={setTag} />
