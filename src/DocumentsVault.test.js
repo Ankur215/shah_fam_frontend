@@ -43,7 +43,9 @@ test('create a folder, move a document, and upload directly into that folder', a
   fireEvent.click(move.getByRole('button', { name: 'Move' }));
   await waitFor(() => expect(api.updateDocument).toHaveBeenCalledWith(1, { folder_id: 2 }));
   await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
-  expect(screen.queryByRole('button', { name: 'Passport' })).toBeNull();
+  // All still lists the document, now labelled with its folder.
+  expect(screen.getByRole('button', { name: 'Passport' })).toBeVisible();
+  expect(screen.getByText(/in Personal$/)).toBeVisible();
   expect(screen.getByRole('button', { name: 'Personal' })).toHaveTextContent('1 item');
 
   fireEvent.click(screen.getByRole('button', { name: 'Personal' }));
@@ -188,7 +190,7 @@ test('the vault opens on the library, and folder breadcrumbs show the current lo
   render(<DocumentsVault />);
   expect(await screen.findByRole('heading', { name: /Folders/ })).toBeVisible();
   expect(screen.getByRole('heading', { name: /Files/ })).toBeVisible();
-  expect(screen.getByRole('button', { name: 'All' })).toHaveAttribute('aria-pressed', 'true');
+  expect(within(screen.getByRole('navigation', { name: 'Show' })).getByRole('button', { name: /^All/ })).toHaveAttribute('aria-pressed', 'true');
   expect(screen.queryByRole('navigation', { name: 'Folder path' })).toBeNull();
   fireEvent.click(screen.getByRole('button', { name: 'Personal' }));
   fireEvent.click(screen.getByRole('button', { name: 'Passports' }));
@@ -234,7 +236,7 @@ test('the Starred filter shows only starred documents, and All shows everything 
   expect(starred).toHaveAttribute('aria-pressed', 'true');
   expect(screen.getByRole('button', { name: 'Passport' })).toBeVisible();
   expect(screen.queryByRole('button', { name: 'Lease' })).toBeNull();
-  fireEvent.click(screen.getByRole('button', { name: 'All' }));
+  fireEvent.click(within(screen.getByRole('navigation', { name: 'Show' })).getByRole('button', { name: /^All/ }));
   expect(screen.getByRole('button', { name: 'Lease' })).toBeVisible();
 });
 
@@ -344,4 +346,25 @@ test('a folder is not deleted when the confirmation is cancelled', async () => {
   expect(api.deleteFolder).not.toHaveBeenCalled();
   expect(screen.getByRole('button', { name: 'Home' })).toBeVisible();
   confirm.mockRestore();
+});
+
+test('All lists every document across folders, and clicking All leaves the open folder', async () => {
+  api.fetchFolders.mockResolvedValue({ folders: [{ id: 2, name: 'Medical', parentFolderId: null }] });
+  api.fetchDocuments.mockResolvedValue({ documents: [
+    existingDocument, { ...existingDocument, id: 5, name: 'Lab report', folderId: 2 },
+  ], pagination: { pages: 1 } });
+  render(<DocumentsVault />);
+  expect(await screen.findByRole('button', { name: 'Lab report' })).toBeVisible();
+  expect(screen.getByRole('button', { name: 'Passport' })).toBeVisible();
+  expect(within(screen.getByRole('navigation', { name: 'Show' })).getByRole('button', { name: /^All/ })).toHaveTextContent('All(2)');
+
+  // Inside a folder only that folder's documents show.
+  fireEvent.click(screen.getByRole('button', { name: 'Medical' }));
+  expect(screen.getByRole('button', { name: 'Lab report' })).toBeVisible();
+  expect(screen.queryByRole('button', { name: 'Passport' })).toBeNull();
+
+  fireEvent.click(within(screen.getByRole('navigation', { name: 'Show' })).getByRole('button', { name: /^All/ }));
+  expect(screen.queryByRole('navigation', { name: 'Folder path' })).toBeNull();
+  expect(screen.getByRole('button', { name: 'Passport' })).toBeVisible();
+  expect(screen.getByRole('button', { name: 'Lab report' })).toBeVisible();
 });

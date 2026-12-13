@@ -24,7 +24,7 @@ function SharedTag({ item }) {
   return item.shareCount > 0 ? <span className="doc-shared-tag">Shared</span> : null;
 }
 
-// The filters above the library. Each narrows every folder at once.
+// The tabs above the library. "All" lists every document; the others narrow it.
 const FILTERS = [
   { id: 'all', label: 'All', icon: DocumentIcon, color: 'brown' },
   { id: 'starred', label: 'Starred', icon: StarIcon, color: 'amber' },
@@ -626,10 +626,14 @@ export default function DocumentsVault({ searchRequest = null }) {
       ? matchesFilter(folder, folder.isFavorite) && matchesQuery(folder.name)
       : folder.parentFolderId === currentFolderId))
     .sort(byStarThenName);
-  const shownDocuments = documents.filter((doc) => (isFiltering
-    ? matchesFilter(doc, doc.isStarred) && matchesQuery(doc.name)
-    : doc.folderId === currentFolderId));
+  // "All" with no folder open lists every document, each labelled with its folder.
+  const showsEveryDocument = isFiltering || !currentFolder;
+  const shownDocuments = documents.filter((doc) => {
+    if (isFiltering) return matchesFilter(doc, doc.isStarred) && matchesQuery(doc.name);
+    return showsEveryDocument || doc.folderId === currentFolderId;
+  });
   const filterCounts = {
+    all: documents.length,
     starred: documents.filter((doc) => doc.isStarred).length + folders.filter((folder) => folder.isFavorite).length,
     shared: documents.filter((doc) => doc.isOwner === false).length + folders.filter((folder) => folder.isOwner === false).length,
   };
@@ -722,7 +726,7 @@ export default function DocumentsVault({ searchRequest = null }) {
       <nav className="section-tabs" aria-label="Show">
         {FILTERS.map((item) => (
           <button key={item.id} type="button" className={filter === item.id ? 'active' : ''}
-            aria-pressed={filter === item.id} onClick={() => setFilter(item.id)}>
+            aria-pressed={filter === item.id} onClick={() => { setFilter(item.id); setCurrentFolderId(null); }}>
             <TabIcon icon={item.icon} color={item.color} />
             {item.label}
             {filterCounts[item.id] > 0 && <span className="section-tab-count">({filterCounts[item.id]})</span>}
@@ -768,7 +772,7 @@ export default function DocumentsVault({ searchRequest = null }) {
             <h2 id="doc-files-heading" className="doc-group-heading">Files <span>{shownDocuments.length}</span></h2>
             <ViewToggle viewMode={viewMode} onChange={setViewMode} />
           </div>
-          <DocumentLibrary documents={shownDocuments} folders={folders} showFolder={isFiltering} viewMode={viewMode}
+          <DocumentLibrary documents={shownDocuments} folders={folders} showFolder={showsEveryDocument} viewMode={viewMode}
             onDocumentClick={setPreviewDocument} actions={actions} />
         </section>}
         {!shownFolders.length && !shownDocuments.length && emptyState()}
