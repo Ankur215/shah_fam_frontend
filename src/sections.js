@@ -41,7 +41,7 @@ export const SECTIONS = [
     shortLabel: 'Household',
     title: 'Household',
     description: 'Keep milestones, the phone numbers your home relies on and the subscriptions you pay for, and share them with the people you choose.',
-    icon: '⚑',
+    icon: '🛋',
     color: 'purple',
     accessPages: ['milestones'],
     pages: ['milestones'],
