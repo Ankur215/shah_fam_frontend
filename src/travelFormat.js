@@ -35,12 +35,6 @@ export function stars(rating) {
   return '★'.repeat(rounded) + '☆'.repeat(Math.max(0, 5 - rounded));
 }
 
-export function ratingText(rating) {
-  if (rating === null || rating === undefined) return 'Not rated';
-  const value = Number(rating);
-  return `${Number.isInteger(value) ? value : value.toFixed(1)} out of 5`;
-}
-
 export function locationText(item, { withAddress = false } = {}) {
   if (!item) return '';
   const parts = [item.city, item.state, item.country].filter(Boolean);

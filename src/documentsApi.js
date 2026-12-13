@@ -9,7 +9,6 @@ import { uploadWithProgress } from './uploads';
 const DOCUMENTS_API = `${API_URL}/api/documents`;
 const FOLDERS_API = `${API_URL}/api/document-folders`;
 const CATEGORIES_API = `${API_URL}/api/document-categories`;
-const TAGS_API = `${API_URL}/api/document-tags`;
 
 // --- Document Operations ---
 
@@ -79,10 +78,6 @@ export async function updateFolder(folderId, data) {
   return apiJsonMutation(`${FOLDERS_API}/${folderId}`, 'PUT', data);
 }
 
-export async function deleteFolder(folderId) {
-  return apiJsonMutation(`${FOLDERS_API}/${folderId}`, 'DELETE', {});
-}
-
 // --- Category Operations ---
 
 export async function fetchCategories() {
@@ -91,14 +86,4 @@ export async function fetchCategories() {
 
 export async function createCategory(data) {
   return apiJsonMutation(CATEGORIES_API, 'POST', data);
-}
-
-// --- Tag Operations ---
-
-export async function fetchTags() {
-  return apiJson(TAGS_API);
-}
-
-export async function createTag(data) {
-  return apiJsonMutation(TAGS_API, 'POST', data);
 }

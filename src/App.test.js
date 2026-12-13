@@ -994,7 +994,21 @@ test('medical search opens the matching profile and Reports, but a later sidebar
   expect(tabs.getByRole('button', { name: 'Overview' })).toHaveAttribute('aria-pressed', 'true');
 });
 
-test.each([false, true])('habit search opens the matching %s archived view and does not hijack later Notes navigation', async (archived) => {
+test.each([
+  {
+    archived: false,
+    expectHabitShown: async () => {
+      expect(await screen.findByRole('textbox', { name: 'Habit Drink water' })).toBeVisible();
+      expect(screen.getByRole('list', { name: 'Health habits' })).toBeInTheDocument();
+    },
+  },
+  {
+    archived: true,
+    expectHabitShown: async () => {
+      expect(await screen.findByText('Drink water')).toBeInTheDocument();
+    },
+  },
+])('habit search opens the matching $archived archived view and does not hijack later Notes navigation', async ({ archived, expectHabitShown }) => {
   const habit = {
     id: 7, name: 'Drink water', description: '', group_name: 'Health', schedule_type: 'daily',
     schedule_days: [], start_date: '2020-01-01', is_archived: archived, completed_dates: [dateFromToday(0)],
@@ -1015,12 +1029,7 @@ test.each([false, true])('habit search opens the matching %s archived view and d
   const tabs = within(await screen.findByRole('navigation', { name: 'Habits sections' }));
   expect(tabs.getByRole('button', { name: archived ? 'Archived' : 'All Habits' })).toHaveAttribute('aria-current', 'page');
   expect(await screen.findByLabelText('Search habits')).toHaveValue('Drink water');
-  if (archived) {
-    expect(await screen.findByText('Drink water')).toBeInTheDocument();
-  } else {
-    expect(await screen.findByRole('textbox', { name: 'Habit Drink water' })).toBeVisible();
-    expect(screen.getByRole('list', { name: 'Health habits' })).toBeInTheDocument();
-  }
+  await expectHabitShown();
   fireEvent.click(sidebarButton('Family'));
   fireEvent.click(sidebarButton('Daily Planner'));
   expect(await findNotesMainTab('Notes')).toHaveAttribute('aria-current', 'page');
