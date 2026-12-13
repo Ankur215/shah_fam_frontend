@@ -152,6 +152,12 @@ export default function RestaurantJournal({
       </> : emptyState && !restaurants.length ? emptyState
       : restaurants.length && (filters.query || activeFilters)
         ? <EmptyState icon="⌕" title="No restaurants match">Try clearing a filter or searching for something else.</EmptyState>
+        // Counts include restaurants to try, which Visited hides: point to them.
+        : view === 'journal' && wishlistCount
+          ? <EmptyState icon="☆" color="orange" title="Nothing visited here yet"
+            action={<button type="button" className="secondary-button" onClick={() => setView('wishlist')}>
+              Show Want to try ({wishlistCount})</button>}>
+            {plural(wishlistCount, 'restaurant')} here {wishlistCount === 1 ? 'is' : 'are'} on your Want to try list.</EmptyState>
         : view === 'wishlist'
           ? <EmptyState icon="☆" color="orange" title="No restaurants on your list yet"
             action={<button type="button" className="primary-button" onClick={onAddWishlist}><AddIcon />Restaurant to try</button>}>

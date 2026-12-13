@@ -226,3 +226,14 @@ test('restaurants can be filed only in your folders or ones shared with you for 
   expect(within(dialog).getByRole('option', { name: 'NC' })).toBeInTheDocument();
   expect(within(dialog).queryByRole('option', { name: /Pune/ })).not.toBeInTheDocument();
 });
+
+test('a folder holding only restaurants to try points to Want to try instead of looking empty', async () => {
+  const toTry = { ...RESTAURANT, id: 11, name: 'Taco Spot', isWishlist: true, visitCount: 0, folderId: null };
+  mockApi((url) => (url === '/api/travel/restaurants' ? { data: [toTry] } : undefined));
+  render(<RestaurantsPage />);
+  fireEvent.click(await screen.findByRole('button', { name: /Not in a folder \(1\)/ }));
+  expect(await screen.findByText('1 restaurant here is on your Want to try list.')).toBeInTheDocument();
+  expect(screen.queryByText('Start your restaurant journal')).not.toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button', { name: 'Show Want to try (1)' }));
+  expect(await screen.findByRole('heading', { name: 'Taco Spot' })).toBeInTheDocument();
+});
