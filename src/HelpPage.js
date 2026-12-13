@@ -18,7 +18,7 @@ const SECTIONS = [
   { id: 'medical', access: 'medical', title: 'Medical', icon: '✚', color: 'red',
     text: 'Upload lab reports and other records, or type in readings. See results over time and print a visit summary. Medical records are always private unless you share them.' },
   { id: 'travel', access: 'travel', title: 'Travel & Experiences', icon: '✈', color: 'indigo',
-    text: 'Trips day by day, a map of everywhere you’ve been, a year in review, and a wishlist of places to go. A trip can link to a restaurant folder, and its page then lists the restaurants saved there.' },
+    text: 'Trips day by day, a map of everywhere you’ve been, insights for any year (printable as a keepsake), and a wishlist of places to go. A trip can link to a restaurant folder, and its page then lists the restaurants saved there.' },
   { id: 'restaurants', access: 'travel', title: 'Restaurants', icon: '🍽', color: 'orange',
     text: 'Every restaurant you’ve been to or want to try, with each visit, the dishes you ordered and your ratings. Save restaurants in your own folders, such as “NC”, and share a folder with the people you choose: they see every restaurant in it. Tag them (coffee, brunch, date night) to find them later: tap a tag to see every restaurant with it. Opens with the same access as Travel.' },
   { id: 'expenses', access: 'expenses', title: 'FinTrack', icon: '👛', color: 'yellow',

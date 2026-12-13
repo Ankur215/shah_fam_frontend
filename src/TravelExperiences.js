@@ -7,17 +7,16 @@ import './TravelExperiences.css';
 import FormDialog from './FormDialog';
 import UndoToast from './UndoToast';
 import {
-  AddIcon, CalendarIcon, DownloadIcon, MapIcon, OverviewIcon, PlaneIcon,
-  SettingsIcon, SparkleIcon, StarIcon, TabIcon, UploadIcon,
+  AddIcon, DownloadIcon, MapIcon, OverviewIcon, PlaneIcon,
+  SettingsIcon, StarIcon, TabIcon, UploadIcon,
 } from './icons';
 import usePersistentState from './persistentState';
 import { RestaurantDetail } from './RestaurantJournal';
 import { AddVisitDialog, RestaurantDialog } from './RestaurantDialogs';
 import TripJournal, { TripDetail } from './TripJournal';
 import { TripDialog } from './TripDialogs';
-import TravelAnalytics, { TravelDashboard } from './TravelAnalytics';
+import { TravelDashboard } from './TravelAnalytics';
 import TravelMap from './TravelMap';
-import TravelYearReview from './TravelYearReview';
 import TravelWishlist, { WishlistDialog } from './TravelWishlist';
 import { AiPanel } from './TravelAI';
 import { StarDisplay, TextField } from './TravelFields';
@@ -29,8 +28,6 @@ const TABS = [
   { id: 'dashboard', label: 'Overview', icon: OverviewIcon, color: 'indigo' },
   { id: 'trips', label: 'Trips', icon: PlaneIcon, color: 'blue' },
   { id: 'map', label: 'Map', icon: MapIcon, color: 'teal' },
-  { id: 'insights', label: 'Insights & AI', icon: SparkleIcon, color: 'purple' },
-  { id: 'review', label: 'Year in review', icon: CalendarIcon, color: 'amber' },
   { id: 'wishlist', label: 'Wishlist', icon: StarIcon, color: 'rose' },
 ];
 const RESULT_TYPES = { trip: ['🧳', 'Trip'], journal: ['📖', 'Journal'], place: ['📍', 'Place'], hotel: ['🏨', 'Hotel'],
@@ -321,15 +318,12 @@ const TravelExperiences = forwardRef(function TravelExperiences({
           onDeleted={(restaurant) => deleted('restaurant', restaurant)} onOpenTrip={openTrip} notify={notify} />
           : <>
             {tab === 'dashboard' && <TravelDashboard refreshKey={refreshKey} onTab={showTab} onOpenTrip={openTrip}
-              onOpenRestaurant={openRestaurant} onAddVisit={() => setDialog({ type: 'visit' })} onAddTrip={() => setDialog({ type: 'trip' })} />}
+              onOpenRestaurant={openRestaurant} onAddVisit={() => setDialog({ type: 'visit' })} onAddTrip={() => setDialog({ type: 'trip' })}
+              // AI is optional: it shows only once ANTHROPIC_API_KEY is set on the server.
+              ai={aiEnabled && <AiPanel enabled onOpenRecord={(ref) => open(ref.type, ref.id)} />} />}
             <TripJournal hidden={tab !== 'trips'} trips={trips} isLoading={loading} onOpen={openTrip}
               onAdd={() => setDialog({ type: 'trip' })} onToggleFavorite={toggleTripFavorite} />
             {tab === 'map' && <TravelMap refreshKey={refreshKey} onOpenTrip={openTrip} onOpenRestaurant={openRestaurant} />}
-            {tab === 'insights' && <div className="tx-stack">
-              <AiPanel enabled={aiEnabled} onOpenRecord={(ref) => open(ref.type, ref.id)} />
-              <TravelAnalytics refreshKey={refreshKey} onOpenTrip={openTrip} onOpenRestaurant={openRestaurant} />
-            </div>}
-            {tab === 'review' && <TravelYearReview refreshKey={refreshKey} onOpenTrip={openTrip} onOpenRestaurant={openRestaurant} />}
             {tab === 'wishlist' && <TravelWishlist items={wishlist} restaurants={restaurants} onChanged={refresh} notify={notify}
               onOpenRestaurant={openRestaurant} onAddRestaurant={() => setDialog({ type: 'restaurantWish' })}
               onPlanTrip={(item) => setDialog({ type: 'trip', preset: {

@@ -100,11 +100,28 @@ test('global search shows matches from every part of the journal', async () => {
   expect(screen.getByRole('status')).toHaveTextContent('1 result for “bear”');
 });
 
-test('AI insights explain how to turn them on when not configured', async () => {
-  mockApi();
-  window.localStorage.setItem('shahFamily.travel.tab', JSON.stringify('insights'));
+const SOME_ANALYTICS = { ...EMPTY_ANALYTICS, years: [2026], summary: { ...EMPTY_ANALYTICS.summary, trips: 1 },
+  travel: { ...EMPTY_ANALYTICS.travel, tripCount: 1 } };
+
+test('the overview has the insights too, with no AI panel until AI is turned on on the server', async () => {
+  mockApi((url) => (url.startsWith('/api/travel/analytics') ? { data: SOME_ANALYTICS } : undefined));
   render(<TravelExperiences />);
-  expect(await screen.findByText(/AI features are not turned on/)).toBeInTheDocument();
+  expect(await screen.findByRole('heading', { name: 'Recent experiences' })).toBeInTheDocument();
+  expect(screen.getByRole('heading', { name: /^Insights/ })).toBeInTheDocument();
+  expect(within(screen.getByRole('group', { name: 'Year' })).getByRole('button', { name: 'All time' }))
+    .toHaveAttribute('aria-pressed', 'true');
+  expect(within(screen.getByRole('navigation', { name: 'Travel sections' })).getAllByRole('button').map((tab) => tab.textContent))
+    .toEqual(['Overview', 'Trips', 'Map', 'Wishlist']);
+  expect(screen.queryByText(/AI features are not turned on/)).not.toBeInTheDocument();
+  expect(screen.queryByRole('heading', { name: /Ask your memories/ })).not.toBeInTheDocument();
+});
+
+test('with AI turned on, the overview offers to ask your memories', async () => {
+  mockApi((url) => (url === '/api/travel/ai/status' ? { data: { enabled: true, model: 'claude-opus-5-5' } }
+    : url.startsWith('/api/travel/analytics') ? { data: SOME_ANALYTICS } : undefined));
+  render(<TravelExperiences />);
+  expect(await screen.findByRole('heading', { name: /Ask your memories/ })).toBeInTheDocument();
+  expect(screen.getByRole('textbox', { name: 'Ask a question about your travels' })).toBeInTheDocument();
 });
 
 test('AI answers keep memories and outside suggestions apart', () => {

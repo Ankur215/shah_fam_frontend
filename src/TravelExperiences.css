@@ -640,36 +640,12 @@ button.tx-rank-row { cursor: pointer; }
 }
 .tx-popup-pick:hover { background: #f3f6f3; }
 
-/* Year in review */
-.tx-review-page { display: grid; gap: 16px; }
-.tx-review-cover {
-  display: grid; gap: 6px; padding: 30px 28px; border: 1px solid var(--family-border); border-radius: 12px;
-  background: radial-gradient(circle at 90% 10%, var(--family-soft), transparent 50%), linear-gradient(135deg, var(--family-tint), #fff 70%);
-}
-.tx-review-cover h2 { margin: 0; font: 500 clamp(34px, 6vw, 56px)/1 Georgia, serif; }
-.tx-review-cover p { margin: 0; color: #4b5a50; font-size: 15px; }
-.tx-review-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 10px; margin: 0; padding: 0; list-style: none; }
-.tx-review-stats li {
-  display: grid; gap: 2px; padding: 16px; border: 1px solid var(--family-border); border-radius: var(--tx-radius); background: #fff;
-  box-shadow: var(--tx-shadow); text-align: center;
-}
-.tx-review-stats strong { color: var(--family-heading); font: 600 34px/1.1 Georgia, serif; font-variant-numeric: tabular-nums; }
-.tx-review-stats span { color: var(--tx-muted); font-size: 13px; font-weight: 600; }
+/* "New in <year>" on the Insights page */
 .tx-review-firsts + .tx-review-firsts { margin-top: 12px; }
 .tx-review-firsts h4 { margin: 0; font-size: 13px; }
 .tx-review-line { margin: 12px 0 0; font-size: 14px; }
-.tx-review-feature {
-  display: flex; width: 100%; align-items: center; gap: 14px; padding: 0; border: 0; background: none; color: var(--family-text);
-  text-align: left; cursor: pointer;
-}
-.tx-review-feature > span:last-child { display: grid; gap: 4px; }
-.tx-review-feature strong { font: 600 18px/1.25 Georgia, serif; color: var(--family-heading); }
-.tx-review-feature-image { display: grid; flex: 0 0 auto; width: 120px; height: 90px; border-radius: 12px; object-fit: cover; place-items: center; font-size: 34px; }
-.tx-review-feature:hover strong { text-decoration: underline; }
-.tx-review-rank { display: grid; gap: 4px; margin: 0; padding: 0; list-style: none; }
 @media print {
   body.tx-printing .section-tabs { display: none !important; }
-  body.tx-printing .tx-review-stats li { box-shadow: none; }
 }
 
 /* Countries visited */
@@ -698,3 +674,4 @@ button.tx-rank-row { cursor: pointer; }
 .rf-folder-inside { align-items: center; }
 .tx-card-title h3 { flex: 1 1 auto; min-width: 0; }
 .rf-row-actions { display: flex; align-items: center; gap: 4px; }
+.rf-year-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }

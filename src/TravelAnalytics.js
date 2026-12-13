@@ -1,8 +1,10 @@
-// The Travel & Experiences dashboard and the analytics page. Every number
-// comes from /api/travel/analytics, which counts the family's own records.
+// The Travel & Experiences overview: what happened lately, then insights for
+// all time or one year. Every number comes from /api/travel/analytics, which
+// counts the family's own records.
 import { useEffect, useState } from 'react';
 import EmptyState from './EmptyState';
-import { AddIcon, BadgeGlyph } from './icons';
+import GroupHeader from './GroupHeader';
+import { AddIcon, BadgeGlyph, PrintIcon } from './icons';
 import { ColumnChart, RankBars, SplitBar } from './TravelCharts';
 import { StarDisplay } from './TravelFields';
 import { Lightbox, Thumb } from './TravelPhotos';
@@ -59,15 +61,17 @@ function BriefList({ items, onOpen, empty, metric }) {
   </ol>;
 }
 
-function useAnalytics(year, refreshKey) {
+// `skip` leaves out the request (when the caller already has the numbers).
+function useAnalytics(year, refreshKey, skip = false) {
   const [state, setState] = useState({ data: null, error: '', loading: true });
   useEffect(() => {
+    if (skip) return undefined;
     let current = true;
     setState((previous) => ({ ...previous, loading: true }));
     travelApi.analytics(year).then((data) => current && setState({ data, error: '', loading: false }))
       .catch((error) => current && setState({ data: null, error: error.message, loading: false }));
     return () => { current = false; };
-  }, [year, refreshKey]);
+  }, [year, refreshKey, skip]);
   return state;
 }
 
@@ -102,7 +106,7 @@ function OnThisDay({ refreshKey, onOpen }) {
   </section>;
 }
 
-export function TravelDashboard({ refreshKey, onTab, onOpenTrip, onOpenRestaurant, onAddVisit, onAddTrip, hidden }) {
+export function TravelDashboard({ refreshKey, onTab, onOpenTrip, onOpenRestaurant, onAddVisit, onAddTrip, hidden, ai }) {
   const { data, error, loading } = useAnalytics(null, refreshKey);
   const [photos, setPhotos] = useState([]);
   const [open, setOpen] = useState(null);
@@ -115,7 +119,7 @@ export function TravelDashboard({ refreshKey, onTab, onOpenTrip, onOpenRestauran
   if (hidden) return null;
   if (error) return <p className="error-message" role="alert">Could not load your travel dashboard. {error}</p>;
   if (loading && !data) return <SkeletonDashboard label="Loading your travels…" />;
-  const { summary, travel, restaurants, insights, recent } = data;
+  const { summary, recent } = data;
   const isEmpty = !summary.trips && !summary.restaurants && !data.recent.length;
 
   if (isEmpty) {
@@ -132,80 +136,47 @@ export function TravelDashboard({ refreshKey, onTab, onOpenTrip, onOpenRestauran
 
   const openRecent = (item) => (item.restaurantId ? onOpenRestaurant(item.restaurantId) : onOpenTrip(item.tripId));
   return <div className="tx-dashboard">
-    <SummaryTiles summary={summary} onTab={onTab} />
-    <OnThisDay refreshKey={refreshKey} onOpen={openRecent} />
+    {/* What happened lately (always all time); printing a year leaves it out. */}
+    <div className="tx-dashboard tx-no-print">
+      <SummaryTiles summary={summary} onTab={onTab} />
+      <OnThisDay refreshKey={refreshKey} onOpen={openRecent} />
+      <div className={photos.length ? 'tx-two-col' : ''}>
+        <section className="tx-panel" aria-labelledby="tx-recent-heading">
+          <h3 id="tx-recent-heading">Recent experiences</h3>
+          <ul className="tx-recent">
+            {recent.map((item) => <li key={`${item.type}-${item.id}`}>
+              <button type="button" className="tx-recent-row" onClick={() => openRecent(item)}>
+                <Thumb photoId={item.photoId} className="tx-brief-thumb" fallback={TYPE_ICONS[item.type]} />
+                <span className="tx-recent-text">
+                  <strong>{item.title}</strong>
+                  <span className="tx-help">{[item.subtitle, shortDate(item.date)].filter(Boolean).join(' · ')}</span>
+                </span>
+                {item.rating !== null && <StarDisplay rating={item.rating} label={item.title} />}
+              </button>
+            </li>)}
+          </ul>
+        </section>
 
-    <div className="tx-two-col">
-      <section className="tx-panel" aria-labelledby="tx-recent-heading">
-        <h3 id="tx-recent-heading">Recent experiences</h3>
-        <ul className="tx-recent">
-          {recent.map((item) => <li key={`${item.type}-${item.id}`}>
-            <button type="button" className="tx-recent-row" onClick={() => openRecent(item)}>
-              <Thumb photoId={item.photoId} className="tx-brief-thumb" fallback={TYPE_ICONS[item.type]} />
-              <span className="tx-recent-text">
-                <strong>{item.title}</strong>
-                <span className="tx-help">{[item.subtitle, shortDate(item.date)].filter(Boolean).join(' · ')}</span>
-              </span>
-              {item.rating !== null && <StarDisplay rating={item.rating} label={item.title} />}
-            </button>
-          </li>)}
-        </ul>
-      </section>
-      <InsightPanel insights={insights} />
-    </div>
-
-    {photos.length > 0 && <section className="tx-panel" aria-labelledby="tx-memories-heading">
-      <div className="tx-panel-head">
-        <h3 id="tx-memories-heading">Memories</h3>
-        <span className="tx-help">{plural(photos.length, 'photo')}</span>
+        {photos.length > 0 && <section className="tx-panel" aria-labelledby="tx-memories-heading">
+          <div className="tx-panel-head">
+            <h3 id="tx-memories-heading">Memories</h3>
+            <span className="tx-help">{plural(photos.length, 'photo')}</span>
+          </div>
+          <ul className="tx-mosaic">
+            {photos.slice(0, 12).map((photo, index) => <li key={photo.id}>
+              <button type="button" onClick={() => setOpen(index)} aria-label={`Open photo from ${photo.context.name}`}>
+                <img src={photoUrl(photo.id, true)} alt="" loading="lazy" />
+                <span className="tx-mosaic-label">{photo.context.name}</span>
+              </button>
+            </li>)}
+          </ul>
+          {open !== null && <Lightbox photos={photos} index={open} onIndex={setOpen} onClose={() => setOpen(null)}
+            contextLabel={(photo) => photo.context.name} />}
+        </section>}
       </div>
-      <ul className="tx-mosaic">
-        {photos.slice(0, 12).map((photo, index) => <li key={photo.id}>
-          <button type="button" onClick={() => setOpen(index)} aria-label={`Open photo from ${photo.context.name}`}>
-            <img src={photoUrl(photo.id, true)} alt="" loading="lazy" />
-            <span className="tx-mosaic-label">{photo.context.name}</span>
-          </button>
-        </li>)}
-      </ul>
-      {open !== null && <Lightbox photos={photos} index={open} onIndex={setOpen} onClose={() => setOpen(null)}
-        contextLabel={(photo) => photo.context.name} />}
-    </section>}
-
-    <div className="tx-two-col">
-      <section className="tx-panel" aria-labelledby="tx-travel-stats">
-        <h3 id="tx-travel-stats">Travel statistics</h3>
-        {travel.byYear.length > 0 && <ColumnChart title="Trips by year" valueLabel="trips"
-          data={travel.byYear.map((row) => ({ label: String(row.year), value: row.trips, detail: plural(row.days, 'travel day') }))} />}
-        {travel.domesticInternational ? <>
-          <h4 className="tx-subhead">Domestic vs international</h4>
-          <SplitBar title="Domestic vs international trips" parts={[
-            { label: 'Domestic', value: travel.domesticInternational.domestic },
-            { label: 'International', value: travel.domesticInternational.international },
-          ]} />
-          {travel.domesticInternational.unknown > 0 && <p className="tx-help">{plural(travel.domesticInternational.unknown, 'trip')} without a country.</p>}
-        </> : <p className="tx-help">Set your home country (Settings, top right of this page) to see domestic vs international trips.</p>}
-        {travel.topDestinations.length > 0 && <RankBars title="Most visited destinations" valueLabel="trips" limit={5}
-          items={travel.topDestinations.map((item) => ({ label: item.name, value: item.count, detail: item.years.join(', ') }))} />}
-        {travel.countries.length > 0 && <p className="tx-help">Countries: {travel.countries.map((item) => item.name).join(', ')}</p>}
-      </section>
-
-      <section className="tx-panel" aria-labelledby="tx-restaurant-stats">
-        <h3 id="tx-restaurant-stats">Restaurant statistics</h3>
-        <div className="tx-mini-stats">
-          <div><strong>{restaurants.restaurantCount}</strong><span>restaurants</span></div>
-          <div><strong>{restaurants.visitCount}</strong><span>visits</span></div>
-          <div><strong>{restaurants.averageRating ?? '—'}{restaurants.averageRating !== null && '★'}</strong><span>average rating</span></div>
-        </div>
-        {restaurants.cuisines.length > 0 && <RankBars title="Favorite cuisines" valueLabel="visits" limit={5}
-          items={restaurants.cuisines.map((item) => ({ label: item.name, value: item.count, detail: plural(item.restaurants, 'restaurant') }))} />}
-        <h4 className="tx-subhead">Best rated</h4>
-        <BriefList items={restaurants.topRated.slice(0, 3)} onOpen={(item) => onOpenRestaurant(item.id)}
-          empty="Rate your visits to see your best restaurants." metric={restaurantMetric} />
-        <h4 className="tx-subhead">Most visited</h4>
-        <BriefList items={restaurants.mostVisited.slice(0, 3)} onOpen={(item) => onOpenRestaurant(item.id)}
-          empty="No visits yet." metric={restaurantMetric} />
-      </section>
     </div>
+
+    <TravelAnalytics refreshKey={refreshKey} allTime={data} ai={ai} onOpenTrip={onOpenTrip} onOpenRestaurant={onOpenRestaurant} />
   </div>;
 }
 
@@ -217,28 +188,82 @@ function InsightPanel({ insights }) {
   </section>;
 }
 
-export default function TravelAnalytics({ refreshKey, onOpenTrip, onOpenRestaurant, hidden }) {
+// Prints the page (with one year picked, a keepsake of that year), without
+// the app's menus and buttons.
+function printPage() {
+  document.body.classList.add('tx-printing');
+  const done = () => { document.body.classList.remove('tx-printing'); window.removeEventListener('afterprint', done); };
+  window.addEventListener('afterprint', done);
+  window.print();
+  setTimeout(done, 1000);
+}
+
+// "All time" and the latest years as buttons; older years in a menu.
+const YEAR_BUTTONS = 5;
+function YearPicker({ years, year, onChange }) {
+  const recent = years.slice(0, YEAR_BUTTONS).map(String);
+  const earlier = years.slice(YEAR_BUTTONS).map(String);
+  return <>
+    <div className="tx-segmented" role="group" aria-label="Year">
+      <button type="button" aria-pressed={!year} onClick={() => onChange('')}>All time</button>
+      {recent.map((item) => <button type="button" key={item} aria-pressed={item === year} onClick={() => onChange(item)}>{item}</button>)}
+    </div>
+    {earlier.length > 0 && <label className="tx-inline-select">Earlier
+      <select value={earlier.includes(year) ? year : ''} onChange={(event) => onChange(event.target.value)}>
+        <option value="">Choose…</option>
+        {earlier.map((item) => <option key={item} value={item}>{item}</option>)}
+      </select></label>}
+  </>;
+}
+
+function ChipList({ label, items, limit = 12 }) {
+  if (!items.length) return null;
+  return <div className="tx-review-firsts">
+    <h4>{label}</h4>
+    <ul className="tx-chips">
+      {items.slice(0, limit).map((item) => <li key={item} className="tx-chip">{item}</li>)}
+      {items.length > limit && <li className="tx-chip">+{items.length - limit} more</li>}
+    </ul>
+  </div>;
+}
+
+// For one year: the countries, cities and restaurants that were new that year.
+function NewThisYear({ year, firsts }) {
+  if (!firsts || (!firsts.countries.length && !firsts.cities.length && !firsts.restaurants)) return null;
+  return <section className="tx-panel" aria-labelledby="tx-a-new">
+    <h3 id="tx-a-new"><span aria-hidden="true">✨ </span>New in {year}</h3>
+    <ChipList label={`First time in ${plural(firsts.countries.length, 'country', 'countries')}`} items={firsts.countries} />
+    <ChipList label={plural(firsts.cities.length, 'new city', 'new cities')} items={firsts.cities} />
+    {firsts.restaurants > 0 && <p className="tx-review-line">
+      Tried <strong>{plural(firsts.restaurants, 'restaurant')}</strong> for the first time.</p>}
+  </section>;
+}
+
+// Insights for all time or one year. `allTime` (the overview's numbers) saves
+// loading them again; `ai` is the optional "Ask your memories" panel.
+export default function TravelAnalytics({ refreshKey, onOpenTrip, onOpenRestaurant, hidden, allTime, ai }) {
   const [year, setYear] = useState('');
-  const { data, error, loading } = useAnalytics(year, refreshKey);
+  const fetched = useAnalytics(year, refreshKey, Boolean(allTime) && !year);
+  const { data, error, loading } = allTime && !year ? { data: allTime, error: '', loading: false } : fetched;
   if (hidden) return null;
   if (error) return <p className="error-message" role="alert">Could not load analytics. {error}</p>;
   if (!data) return <p className="tx-help" role="status">Calculating…</p>;
   const { travel, restaurants, summary, insights } = data;
   const nothing = !summary.trips && !summary.restaurants;
 
-  return <div className="tx-analytics" aria-busy={loading}>
-    <div className="tx-toolbar">
-      <label className="tx-inline-select">Period
-        <select value={year} onChange={(event) => setYear(event.target.value)}>
-          <option value="">All time</option>
-          {data.years.map((item) => <option key={item} value={item}>{item}</option>)}
-        </select>
-      </label>
-      <span className="tx-help">Calculated from {plural(summary.trips, 'trip')} and {plural(restaurants.visitCount, 'restaurant visit')}
-        {year ? ` in ${year}` : ''}.</span>
-    </div>
+  return <section className="tx-analytics" aria-busy={loading} aria-labelledby="tx-insights-title">
+    <GroupHeader id="tx-insights-title" title="Insights">
+      <span className="tx-no-print rf-year-controls"><YearPicker years={data.years} year={year} onChange={setYear} />
+        {year && !nothing && <button type="button" className="secondary-button" onClick={printPage}><PrintIcon />Print / Save as PDF</button>}
+      </span>
+    </GroupHeader>
+    {ai}
+    <p className="tx-help">Calculated from {plural(summary.trips, 'trip')} and {plural(restaurants.visitCount, 'restaurant visit')}
+      {year ? ` in ${year}` : ''}.</p>
     {nothing ? <EmptyState icon="📊" title={year ? `Nothing recorded in ${year}` : 'No data yet'}>
       Analytics are calculated from the trips and restaurant visits you add.</EmptyState> : <>
+      {/* Only once that year's numbers are in, not the last year's while loading. */}
+      {year && data.year === Number(year) && <NewThisYear year={year} firsts={data.firsts} />}
       <InsightPanel insights={insights} />
 
       <section className="tx-panel" aria-labelledby="tx-a-travel">
@@ -320,5 +345,5 @@ export default function TravelAnalytics({ refreshKey, onOpenTrip, onOpenRestaura
         </div>
       </section>
     </>}
-  </div>;
+  </section>;
 }

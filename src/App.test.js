@@ -153,7 +153,7 @@ test('orders the main sections consistently in navigation and introduction', asy
   expect(within(sections).getByRole('list', { name: 'Household parts' }).textContent)
     .toBe('✓ Milestones: available✓ Go-to Contacts: available✓ Subscriptions: available');
   expect(within(sections).getByRole('list', { name: 'Travel & Experiences parts' }).textContent)
-    .toBe('✓ Overview: available✓ Trips: available✓ Map: available✓ Insights & AI: available✓ Year in review: available'
+    .toBe('✓ Overview: available✓ Trips: available✓ Map: available'
       + '✓ Wishlist: available');
   // Restaurants opens with Travel access, and says so.
   expect(within(sections).getByText('Comes with Travel & Experiences access.')).toBeInTheDocument();
