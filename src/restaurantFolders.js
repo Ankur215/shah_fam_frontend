@@ -55,8 +55,18 @@ export function restaurantsIn(restaurants, folder, tag = '') {
   ));
 }
 
+// A folder's name, with its owner's when someone shared it with you.
+export function folderLabel(folder) {
+  return folder.ownerName ? `${folder.name} (${folder.ownerName})` : folder.name;
+}
+
+// Folders you can file things in: your own, and ones shared with you for editing.
+export function fileableFolders(folders) {
+  return folders.filter((folder) => folder.isOwner || folder.access === 'edit');
+}
+
 // The folder whose name matches a trip's destination, city or state, if any.
 export function suggestedFolder(folders, trip) {
   const places = [trip.destination, trip.city, trip.state].filter(Boolean).map((value) => value.trim().toLowerCase());
-  return folders.find((folder) => places.includes(folder.name.toLowerCase())) || null;
+  return fileableFolders(folders).find((folder) => places.includes(folder.name.toLowerCase())) || null;
 }

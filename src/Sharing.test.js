@@ -61,3 +61,22 @@ test('reports loading errors without claiming there are no accounts', async () =
   expect(await screen.findByRole('alert')).toHaveTextContent('Could not load sharing. Unavailable');
   expect(screen.queryByText('No other family accounts are available yet.')).not.toBeInTheDocument();
 });
+
+test('lists the people who see an item through its folder, list or section', async () => {
+  const people = [{ id: 1, name: 'Rohan', email: 'rohan@example.com' }];
+  global.fetch = jest.fn((url) => {
+    if (url.includes('/api/shares/inherited')) {
+      return response([{ user_id: 1, name: 'Rohan', permission: 'view', via: 'the “Smokies” folder' },
+        { user_id: 2, name: 'Mira', permission: 'edit', via: 'your whole Travel & Experiences section' }]);
+    }
+    if (url.includes('/api/shares')) return response([]);
+    return response(people);
+  });
+  render(<ShareDialog module="restaurant" itemType="item" item={{ id: 10 }} title="Share Diner" onClose={() => {}} />);
+  const section = await screen.findByRole('region', { name: 'Also shared through' });
+  expect(section).toHaveTextContent('Can view · through the “Smokies” folder');
+  expect(section).toHaveTextContent('Can edit · through your whole Travel & Experiences section');
+  expect(screen.getByText('Shared with 2 people')).toBeInTheDocument();
+  expect(global.fetch.mock.calls.map(([url]) => url))
+    .toContain('/api/shares/inherited?module=restaurant&item_type=item&item_id=10');
+});

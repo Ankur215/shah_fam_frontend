@@ -4,15 +4,16 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import './TravelExperiences.css';
 import FormDialog from './FormDialog';
 import UndoToast from './UndoToast';
+import ShareDialog from './Sharing';
 import { ConfirmDialog } from './MedicalDialogs';
-import { ActionIconButton, AddIcon } from './icons';
+import { ActionIconButton, AddIcon, DocumentIcon, FolderIcon, RestaurantIcon, ShareIcon, TabIcon } from './icons';
 import EmptyState from './EmptyState';
 import RestaurantJournal, { RestaurantDetail } from './RestaurantJournal';
 import { AddVisitDialog, RestaurantDialog } from './RestaurantDialogs';
 import { DialogActions, TextField } from './TravelFields';
 import { travelApi } from './travelApi';
 import { knownCompanions, plural } from './travelFormat';
-import { ALL_FOLDERS, UNFILED, restaurantTags, restaurantsIn, useRestaurantFolders } from './restaurantFolders';
+import { ALL_FOLDERS, UNFILED, folderLabel, restaurantTags, restaurantsIn, useRestaurantFolders } from './restaurantFolders';
 
 function FolderNameDialog({ folder, onSaved, onClose }) {
   const [name, setName] = useState(folder?.name || '');
@@ -41,11 +42,18 @@ function FolderNameDialog({ folder, onSaved, onClose }) {
   </FormDialog>;
 }
 
-function FolderTab({ folder, restaurants, selected, onSelect, icon }) {
+// Who sees a folder, for the line above its restaurants.
+function folderSharing(folder) {
+  if (!folder.isOwner) return `shared by ${folder.ownerName}${folder.access === 'view' ? ' (view only)' : ''}`;
+  return folder.shareCount ? `shared with ${plural(folder.shareCount, 'person', 'people')}` : 'only you';
+}
+
+function FolderTab({ folder, restaurants, selected, onSelect, icon, color }) {
   const active = selected === folder.id;
   return <button type="button" className={active ? 'active' : ''} aria-pressed={active} onClick={() => onSelect(folder.id)}>
-    <span aria-hidden="true">{icon}</span>
-    {folder.name} <span className="tx-help">({restaurantsIn(restaurants, folder.id).length})</span>
+    <TabIcon icon={icon} color={color} />
+    {folderLabel(folder)}
+    {' '}<span className="tx-help">({restaurantsIn(restaurants, folder.id).length})</span>
   </button>;
 }
 
@@ -61,12 +69,13 @@ function FolderBar({ folders, restaurants, selected, onSelect, onNew }) {
   }, [selected, folders]);
   return <div className="rf-navigation">
     <nav className="section-tabs" aria-label="Restaurant views">
-      <FolderTab folder={{ id: ALL_FOLDERS, name: 'All restaurants' }} icon="🍽" {...tabProps} />
-      <FolderTab folder={{ id: UNFILED, name: 'Not in a folder' }} icon="📄" {...tabProps} />
-      <button type="button" onClick={onNew}><AddIcon />New folder</button>
+      <FolderTab folder={{ id: ALL_FOLDERS, name: 'All restaurants' }} icon={RestaurantIcon} color="orange" {...tabProps} />
+      <FolderTab folder={{ id: UNFILED, name: 'Not in a folder' }} icon={DocumentIcon} color="slate" {...tabProps} />
+      <button type="button" onClick={onNew}><TabIcon icon={AddIcon} color="green" />New folder</button>
     </nav>
     {folders.length > 0 && <nav ref={folderRow} className="section-tabs section-subtabs rf-folder-tabs" aria-label="Restaurant folders">
-      {folders.map((folder) => <FolderTab key={folder.id} folder={folder} icon="📁" {...tabProps} />)}
+      {folders.map((folder) => <FolderTab key={folder.id} folder={folder} {...tabProps}
+        icon={folder.isOwner === false ? ShareIcon : FolderIcon} color={folder.isOwner === false ? 'teal' : 'amber'} />)}
     </nav>}
   </div>;
 }
@@ -179,8 +188,9 @@ export default function RestaurantsPage({ onOpenTrip }) {
     {folderError && <p className="error-message" role="alert">Could not load restaurant folders. {folderError}
       <button type="button" className="retry-button" onClick={reloadFolders}>Retry</button></p>}
     {folder && <div className="tx-actions">
-      <p className="tx-help">{plural(inFolder.length, 'restaurant')} in {folder.name} · shared with your family</p>
+      <p className="tx-help">{plural(inFolder.length, 'restaurant')} in {folder.name} · {folderSharing(folder)}</p>
       {folder.canManage && <>
+        <ActionIconButton action="share" label={`Share ${folder.name}`} onClick={() => setDialog({ type: 'shareFolder', folder })} />
         <ActionIconButton action="edit" label={`Rename ${folder.name}`} onClick={() => setDialog({ type: 'folder', folder })} />
         <ActionIconButton action="delete" label={`Delete ${folder.name}`} onClick={() => setDialog({ type: 'deleteFolder', folder })} />
       </>}
@@ -204,6 +214,10 @@ export default function RestaurantsPage({ onOpenTrip }) {
     {dialog?.type === 'restaurantWish' && <RestaurantDialog wishlist restaurants={restaurants} presetFolderId={presetFolderId}
       onSaved={(record, message) => saved(null, message)} onClose={() => setDialog(null)} />}
     {dialog?.type === 'folder' && <FolderNameDialog folder={dialog.folder} onSaved={folderSaved} onClose={() => setDialog(null)} />}
+    {dialog?.type === 'shareFolder' && <ShareDialog module="restaurant_folder" itemType="item" item={dialog.folder}
+      title={`Share ${dialog.folder.name}`} privateText="Only you can see this folder."
+      notice="People you share a folder with see every restaurant in it. With edit access they can change them and add their own."
+      onClose={() => { setDialog(null); reloadFolders(); load(); }} />}
     {dialog?.type === 'deleteFolder' && <ConfirmDialog title={`Delete the ${dialog.folder.name} folder?`} confirmLabel="Delete folder" danger
       onClose={() => setDialog(null)} onConfirm={async () => {
         await travelApi.deleteRestaurantFolder(dialog.folder.id);
@@ -213,7 +227,8 @@ export default function RestaurantsPage({ onOpenTrip }) {
         load();
         notify(`Deleted the “${dialog.folder.name}” folder.`);
       }}>
-      <p>The restaurants in it are kept and move to “Not in a folder”. Trips linked to it lose the link.</p>
+      <p>The restaurants in it are kept and move to “Not in a folder”. Trips linked to it lose the link, and people
+        you shared the folder with no longer see its restaurants.</p>
     </ConfirmDialog>}
 
     {notice && <UndoToast key={notice.id} message={notice.message} onUndo={notice.onUndo} onDismiss={() => setNotice(null)} />}

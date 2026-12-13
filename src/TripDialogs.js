@@ -8,7 +8,7 @@ import {
 } from './TravelFields';
 import { travelApi } from './travelApi';
 import { uploadAll, uploadSummary } from './TravelPhotos';
-import { suggestedFolder, useRestaurantFolders } from './restaurantFolders';
+import { fileableFolders, folderLabel, suggestedFolder, useRestaurantFolders } from './restaurantFolders';
 import {
   PLACE_CATEGORIES, TRANSPORTATION, TRIP_TYPES, fromTriState, toPayload, triState,
 } from './travelFormat';
@@ -72,7 +72,7 @@ function RestaurantFolderField({ form, onChange }) {
   const suggestion = form.restaurantFolderId ? null : suggestedFolder(folders, form);
   return <>
     <SelectField label="Restaurant folder" value={form.restaurantFolderId} onChange={onChange} placeholder="None"
-      options={folders.map((folder) => [String(folder.id), folder.name])}
+      options={fileableFolders(folders).map((folder) => [String(folder.id), folderLabel(folder)])}
       hint={error ? `Could not load folders: ${error}` : 'The trip page lists the restaurants saved in this folder.'} />
     {suggestion && <p className="tx-help" role="status">
       <button type="button" className="tx-link-button" onClick={() => onChange(String(suggestion.id))}>

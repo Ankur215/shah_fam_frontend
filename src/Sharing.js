@@ -31,6 +31,18 @@ function itemShareApi(module, itemType, itemId) {
 }
 
 // Sharing for every habit you own in one habit group.
+// Who sees an item through its folder, list or section. Only the owner may
+// see it; for anyone else (or if it fails) the dialog just shows the item's
+// own sharing, since this list is extra information.
+async function inheritedShares(module, itemType, itemId) {
+  try {
+    const rows = await apiJson(`${SHARES_ENDPOINT}/inherited?module=${module}&item_type=${itemType}&item_id=${itemId}`);
+    return Array.isArray(rows) ? rows : [];
+  } catch {
+    return [];
+  }
+}
+
 export function habitGroupShareApi(groupName) {
   const group = encodeURIComponent(groupName);
   return {
@@ -62,9 +74,14 @@ export function sectionShareApi(section) {
 
 // Share sheet: people you add can view or edit, and you can change or stop each
 // person's access. Pass `api` to share something other than a single item.
-function ShareDialog({ module, itemType, item, api: customApi, title, onClose, privateText = 'Only you can see this.', viewOnly = false, notice }) {
+// For a single item it also lists everyone who sees it without its own share:
+// through the folder or list it is in, or the owner's whole section.
+function ShareDialog({
+  module, itemType, item, api: customApi, title, onClose, privateText = 'Only you can see this.', viewOnly = false, notice,
+}) {
   const [people, setPeople] = useState([]);
   const [shares, setShares] = useState([]);
+  const [folderShares, setFolderShares] = useState([]);
   const [selectedIds, setSelectedIds] = useState([]);
   const [permission, setPermission] = useState('view');
   const [error, setError] = useState('');
@@ -83,6 +100,7 @@ function ShareDialog({ module, itemType, item, api: customApi, title, onClose, p
       ]);
       setPeople(nextPeople);
       setShares(nextShares);
+      setFolderShares(customApi ? [] : await inheritedShares(module, itemType, item.id));
       setLoaded(true);
       setError('');
     } catch (err) {
@@ -128,9 +146,10 @@ function ShareDialog({ module, itemType, item, api: customApi, title, onClose, p
 
   const sharedIds = new Set(shares.map((share) => share.user_id));
   const available = people.filter((person) => !sharedIds.has(person.id));
+  const everyone = new Set([...sharedIds, ...folderShares.map((share) => share.user_id)]);
 
   return <FormDialog title={title} description={loaded
-    ? (shares.length ? `Shared with ${shares.length} ${shares.length === 1 ? 'person' : 'people'}` : privateText)
+    ? (everyone.size ? `Shared with ${everyone.size} ${everyone.size === 1 ? 'person' : 'people'}` : privateText)
     : undefined}
     onClose={onClose} isBusy={busy}>
     <div className="share-sheet">
@@ -158,6 +177,17 @@ function ShareDialog({ module, itemType, item, api: customApi, title, onClose, p
         </ul>
       </section>
 
+      {folderShares.length > 0 && <section className="share-section" aria-label="Also shared through">
+        <h3>Also shared through</h3>
+        <ul className="share-list">
+          {folderShares.map((share) => <li className="share-person" key={`${share.via}-${share.user_id}`}>
+            <span className="share-avatar" aria-hidden="true">{initials(share.name)}</span>
+            <span className="share-name">{share.name}
+              <small>{share.permission === 'edit' ? 'Can edit' : 'Can view'} · through {share.via}</small></span>
+          </li>)}
+        </ul>
+        <p className="nr-help">Change these where they were shared: the folder, the list, or Sharing.</p>
+      </section>}
       <section className="share-section" aria-label="Add people">
         <h3>Add people</h3>
         {people.length === 0

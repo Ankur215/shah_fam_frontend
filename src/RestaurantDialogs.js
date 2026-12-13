@@ -9,7 +9,7 @@ import {
 import { travelApi } from './travelApi';
 import { uploadAll, uploadSummary } from './TravelPhotos';
 import { localDateString } from './dates';
-import { restaurantTags, tagsOf, useRestaurantFolders } from './restaurantFolders';
+import { fileableFolders, folderLabel, restaurantTags, tagsOf, useRestaurantFolders } from './restaurantFolders';
 import {
   OCCASIONS, PRICE_LABELS, RATING_PARTS, dateRange, fromTriState, locationText, parsePlaceLink, shortDate, toPayload, triState,
 } from './travelFormat';
@@ -133,11 +133,12 @@ function VisitFields({ form, set, trips, companions, part = 'all' }) {
 // Which family folder the restaurant is saved in, such as "NC".
 function FolderField({ value, onChange }) {
   const { folders, error } = useRestaurantFolders();
-  const options = folders.map((folder) => [String(folder.id), folder.name]);
+  const options = fileableFolders(folders).map((folder) => [String(folder.id), folderLabel(folder)]);
   // Keep a saved folder selectable while the list is loading.
   if (value && !options.some(([id]) => id === value)) options.push([value, 'Current folder']);
   return <SelectField label="Folder" value={value} onChange={onChange} placeholder="No folder" options={options}
-    hint={error ? `Could not load folders: ${error}` : 'Group restaurants by place, such as “NC”.'} />;
+    hint={error ? `Could not load folders: ${error}`
+      : 'Group restaurants by place, such as “NC”. Anyone you share the folder with sees the restaurants in it.'} />;
 }
 
 function RestaurantFields({ form, set, setMany, showAll, canChangePrivacy = true, tagSuggestions = [] }) {

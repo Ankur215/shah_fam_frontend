@@ -1,8 +1,13 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import RestaurantsPage from './RestaurantsPage';
+
 import { RESTAURANT, mockApi, visit } from './travelTestFixtures';
 
-const NC = { id: 3, name: 'NC', canManage: true };
+jest.mock('./Sharing', () => ({ __esModule: true, default: ({ module, item, title }) => (
+  <div role="dialog" aria-label={title}>{module}:{item.id}</div>
+) }));
+
+const NC = { id: 3, name: 'NC', canManage: true, isOwner: true, access: 'edit', ownerName: null, shareCount: 0 };
 const BEAN = { ...RESTAURANT, id: 6, name: 'Bean There', cuisine: 'Cafe', folderId: 3, tags: ['coffee'] };
 const DINER = { ...RESTAURANT, id: 7, name: 'Night Diner', cuisine: 'American', folderId: null, tags: ['late night', 'Coffee'] };
 
@@ -66,7 +71,7 @@ test('folders show their restaurants, with counts and an unfiled view', async ()
 
   fireEvent.click(await folderBar().findByRole('button', { name: /NC \(1\)/ }));
   expect(cardNames()).toEqual(['Bean There']);
-  expect(screen.getByText('1 restaurant in NC · shared with your family')).toBeInTheDocument();
+  expect(screen.getByText('1 restaurant in NC · only you')).toBeInTheDocument();
 
   fireEvent.click(viewBar().getByRole('button', { name: /Not in a folder \(2\)/ }));
   expect(cardNames().sort()).toEqual(['Night Diner', 'Pasta House']);
@@ -89,7 +94,7 @@ test('a tag shows every restaurant with it, ignoring case', async () => {
 });
 
 test('creating a folder saves it and opens it, empty', async () => {
-  const MADE = { id: 8, name: 'Goa', canManage: true };
+  const MADE = { ...NC, id: 8, name: 'Goa' };
   let folders = [NC];
   const calls = mockRestaurants((url, method) => {
     if (url === '/api/travel/restaurant-folders' && method === 'POST') { folders = [NC, MADE]; return { data: MADE, status: 201 }; }
@@ -145,12 +150,15 @@ test('deleting a folder asks first and keeps its restaurants', async () => {
   expect(await screen.findByText('Deleted the “NC” folder.')).toBeInTheDocument();
 });
 
-test('someone else’s folder can be used but not renamed or deleted', async () => {
-  mockApi((url) => (url === '/api/travel/restaurant-folders' ? { data: [{ ...NC, canManage: false }] } : undefined));
+test('a folder shared with you shows its owner and cannot be shared, renamed or deleted', async () => {
+  const shared = { ...NC, canManage: false, isOwner: false, access: 'view', ownerName: 'Asha' };
+  mockApi((url) => (url === '/api/travel/restaurant-folders' ? { data: [shared] } : undefined));
   render(<RestaurantsPage />);
-  fireEvent.click(within(await screen.findByRole('navigation', { name: 'Restaurant folders' })).getByRole('button', { name: /NC/ }));
-  expect(screen.queryByRole('button', { name: 'Rename NC' })).not.toBeInTheDocument();
-  expect(screen.queryByRole('button', { name: 'Delete NC' })).not.toBeInTheDocument();
+  fireEvent.click(within(await screen.findByRole('navigation', { name: 'Restaurant folders' }))
+    .getByRole('button', { name: /NC \(Asha\)/ }));
+  expect(screen.getByText(/shared by Asha \(view only\)/)).toBeInTheDocument();
+  ['Share NC', 'Rename NC', 'Delete NC'].forEach((name) =>
+    expect(screen.queryByRole('button', { name })).not.toBeInTheDocument());
 });
 
 test('a visit’s trip opens in Travel', async () => {
@@ -196,4 +204,25 @@ test('a type of restaurant saved before tags shows as a tag, and is saved as one
 
   await waitFor(() => expect(calls.some((call) => call.method === 'PUT')).toBe(true));
   expect(calls.find((call) => call.method === 'PUT').body).toMatchObject({ category: '', tags: ['coffee', 'cafe'] });
+});
+
+test('the owner shares a folder with chosen people from the folder bar', async () => {
+  mockApi((url) => (url === '/api/travel/restaurant-folders' ? { data: [{ ...NC, shareCount: 2 }] } : undefined));
+  render(<RestaurantsPage />);
+  fireEvent.click(within(await screen.findByRole('navigation', { name: 'Restaurant folders' })).getByRole('button', { name: /NC/ }));
+  expect(screen.getByText(/shared with 2 people/)).toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button', { name: 'Share NC' }));
+  expect(await screen.findByRole('dialog', { name: 'Share NC' })).toHaveTextContent('restaurant_folder:3');
+});
+
+test('restaurants can be filed only in your folders or ones shared with you for editing', async () => {
+  const folders = [NC, { ...NC, id: 4, name: 'Goa', isOwner: false, canManage: false, access: 'edit', ownerName: 'Asha' },
+    { ...NC, id: 5, name: 'Pune', isOwner: false, canManage: false, access: 'view', ownerName: 'Ravi' }];
+  mockApi((url) => (url === '/api/travel/restaurant-folders' ? { data: folders } : undefined));
+  render(<RestaurantsPage />);
+  fireEvent.click(await screen.findByRole('button', { name: 'Add visit' }));
+  const dialog = await screen.findByRole('dialog', { name: 'Add a restaurant visit' });
+  expect(await within(dialog).findByRole('option', { name: 'Goa (Asha)' })).toBeInTheDocument();
+  expect(within(dialog).getByRole('option', { name: 'NC' })).toBeInTheDocument();
+  expect(within(dialog).queryByRole('option', { name: /Pune/ })).not.toBeInTheDocument();
 });

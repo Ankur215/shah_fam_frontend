@@ -133,7 +133,7 @@ test('restaurants have their own page: the overview tile opens it instead of a T
 
 test('a trip suggests the restaurant folder named after its destination', async () => {
   const calls = mockApi((url, method) => {
-    if (url === '/api/travel/restaurant-folders') return { data: [{ id: 3, name: 'Asheville', canManage: true }] };
+    if (url === '/api/travel/restaurant-folders') return { data: [{ id: 3, name: 'Asheville', canManage: true, isOwner: true, access: 'edit' }] };
     if (url === '/api/travel/trips' && method === 'POST') return { data: { ...TRIP, restaurantFolderId: 3 }, status: 201 };
     if (url === '/api/travel/trips/1') return { data: { ...TRIP, restaurantFolderId: 3 } };
     return undefined;
@@ -156,7 +156,7 @@ test('a trip suggests the restaurant folder named after its destination', async 
 test('a trip page lists the restaurants saved in its folder', async () => {
   const filed = { ...RESTAURANT, id: 6, name: 'Bean There', folderId: 3, tags: ['coffee'] };
   mockApi((url) => {
-    if (url === '/api/travel/restaurant-folders') return { data: [{ id: 3, name: 'NC', canManage: true }] };
+    if (url === '/api/travel/restaurant-folders') return { data: [{ id: 3, name: 'NC', canManage: true, isOwner: true, access: 'edit' }] };
     if (url === '/api/travel/trips') return { data: [{ ...TRIP, restaurantFolderId: 3 }] };
     if (url === '/api/travel/restaurants') return { data: [RESTAURANT, filed] };
     if (url === '/api/travel/trips/1') return { data: { ...TRIP, restaurantFolderId: 3 } };
