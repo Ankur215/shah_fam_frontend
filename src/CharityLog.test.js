@@ -177,7 +177,11 @@ test('saves a charity record with amount, activity, and notes in order', async (
   expect(first.querySelector('.charity-record-metrics')).toHaveTextContent('$25.50');
   expect(first.querySelector('.charity-record-notes')).toHaveTextContent('Family volunteer day');
   // The work-type icon sits beside the details.
-  expect(first.querySelector('.charity-record-icon')).toHaveTextContent('🤝');
+  // Volunteering: a drawn people icon on its blue badge, not a colour emoji.
+  const icon = first.querySelector('.charity-record-icon');
+  expect(icon).toHaveClass('icon-badge-blue');
+  expect(icon.querySelector('svg')).not.toBeNull();
+  expect(icon).not.toHaveTextContent('🤝');
   expect(
     [...first.querySelector('.charity-record-body').children].map((element) => element.className)
   ).toEqual([

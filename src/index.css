@@ -71,6 +71,10 @@ span.icon-badge, i.icon-badge {
 .icon-badge-rose, .section-tabs button:has(.icon-badge-rose) { --icon-badge-color: #c2416b; }
 .icon-badge-purple, .section-tabs button:has(.icon-badge-purple) { --icon-badge-color: #7c4dcc; }
 .icon-badge-gray, .section-tabs button:has(.icon-badge-gray) { --icon-badge-color: #6b7570; }
+/* Go-to Contacts (phone calls) and Gifts (gift wrap), so neither shares a
+   color with another section. */
+.icon-badge-cyan, .section-tabs button:has(.icon-badge-cyan) { --icon-badge-color: #0e8aa8; }
+.icon-badge-fuchsia, .section-tabs button:has(.icon-badge-fuchsia) { --icon-badge-color: #b03fc0; }
 
 /* Shared empty state (see EmptyState.js). */
 .empty-panel { display: grid; justify-items: center; gap: 6px; padding: 34px 16px; text-align: center; }

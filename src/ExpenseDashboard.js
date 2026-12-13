@@ -10,6 +10,7 @@ import { IncomeExpenseChart } from './ExpenseCharts';
 import { RankBars } from './TravelCharts';
 import { formatDate } from './dates';
 import { formatMoney } from './money';
+import { BadgeGlyph } from './icons';
 import {
   EXPENSES_COLOR, EXPENSES_ICON, KINDS, fetchSummary, monthLabel, monthRange, shiftMonth, thisMonth,
 } from './expensesApi';
@@ -55,7 +56,7 @@ export const periodRange = (period) => (period.type === 'range' ? { from: period
 // serif figure): it opens the matching list, or is a plain figure when it mixes kinds.
 function Card({ label, value, detail, change, glyph, color, tone, onClick }) {
   const body = <>
-    <span className={`charity-summary-icon icon-badge icon-badge-${color}`} aria-hidden="true">{glyph}</span>
+    <span className={`charity-summary-icon icon-badge icon-badge-${color}`} aria-hidden="true"><BadgeGlyph glyph={glyph} /></span>
     <span className="exp-card-text">
       <span className="summary-label exp-card-label">{label}</span>
       <strong className={`exp-card-value${tone ? ` exp-card-${tone}` : ''}`}>{value}</strong>

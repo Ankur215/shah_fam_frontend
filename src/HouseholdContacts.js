@@ -10,7 +10,7 @@ import ShareDialog from './Sharing';
 
 const endpoint = `${API_URL}/api/household-contacts`;
 
-export const CONTACTS_TAB = { label: 'Go-to Contacts', icon: '☎', color: 'teal' };
+export const CONTACTS_TAB = { label: 'Go-to Contacts', icon: '☎', color: 'cyan' };
 
 // The usual categories. "Custom category…" lets the person name their own;
 // categories they have used before are offered again after these.
@@ -209,7 +209,7 @@ export default function HouseholdContacts({ canEdit = true, searchRequest }) {
           {shown.map((item) => {
             const ownerIndex = owned.findIndex((contact) => contact.id === item.id);
             return <article className="important-date-row contact-row" key={item.id}>
-              <span className="important-date-icon icon-badge icon-badge-teal" aria-hidden="true">{CONTACTS_TAB.icon}</span>
+              <span className={`important-date-icon icon-badge icon-badge-${CONTACTS_TAB.color}`} aria-hidden="true">{CONTACTS_TAB.icon}</span>
               <div className="important-date-details">
                 <div className="important-date-label">
                   <strong className="important-date-title">{item.name}</strong>

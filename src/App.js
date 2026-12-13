@@ -1140,7 +1140,7 @@ function App() {
             activeExtra={activePage === 'expenses' ? null : activePage}
             onExtraTab={(id) => navigateTo(id || 'expenses')}
             extraTabs={[
-              hasGiftsPageAccess && { id: 'gifts', label: 'Gifts', glyph: '🎁', color: 'orange', content: (
+              hasGiftsPageAccess && { id: 'gifts', label: 'Gifts', glyph: '🎁', color: 'fuchsia', content: (
                 <GiftLog
                   familyMembers={members}
                   searchRequest={searchRequest?.section === 'gifts' ? searchRequest : null}

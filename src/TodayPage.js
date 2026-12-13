@@ -8,6 +8,7 @@ import { isDoneOn, isHabitDue } from './habits';
 import { nextDate } from './ImportantDates';
 import { memberFullName } from './members';
 import { REMINDERS_ICON_COLOR } from './sections';
+import { BadgeGlyph } from './icons';
 
 const DAY = 86400000;
 const UPCOMING_DAYS = 30;
@@ -87,7 +88,7 @@ function useTodayData(access, today) {
 function Card({ icon, color, title, action, onAction, children }) {
   return <section className="today-card" aria-label={title}>
     <header className="today-card-head">
-      <span className={`today-card-icon icon-badge icon-badge-${color}`} aria-hidden="true">{icon}</span>
+      <span className={`today-card-icon icon-badge icon-badge-${color}`} aria-hidden="true"><BadgeGlyph glyph={icon} /></span>
       <h2>{title}</h2>
       {action && <button type="button" className="today-card-link" onClick={onAction}>{action} ›</button>}
     </header>

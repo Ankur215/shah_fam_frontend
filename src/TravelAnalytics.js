@@ -2,7 +2,7 @@
 // comes from /api/travel/analytics, which counts the family's own records.
 import { useEffect, useState } from 'react';
 import EmptyState from './EmptyState';
-import { AddIcon } from './icons';
+import { AddIcon, BadgeGlyph } from './icons';
 import { ColumnChart, RankBars, SplitBar } from './TravelCharts';
 import { StarDisplay } from './TravelFields';
 import { Lightbox, Thumb } from './TravelPhotos';
@@ -26,7 +26,7 @@ export function SummaryTiles({ summary, onTab }) {
   return <div className="tx-stat-grid" role="list" aria-label="Summary">
     {SUMMARY_TILES.map(([key, label, icon, color, tab]) => <button type="button" role="listitem" key={key} className="tx-stat"
       onClick={() => onTab(tab)}>
-      <span className={`tx-stat-icon icon-badge icon-badge-${color}`} aria-hidden="true">{icon}</span>
+      <span className={`tx-stat-icon icon-badge icon-badge-${color}`} aria-hidden="true"><BadgeGlyph glyph={icon} /></span>
       <span className="tx-stat-text">
         <span className="tx-stat-label">{label}</span>
         <strong className="tx-stat-value">{summary[key].toLocaleString()}</strong>

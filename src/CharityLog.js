@@ -64,7 +64,7 @@ function CharityRecordEntry({
   const members = memberNames(record.familyMemberIds, familyMembers);
   return (
     <article className="charity-record">
-      <span className={`charity-record-icon icon-badge icon-badge-${type.color}`} aria-hidden="true">{type.icon}</span>
+      <span className={`charity-record-icon icon-badge icon-badge-${type.color}`} aria-hidden="true"><BadgeGlyph glyph={type.icon} /></span>
       <div className="charity-record-body">
         <header className="charity-record-top">
           <div>

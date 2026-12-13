@@ -7,7 +7,7 @@
 import { useEffect, useState } from 'react';
 import EmptyState from './EmptyState';
 import { periodRange } from './ExpenseDashboard';
-import { ActionIconButton, AddIcon, DownloadIcon } from './icons';
+import { ActionIconButton, AddIcon, DownloadIcon, BadgeGlyph } from './icons';
 // The list uses the same look as Gifts and Charity: summary cards, a search
 // toolbar panel, and record cards.
 import './Giving.css';
@@ -145,7 +145,7 @@ export default function TransactionList({
     {/* The same summary cards as Gifts and Charity. */}
     {result && view !== 'calendar' && <div className="charity-summary exp-summary" role="group" aria-label={`${meta.plural} summary`}>
       <div>
-        <span className={`charity-summary-icon icon-badge icon-badge-${badge.color}`} aria-hidden="true">{badge.glyph}</span>
+        <span className={`charity-summary-icon icon-badge icon-badge-${badge.color}`} aria-hidden="true"><BadgeGlyph glyph={badge.glyph} /></span>
         <div>
           <span className="summary-label">{meta.plural.toUpperCase()}{filters.q ? ' · ALL DATES' : isSearching ? ' (FILTERED)' : ''}</span>
           <strong>{total}</strong>
@@ -267,7 +267,7 @@ function TransactionEntry({ item, kind, meta, onOpen, onEdit, onDelete, onShare 
   return <article className="charity-record exp-record" role="listitem">
     {/* A category's own symbol sits on a plain circle; without one, the kind's coloured badge. */}
     {item.categoryIcon ? <span className="gift-record-icon exp-record-icon" aria-hidden="true">{item.categoryIcon}</span>
-      : <span className={`charity-record-icon icon-badge icon-badge-${badge.color}`} aria-hidden="true">{badge.glyph}</span>}
+      : <span className={`charity-record-icon icon-badge icon-badge-${badge.color}`} aria-hidden="true"><BadgeGlyph glyph={badge.glyph} /></span>}
     <div className="charity-record-body">
       <header className="charity-record-top">
         <div>

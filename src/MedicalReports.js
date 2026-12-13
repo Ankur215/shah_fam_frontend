@@ -7,7 +7,7 @@ import './MedicalReports.css';
 import EmptyState from './EmptyState';
 import UndoToast from './UndoToast';
 import usePersistentState from './persistentState';
-import { ClockIcon, DocumentIcon, EditIcon, OverviewIcon, ShareIcon, TabIcon, TagIcon, TrendIcon, UploadIcon } from './icons';
+import { ClockIcon, DocumentIcon, EditIcon, OverviewIcon, ShareIcon, TabIcon, TagIcon, TrendIcon, UploadIcon, BadgeGlyph } from './icons';
 import { formatDate, localDateString } from './dates';
 import { medicalApi, uploadFile } from './medicalApi';
 import { isCancelled } from './uploads';
@@ -36,7 +36,7 @@ const TABS = [
 // round colored icon, small label, serif number.
 function StatCard({ icon, color, label, value, onClick }) {
   return <button type="button" role="listitem" className="med-stat" onClick={onClick}>
-    <span className={`med-stat-icon icon-badge icon-badge-${color}`} aria-hidden="true">{icon}</span>
+    <span className={`med-stat-icon icon-badge icon-badge-${color}`} aria-hidden="true"><BadgeGlyph glyph={icon} /></span>
     <span className="med-stat-text">
       <span className="med-stat-label">{label}</span>
       <strong className="med-stat-value">{value}</strong>

@@ -9,7 +9,7 @@ import { downloadCsv } from './csv';
 import { RECIPIENT_TYPES, currentYear, occasionIcon, recipientColor, searchText } from './giving';
 import { memberFullName } from './members';
 import { CurrencyField, formatMoney, formatTotals, lastUsedCurrency, rememberCurrency } from './money';
-import { ActionIconButton, AddIcon, DownloadIcon } from './icons';
+import { ActionIconButton, AddIcon, DownloadIcon, BadgeGlyph } from './icons';
 import ShareDialog from './Sharing';
 import { VisibilityTag } from './GivingSharing';
 
@@ -364,7 +364,7 @@ function GiftLog({
       <div className="gift-stats">
         {stats.map((stat) => (
           <div className="gift-stat-card" key={stat.label}>
-            <span className={`gift-stat-icon icon-badge icon-badge-${stat.color}`} aria-hidden="true">{stat.icon}</span>
+            <span className={`gift-stat-icon icon-badge icon-badge-${stat.color}`} aria-hidden="true"><BadgeGlyph glyph={stat.icon} /></span>
             <div>
               <span className="summary-label">{stat.label}</span>
               <strong>{stat.count}</strong>
@@ -761,7 +761,7 @@ function GiftLog({
             </>
           ) : (
             <div className="gift-empty-state">
-              <span className="gift-empty-icon icon-badge icon-badge-orange" aria-hidden="true">🎁</span>
+              <span className="gift-empty-icon icon-badge icon-badge-fuchsia" aria-hidden="true"><BadgeGlyph glyph="🎁" /></span>
               <h3>No gifts logged yet</h3>
               <p>Your thoughtful moments will be kept here.</p>
             </div>

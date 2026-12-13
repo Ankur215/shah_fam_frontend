@@ -7,7 +7,7 @@ import { useEffect, useState } from 'react';
 import FormDialog from './FormDialog';
 import { API_URL, apiJson } from './api';
 import { formatDate, localDateString } from './dates';
-import { ActionIconButton, AddIcon } from './icons';
+import { ActionIconButton, AddIcon, BadgeGlyph } from './icons';
 import { CurrencyField, formatMoney, formatTotals, lastUsedCurrency, rememberCurrency } from './money';
 import EmptyState from './EmptyState';
 import ShareDialog from './Sharing';
@@ -204,7 +204,7 @@ export default function Subscriptions({ canEdit = true, searchRequest }) {
           {shown.map((item) => {
             const soon = item.next && (utcDate(item.next) - utcDate(today)) / DAY <= RENEWS_SOON_DAYS;
             return <article className="important-date-row subscription-row" key={item.id}>
-              <span className={`important-date-icon icon-badge icon-badge-${SUBSCRIPTIONS_TAB.color}`} aria-hidden="true">{SUBSCRIPTIONS_TAB.icon}</span>
+              <span className={`important-date-icon icon-badge icon-badge-${SUBSCRIPTIONS_TAB.color}`} aria-hidden="true"><BadgeGlyph glyph={SUBSCRIPTIONS_TAB.icon} /></span>
               <div className="important-date-details">
                 <div className="important-date-label">
                   <strong className="important-date-title">{item.name}</strong>
