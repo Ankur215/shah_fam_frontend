@@ -9,6 +9,11 @@
 //   shortLabel  – the name under the icon in the phone navigation bar
 //   standalone  – a self-contained module registered in modules.js; Your access
 //                 and User accounts list it automatically
+//   parts       – for a section whose parts have their own access (FinTrack):
+//                 each part's access page and name, as Your access lists them
+//   shares      – the server's sharing sections (SECTION_CONFIG) that belong to
+//                 it, in the order Sharing lists them under the section
+//   ownSharing  – the section has its own sharing screen (Medical)
 export const REMINDERS_ICON_COLOR = 'amber';
 export const ACCOUNTS_ICON_COLOR = 'slate';
 
@@ -34,6 +39,7 @@ export const SECTIONS = [
     color: 'purple',
     accessPages: ['milestones'],
     pages: ['milestones'],
+    shares: ['milestones', 'contacts', 'subscriptions'],
   },
   {
     id: 'notes',
@@ -45,6 +51,7 @@ export const SECTIONS = [
     color: 'blue',
     accessPages: ['notes'],
     pages: ['notes'],
+    shares: ['notes', 'reminders', 'habits'],
   },
   {
     id: 'documents',
@@ -56,6 +63,7 @@ export const SECTIONS = [
     color: 'brown',
     accessPages: ['documents'],
     pages: ['documents'],
+    shares: ['documents'],
     standalone: true,
   },
   {
@@ -68,6 +76,7 @@ export const SECTIONS = [
     color: 'red',
     accessPages: ['medical'],
     pages: ['medical'],
+    ownSharing: true,
   },
   {
     id: 'expenses',
@@ -80,6 +89,12 @@ export const SECTIONS = [
     // Gifts and Charity are tabs of Expenses, each with its own access.
     accessPages: ['expenses', 'gifts', 'charity'],
     pages: ['expenses', 'gifts', 'charity'],
+    parts: [
+      { access: 'expenses', label: 'Earnings, Savings & Expenses' },
+      { access: 'gifts', label: 'Gifts' },
+      { access: 'charity', label: 'Charity' },
+    ],
+    shares: ['expenses', 'gifts', 'charity'],
     standalone: true,
   },
   {
@@ -92,6 +107,7 @@ export const SECTIONS = [
     color: 'indigo',
     accessPages: ['travel'],
     pages: ['travel'],
+    shares: ['travel'],
   },
 ];
 

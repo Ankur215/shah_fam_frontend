@@ -144,7 +144,10 @@ test('orders the main sections consistently in navigation and introduction', asy
   await openYourAccess();
   const sections = within(screen.getByRole('dialog', { name: 'Your access' })).getByLabelText('Available sections');
   expect(within(sections).getAllByRole('heading', { level: 4 }).map((heading) => heading.textContent))
-    .toEqual(['Family members & tree', 'Household', 'Daily Planner', 'Documents Vault', 'Medical reports', 'FinTrack', 'Gifts', 'Charity', 'Travel & Experiences']);
+    .toEqual(['Family', 'Household', 'Daily Planner', 'Documents Vault', 'Medical', 'FinTrack', 'Travel & Experiences']);
+  // FinTrack's parts each have their own access.
+  expect(within(sections).getByRole('list', { name: 'FinTrack parts' }).textContent)
+    .toBe('✓ Earnings, Savings & Expenses: available✓ Gifts: available✓ Charity: available');
 });
 
 test('preserves section order for accounts with limited access', async () => {
@@ -449,20 +452,18 @@ test('opens introduction from the logo and explains account module access', asyn
   // The home page points to "Your access", which lists every section.
   fireEvent.click(screen.getByRole('button', { name: 'Your access' }));
   const access = within(await screen.findByRole('dialog', { name: 'Your access' }));
-  expect(access.getByText('Family members & tree').parentElement)
+  expect(access.getByRole('heading', { name: 'Family' }).parentElement)
     .toHaveTextContent('Available');
-  expect(access.getByText('Medical reports').parentElement)
+  expect(access.getByRole('heading', { name: 'Medical' }).parentElement)
     .toHaveTextContent('Ask your super admin');
-  expect(access.getByText('Gifts').parentElement)
-    .toHaveTextContent('Ask your super admin');
-  expect(access.getByText('Charity').parentElement)
-    .toHaveTextContent('Ask your super admin');
-  expect(access.getByText('Family members & tree').closest('.your-access-group'))
+  expect(access.getByRole('list', { name: 'FinTrack parts' }))
+    .toHaveTextContent('Gifts: Ask your super admin');
+  expect(access.getByRole('heading', { name: 'Family' }).closest('.your-access-group'))
     .toHaveAttribute('aria-label', 'Available sections');
-  expect(access.getByText('Medical reports').closest('.your-access-group'))
+  expect(access.getByRole('heading', { name: 'FinTrack' }).closest('.your-access-group'))
     .toHaveAttribute('aria-label', 'Sections to request');
   expect(access.getByRole('heading', { name: /You can open\s*2/ })).toBeInTheDocument();
-  expect(access.getByRole('heading', { name: /Ask your super admin\s*7/ })).toBeInTheDocument();
+  expect(access.getByRole('heading', { name: /Ask your super admin\s*5/ })).toBeInTheDocument();
   expect(access.getByText(/Ask your super admin to turn on the section you need/i))
     .toBeInTheDocument();
 });
@@ -1972,9 +1973,8 @@ test('Your access lists every sidebar section, in the same order, icons and colo
   await openYourAccess();
   const cards = within(within(screen.getByRole('dialog', { name: 'Your access' })).getByLabelText('Available sections'))
     .getAllByRole('article');
-  // Gifts and Charity have their own permissions, so they have their own
-  // entries, though both are tabs of the sidebar's Expenses.
-  expect(cards.filter((card) => !/^(Gifts|Charity)/.test(card.textContent)).map(signature)).toEqual(navItems.map(signature));
+  expect(cards.map(signature)).toEqual(navItems.map(signature));
+  expect(cards.map((card) => card.querySelector('h4').textContent)).toEqual(navItems.map((button) => button.title));
 });
 
 test('Notes, Reminders and Habits come together with Notes access', async () => {
@@ -1985,17 +1985,20 @@ test('Notes, Reminders and Habits come together with Notes access', async () => 
   expect(within(access.getByLabelText('Available sections')).getAllByRole('heading', { level: 4 })
     .map((heading) => heading.textContent)).toEqual(['Household', 'Daily Planner']);
   expect(within(access.getByLabelText('Sections to request')).getAllByRole('heading', { level: 4 })
-    .map((heading) => heading.textContent)).toEqual(['Family members & tree', 'Documents Vault', 'Medical reports', 'FinTrack', 'Gifts', 'Charity', 'Travel & Experiences']);
+    .map((heading) => heading.textContent)).toEqual(['Family', 'Documents Vault', 'Medical', 'FinTrack', 'Travel & Experiences']);
 });
 
-test('a charity-only account sees Expenses in the sidebar and Charity in Your access', async () => {
+test('a charity-only account sees FinTrack in the sidebar and in Your access, with only Charity', async () => {
   const user = { id: 2, role: 'user', email: 'giver@example.com', accessPages: ['charity'] };
   global.fetch = jest.fn((url) => Promise.resolve(url === '/api/auth/me' ? apiResponse({ user }) : apiResponse([])));
   render(<App />);
   const nav = await screen.findByRole('navigation', { name: 'Main navigation' });
   expect(within(nav).getAllByRole('button').map((button) => button.title)).toEqual(['Household', 'FinTrack']);
-  expect(within((await openYourAccess()).getByLabelText('Available sections')).getAllByRole('heading', { level: 4 })
-    .map((heading) => heading.textContent)).toEqual(['Household', 'Charity']);
+  const access = await openYourAccess();
+  expect(within(access.getByLabelText('Available sections')).getAllByRole('heading', { level: 4 })
+    .map((heading) => heading.textContent)).toEqual(['Household', 'FinTrack']);
+  expect(access.getByRole('list', { name: 'FinTrack parts' }).textContent)
+    .toBe('– Earnings, Savings & Expenses: Ask your super admin– Gifts: Ask your super admin✓ Charity: available');
 });
 
 test('Gifts and Charity are sub-tabs of the Expenses tab', async () => {

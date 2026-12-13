@@ -34,6 +34,12 @@ test('lists your sections, what others share with you, and shares a whole sectio
   expect(yours.getByText('Shared with Mira (can view)')).toBeInTheDocument();
   expect(yours.getAllByText('Not shared')).toHaveLength(3);
   expect(within(screen.getByRole('region', { name: 'Shared with you' })).getByText('Ravi’s Gifts')).toBeInTheDocument();
+  // Grouped as in the sidebar: Daily Planner's three, then Medical, then FinTrack's Gifts.
+  expect(yours.getAllByRole('group').map((group) => group.getAttribute('aria-label')))
+    .toEqual(['Daily Planner', 'Medical', 'FinTrack']);
+  expect(within(yours.getByRole('group', { name: 'Daily Planner' })).getAllByRole('listitem')
+    .map((item) => item.querySelector('strong').textContent)).toEqual(['Notes', 'Reminders', 'Habits']);
+  expect(within(screen.getByRole('region', { name: 'Shared with you' })).getByText(/In FinTrack/)).toBeInTheDocument();
   fireEvent.click(yours.getByRole('button', { name: 'Open' }));
   expect(onOpenMedical).toHaveBeenCalled();
 
@@ -71,6 +77,8 @@ test('displays registered sections and shares milestones for editing', async () 
   render(<SectionSharing onClose={jest.fn()} />);
   const yours = within(await screen.findByRole('region', { name: 'Your sections' }));
   expect(yours.getByText('Journal')).toBeInTheDocument();
+  // A section the sidebar does not list comes last, under Other.
+  expect(yours.getAllByRole('group').map((group) => group.getAttribute('aria-label'))).toEqual(['Household', 'Other']);
   fireEvent.click(yours.getByRole('button', { name: 'Share all your Milestones' }));
   const dialog = await screen.findByRole('dialog', { name: 'Share all your Milestones' });
   const person = await within(dialog).findByRole('checkbox', { name: /Ravi/ });

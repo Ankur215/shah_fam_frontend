@@ -2350,6 +2350,10 @@ body .form-dialog-backdrop, body .modal-backdrop, body .tx-lightbox { z-index: 4
 .your-access-modules .introduction-module-column { display: grid; gap: 8px; }
 .your-access-modules .introduction-module-title h4 { margin: 0; color: var(--family-heading); font-size: 14px; }
 .your-access-status-locked { color: #8e493b !important; }
+.your-access-parts { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0 0; padding: 0; list-style: none; }
+.your-access-parts li { padding: 2px 9px; border: 1px solid var(--family-border); border-radius: 999px; font-size: 12px; }
+.your-access-part-on { border-color: #b9d7c2 !important; background: #eef7f0; color: #2b6a40; }
+.your-access-part-off { background: #f6f4f1; color: #8a8178; }
 
 /* Account panel actions sit separately from the account details. */
 .account-session-links { display: flex; align-items: center; gap: 4px; }
@@ -2405,6 +2409,10 @@ body .form-dialog-backdrop, body .modal-backdrop, body .tx-lightbox { z-index: 4
 .section-sharing-list { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
 .section-sharing-list li { display: flex; align-items: center; gap: 12px; padding: 10px 12px; border: 1px solid var(--family-border); border-radius: 10px; background: #fff; }
 .section-sharing-icon { --icon-badge-size: 30px; }
+.section-sharing-group + .section-sharing-group { margin-top: 12px; }
+.section-sharing-group-heading { display: flex; align-items: center; gap: 8px; margin: 0 0 6px; color: var(--family-heading); font-size: 14px; }
+.section-sharing-group-icon { --icon-badge-size: 22px; }
+.section-sharing-group .section-sharing-list { gap: 6px; }
 .section-sharing-text { display: grid; flex: 1; min-width: 0; gap: 2px; }
 .section-sharing-text strong { color: var(--family-heading); font-size: 14px; }
 .section-sharing-text small { color: #66706a; font-size: 12px; overflow-wrap: anywhere; }

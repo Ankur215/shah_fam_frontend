@@ -1,53 +1,39 @@
-// "Your access": every section of the family space, in two groups — the ones
-// this account can open, and the ones to ask the super admin for. Opened from
-// the signed-in account at the foot of the sidebar, so every account can
+// "Your access": every section of the family space, as the sidebar shows
+// them (same order, names, icons and colors), in two groups: the ones this
+// account can open, and the ones to ask the super admin for. A section whose
+// parts have their own access (FinTrack: earnings, savings and expenses,
+// Gifts, Charity) lists each part with whether this account has it. Opened
+// from the signed-in account at the foot of the sidebar, so every account can
 // reach it.
 import FormDialog from './FormDialog';
 import { SECTIONS } from './sections';
 import { BadgeGlyph } from './icons';
 
-// One entry per place in the sidebar. `access` is the account permission that
-// opens it. Gifts and Charity have one each. Sorted into the sidebar's section
-// order.
-const sectionIndex = (item) => SECTIONS.findIndex((section) => section.accessPages.includes(item.access));
-const ACCESS_ITEMS = [
-  { id: 'family', access: 'family', title: 'Family members & tree', icon: '⌂', color: 'teal',
-    description: 'Family profiles, relationships and the family hierarchy.' },
-  { id: 'milestones', access: 'milestones', title: 'Household', icon: '⚑', color: 'purple',
-    description: 'Keep milestones, the phone numbers your home relies on and the subscriptions you pay for, and share them with family.' },
-  { id: 'notes', access: 'notes', title: 'Daily Planner', icon: '🗓', color: 'blue',
-    description: 'Notes, reminder lists with due dates and repeats, and daily habits with streaks.' },
-  { id: 'medical', access: 'medical', title: 'Medical reports', icon: '✚', color: 'red',
-    description: 'Family health information, medical reports and readings.' },
-  { id: 'travel', access: 'travel', title: 'Travel & Experiences', icon: '✈', color: 'indigo',
-    description: 'Trips, restaurants, dishes and favorite places, with a map and insights.' },
-  ...SECTIONS.filter((section) => section.standalone).map((section) => ({
-    id: section.id, access: section.accessPages[0], title: section.title, icon: section.icon,
-    color: section.color, description: section.description,
-  })),
-  // Tabs of Expenses, with their own access.
-  { id: 'gifts', access: 'gifts', title: 'Gifts', icon: '🎁', color: 'orange',
-    description: 'Gifts given to and received from family and friends.' },
-  { id: 'charity', access: 'charity', title: 'Charity', icon: '🤲', color: 'rose',
-    description: 'Donations, volunteering and other contributions.' },
-].sort((a, b) => sectionIndex(a) - sectionIndex(b));
-
-function AccessGroup({ heading, label, items, status, enabled }) {
-  if (!items.length) return null;
+function AccessGroup({ heading, label, sections, status, enabled, accessPages, missingText }) {
+  if (!sections.length) return null;
   return <section className="your-access-group" aria-label={label}>
-    <h3 className="your-access-heading">{heading} <span className="your-access-count">{items.length}</span></h3>
+    <h3 className="your-access-heading">{heading} <span className="your-access-count">{sections.length}</span></h3>
     <div className="introduction-module-column">
-      {items.map((item) => <article key={item.id}
+      {sections.map((section) => <article key={section.id}
         className={`introduction-module ${enabled ? 'introduction-module-enabled' : 'introduction-module-locked'}`}>
-        <span className={`introduction-module-icon icon-badge icon-badge-${enabled ? item.color : 'gray'}`} aria-hidden="true">
-          <BadgeGlyph glyph={item.icon} />
+        <span className={`introduction-module-icon icon-badge icon-badge-${enabled ? section.color : 'gray'}`} aria-hidden="true">
+          <BadgeGlyph glyph={section.icon} />
         </span>
         <div>
           <div className="introduction-module-title">
-            <h4>{item.title}</h4>
+            <h4>{section.label}</h4>
             <span className={`introduction-access-status${enabled ? '' : ' your-access-status-locked'}`}>{status}</span>
           </div>
-          <p>{item.description}</p>
+          <p>{section.description}</p>
+          {section.parts && <ul className="your-access-parts" aria-label={`${section.label} parts`}>
+            {section.parts.map((part) => {
+              const has = accessPages.includes(part.access);
+              return <li key={part.access} className={has ? 'your-access-part-on' : 'your-access-part-off'}>
+                <span aria-hidden="true">{has ? '✓' : '–'}</span> {part.label}
+                <span className="visually-hidden">{has ? ': available' : `: ${missingText}`}</span>
+              </li>;
+            })}
+          </ul>}
         </div>
       </article>)}
     </div>
@@ -56,15 +42,19 @@ function AccessGroup({ heading, label, items, status, enabled }) {
 
 export default function YourAccess({ role, accessPages, onClose, onOpenSharing, onOpenHelp }) {
   const isSuperAdmin = role === 'super_admin';
-  const available = ACCESS_ITEMS.filter((item) => accessPages.includes(item.access));
-  const missing = ACCESS_ITEMS.filter((item) => !accessPages.includes(item.access));
+  const missingText = isSuperAdmin ? 'Manage in User accounts' : 'Ask your super admin';
+  // A section opens with any of its parts; the parts list shows which.
+  const opens = (section) => section.accessPages.some((page) => accessPages.includes(page));
+  const available = SECTIONS.filter(opens);
+  const missing = SECTIONS.filter((section) => !opens(section));
   return <FormDialog title="Your access" onClose={onClose}
-    description={`This account can open ${available.length} of the ${ACCESS_ITEMS.length} sections of your family space.`}>
+    description={`This account can open ${available.length} of the ${SECTIONS.length} sections of your family space.`}>
     <div className="your-access-modules">
-      <AccessGroup heading="You can open" label="Available sections" items={available} status="Available" enabled />
+      <AccessGroup heading="You can open" label="Available sections" sections={available} status="Available" enabled
+        accessPages={accessPages} missingText={missingText} />
       <AccessGroup heading={isSuperAdmin ? 'Not turned on' : 'Ask your super admin'}
-        label={isSuperAdmin ? 'Sections to manage' : 'Sections to request'} items={missing}
-        status={isSuperAdmin ? 'Manage in User accounts' : 'Ask your super admin'} enabled={false} />
+        label={isSuperAdmin ? 'Sections to manage' : 'Sections to request'} sections={missing}
+        status={missingText} enabled={false} accessPages={accessPages} missingText={missingText} />
     </div>
     <aside className="introduction-permission-note your-access-note">
       <span className="introduction-permission-icon icon-badge icon-badge-indigo" aria-hidden="true">i</span>

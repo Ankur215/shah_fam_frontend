@@ -1,13 +1,36 @@
 // "Sharing": share everything you add in a section with family members, in
 // one place, and see what others share with you. Single items can still be
 // shared from each section (the Share button on a note, trip, gift…).
+// Sections are grouped and ordered as in the sidebar (sections.js `shares`);
+// any the sidebar does not list come last, under "Other".
 import { useCallback, useEffect, useState } from 'react';
 import { API_URL, apiJson } from './api';
 import FormDialog from './FormDialog';
 import ShareDialog, { sectionShareApi } from './Sharing';
 import { ActionIconButton, BadgeGlyph } from './icons';
+import { SECTIONS } from './sections';
 
 const PERMISSION_TEXT = { view: 'can view', edit: 'can edit' };
+
+// The sidebar section a sharing section belongs to, and its place in the sidebar.
+const sidebarSection = (id) => SECTIONS.find((section) => section.shares?.includes(id));
+const sidebarOrder = (id) => {
+  const section = sidebarSection(id);
+  return section ? SECTIONS.indexOf(section) * 100 + section.shares.indexOf(id) : SECTIONS.length * 100;
+};
+
+// Sharing sections under their sidebar sections; a sidebar section with only
+// one (Documents Vault, Travel) needs no heading of its own.
+function groupBySidebar(ids, hasMedical) {
+  const groups = SECTIONS.map((section) => ({
+    id: section.id, label: section.label, icon: section.icon, color: section.color,
+    ids: (section.shares || []).filter((id) => ids.includes(id)),
+    medical: Boolean(section.ownSharing && hasMedical),
+  })).filter((group) => group.ids.length || group.medical);
+  const other = ids.filter((id) => !sidebarSection(id));
+  if (other.length) groups.push({ id: 'other', label: 'Other', icon: '•', color: 'slate', ids: other, medical: false });
+  return groups;
+}
 
 function listPeople(shares) {
   return shares.map((share) => `${share.name} (${PERMISSION_TEXT[share.permission]})`).join(', ');
@@ -58,42 +81,52 @@ export default function SectionSharing({ hasMedical, onOpenMedicalSharing, onClo
       {data && <>
         <section aria-label="Your sections">
           <h3 className="section-sharing-heading">Your sections</h3>
-          <ul className="section-sharing-list">
-            {data.sections.map((id) => {
-              const section = data.sectionInfo[id];
-              const shares = data.given.filter((share) => share.section === id);
-              return <li key={id}>
-                <span className={`section-sharing-icon icon-badge icon-badge-${section.color}`} aria-hidden="true"><BadgeGlyph glyph={section.icon} /></span>
-                <span className="section-sharing-text">
-                  <strong>{section.label}</strong>
-                  <small>{shares.length ? `Shared with ${listPeople(shares)}` : 'Not shared'}</small>
-                </span>
-                <ActionIconButton action="share" onClick={() => setSharing(id)}
-                  label={`${shares.length ? 'Manage sharing for' : 'Share'} all your ${section.label}`} />
-              </li>;
-            })}
-            {hasMedical && <li>
-              <span className="section-sharing-icon icon-badge icon-badge-red" aria-hidden="true">✚</span>
-              <span className="section-sharing-text">
-                <strong>Medical reports</strong>
-                <small>Has its own sharing: everything about a person, one report, or one test.</small>
-              </span>
-              <button type="button" className="secondary-button" onClick={onOpenMedicalSharing}>Open</button>
-            </li>}
-          </ul>
+          {groupBySidebar(data.sections, hasMedical).map((group) => {
+            const titled = group.ids.length + (group.medical ? 1 : 0) > 1;
+            return <div key={group.id} className="section-sharing-group" role="group" aria-label={group.label}>
+              {titled && <h4 className="section-sharing-group-heading">
+                <span className={`section-sharing-group-icon icon-badge icon-badge-${group.color}`} aria-hidden="true">
+                  <BadgeGlyph glyph={group.icon} /></span>{group.label}</h4>}
+              <ul className="section-sharing-list">
+                {group.ids.map((id) => {
+                  const section = data.sectionInfo[id];
+                  const shares = data.given.filter((share) => share.section === id);
+                  return <li key={id}>
+                    <span className={`section-sharing-icon icon-badge icon-badge-${section.color}`} aria-hidden="true"><BadgeGlyph glyph={section.icon} /></span>
+                    <span className="section-sharing-text">
+                      <strong>{section.label}</strong>
+                      <small>{shares.length ? `Shared with ${listPeople(shares)}` : 'Not shared'}</small>
+                    </span>
+                    <ActionIconButton action="share" onClick={() => setSharing(id)}
+                      label={`${shares.length ? 'Manage sharing for' : 'Share'} all your ${section.label}`} />
+                  </li>;
+                })}
+                {group.medical && <li>
+                  <span className="section-sharing-icon icon-badge icon-badge-red" aria-hidden="true">✚</span>
+                  <span className="section-sharing-text">
+                    <strong>Medical reports</strong>
+                    <small>Has its own sharing: everything about a person, one report, or one test.</small>
+                  </span>
+                  <button type="button" className="secondary-button" onClick={onOpenMedicalSharing}>Open</button>
+                </li>}
+              </ul>
+            </div>;
+          })}
         </section>
         <section aria-label="Shared with you">
           <h3 className="section-sharing-heading">Shared with you</h3>
           {data.received.length === 0
             ? <p className="nr-help">No one has shared a whole section with you yet.</p>
             : <ul className="section-sharing-list">
-              {data.received.map((share) => {
+              {[...data.received].sort((a, b) => sidebarOrder(a.section) - sidebarOrder(b.section)).map((share) => {
                 const section = data.sectionInfo[share.section];
+                const place = sidebarSection(share.section);
+                const within = place && place.shares.length > 1 ? `In ${place.label}. ` : '';
                 return <li key={share.id}>
                   <span className={`section-sharing-icon icon-badge icon-badge-${section.color}`} aria-hidden="true"><BadgeGlyph glyph={section.icon} /></span>
                   <span className="section-sharing-text">
                     <strong>{share.name}’s {section.label}</strong>
-                    <small>You {PERMISSION_TEXT[share.permission]} everything they add.</small>
+                    <small>{within}You {PERMISSION_TEXT[share.permission]} everything they add.</small>
                   </span>
                 </li>;
               })}
