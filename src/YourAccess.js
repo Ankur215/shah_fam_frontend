@@ -25,8 +25,8 @@ function AccessGroup({ heading, label, sections, status, enabled, accessPages, m
             <span className={`introduction-access-status${enabled ? '' : ' your-access-status-locked'}`}>{status}</span>
           </div>
           <p>{section.description}</p>
-          {section.includedIn && <p className="your-access-included">
-            Comes with {SECTIONS.find((item) => item.id === section.includedIn)?.label} access.</p>}
+          {section.accessFrom && <p className="your-access-included">
+            Comes with {SECTIONS.find((item) => item.id === section.accessFrom)?.label} access.</p>}
           {section.parts && <ul className="your-access-parts" aria-label={`${section.label} parts`}>
             {section.parts.map((part) => {
               const has = accessPages.includes(part.access);

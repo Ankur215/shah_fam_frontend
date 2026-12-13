@@ -756,12 +756,7 @@ function App() {
       {showAccess && <YourAccess role={authUser.role} accessPages={accessPages} onClose={() => setShowAccess(false)}
         onOpenSharing={() => { setShowAccess(false); setShowSharing(true); }}
         onOpenHelp={() => { setShowAccess(false); navigateTo('help'); }} />}
-      {showSharing && <SectionSharing hasMedical={hasMedicalPageAccess} onClose={() => setShowSharing(false)}
-        onOpenSection={(page) => { setShowSharing(false); navigateTo(page); }}
-        onOpenMedicalSharing={() => {
-          setShowSharing(false);
-          navigateTo('medical', { searchRequest: { section: 'medical', tab: 'sharing', at: Date.now() } });
-        }} />}
+      {showSharing && <SectionSharing onClose={() => setShowSharing(false)} />}
 
       <main className="main-content" id={activePage}>
         <header className="topbar">

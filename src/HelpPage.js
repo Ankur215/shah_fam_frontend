@@ -45,9 +45,9 @@ const QUESTIONS = [
   ['Why can’t I find someone when sharing?',
     'For most sections, the other person needs their own account and access to that section. Ask the super admin to check User accounts.'],
   ['How do I stop sharing?',
-    'Open Share on the entry, or Sharing for a whole section, and click × next to the person. Check for other ways the item is shared, such as a whole-section share or existing family visibility. For medical records, use Medical › Sharing.'],
+    'Open Share on the entry, or Sharing for a whole section, and click × next to the person. Check for other ways the item is shared, such as a whole-section share or existing family visibility. For medical records, use Medical › Sharing, or Sharing for all of them.'],
   ['Who can see my medical records?',
-    'Only you, and the people you choose in Medical › Sharing. Not even the super admin sees them otherwise.'],
+    'Only you, and the people you choose: in Sharing for all your medical records, or in Medical › Sharing for one person, report or test. They can only view them. Not even the super admin sees them otherwise.'],
   ['How do I find something quickly?',
     'Use Search everything at the top of the page and enter at least two characters. Choose a result to open its section. For locked notes, only the title is searchable.'],
   ['How do I change the family name or colors?',
@@ -113,14 +113,14 @@ export default function HelpPage({ accessPages, onOpenSection, onOpenAccess, onO
       <ol className="help-steps">
         <li><strong>The super admin decides which sections each person can open.</strong> A section that is off doesn’t appear for you.</li>
         <li><strong>Check who can see your entries.</strong> New notes, reminder lists, milestones, gifts and charity records are private unless shared individually or through a whole-section share. Older milestones, gifts and charity records may still have existing family visibility.</li>
-        <li><strong>Travel lets you choose visibility.</strong> Select “Only me” or “Everyone in the family” when creating an entry. Medical records have their own sharing controls.</li>
+        <li><strong>Travel lets you choose visibility.</strong> Select “Only me” or “Everyone in the family” when creating an entry. Medical records are always private until you share them.</li>
         <li><strong>Share one entry</strong> with its share icon (three connected dots): pick people, choose Can View or Can Edit, and select Add.</li>
         <li><strong>Share a whole section</strong> from Sharing under your name. This includes entries you add later, until you stop sharing.</li>
       </ol>
       <dl className="help-list">
         <div><dt>Can View</dt><dd>They can see it but not change it.</dd></div>
         <div><dt>Can Edit</dt><dd>They can change shared entries. Deletion and further sharing depend on the type of entry; for example, only the owner can delete a milestone, trip or restaurant.</dd></div>
-        <div><dt>Medical</dt><dd>Always private. Share everything about one person, one report or one test in Medical › Sharing.</dd></div>
+        <div><dt>Medical</dt><dd>Always private. Share all your medical records from Sharing, or one person, one report or one test in Medical › Sharing. People you share with can view, never change.</dd></div>
         <div><dt>Super admin</dt><dd>Manages Family and who can open each section, but doesn’t see your private entries unless you share them.</dd></div>
       </dl>
       <div className="help-actions">

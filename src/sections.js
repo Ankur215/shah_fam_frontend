@@ -14,9 +14,8 @@
 //                 the others share their section's)
 //   shares      – the server's sharing sections (SECTION_CONFIG) that belong to
 //                 it, in the order Sharing lists them under the section
-//   ownSharing  – the section has its own sharing screen (Medical)
-//   includedIn  – the section whose access opens it and whose sharing covers
-//                 it (Restaurants comes with Travel)
+//   accessFrom  – the section whose access opens it (Restaurants comes with
+//                 Travel); Your access says so
 export const REMINDERS_ICON_COLOR = 'amber';
 export const ACCOUNTS_ICON_COLOR = 'slate';
 
@@ -99,7 +98,7 @@ export const SECTIONS = [
       { access: 'medical', label: 'Reports' },
       { access: 'medical', label: 'Timeline' },
     ],
-    ownSharing: true,
+    shares: ['medical'],
   },
   {
     id: 'expenses',
@@ -148,10 +147,11 @@ export const SECTIONS = [
     description: 'Save restaurants in folders such as “NC”, tag them (coffee, brunch…), keep every visit and dish, and share a folder with the people you choose.',
     icon: '🍽',
     color: 'orange',
-    // Part of Travel: the same access opens it, and Travel's sharing covers it.
+    // Opens with Travel's access, but is shared on its own.
     accessPages: ['travel'],
     pages: ['restaurants'],
-    includedIn: 'travel',
+    shares: ['restaurants'],
+    accessFrom: 'travel',
   },
 ];
 

@@ -13,6 +13,13 @@ import { SECTIONS } from './sections';
 
 const PERMISSION_TEXT = { view: 'can view', edit: 'can edit' };
 
+// Extra words in the share dialog for sections that work differently.
+const SECTION_NOTICES = {
+  milestones: 'Only you can delete or share your milestones. Existing individual shares and previous family visibility are unaffected when you stop sharing the section.',
+  medical: 'They can view the reports and readings of everyone you keep records for, never change or download them. To share only one person, report or test, or to allow downloads, use the Sharing tab in Medical.',
+  restaurants: 'They see every restaurant and folder you have, including ones you add later. To share only some, share a folder from Restaurants.',
+};
+
 // The sidebar section a sharing section belongs to, and its place in the sidebar.
 const sidebarSection = (id) => SECTIONS.find((section) => section.shares?.includes(id));
 const sidebarOrder = (id) => {
@@ -22,16 +29,15 @@ const sidebarOrder = (id) => {
 
 // Sharing sections under their sidebar sections, each with its own heading
 // so it is clear where one ends and the next begins.
-function groupBySidebar(ids, hasMedical) {
+function groupBySidebar(ids) {
   const groups = SECTIONS.map((section) => ({
     id: section.id, label: section.label, icon: section.icon, color: section.color,
     ids: (section.shares || []).filter((id) => ids.includes(id)),
-    medical: Boolean(section.ownSharing && hasMedical),
-    // Restaurants: covered by Travel's sharing, shown so people know.
-    includedIn: ids.includes(section.includedIn) ? section.includedIn : null,
-  })).filter((group) => group.ids.length || group.medical || group.includedIn);
+    // Shared as one piece (Documents, Travel…): the row names what it shares.
+    single: section.shares?.length === 1,
+  })).filter((group) => group.ids.length);
   const other = ids.filter((id) => !sidebarSection(id));
-  if (other.length) groups.push({ id: 'other', label: 'Other', icon: '•', color: 'slate', ids: other, medical: false });
+  if (other.length) groups.push({ id: 'other', label: 'Other', icon: '•', color: 'slate', ids: other });
   return groups;
 }
 
@@ -47,7 +53,7 @@ function coverage(section) {
   return `${section.noun[0].toUpperCase()}${section.noun.slice(1)} · `;
 }
 
-export default function SectionSharing({ hasMedical, onOpenMedicalSharing, onOpenSection, onClose }) {
+export default function SectionSharing({ onClose }) {
   const [data, setData] = useState(null);
   const [error, setError] = useState('');
   const [sharing, setSharing] = useState(null);
@@ -79,7 +85,7 @@ export default function SectionSharing({ hasMedical, onOpenMedicalSharing, onOpe
       privateText={sharing === 'milestones'
         ? 'No whole-section sharing yet; individual shares and previous family visibility may still apply.'
         : `Only you can see your ${section.noun}, unless you share single items.`}
-      notice={sharing === 'milestones' ? 'Only you can delete or share your milestones. Existing individual shares and previous family visibility are unaffected when you stop sharing the section.' : undefined}
+      notice={SECTION_NOTICES[sharing]}
       viewOnly={section.viewOnly}
       onClose={() => { setSharing(null); load(); }} />;
   }
@@ -92,7 +98,8 @@ export default function SectionSharing({ hasMedical, onOpenMedicalSharing, onOpe
       {data && <>
         <section aria-label="Your sections">
           <h3 className="section-sharing-heading">Your sections</h3>
-          {groupBySidebar(data.sections, hasMedical).map((group) => {
+          {groupBySidebar(data.sections).map((group) => {
+            const { single } = group;
             return <div key={group.id} className="section-sharing-group" role="group" aria-label={group.label}>
               <h4 className="section-sharing-group-heading">
                 <span className={`section-sharing-group-icon icon-badge icon-badge-${group.color}`} aria-hidden="true">
@@ -104,36 +111,13 @@ export default function SectionSharing({ hasMedical, onOpenMedicalSharing, onOpe
                   return <li key={id}>
                     <span className={`section-sharing-icon icon-badge icon-badge-${section.color}`} aria-hidden="true"><BadgeGlyph glyph={section.icon} /></span>
                     <span className="section-sharing-text">
-                      <strong>{section.label === group.label ? `All your ${section.noun}` : section.label}</strong>
-                      <small>{section.label === group.label ? '' : coverage(section)}{shares.length ? `Shared with ${listPeople(shares)}` : 'Not shared'}</small>
+                      <strong>{single ? `All your ${section.noun}` : section.label}</strong>
+                      <small>{single ? '' : coverage(section)}{shares.length ? `Shared with ${listPeople(shares)}` : 'Not shared'}</small>
                     </span>
                     <ActionIconButton action="share" onClick={() => setSharing(id)}
                       label={`${shares.length ? 'Manage sharing for' : 'Share'} all your ${section.label}`} />
                   </li>;
                 })}
-                {group.includedIn && (() => {
-                  const parent = data.sectionInfo[group.includedIn];
-                  const shares = data.given.filter((share) => share.section === group.includedIn);
-                  return <li>
-                    <span className={`section-sharing-icon icon-badge icon-badge-${group.color}`} aria-hidden="true"><BadgeGlyph glyph={group.icon} /></span>
-                    <span className="section-sharing-text">
-                      <strong>All your {group.label.toLowerCase()}</strong>
-                      <small>{shares.length
-                        ? `Shared with ${listPeople(shares)} as part of ${parent.label}.`
-                        : `Shared when you share ${parent.label}.`} To share only some, share a folder from {group.label}.</small>
-                    </span>
-                    {onOpenSection && <button type="button" className="secondary-button"
-                      aria-label={`Open ${group.label}`} onClick={() => onOpenSection(group.id)}>Open</button>}
-                  </li>;
-                })()}
-                {group.medical && <li>
-                  <span className="section-sharing-icon icon-badge icon-badge-red" aria-hidden="true">✚</span>
-                  <span className="section-sharing-text">
-                    <strong>Medical reports</strong>
-                    <small>Has its own sharing: everything about a person, one report, or one test.</small>
-                  </span>
-                  <button type="button" className="secondary-button" onClick={onOpenMedicalSharing}>Open</button>
-                </li>}
               </ul>
             </div>;
           })}
