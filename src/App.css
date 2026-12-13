@@ -2459,7 +2459,7 @@ body .form-dialog-backdrop, body .modal-backdrop, body .tx-lightbox { z-index: 4
 .section-sharing-list { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
 .section-sharing-list li { display: flex; align-items: center; gap: 12px; padding: 10px 12px; border: 1px solid var(--family-border); border-radius: 10px; background: #fff; }
 .section-sharing-icon { --icon-badge-size: 30px; }
-.section-sharing-group + .section-sharing-group { margin-top: 12px; }
+.section-sharing-group + .section-sharing-group { margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--family-border); }
 .section-sharing-group-heading { display: flex; align-items: center; gap: 8px; margin: 0 0 6px; color: var(--family-heading); font-size: 14px; }
 .section-sharing-group-icon { --icon-badge-size: 22px; }
 .section-sharing-group .section-sharing-list { gap: 6px; }

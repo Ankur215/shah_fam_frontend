@@ -111,8 +111,14 @@ test('Travel says what it covers, and Restaurants explains it is shared with Tra
   const onOpenSection = jest.fn();
   render(<SectionSharing onOpenSection={onOpenSection} onClose={jest.fn()} />);
   const yours = within(await screen.findByRole('region', { name: 'Your sections' }));
-  expect(yours.getByText('Trips, restaurants and wishlist · Shared with Mira (can view)')).toBeInTheDocument();
+  // Each sidebar section has its own heading, and the row says what it covers.
+  const travel = within(yours.getByRole('group', { name: 'Travel & Experiences' }));
+  expect(travel.getByRole('heading', { name: 'Travel & Experiences' })).toBeInTheDocument();
+  expect(travel.getByText('All your trips, restaurants and wishlist')).toBeInTheDocument();
+  expect(travel.getByText('Shared with Mira (can view)')).toBeInTheDocument();
   const restaurants = within(yours.getByRole('group', { name: 'Restaurants' }));
+  expect(restaurants.getByRole('heading', { name: 'Restaurants' })).toBeInTheDocument();
+  expect(restaurants.getByText('All your restaurants')).toBeInTheDocument();
   expect(restaurants.getByText(/Shared with Mira \(can view\) as part of Travel & Experiences\. To share only some, share a folder/))
     .toBeInTheDocument();
   fireEvent.click(restaurants.getByRole('button', { name: 'Open Restaurants' }));

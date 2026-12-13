@@ -20,8 +20,8 @@ const sidebarOrder = (id) => {
   return section ? SECTIONS.indexOf(section) * 100 + section.shares.indexOf(id) : SECTIONS.length * 100;
 };
 
-// Sharing sections under their sidebar sections; a sidebar section with only
-// one (Documents Vault, Travel) needs no heading of its own.
+// Sharing sections under their sidebar sections, each with its own heading
+// so it is clear where one ends and the next begins.
 function groupBySidebar(ids, hasMedical) {
   const groups = SECTIONS.map((section) => ({
     id: section.id, label: section.label, icon: section.icon, color: section.color,
@@ -93,11 +93,10 @@ export default function SectionSharing({ hasMedical, onOpenMedicalSharing, onOpe
         <section aria-label="Your sections">
           <h3 className="section-sharing-heading">Your sections</h3>
           {groupBySidebar(data.sections, hasMedical).map((group) => {
-            const titled = group.ids.length + (group.medical ? 1 : 0) + (group.includedIn ? 1 : 0) > 1;
             return <div key={group.id} className="section-sharing-group" role="group" aria-label={group.label}>
-              {titled && <h4 className="section-sharing-group-heading">
+              <h4 className="section-sharing-group-heading">
                 <span className={`section-sharing-group-icon icon-badge icon-badge-${group.color}`} aria-hidden="true">
-                  <BadgeGlyph glyph={group.icon} /></span>{group.label}</h4>}
+                  <BadgeGlyph glyph={group.icon} /></span>{group.label}</h4>
               <ul className="section-sharing-list">
                 {group.ids.map((id) => {
                   const section = data.sectionInfo[id];
@@ -105,8 +104,8 @@ export default function SectionSharing({ hasMedical, onOpenMedicalSharing, onOpe
                   return <li key={id}>
                     <span className={`section-sharing-icon icon-badge icon-badge-${section.color}`} aria-hidden="true"><BadgeGlyph glyph={section.icon} /></span>
                     <span className="section-sharing-text">
-                      <strong>{section.label}</strong>
-                      <small>{coverage(section)}{shares.length ? `Shared with ${listPeople(shares)}` : 'Not shared'}</small>
+                      <strong>{section.label === group.label ? `All your ${section.noun}` : section.label}</strong>
+                      <small>{section.label === group.label ? '' : coverage(section)}{shares.length ? `Shared with ${listPeople(shares)}` : 'Not shared'}</small>
                     </span>
                     <ActionIconButton action="share" onClick={() => setSharing(id)}
                       label={`${shares.length ? 'Manage sharing for' : 'Share'} all your ${section.label}`} />
@@ -118,7 +117,7 @@ export default function SectionSharing({ hasMedical, onOpenMedicalSharing, onOpe
                   return <li>
                     <span className={`section-sharing-icon icon-badge icon-badge-${group.color}`} aria-hidden="true"><BadgeGlyph glyph={group.icon} /></span>
                     <span className="section-sharing-text">
-                      <strong>{group.label}</strong>
+                      <strong>All your {group.label.toLowerCase()}</strong>
                       <small>{shares.length
                         ? `Shared with ${listPeople(shares)} as part of ${parent.label}.`
                         : `Shared when you share ${parent.label}.`} To share only some, share a folder from {group.label}.</small>
