@@ -2,6 +2,9 @@
 // its day-by-day timeline, places, stays, meals, memories and photos.
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import EmptyState from './EmptyState';
+import GroupHeader from './GroupHeader';
+import ModuleToolbar from './ModuleToolbar';
+import ViewToggle from './ViewToggle';
 import ShareDialog from './Sharing';
 import { ConfirmDialog } from './MedicalDialogs';
 import { ActionIconButton, AddIcon, FilterIcon, PrintIcon } from './icons';
@@ -22,8 +25,40 @@ import {
 
 const EMPTY_FILTERS = { query: '', year: '', country: '', state: '', tripType: '', minRating: '', favorites: false, from: '', to: '' };
 
+function FavoriteTripButton({ trip, onToggle }) {
+  if (trip.access !== 'edit') return trip.isFavorite ? <span className="tx-fav tx-fav-on" aria-label="Favorite">♥</span> : null;
+  return <button type="button" className={`tx-fav${trip.isFavorite ? ' tx-fav-on' : ''}`}
+    aria-pressed={trip.isFavorite} aria-label={trip.isFavorite ? `Remove ${trip.name} from favorites` : `Mark ${trip.name} as a favorite`}
+    onClick={() => onToggle(trip)}>♥</button>;
+}
+
+// "3 places · 5 meals · 2 stays · 40 photos" for a trip.
+function tripCounts(counts) {
+  return [counts.places && plural(counts.places, 'place'), counts.restaurants && plural(counts.restaurants, 'meal'),
+    counts.hotels && plural(counts.hotels, 'stay'), counts.photos && plural(counts.photos, 'photo')].filter(Boolean).join(' · ');
+}
+
+// One trip as a compact row, for the list layout (as restaurants have).
+function TripRow({ trip, onOpen, onToggleFavorite }) {
+  return <li className="rf-row">
+    <button type="button" className="rf-row-thumb" onClick={() => onOpen(trip.id)} aria-label={`Open ${trip.name}`}>
+      <Thumb photoId={trip.coverPhotoId} className="rf-row-image" fallback="🧳" />
+    </button>
+    <div className="rf-row-body">
+      <h3><button type="button" className="tx-title-button" onClick={() => onOpen(trip.id)}>{trip.name}</button></h3>
+      <p className="tx-card-meta">{[dateRange(trip.startDate, trip.endDate), trip.destination || locationText(trip)].filter(Boolean).join(' · ')}</p>
+      {tripCounts(trip.counts) && <p className="tx-help">{tripCounts(trip.counts)}</p>}
+    </div>
+    <div className="rf-row-rating">
+      {trip.rating ? <StarDisplay rating={trip.rating} label="Trip rating" /> : <span className="tx-help">Not rated</span>}
+      <span className="tx-help">{plural(trip.durationDays, 'day')}{trip.tripType ? ` · ${trip.tripType}` : ''}</span>
+      {!trip.isOwner && <span className="tx-tag">Shared with you</span>}
+    </div>
+    <div className="rf-row-actions"><FavoriteTripButton trip={trip} onToggle={onToggleFavorite} /></div>
+  </li>;
+}
+
 export function TripCard({ trip, onOpen, onToggleFavorite }) {
-  const counts = trip.counts;
   return <article className="tx-card tx-trip-card">
     <button type="button" className="tx-card-open" onClick={() => onOpen(trip.id)} aria-label={`Open ${trip.name}`}>
       <Thumb photoId={trip.coverPhotoId} className="tx-card-image" fallback="🧳" />
@@ -32,19 +67,14 @@ export function TripCard({ trip, onOpen, onToggleFavorite }) {
     <div className="tx-card-body">
       <div className="tx-card-title">
         <h3><button type="button" className="tx-title-button" onClick={() => onOpen(trip.id)}>{trip.name}</button></h3>
-        {trip.access === 'edit' ? <button type="button" className={`tx-fav${trip.isFavorite ? ' tx-fav-on' : ''}`}
-          aria-pressed={trip.isFavorite} aria-label={trip.isFavorite ? `Remove ${trip.name} from favorites` : `Mark ${trip.name} as a favorite`}
-          onClick={() => onToggleFavorite(trip)}>♥</button> : trip.isFavorite && <span className="tx-fav tx-fav-on" aria-label="Favorite">♥</span>}
+        <FavoriteTripButton trip={trip} onToggle={onToggleFavorite} />
       </div>
       <p className="tx-card-meta">{[trip.destination, locationText(trip)].filter(Boolean).join(' · ') || 'No destination yet'}</p>
       <div className="tx-card-rating">
         {trip.rating ? <StarDisplay rating={trip.rating} label="Trip rating" /> : <span className="tx-help">Not rated</span>}
         <span className="tx-help">{plural(trip.durationDays, 'day')}{trip.tripType ? ` · ${trip.tripType}` : ''}</span>
       </div>
-      <p className="tx-help tx-card-counts">
-        {[counts.places && plural(counts.places, 'place'), counts.restaurants && plural(counts.restaurants, 'meal'),
-          counts.hotels && plural(counts.hotels, 'stay'), counts.photos && plural(counts.photos, 'photo')].filter(Boolean).join(' · ')}
-      </p>
+      <p className="tx-help tx-card-counts">{tripCounts(trip.counts)}</p>
       <div className="tx-card-tags">
         {!trip.isPrivate && <span className="tx-tag">Family</span>}
         {!trip.isOwner && <span className="tx-tag">Shared with you</span>}
@@ -56,6 +86,7 @@ export function TripCard({ trip, onOpen, onToggleFavorite }) {
 export default function TripJournal({ trips, isLoading, onOpen, onAdd, onToggleFavorite, hidden }) {
   const [filters, setFilters] = useState(EMPTY_FILTERS);
   const [sort, setSort] = usePersistentState('travel.tripSort', 'recent', (value) => SORTS.some((item) => item.id === value));
+  const [layout, setLayout] = usePersistentState('trips.layout', 'grid', (value) => ['grid', 'list'].includes(value));
   const [showFilters, setShowFilters] = useState(false);
   const set = (key) => (event) => setFilters((current) => ({
     ...current, [key]: event.target.type === 'checkbox' ? event.target.checked : event.target.value,
@@ -66,12 +97,12 @@ export default function TripJournal({ trips, isLoading, onOpen, onAdd, onToggleF
   const activeFilters = Object.entries(filters).filter(([key, value]) => key !== 'query' && value).length;
 
   return <section hidden={hidden} aria-label="Travel journal" className="tx-section">
-    <div className="tx-toolbar">
-      <label className="search-box tx-search">
-        <span className="search-icon" aria-hidden="true">⌕</span>
-        <input type="search" aria-label="Search trips" placeholder="Search trips, places, companions…"
-          value={filters.query} onChange={set('query')} />
-      </label>
+    <ModuleToolbar searchLabel="Search trips" searchPlaceholder="Search trips, places, companions…"
+      query={filters.query} onQueryChange={(query) => setFilters((current) => ({ ...current, query }))}>
+      <button type="button" className="primary-button" onClick={onAdd}><AddIcon />Trip</button>
+    </ModuleToolbar>
+    {/* The list's heading, with how it is shown on the right, as Restaurants. */}
+    <GroupHeader id="tx-trips-heading" title="Trips" count={shown.length}>
       <label className="tx-inline-select">Sort
         <select value={sort} onChange={(event) => setSort(event.target.value)}>
           {SORTS.map((item) => <option key={item.id} value={item.id}>{item.label}</option>)}
@@ -80,8 +111,8 @@ export default function TripJournal({ trips, isLoading, onOpen, onAdd, onToggleF
       <button type="button" className="secondary-button" aria-expanded={showFilters} onClick={() => setShowFilters((value) => !value)}>
         <FilterIcon />Filters{activeFilters ? ` (${activeFilters})` : ''}
       </button>
-      <button type="button" className="primary-button" onClick={onAdd}><AddIcon />Trip</button>
-    </div>
+      <ViewToggle viewMode={layout} onChange={setLayout} />
+    </GroupHeader>
     {showFilters && <div className="tx-filters" role="group" aria-label="Trip filters">
       <label>Year<select value={filters.year} onChange={set('year')}><option value="">Any</option>
         {years.map((year) => <option key={year} value={year}>{year}</option>)}</select></label>
@@ -100,8 +131,12 @@ export default function TripJournal({ trips, isLoading, onOpen, onAdd, onToggleF
     </div>}
     {isLoading && !trips.length ? <SkeletonCards label="Loading trips…" />
       : shown.length ? <>
-        <p className="tx-count" role="status">{plural(shown.length, 'trip')}</p>
-        <div className="tx-card-grid">{shown.map((trip) => <TripCard key={trip.id} trip={trip} onOpen={onOpen} onToggleFavorite={onToggleFavorite} />)}</div>
+        <p className="visually-hidden" role="status">{plural(shown.length, 'trip')}</p>
+        {layout === 'list'
+          ? <ul className="rf-list" aria-label="Trips">
+            {shown.map((trip) => <TripRow key={trip.id} trip={trip} onOpen={onOpen} onToggleFavorite={onToggleFavorite} />)}
+          </ul>
+          : <div className="tx-card-grid">{shown.map((trip) => <TripCard key={trip.id} trip={trip} onOpen={onOpen} onToggleFavorite={onToggleFavorite} />)}</div>}
       </> : trips.length
         ? <EmptyState icon="⌕" title="No trips match">Try clearing a filter or searching for something else.</EmptyState>
         : <EmptyState icon="🧳" color="blue" title="Your travel journal is waiting"

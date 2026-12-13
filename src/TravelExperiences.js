@@ -295,7 +295,9 @@ const TravelExperiences = forwardRef(function TravelExperiences({
       })}
     </nav>
 
-    <div className="tx-toolbar-panel">
+    {/* The trip list has its own search and "+ Trip" bar, as Restaurants does,
+        so the Travel-wide one is left out there. */}
+    {!(tab === 'trips' && !detail && !searching) && <div className="tx-toolbar-panel">
       <label className="search-box tx-global-search">
         <span className="search-icon" aria-hidden="true">⌕</span>
         <input type="search" aria-label="Search all travel and restaurant memories" placeholder="Search everything in Travel…"
@@ -305,7 +307,7 @@ const TravelExperiences = forwardRef(function TravelExperiences({
         <button type="button" className="secondary-button" onClick={() => setDialog({ type: 'settings' })}><SettingsIcon />Settings</button>
         <AddMenu onPick={(type) => setDialog({ type })} />
       </div>
-    </div>
+    </div>}
 
     {loadError && <p className="error-message" role="alert">Could not load your travel journal. {loadError}
       <button type="button" className="retry-button" onClick={refresh}>Retry</button></p>}

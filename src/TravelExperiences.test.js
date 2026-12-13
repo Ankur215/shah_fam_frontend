@@ -223,3 +223,16 @@ test('a hotel stay does not ask for a booking reference unless it already has on
   expect(within(edit).getByLabelText(/Booking reference/)).toHaveValue('ABC123');
 });
 
+
+test('the trip list has one search bar: its own, with the Trip button', async () => {
+  mockApi((url) => (url === '/api/travel/trips' ? { data: [TRIP] } : undefined));
+  render(<TravelExperiences />);
+  expect(await screen.findByRole('searchbox', { name: 'Search all travel and restaurant memories' })).toBeInTheDocument();
+  fireEvent.click(within(screen.getByRole('navigation', { name: 'Travel sections' })).getByRole('button', { name: 'Trips' }));
+  expect(await screen.findByRole('heading', { name: 'Trips 1' })).toBeInTheDocument();
+  expect(screen.getAllByRole('searchbox').map((box) => box.getAttribute('aria-label'))).toEqual(['Search trips']);
+  expect(screen.getByRole('button', { name: 'Trip' })).toBeInTheDocument();
+  // Opening a trip brings the Travel bar back.
+  fireEvent.click(screen.getByRole('button', { name: 'Asheville weekend' }));
+  expect(await screen.findByRole('searchbox', { name: 'Search all travel and restaurant memories' })).toBeInTheDocument();
+});
