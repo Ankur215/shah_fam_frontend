@@ -12,7 +12,6 @@ import {
 } from './icons';
 import usePersistentState from './persistentState';
 import { RestaurantDetail } from './RestaurantJournal';
-import { AddVisitDialog } from './RestaurantDialogs';
 import TripJournal, { TripDetail } from './TripJournal';
 import { TripDialog } from './TripDialogs';
 import { TravelDashboard } from './TravelAnalytics';
@@ -46,8 +45,6 @@ function AddMenu({ onPick }) {
   return <details className="tx-add-menu" ref={menu}>
     <summary className="primary-button"><AddIcon />Experience</summary>
     <div className="tx-add-options" role="menu">
-      <button type="button" role="menuitem" onClick={() => pick('visit')}><span aria-hidden="true">🍽</span>
-        <span><strong>Restaurant visit</strong><small>Where you ate and how it was</small></span></button>
       <button type="button" role="menuitem" onClick={() => pick('trip')}><span aria-hidden="true">🧳</span>
         <span><strong>Trip</strong><small>A vacation, getaway or journey</small></span></button>
       <button type="button" role="menuitem" onClick={() => pick('wishlist')}><span aria-hidden="true">🌍</span>
@@ -316,7 +313,7 @@ const TravelExperiences = forwardRef(function TravelExperiences({
           onDeleted={(restaurant) => deleted('restaurant', restaurant)} onOpenTrip={openTrip} notify={notify} />
           : <>
             {tab === 'dashboard' && <TravelDashboard refreshKey={refreshKey} onTab={showTab} onOpenTrip={openTrip}
-              onOpenRestaurant={openRestaurant} onAddVisit={() => setDialog({ type: 'visit' })} onAddTrip={() => setDialog({ type: 'trip' })}
+              onOpenRestaurant={openRestaurant} onAddTrip={() => setDialog({ type: 'trip' })}
               // AI is optional: it shows only once ANTHROPIC_API_KEY is set on the server.
               ai={aiEnabled && <AiPanel enabled onOpenRecord={(ref) => open(ref.type, ref.id)} />} />}
             <TripJournal hidden={tab !== 'trips'} trips={trips} isLoading={loading} onOpen={openTrip}
@@ -330,8 +327,6 @@ const TravelExperiences = forwardRef(function TravelExperiences({
               } })} />}
           </>}
 
-    {dialog?.type === 'visit' && <AddVisitDialog restaurants={restaurants} trips={trips} companions={companions}
-      presetRestaurant={dialog.restaurant} onSaved={saved('restaurant')} onClose={() => setDialog(null)} />}
     {dialog?.type === 'trip' && <TripDialog preset={dialog.preset} companions={companions} onSaved={saved('trip')} onClose={() => setDialog(null)} />}
     {dialog?.type === 'wishlist' && <WishlistDialog onSaved={(record, message) => { saved()(record, message); showTab('wishlist'); }}
       onClose={() => setDialog(null)} />}

@@ -2,7 +2,7 @@ import { createRef } from 'react';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import TravelExperiences from './TravelExperiences';
 import { AiResult } from './TravelAI';
-import { EMPTY_ANALYTICS, RESTAURANT, TRIP, mockApi, visit } from './travelTestFixtures';
+import { EMPTY_ANALYTICS, RESTAURANT, TRIP, mockApi } from './travelTestFixtures';
 
 beforeEach(() => {
   window.localStorage.clear();
@@ -14,7 +14,8 @@ test('a new family sees a welcome with ways to start', async () => {
   mockApi();
   render(<TravelExperiences />);
   expect(await screen.findByRole('heading', { name: 'Your family’s memory book for travel and food' })).toBeInTheDocument();
-  expect(screen.getByRole('button', { name: 'Restaurant visit' })).toBeInTheDocument();
+  expect(screen.getByRole('button', { name: 'Trip' })).toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: 'Restaurant visit' })).not.toBeInTheDocument();
 });
 
 test('a search request opens its results and resetting the section clears the search', async () => {
@@ -30,27 +31,13 @@ test('a search request opens its results and resetting the section clears the se
   await screen.findByRole('heading', { name: 'Your family’s memory book for travel and food' });
 });
 
-test('adding a restaurant visit needs only a name and date, and saves the visit with the restaurant', async () => {
-  const created = { ...RESTAURANT, id: 9, name: 'Curry Leaf', visitCount: 1, visits: [visit(90, '2026-12-01', 1, 4)], photos: [] };
-  const calls = mockApi((url, method) => {
-    if (url === '/api/travel/restaurants' && method === 'POST') return { data: created, status: 201 };
-    if (url === '/api/travel/restaurants/9') return { data: created };
-    return undefined;
-  });
-
+test('restaurant visits are added on the Restaurants page, not from the Travel add menu', async () => {
+  mockApi();
   render(<TravelExperiences />);
   fireEvent.click(await screen.findByText('Experience'));
-  fireEvent.click(screen.getByRole('menuitem', { name: /Restaurant visit/ }));
-  const dialog = await screen.findByRole('dialog', { name: 'Add a restaurant visit' });
-  fireEvent.change(within(dialog).getByPlaceholderText(/^Restaurant name/), { target: { value: 'Curry Leaf' } });
-  fireEvent.change(within(dialog).getByLabelText('Visit date'), { target: { value: '2026-12-01' } });
-  fireEvent.click(within(dialog).getByRole('radio', { name: '4 stars' }));
-  fireEvent.click(within(dialog).getByRole('button', { name: 'Save visit' }));
-
-  await waitFor(() => expect(calls.some((call) => call.method === 'POST')).toBe(true));
-  const post = calls.find((call) => call.method === 'POST');
-  expect(post.body).toMatchObject({ name: 'Curry Leaf', isWishlist: false, visit: { visitDate: '2026-12-01', ratingOverall: 4, dishes: [] } });
-  expect(await screen.findByRole('heading', { name: /Curry Leaf/ })).toBeInTheDocument();
+  expect(screen.getByRole('menuitem', { name: /Trip/ })).toBeInTheDocument();
+  expect(screen.getByRole('menuitem', { name: /Place to go/ })).toBeInTheDocument();
+  expect(screen.queryByRole('menuitem', { name: /Restaurant visit/ })).not.toBeInTheDocument();
 });
 
 test('an unsaved trip comes back as a draft after closing the dialog', async () => {

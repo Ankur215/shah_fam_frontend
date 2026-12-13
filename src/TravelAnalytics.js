@@ -106,7 +106,7 @@ function OnThisDay({ refreshKey, onOpen }) {
   </section>;
 }
 
-export function TravelDashboard({ refreshKey, onTab, onOpenTrip, onOpenRestaurant, onAddVisit, onAddTrip, hidden, ai }) {
+export function TravelDashboard({ refreshKey, onTab, onOpenTrip, onOpenRestaurant, onAddTrip, hidden, ai }) {
   const { data, error, loading } = useAnalytics(null, refreshKey);
   const [photos, setPhotos] = useState([]);
   const [open, setOpen] = useState(null);
@@ -128,8 +128,7 @@ export function TravelDashboard({ refreshKey, onTab, onOpenTrip, onOpenRestauran
       <p>Keep every trip, restaurant, dish and favorite place in one private place — then look back on where you’ve been,
         what you loved, and what to do again.</p>
       <div className="tx-welcome-actions">
-        <button type="button" className="primary-button" onClick={onAddVisit}><AddIcon />Restaurant visit</button>
-        <button type="button" className="secondary-button" onClick={onAddTrip}><AddIcon />Trip</button>
+        <button type="button" className="primary-button" onClick={onAddTrip}><AddIcon />Trip</button>
       </div>
     </section>;
   }
