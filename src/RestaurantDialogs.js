@@ -9,9 +9,9 @@ import {
 import { travelApi } from './travelApi';
 import { uploadAll, uploadSummary } from './TravelPhotos';
 import { localDateString } from './dates';
-import { restaurantTags, useRestaurantFolders } from './restaurantFolders';
+import { restaurantTags, tagsOf, useRestaurantFolders } from './restaurantFolders';
 import {
-  OCCASIONS, PRICE_LABELS, RATING_PARTS, RESTAURANT_CATEGORIES, dateRange, fromTriState, locationText, parsePlaceLink, shortDate, toPayload, triState,
+  OCCASIONS, PRICE_LABELS, RATING_PARTS, dateRange, fromTriState, locationText, parsePlaceLink, shortDate, toPayload, triState,
 } from './travelFormat';
 
 const PRICE_OPTIONS = Object.entries(PRICE_LABELS).map(([value, label]) => [value, label]);
@@ -22,10 +22,10 @@ function restaurantForm(restaurant = {}) {
     address: restaurant.address || '', city: restaurant.city || '', state: restaurant.state || '',
     country: restaurant.country || '', latitude: restaurant.latitude ?? null, longitude: restaurant.longitude ?? null,
     website: restaurant.website || '', cuisine: restaurant.cuisine || '',
-    priceRange: restaurant.priceRange ? String(restaurant.priceRange) : '', category: restaurant.category || '',
+    priceRange: restaurant.priceRange ? String(restaurant.priceRange) : '', category: '',
     isVegetarianFriendly: triState(restaurant.isVegetarianFriendly), isFavorite: Boolean(restaurant.isFavorite),
     isWishlist: Boolean(restaurant.isWishlist), notes: restaurant.notes || '', isPrivate: restaurant.isPrivate ?? true,
-    folderId: restaurant.folderId ? String(restaurant.folderId) : '', tags: restaurant.tags || [],
+    folderId: restaurant.folderId ? String(restaurant.folderId) : '', tags: tagsOf(restaurant),
   };
 }
 
@@ -148,7 +148,6 @@ function RestaurantFields({ form, set, setMany, showAll, canChangePrivacy = true
       placeholder="Type a tag, such as coffee, and press Enter" />
     {!showAll && <TextField label="City" value={form.city} onChange={set('city')} maxLength={100} />}
     {showAll && <>
-      <SelectField label="Type of restaurant" value={form.category} onChange={set('category')} options={RESTAURANT_CATEGORIES} />
       <SelectField label="Price range" value={form.priceRange} onChange={set('priceRange')} options={PRICE_OPTIONS} />
       <TriStateField label="Vegetarian-friendly" value={form.isVegetarianFriendly} onChange={set('isVegetarianFriendly')} />
       <TextField label="Website" type="url" value={form.website} onChange={set('website')} placeholder="https://…" maxLength={500} />

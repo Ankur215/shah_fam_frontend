@@ -49,9 +49,15 @@ function tripForm(trip = {}) {
   return {
     name: trip.name || '', destination: trip.destination || '', ...location(trip),
     startDate: trip.startDate || '', endDate: trip.endDate || '', tripType: trip.tripType || '',
-    transportation: trip.transportation || '', travelerCount: trip.travelerCount ?? '', companions: trip.companions || [],
+    transportation: trip.transportation || '', companions: trip.companions || [],
+    // The number of travelers comes from the companions now; a trip saved
+    // with a number before keeps it, editable, until it is cleared.
+    ...(trip.travelerCount ? { travelerCount: trip.travelerCount } : {}),
     budget: trip.budget || '', actualCost: trip.actualCost || '', currency: trip.currency || '',
-    summary: trip.summary || '', highlights: trip.highlights || '', memories: trip.memories || '',
+    summary: trip.summary || '',
+    // "Highlights" was merged into favorite moments: older trips' highlights
+    // move there, and are stored there when the trip is saved.
+    highlights: '', memories: [trip.highlights, trip.memories].filter(Boolean).join('\n\n'),
     couldBeBetter: trip.couldBeBetter || '', notes: trip.notes || '', rating: trip.rating ?? null,
     wouldRecommend: triState(trip.wouldRecommend), wouldVisitAgain: triState(trip.wouldVisitAgain),
     isFavorite: Boolean(trip.isFavorite), isPrivate: trip.isPrivate ?? true,
@@ -118,15 +124,15 @@ export function TripDialog({ trip, preset, companions, onSaved, onClose }) {
         <SelectField label="Getting there" value={form.transportation}
           onChange={set('transportation')} options={TRANSPORTATION.includes(form.transportation) || !form.transportation
             ? TRANSPORTATION : [...TRANSPORTATION, form.transportation]} />
-        <TextField label="Number of travelers" type="number" min="1" max="500" value={form.travelerCount} onChange={set('travelerCount')} />
+        {trip?.travelerCount && <TextField label="Number of travelers" type="number" min="1" max="500"
+          value={form.travelerCount} onChange={set('travelerCount')} hint="Leave empty to count the companions instead." />}
         <NamesField label="Travel companions" value={form.companions} onChange={set('companions')} suggestions={companions} />
         <TextField label="Budget" inputMode="decimal" value={form.budget} onChange={set('budget')} />
         <TextField label="Actual expenses" inputMode="decimal" value={form.actualCost} onChange={set('actualCost')} />
         <TextField label="Currency" value={form.currency} onChange={set('currency')} placeholder="USD" maxLength={3} />
         <StarInput label="Overall trip rating" value={form.rating} onChange={set('rating')} />
         <TextArea label="Trip summary" value={form.summary} onChange={set('summary')} rows={4} />
-        <TextArea label="Highlights" value={form.highlights} onChange={set('highlights')} />
-        <TextArea label="Favorite moments & important memories" value={form.memories} onChange={set('memories')} />
+        <TextArea label="Highlights & favorite moments" value={form.memories} onChange={set('memories')} />
         <TextArea label="What could have been better" value={form.couldBeBetter} onChange={set('couldBeBetter')} rows={2} />
         <TextArea label="Personal notes" value={form.notes} onChange={set('notes')} rows={2} />
         <TriStateField label="Would recommend this destination" value={form.wouldRecommend} onChange={set('wouldRecommend')} />
@@ -221,7 +227,9 @@ export function HotelDialog({ trip, hotel, onSaved, onClose }) {
   const [form, set, setMany] = useForm({
     name: hotel?.name || '', ...location(hotel), checkIn: hotel?.checkIn || trip.startDate || '',
     checkOut: hotel?.checkOut || trip.endDate || '', roomType: hotel?.roomType || '', rating: hotel?.rating ?? null,
-    bookingReference: hotel?.bookingReference || '', cost: hotel?.cost || '', currency: hotel?.currency || trip.currency || '',
+    // Booking references are no longer asked for; a stay saved with one
+    // keeps it, editable, until it is cleared.
+    ...(hotel?.bookingReference ? { bookingReference: hotel.bookingReference } : {}), cost: hotel?.cost || '', currency: hotel?.currency || trip.currency || '',
     review: hotel?.review || '',
   });
   const [photos, setPhotos] = useState([]);
@@ -247,8 +255,8 @@ export function HotelDialog({ trip, hotel, onSaved, onClose }) {
       <StarInput label="Your rating" value={form.rating} onChange={set('rating')} />
       <TextField label="Cost" inputMode="decimal" value={form.cost} onChange={set('cost')} />
       <TextField label="Currency" value={form.currency} onChange={set('currency')} placeholder="USD" maxLength={3} />
-      <TextField label="Booking reference (optional)" value={form.bookingReference} onChange={set('bookingReference')} maxLength={100}
-        hint="Visible to anyone who can see this trip." />
+      {hotel?.bookingReference && <TextField label="Booking reference" value={form.bookingReference} onChange={set('bookingReference')} maxLength={100}
+        hint="Visible to anyone who can see this trip." />}
       <TextArea label="Your review" value={form.review} onChange={set('review')} />
       <LocationFields values={form} onChange={setMany} />
       {!hotel && <PhotoPicker files={photos} onChange={setPhotos} />}

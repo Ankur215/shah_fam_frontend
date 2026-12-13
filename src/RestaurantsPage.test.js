@@ -176,3 +176,24 @@ test('the folder row is hidden until the family has a folder', async () => {
   expect(await viewBar().findByRole('button', { name: 'New folder' })).toBeInTheDocument();
   expect(screen.queryByRole('navigation', { name: 'Restaurant folders' })).not.toBeInTheDocument();
 });
+
+test('a type of restaurant saved before tags shows as a tag, and is saved as one on the next edit', async () => {
+  const detail = { ...RESTAURANT, category: 'Cafe', tags: ['coffee'], visits: [], photos: [] };
+  const calls = mockApi((url, method) => {
+    if (url === '/api/travel/restaurants' && method === 'GET') return { data: [{ ...RESTAURANT, category: 'Cafe', tags: ['coffee'] }] };
+    if (url === '/api/travel/restaurants/5') return { data: detail };
+    return undefined;
+  });
+  render(<RestaurantsPage />);
+  const tagFilter = within(await screen.findByRole('group', { name: 'Filter by tag' }));
+  expect(tagFilter.getByRole('button', { name: /#cafe/ })).toBeInTheDocument();
+
+  fireEvent.click(screen.getByRole('button', { name: 'Pasta House' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Edit details' }));
+  const dialog = await screen.findByRole('dialog', { name: 'Edit Pasta House' });
+  expect(within(dialog).queryByRole('combobox', { name: /Type of restaurant/ })).not.toBeInTheDocument();
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Save changes' }));
+
+  await waitFor(() => expect(calls.some((call) => call.method === 'PUT')).toBe(true));
+  expect(calls.find((call) => call.method === 'PUT').body).toMatchObject({ category: '', tags: ['coffee', 'cafe'] });
+});

@@ -240,6 +240,10 @@ export function TripDetail({ tripId, trips, restaurants, companions, aiEnabled, 
   };
   const editItem = (item) => setDialog(item.kind === 'place' ? { type: 'place', place: item.detail }
     : item.kind === 'meal' ? { type: 'editMeal', visit: item.detail } : { type: 'hotel', hotel: item.detail });
+  // Counted from the companions (plus you), unless the trip was saved with a number.
+  const travelers = trip.travelerCount || (trip.companions.length ? trip.companions.length + 1 : 0);
+  // "Highlights" was merged into favorite moments; older trips may have both.
+  const moments = [trip.highlights, trip.memories].filter(Boolean).join('\n\n');
   const hasMemories = trip.summary || trip.highlights || trip.memories || trip.couldBeBetter || trip.notes
     || trip.wouldRecommend !== null || trip.wouldVisitAgain !== null;
 
@@ -264,9 +268,8 @@ export function TripDetail({ tripId, trips, restaurants, companions, aiEnabled, 
           {trip.rating && <li><StarDisplay rating={trip.rating} label="Trip rating" /></li>}
           <li>{plural(trip.durationDays, 'day')}</li>
           {trip.transportation && <li>By {trip.transportation.toLowerCase()}</li>}
-          {(trip.companions.length > 0 || trip.travelerCount) && <li>
-            {trip.travelerCount ? plural(trip.travelerCount, 'traveler') : ''}
-            {trip.companions.length > 0 ? `${trip.travelerCount ? ': ' : 'With '}${trip.companions.join(', ')}` : ''}</li>}
+          {travelers > 0 && <li>{plural(travelers, 'traveler')}
+            {trip.companions.length > 0 && `: ${trip.companions.join(', ')}`}</li>}
           {trip.places.length > 0 && <li>{plural(trip.places.length, 'place')}</li>}
           {trip.restaurantVisits.length > 0 && <li>{plural(trip.restaurantVisits.length, 'meal')}</li>}
           {(trip.budget || trip.actualCost) && <li>
@@ -297,8 +300,7 @@ export function TripDetail({ tripId, trips, restaurants, companions, aiEnabled, 
       <h3 id="tx-memories-heading">Trip memories</h3>
       {trip.summary && <p className="tx-lead">{trip.summary}</p>}
       <div className="tx-memory-grid">
-        {trip.highlights && <div><h4>Highlights</h4><p>{trip.highlights}</p></div>}
-        {trip.memories && <div><h4>Favorite moments</h4><p>{trip.memories}</p></div>}
+        {moments && <div><h4>Highlights & favorite moments</h4><p>{moments}</p></div>}
         {trip.couldBeBetter && <div><h4>What could have been better</h4><p>{trip.couldBeBetter}</p></div>}
         {trip.notes && <div><h4>Notes</h4><p>{trip.notes}</p></div>}
       </div>

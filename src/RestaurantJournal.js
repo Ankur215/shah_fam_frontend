@@ -11,14 +11,14 @@ import { Gallery, PhotoUploadButton, Thumb, uploadSummary } from './TravelPhotos
 import { travelApi } from './travelApi';
 import { SkeletonCards, SkeletonDetail } from './TravelSkeleton';
 import usePersistentState from './persistentState';
-import { useRestaurantFolders } from './restaurantFolders';
+import { tagsOf, useRestaurantFolders } from './restaurantFolders';
 import {
   PRICE_LABELS, RATING_PARTS, SORTS, filterRestaurants, locationText, mapsLink, money, plural, shortDate, sortItems,
   uniqueValues,
 } from './travelFormat';
 
 const EMPTY_FILTERS = {
-  query: '', city: '', state: '', country: '', cuisine: '', category: '', price: '', minRating: '',
+  query: '', city: '', state: '', country: '', cuisine: '', price: '', minRating: '',
   favorites: false, vegetarian: false, from: '', to: '',
 };
 
@@ -60,7 +60,7 @@ export function RestaurantCard({ restaurant, onOpen, onToggleFavorite, onAddVisi
       {restaurant.favoriteDishes.length > 0 && <ul className="tx-chips" aria-label="Favorite dishes">
         {restaurant.favoriteDishes.slice(0, 3).map((dish) => <li key={dish} className="tx-chip">🍴 {dish}</li>)}
       </ul>}
-      <TagList tags={restaurant.tags} onTagClick={onTagClick} />
+      <TagList tags={tagsOf(restaurant)} onTagClick={onTagClick} />
       {restaurant.latestReview && <p className="tx-card-quote">“{restaurant.latestReview.length > 140
         ? `${restaurant.latestReview.slice(0, 140)}…` : restaurant.latestReview}”</p>}
       <div className="tx-card-tags">
@@ -89,7 +89,6 @@ export default function RestaurantJournal({
   const options = useMemo(() => ({
     city: uniqueValues(restaurants, 'city'), state: uniqueValues(restaurants, 'state'),
     country: uniqueValues(restaurants, 'country'), cuisine: uniqueValues(restaurants, 'cuisine'),
-    category: uniqueValues(restaurants, 'category'),
   }), [restaurants]);
   const shown = useMemo(() => sortItems(
     filterRestaurants(restaurants, { ...filters, view }), sort,
@@ -122,7 +121,7 @@ export default function RestaurantJournal({
         : <button type="button" className="primary-button" onClick={() => onAdd()}><AddIcon />Add visit</button>}
     </div>
     {showFilters && <div className="tx-filters" role="group" aria-label="Restaurant filters">
-      {['city', 'state', 'country', 'cuisine', 'category'].map((key) => <label key={key}>{key === 'category' ? 'Type' : key[0].toUpperCase() + key.slice(1)}
+      {['city', 'state', 'country', 'cuisine'].map((key) => <label key={key}>{key[0].toUpperCase() + key.slice(1)}
         <select value={filters[key]} onChange={set(key)}>
           <option value="">Any</option>
           {options[key].map((value) => <option key={value} value={value}>{value}</option>)}
@@ -285,7 +284,7 @@ export function RestaurantDetail({
     <header className="tx-hero">
       <Thumb photoId={restaurant.coverPhotoId} className="tx-hero-image" fallback="🍽" />
       <div className="tx-hero-text">
-        <p className="tx-eyebrow">{[restaurant.category, restaurant.cuisine, PRICE_LABELS[restaurant.priceRange]].filter(Boolean).join(' · ') || 'Restaurant'}</p>
+        <p className="tx-eyebrow">{[restaurant.cuisine, PRICE_LABELS[restaurant.priceRange]].filter(Boolean).join(' · ') || 'Restaurant'}</p>
         <h2 id="tx-restaurant-title">{restaurant.name}
           {restaurant.isFavorite && <span className="tx-fav tx-fav-on" aria-label="Favorite"> ♥</span>}</h2>
         <p>{locationText(restaurant, { withAddress: true })}</p>
@@ -296,7 +295,7 @@ export function RestaurantDetail({
           {restaurant.isVegetarianFriendly && <span className="tx-tag tx-tag-green">Vegetarian-friendly</span>}
           {folder && <span className="tx-tag">📁 {folder.name}</span>}
         </div>
-        <TagList tags={restaurant.tags} />
+        <TagList tags={tagsOf(restaurant)} />
         <div className="tx-hero-links">
           {link && <a href={link} target="_blank" rel="noreferrer">Open in Maps ↗</a>}
           {restaurant.website && <a href={restaurant.website} target="_blank" rel="noreferrer">Website ↗</a>}

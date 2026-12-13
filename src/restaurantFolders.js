@@ -22,10 +22,19 @@ export function useRestaurantFolders() {
   return { folders, error, reload };
 }
 
+// A restaurant's tags. "Type of restaurant" (such as Cafe) was replaced by
+// tags: a type saved before then shows as a tag until the restaurant is next
+// saved, which stores it as a real one.
+export function tagsOf(restaurant) {
+  const tags = restaurant.tags || [];
+  const type = (restaurant.category || '').trim().toLowerCase();
+  return type && !tags.some((tag) => tag.toLowerCase() === type) ? [...tags, type] : tags;
+}
+
 // Every tag in use, most used first, then A–Z: [{ tag, count }].
 export function restaurantTags(restaurants) {
   const counts = new Map();
-  restaurants.forEach((restaurant) => (restaurant.tags || []).forEach((tag) => {
+  restaurants.forEach((restaurant) => tagsOf(restaurant).forEach((tag) => {
     const key = tag.toLowerCase();
     const entry = counts.get(key) || { tag, count: 0 };
     entry.count += 1;
@@ -35,7 +44,7 @@ export function restaurantTags(restaurants) {
 }
 
 export function hasTag(restaurant, tag) {
-  return (restaurant.tags || []).some((item) => item.toLowerCase() === tag.toLowerCase());
+  return tagsOf(restaurant).some((item) => item.toLowerCase() === tag.toLowerCase());
 }
 
 // Restaurants in a folder (an id, ALL_FOLDERS or UNFILED) that carry `tag` (when given).

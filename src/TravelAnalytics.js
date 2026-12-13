@@ -312,11 +312,7 @@ export default function TravelAnalytics({ refreshKey, onOpenTrip, onOpenRestaura
               empty="Answer “Would you recommend it?” on visits to see this."
               metric={(item) => `Recommended on ${plural(item.recommendCount, 'visit')}`} /></div>
         </div>
-        <div className="tx-two-col">
-          <div><h4 className="tx-subhead">Best by type</h4>
-            {restaurants.bestByCategory.length ? <ul className="tx-plain-list">{restaurants.bestByCategory.map((item) => <li key={item.category}>
-              <strong>{item.category}:</strong> <button type="button" className="tx-link-button" onClick={() => onOpenRestaurant(item.id)}>{item.name}</button> ({item.averageRating}★)
-            </li>)}</ul> : <p className="tx-help">Set the type of restaurant to compare the best of each.</p>}</div>
+        <div>
           <div><h4 className="tx-subhead">Spending per visit</h4>
             {restaurants.spending.length ? <ul className="tx-plain-list">{restaurants.spending.map((row) => <li key={row.currency}>
               Average {money(row.average, row.currency)} per visit · {money(row.total, row.currency)} over {plural(row.count, 'visit')}

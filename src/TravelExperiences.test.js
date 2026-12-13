@@ -168,3 +168,58 @@ test('a trip page lists the restaurants saved in its folder', async () => {
   expect(within(panel).queryByRole('button', { name: 'Pasta House' })).not.toBeInTheDocument();
   expect(panel).toHaveTextContent('#coffee');
 });
+
+test('a trip counts travelers from its companions and shows older highlights with favorite moments', async () => {
+  const trip = { ...TRIP, companions: ['Asha', 'Ravi'], highlights: 'Sunrise hike', memories: 'Pancakes at the cabin' };
+  mockApi((url) => (url === '/api/travel/trips/1' ? { data: trip } : undefined));
+  render(<TravelExperiences searchRequest={{ section: 'travel', tripId: 1 }} />);
+  expect(await screen.findByText('3 travelers: Asha, Ravi')).toBeInTheDocument();
+  const memories = screen.getByRole('region', { name: 'Trip memories' });
+  expect(within(memories).getByRole('heading', { name: 'Highlights & favorite moments' })).toBeInTheDocument();
+  expect(within(memories).queryByRole('heading', { name: 'Highlights' })).not.toBeInTheDocument();
+});
+
+test('editing an older trip moves its highlights into favorite moments and keeps its traveler count', async () => {
+  const trip = { ...TRIP, travelerCount: 4, highlights: 'Sunrise hike', memories: 'Pancakes at the cabin' };
+  const calls = mockApi((url) => (url === '/api/travel/trips/1' ? { data: trip } : undefined));
+  render(<TravelExperiences searchRequest={{ section: 'travel', tripId: 1 }} />);
+  fireEvent.click(await screen.findByRole('button', { name: 'Edit trip' }));
+  const dialog = await screen.findByRole('dialog', { name: /Edit/ });
+  expect(within(dialog).getByLabelText(/Highlights & favorite moments/)).toHaveValue('Sunrise hike\n\nPancakes at the cabin');
+  expect(within(dialog).getByLabelText(/Number of travelers/)).toHaveValue(4);
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Save changes' }));
+
+  await waitFor(() => expect(calls.some((call) => call.method === 'PUT')).toBe(true));
+  expect(calls.find((call) => call.method === 'PUT').body).toMatchObject({
+    highlights: '', memories: 'Sunrise hike\n\nPancakes at the cabin', travelerCount: 4,
+  });
+});
+
+test('a new trip asks for companions, not a number of travelers', async () => {
+  mockApi();
+  render(<TravelExperiences />);
+  fireEvent.click(await screen.findByText('Add experience'));
+  fireEvent.click(screen.getByRole('menuitem', { name: /Trip/ }));
+  const dialog = await screen.findByRole('dialog', { name: 'Add a trip' });
+  fireEvent.click(within(dialog).getByRole('button', { name: /More details/ }));
+  expect(within(dialog).getByText('Travel companions')).toBeInTheDocument();
+  expect(within(dialog).queryByLabelText(/Number of travelers/)).not.toBeInTheDocument();
+  expect(within(dialog).queryByLabelText(/^Highlights$/)).not.toBeInTheDocument();
+});
+
+test('a hotel stay does not ask for a booking reference unless it already has one', async () => {
+  const hotel = { id: 4, name: 'Mountain Inn', checkIn: '2026-10-02', checkOut: '2026-10-04', roomType: '', rating: null,
+    bookingReference: 'ABC123', cost: null, currency: '', review: '', address: '', city: '', state: '', country: '',
+    latitude: null, longitude: null };
+  mockApi((url) => (url === '/api/travel/trips/1' ? { data: { ...TRIP, hotels: [hotel] } } : undefined));
+  render(<TravelExperiences searchRequest={{ section: 'travel', tripId: 1 }} />);
+  fireEvent.click(await screen.findByRole('button', { name: /^Stay$/ }));
+  const add = await screen.findByRole('dialog', { name: 'Add a hotel stay' });
+  expect(within(add).queryByLabelText(/Booking reference/)).not.toBeInTheDocument();
+  fireEvent.click(within(add).getByRole('button', { name: 'Cancel' }));
+
+  fireEvent.click(screen.getByRole('button', { name: 'Edit stay Mountain Inn' }));
+  const edit = await screen.findByRole('dialog', { name: 'Edit Mountain Inn' });
+  expect(within(edit).getByLabelText(/Booking reference/)).toHaveValue('ABC123');
+});
+

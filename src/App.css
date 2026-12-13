@@ -1422,6 +1422,10 @@ nav.section-tabs.section-subtabs {
   scrollbar-width: none;
 }
 nav.section-tabs.section-subtabs::-webkit-scrollbar { display: none; }
+/* A mouse wheel cannot scroll sideways: show a thin scrollbar there. */
+@media (hover: hover) and (pointer: fine) {
+  nav.section-tabs.section-subtabs { padding-bottom: 2px; scrollbar-width: thin; }
+}
 .section-tabs.section-subtabs button,
 .section-tabs.section-subtabs button:hover,
 .section-tabs.section-subtabs button.active {

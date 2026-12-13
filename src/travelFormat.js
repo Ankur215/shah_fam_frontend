@@ -8,8 +8,6 @@ export const TRIP_TYPES = ['Vacation', 'Road Trip', 'Weekend Getaway', 'Business
   'Adventure', 'Pilgrimage', 'Visiting Family', 'Other'];
 export const PLACE_CATEGORIES = ['Attraction', 'Viewpoint', 'Park', 'Temple', 'Historic Site', 'Shopping', 'Beach',
   'Museum', 'Activity', 'Adventure', 'Cafe', 'Nightlife', 'Transit', 'Other'];
-export const RESTAURANT_CATEGORIES = ['Fine Dining', 'Casual Dining', 'Cafe', 'Fast Food', 'Buffet', 'Street Food',
-  'Food Truck', 'Bakery & Desserts', 'Bar & Pub', 'Other'];
 export const OCCASIONS = ['Casual Visit', 'Date Night', 'Birthday', 'Anniversary', 'Family Dinner', 'Friends',
   'Business', 'Celebration', 'Holiday', 'Other'];
 export const WISHLIST_CATEGORIES = ['Destination', 'Attraction', 'Activity', 'Hotel', 'Other'];
@@ -235,7 +233,6 @@ export function filterRestaurants(restaurants, filters) {
     if (filters.state && !same(restaurant.state, filters.state)) return false;
     if (filters.country && !same(restaurant.country, filters.country)) return false;
     if (filters.cuisine && !same(restaurant.cuisine, filters.cuisine)) return false;
-    if (filters.category && restaurant.category !== filters.category) return false;
     if (filters.price && String(restaurant.priceRange) !== String(filters.price)) return false;
     if (filters.minRating && !(restaurant.averageRating >= Number(filters.minRating))) return false;
     if (filters.favorites && !restaurant.isFavorite) return false;

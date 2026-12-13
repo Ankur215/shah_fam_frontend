@@ -12,7 +12,7 @@ export const EMPTY_ANALYTICS = {
     topDestinations: [], homeCountry: '', domesticInternational: null, memorableTrips: [], expenses: [], budgets: [],
     tripTypes: [], transportation: [] },
   restaurants: { restaurantCount: 0, visitCount: 0, averageRating: null, ratedVisitCount: 0, topRated: [], mostVisited: [],
-    mostRecommended: [], cuisines: [], spending: [], ratingsByCity: [], bestByCategory: [], lovedDishes: [],
+    mostRecommended: [], cuisines: [], spending: [], ratingsByCity: [], lovedDishes: [],
     vegetarianFriendlyCount: 0, favoriteCount: 0 },
 };
 
