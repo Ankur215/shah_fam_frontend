@@ -3,12 +3,15 @@
 import { useRef } from 'react';
 import { REMINDERS_ICON_COLOR } from './sections';
 import { BadgeGlyph } from './icons';
+import { plannerTabOn } from './plannerTabs';
 
 const SECTIONS = [
   { id: 'family', access: 'family', title: 'Family', icon: '⌂', color: 'teal',
     text: 'Everyone in the family, their birthdays and anniversaries, and the family hierarchy. Only the super admin adds or changes family members.' },
   { id: 'milestones', access: 'milestones', title: 'Household', icon: '🛋', color: 'purple',
     text: 'Keep important dates private or share them with selected family accounts for viewing or editing. Only the creator can delete or share a milestone. Older milestones retain their previous family visibility until their owner turns it off. The Go-to Contacts tab keeps the phone numbers your home relies on, like the plumber, electrician or family doctor. They work the same way, and you can tap a number to call it. The Subscriptions tab tracks the services the family pays for, what each costs, when it renews and which login to use. Share one, or the whole tab, so family members can use it too. Keep passwords in a password manager, not here.' },
+  { id: 'Notebook', access: 'notes', title: 'Notebook', icon: '❏', color: 'indigo',
+    text: 'Keep one notebook per person or topic, made of sections. Use Sections to add a notes section for text or a reminders section for tasks with due dates, repeats and notifications; fold a section with the arrow beside its heading. All notebooks, Pinned and Trash help you find them. Use ⋯ beside a notebook, or More, to pin or duplicate it. Share a notebook with the people you choose: they see its reminders too.' },
   { id: 'Notes', access: 'notes', title: 'Notes', icon: '✎', color: 'blue',
     text: 'Write ideas, recipes and plans. Use All notes, Pinned and Trash to find them; group notes, use templates or lock a note with a password.' },
   { id: 'Reminders', access: 'notes', title: 'Reminders', icon: '◷', color: REMINDERS_ICON_COLOR,
@@ -27,19 +30,29 @@ const SECTIONS = [
     text: 'In FinTrack, under the Expenses tab. Gifts keeps what you gave to and received from family and friends, grouped by person; Charity keeps donations, volunteering and fundraising. Each has its own access, so an account can have them without the rest of FinTrack.' },
 ];
 
+// A question about the Notes or Reminders tab is asked only while that tab is on
+// (plannerTabs.js); one with `whenOff` only while it is off.
 const QUESTIONS = [
   ['I can’t see a section.',
     'Open Your access (under your name at the bottom of the menu) to see which sections your account can open. Only the super admin can turn on more sections.'],
   ['Someone shared something with me. Where is it?',
     'It appears in its own section, marked “Shared with you”. Whole sections shared with you are listed in Sharing, under “Shared with you”.'],
   ['How do I add a reminder?',
-    'Open Reminders and choose + Reminder List to create a list. Open the list and type in the new reminder line, then press Enter. In Today, All or Flagged, choose a list in Add a reminder first. Today defaults to today’s date unless you enter another; Flagged adds a flag.'],
+    'Open Reminders and choose + Reminder List to create a list. Open the list and type in the new reminder line, then press Enter. In Today, All or Flagged, choose a list in Add a reminder first. Today defaults to today’s date unless you enter another; Flagged adds a flag.', 'Reminders'],
+  ['How do I add a reminder?',
+    'Open Notebook and choose a notebook, or + Notebook for a new one. Choose Sections › Reminders section, type in the new reminder line, then press Enter. Open a reminder to give it a due date or a repeat.', 'Reminders', { whenOff: true }],
   ['Can I type a date or tag into a reminder?',
     'Yes. For example, type “Call home tomorrow 6pm #family”. Check the preview below the line, then press Enter to add it.'],
+  ['How do I pin or copy a notebook?',
+    'Use ⋯ beside the notebook in the list, or More in the open notebook. Pin notebook keeps it at the top and in Pinned. Duplicate makes a new notebook with the same text and copies of its reminders that are not done yet.'],
+  ['Who sees the reminders in a shared notebook?',
+    'Everyone you share the notebook with, who can view or edit them just as they can the notebook. A notebook’s reminders are never shared on their own, and they stay out of your reminder lists.'],
   ['Where did a deleted note or reminder go?',
-    'Open Trash in Notes or Reminders. Select Restore to bring an item back, or use the trash button there to delete it permanently. A deleted reminder list appears together with its items.'],
+    'Open Trash in Notes or Reminders. Select Restore to bring an item back, or use the trash button there to delete it permanently. A deleted reminder list appears together with its items.', 'Reminders'],
+  ['Where did a deleted notebook or reminder go?',
+    'Open Trash in Notebook. Select Restore to bring a notebook or reminder back, or use the trash button there to delete it permanently. While a notebook is in Trash, its reminders are hidden and do not notify; restoring the notebook brings them back.'],
   ['What if I forget a note password?',
-    'On the locked note, choose “Forgot password? Use recovery key” if available. Use the key saved when you locked the note, then choose a new password. Keep the new recovery key safe: it replaces the old one.'],
+    'On the locked note, choose “Forgot password? Use recovery key” if available. Use the key saved when you locked the note, then choose a new password. Keep the new recovery key safe: it replaces the old one.', 'Notes'],
   ['Why can’t I edit something?',
     'It may have been shared with you to view only. Ask the person who shared it for Can Edit. Medical records are view-only.'],
   ['Why can’t I find someone when sharing?',
@@ -92,7 +105,7 @@ export default function HelpPage({ accessPages, onOpenSection, onOpenAccess, onO
     <section ref={refs.sections} className="help-sections" aria-labelledby="help-sections">
       <h2 id="help-sections">The sections</h2>
       <div className="help-grid">
-        {SECTIONS.map((section) => {
+        {SECTIONS.filter((section) => plannerTabOn(section.id)).map((section) => {
           const open = canOpen(section, accessPages);
           return <article key={section.id} className={`help-card${open ? '' : ' help-card-locked'}`}>
             <header>
@@ -112,7 +125,7 @@ export default function HelpPage({ accessPages, onOpenSection, onOpenAccess, onO
       <h2 id="help-sharing">Who sees what</h2>
       <ol className="help-steps">
         <li><strong>The super admin decides which sections each person can open.</strong> A section that is off doesn’t appear for you.</li>
-        <li><strong>Check who can see your entries.</strong> New notes, reminder lists, milestones, gifts and charity records are private unless shared individually or through a whole-section share. Older milestones, gifts and charity records may still have existing family visibility.</li>
+        <li><strong>Check who can see your entries.</strong> New notebooks, notes, reminder lists, milestones, gifts and charity records are private unless shared individually or through a whole-section share. Older milestones, gifts and charity records may still have existing family visibility.</li>
         <li><strong>Travel lets you choose visibility.</strong> Select “Only me” or “Everyone in the family” when creating an entry. Medical records are always private until you share them.</li>
         <li><strong>Share one entry</strong> with its share icon (three connected dots): pick people, choose Can View or Can Edit, and select Add.</li>
         <li><strong>Share a whole section</strong> from Sharing under your name. This includes entries you add later, until you stop sharing.</li>
@@ -132,7 +145,8 @@ export default function HelpPage({ accessPages, onOpenSection, onOpenAccess, onO
     <section ref={refs.questions} className="members-panel help-panel" aria-labelledby="help-questions">
       <h2 id="help-questions">Common questions</h2>
       <div className="help-questions">
-        {QUESTIONS.map(([question, answer]) => <details key={question}>
+        {QUESTIONS.filter(([, , tab, { whenOff = false } = {}]) => !tab || plannerTabOn(tab) !== whenOff)
+          .map(([question, answer]) => <details key={question}>
           <summary>{question}</summary>
           <p>{answer}</p>
         </details>)}

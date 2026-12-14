@@ -1,0 +1,12 @@
+/* The Notebook tab (Notebook.js) and its reminder sections (NotebookReminderBlock.js). */
+.nb-list { margin: 0; padding: 0; list-style: none; }
+.nb-toolbar { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px; }
+
+.nr-note-reminders { margin: .4em 0 .8em; padding: 8px 12px; border: 1px solid var(--family-border); border-radius: 12px; background: var(--family-tint); font-size: 14px; line-height: 1.5; }
+.nr-rich-editor .tiptap .nr-note-reminders.ProseMirror-selectednode,
+.nr-rich-editor .tiptap .ProseMirror-selectednode > .nr-note-reminders { outline: 2px solid var(--family-focus); }
+.nr-note-reminders-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 4px; }
+.nr-note-reminders-title { color: var(--family-heading); font-weight: 700; font-size: 13px; }
+.nr-note-reminders-head button { padding: 4px 10px; border: 1px solid var(--family-border); border-radius: 8px; background: var(--family-canvas); color: var(--family-text); font: inherit; font-size: 12px; cursor: pointer; }
+.nr-note-reminders .nr-lines { margin: 0; padding: 0; }
+.nr-note-reminders-loose { margin-top: 12px; }

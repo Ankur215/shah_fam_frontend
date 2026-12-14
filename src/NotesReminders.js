@@ -1,5 +1,7 @@
 import { forwardRef, useCallback, useEffect, useImperativeHandle, useRef, useState } from 'react';
 import HabitTracker from './HabitTracker';
+import Notebook from './Notebook';
+import { loadNotebookReminders } from './notebookApi';
 import { NoteEditor, NoteFormatting } from './NoteEditor';
 import { NoteInfoBar, NoteMoreMenu } from './NoteDetailBar';
 import { NoteLockDialog, NoteLockScreen, RecoveryKeyDialog } from './NoteLockViews';
@@ -37,14 +39,18 @@ import {
   ActionIconButton, AddIcon, ArchiveIcon, CalendarIcon, ListIcon, PlaneIcon, StarIcon, TabIcon, TrashIcon, TrendIcon,
 } from './icons';
 import { REMINDERS_ICON_COLOR } from './sections';
+import { notesAndRemindersOn, plannerTabOn } from './plannerTabs';
 
 // Unlocked notes lock again after this long without being opened or edited.
 const NOTE_AUTO_LOCK_MS = 10 * 60000;
 
-const MAIN_VIEWS = ['Notes', 'Reminders', 'Habits'];
+// The Notebook tab is its own module (Notebook.js); this page only shows it.
+const MAIN_VIEWS = ['Notebook', 'Notes', 'Reminders', 'Habits'];
+export const FIRST_MAIN_VIEW = MAIN_VIEWS[0];
 
 // One-line definition shown under the tabs so the three sections are easy to tell apart.
 const MAIN_VIEW_DESCRIPTIONS = {
+  Notebook: 'Notebooks are made of sections that fold: text to keep, and reminders with due dates and repeats.',
   Notes: 'Notes are for writing things down to keep: ideas, recipes, plans, and family information.',
   Reminders: 'Reminders are tasks to get done, organized into lists, with optional due dates and repeats.',
   Habits: 'Habits are routines you want to keep up, checked off day by day to build streaks.',
@@ -53,6 +59,7 @@ const MAIN_VIEW_DESCRIPTIONS = {
 // Tab icons match the section colors used across the app. The glyph is drawn
 // with CSS (data-icon), so it never becomes part of the tab's text.
 const MAIN_VIEW_ICONS = {
+  Notebook: { icon: '❏', color: 'indigo' },
   Notes: { icon: '✎', color: 'blue' },
   Reminders: { icon: '◷', color: REMINDERS_ICON_COLOR },
   Habits: { icon: '✓', color: 'green' },
@@ -80,16 +87,27 @@ const NOTE_LIST_EMPTY = {
   Pinned: 'Pin a note to keep it close.',
 };
 
+// The main tab a tab belongs to: 'Pinned' is part of Notes, for example.
+function mainViewOf(view) {
+  return Object.keys(SUB_VIEWS).find((main) => SUB_VIEWS[main].includes(view)) || view;
+}
+
+// The tab to open for a requested one; a tab that is switched off (plannerTabs.js) opens the first tab.
+function openableView(view) {
+  return view && plannerTabOn(mainViewOf(view)) ? view : FIRST_MAIN_VIEW;
+}
+
 function matchesSearch(values, search) {
   return values.some((value) => String(value || '').toLowerCase().includes(search));
 }
 
-// startView opens a particular tab ('Notes', 'Reminders' or 'Habits'), as the
+// startView opens a particular tab ('Notebook', 'Notes', 'Reminders' or 'Habits'), as the
 // Today page and search do; onMainViewChange reports the tab shown, so the
 // breadcrumb can name it.
 const NotesReminders = forwardRef(function NotesReminders({ startOnFirstTab = false, startView = null, onMainViewChange, searchRequest = null }, ref) {
-  const [view, setView] = usePersistentState('notes.view', startView === 'Habits' ? SUB_VIEWS.Habits[0] : startView || 'Notes',
-    (value) => MAIN_VIEWS.includes(value) || Object.values(SUB_VIEWS).some((views) => views.includes(value)),
+  const [view, setView] = usePersistentState('notes.view', startView === 'Habits' ? SUB_VIEWS.Habits[0] : openableView(startView || 'Notes'),
+    (value) => (MAIN_VIEWS.includes(value) || Object.values(SUB_VIEWS).some((views) => views.includes(value)))
+      && plannerTabOn(mainViewOf(value)),
     startOnFirstTab || Boolean(startView));
   const {
     notes,
@@ -105,7 +123,7 @@ const NotesReminders = forwardRef(function NotesReminders({ startOnFirstTab = fa
     loadNotes,
     retryLoading,
     refreshAfterChange,
-  } = useNotesRemindersData();
+  } = useNotesRemindersData(notesAndRemindersOn());
   const [selectedListId, setSelectedListId] = usePersistentState('reminders.selectedListId', null,
     (value) => value === null || Number.isInteger(value));
   // A smart list (Today, Scheduled, ...) shown instead of the selected list, or null.
@@ -144,6 +162,7 @@ const NotesReminders = forwardRef(function NotesReminders({ startOnFirstTab = fa
   // Habits for the Habits tab count; HabitTracker keeps them current once opened.
   const [badgeHabits, setBadgeHabits] = useState([]);
   const [badgeVacations, setBadgeVacations] = useState([]);
+  const [badgeNotebookReminders, setBadgeNotebookReminders] = useState([]);
   // The Habits view reports changes so the tab count stays current.
   const updateHabitBadge = useCallback((habits, vacations) => {
     setBadgeHabits(habits);
@@ -158,8 +177,8 @@ const NotesReminders = forwardRef(function NotesReminders({ startOnFirstTab = fa
   });
 
   useImperativeHandle(ref, () => ({
-    openFirstTab: () => switchView('Notes'),
-    openMainView: (main) => switchView(main === 'Habits' ? SUB_VIEWS.Habits[0] : main),
+    openFirstTab: () => switchView(FIRST_MAIN_VIEW),
+    openMainView: (main) => switchView(main === 'Habits' ? SUB_VIEWS.Habits[0] : openableView(main)),
     async flush() {
       if (switching.current) return false;
       switching.current = true;
@@ -187,6 +206,10 @@ const NotesReminders = forwardRef(function NotesReminders({ startOnFirstTab = fa
     let active = true;
     apiJson(HABITS_ENDPOINT).then((habits) => {
       if (active && Array.isArray(habits)) setBadgeHabits(habits);
+    }).catch(() => {});
+    // The count on the Notebook tab is extra: without it the tab still works.
+    loadNotebookReminders().then((items) => {
+      if (active && Array.isArray(items)) setBadgeNotebookReminders(items);
     }).catch(() => {});
     // Vacation days excuse every habit, so they do not count as left to do.
     apiJson(HABIT_VACATIONS_ENDPOINT).then((vacations) => {
@@ -751,8 +774,8 @@ const NotesReminders = forwardRef(function NotesReminders({ startOnFirstTab = fa
     setMonth(next);
     setSelectedDate(localDate(next));
   };
-  const activeMainView = Object.keys(SUB_VIEWS).find((main) =>
-    SUB_VIEWS[main].includes(view)) || view;
+  const activeMainView = mainViewOf(view);
+  const shownMainViews = MAIN_VIEWS.filter(plannerTabOn);
   useEffect(() => { onMainViewChange?.(activeMainView); }, [activeMainView, onMainViewChange]);
   // Opened from the search across sections: that tab, with its search filled in.
   useEffect(() => {
@@ -778,11 +801,14 @@ const NotesReminders = forwardRef(function NotesReminders({ startOnFirstTab = fa
     item.type === 'note' ? (item.is_locked ? '' : notePreview(item.content)) : item.description,
   ], query)) : trashItems;
 
-  // Counts on the main tabs: reminders overdue or due today, and habits still to do today.
+  // Counts on the main tabs: reminders (in notebooks or lists) overdue or due
+  // today, and habits still to do today.
   const endOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
   const today = localDate(now);
+  const dueNow = (items) => items.filter((item) => !item.is_completed && reminderDate(item) && reminderDate(item) < endOfToday).length;
   const tabCounts = {
-    Reminders: reminders.filter((item) => !item.is_completed && reminderDate(item) && reminderDate(item) < endOfToday).length,
+    Notebook: dueNow(badgeNotebookReminders),
+    Reminders: dueNow(reminders),
     // Same rule as the Today view: scheduled, not paused, not on vacation, not done.
     Habits: (({ due, done }) => due - done)(daySummary(
       badgeHabits.filter((habit) => Array.isArray(habit.completed_dates) && habit.start_date),
@@ -790,6 +816,7 @@ const NotesReminders = forwardRef(function NotesReminders({ startOnFirstTab = fa
     )),
   };
   const tabCountText = {
+    Notebook: (count) => `${count} ${count === 1 ? 'reminder' : 'reminders'} in notebooks overdue or due today`,
     Reminders: (count) => `${count} ${count === 1 ? 'reminder' : 'reminders'} overdue or due today`,
     Habits: (count) => `${count} ${count === 1 ? 'habit' : 'habits'} left to do today`,
   };
@@ -800,7 +827,7 @@ const NotesReminders = forwardRef(function NotesReminders({ startOnFirstTab = fa
       {/* The Daily Planner's one sidebar entry opens here; these tabs switch
           between Notes, Reminders and Habits. */}
       <nav className="section-tabs nr-nav nr-main-tabs" aria-label="Notes and reminders navigation">
-        {MAIN_VIEWS.map((item) => {
+        {shownMainViews.map((item) => {
           const count = tabCounts[item] || 0;
           const describedBy = [activeMainView === item && 'nr-view-description', count > 0 && `nr-tab-count-${item}`]
             .filter(Boolean).join(' ');
@@ -811,7 +838,7 @@ const NotesReminders = forwardRef(function NotesReminders({ startOnFirstTab = fa
             {item}{count > 0 && <span className="nr-tab-badge" aria-hidden="true">{count}</span>}
           </button>;
         })}
-        {MAIN_VIEWS.filter((item) => tabCounts[item] > 0).map((item) =>
+        {shownMainViews.filter((item) => tabCounts[item] > 0).map((item) =>
           <span key={item} id={`nr-tab-count-${item}`} className="visually-hidden">{tabCountText[item](tabCounts[item])}</span>)}
       </nav>
       <p id="nr-view-description" className="visually-hidden">{MAIN_VIEW_DESCRIPTIONS[activeMainView]}</p>
@@ -824,7 +851,7 @@ const NotesReminders = forwardRef(function NotesReminders({ startOnFirstTab = fa
           {item === 'Notes' ? 'All notes' : item.endsWith(' Trash') ? 'Trash' : item}</button>)}
       </nav>}
     </div>
-    <SearchToolbar hidden={activeMainView === 'Habits'} label="Search notes and reminders"
+    <SearchToolbar hidden={activeMainView === 'Habits' || activeMainView === 'Notebook'} label="Search notes and reminders"
       placeholder={view === 'Notes Trash' ? 'Search notes in Trash...' : view === 'Reminders Trash' ? 'Search reminders in Trash...'
         : view === 'Reminder Calendar' ? 'Search the calendar...' : activeMainView === 'Reminders' ? 'Search reminders...' : 'Search notes...'}
       value={search} disabled={!hasLoaded} onChange={setSearch}
@@ -838,14 +865,17 @@ const NotesReminders = forwardRef(function NotesReminders({ startOnFirstTab = fa
         onClick={() => setListEditor({})} title="New reminder list"><AddIcon /><span className="button-label">Reminder List</span></button>}
     </SearchToolbar>
     {error && <p className="nr-error" role="alert">{error}</p>}
-    {loadError && <div className="nr-load-error" role="alert">
+    {loadError && ['Notes', 'Reminders'].includes(activeMainView) && <div className="nr-load-error" role="alert">
       <span>{loadError}{hasLoaded && ' Displayed data may be out of date.'}</span>
       <button type="button" className="secondary-button" disabled={refreshing} onClick={retryLoading}>
         {refreshing ? 'Retrying…' : 'Retry loading'}
       </button>
     </div>}
     {activeMainView === 'Habits' ? <HabitTracker view={view} onHabitsChange={updateHabitBadge}
-      searchRequest={searchRequest?.view === 'Habits' ? searchRequest : null} /> : loading ? <p className="nr-empty">Loading notes and reminders...</p> : !hasLoaded ? null : isNoteListView || view === 'Reminders' || searchingReminders ? null
+      searchRequest={searchRequest?.view === 'Habits' ? searchRequest : null} />
+      : activeMainView === 'Notebook' ? <Notebook searchRequest={searchRequest?.view === 'Notebook' ? searchRequest : null}
+        onRemindersChange={setBadgeNotebookReminders} />
+      : loading ? <p className="nr-empty">Loading notes and reminders...</p> : !hasLoaded ? null : isNoteListView || view === 'Reminders' || searchingReminders ? null
       : view === 'Reminder Calendar' ? <div className="nr-calendar-layout">
         <section className="members-panel nr-calendar">
           <div className="nr-calendar-header"><button type="button" aria-label="Previous month" onClick={() => changeMonth(-1)}>‹</button>

@@ -104,7 +104,7 @@ test('Habits is the fourth tab in the Daily Planner and shows its sub-tabs', asy
 
   const nav = within(screen.getByRole('navigation', { name: 'Notes and reminders navigation' }));
   const tabs = nav.getAllByRole('button').map((button) => button.textContent);
-  expect(tabs).toEqual(['Notes', 'Reminders', 'Habits']);
+  expect(tabs).toEqual(['Notebook', 'Notes', 'Reminders', 'Habits']);
 
   fireEvent.click(nav.getByRole('button', { name: 'Habits' }));
   const sub = within(screen.getByRole('navigation', { name: 'Habits sections' }));

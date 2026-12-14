@@ -9,11 +9,25 @@ import { API_URL, apiJson } from './api';
 import { parseLocalDate, reminderDate } from './reminderDates';
 import { localDateString } from './dates';
 import { isDoneOn, isHabitDue, vacationOn } from './habits';
+import { plannerTabOn } from './plannerTabs';
 
 const REMINDERS_ENDPOINT = `${API_URL}/api/reminders`;
+const NOTEBOOK_REMINDERS_ENDPOINT = `${API_URL}/api/notebook-reminders`;
 const HABITS_ENDPOINT = `${API_URL}/api/habits`;
 const VACATIONS_ENDPOINT = `${API_URL}/api/habit-vacations`;
 const CHECK_INTERVAL_MS = 30000;
+
+// Reminders in notebooks notify, and so do reminders in lists while the Reminders
+// tab is on (plannerTabs.js). Notebook reminders are numbered on their own, so
+// their ids get a prefix to keep their alerts apart.
+async function loadAlertingReminders() {
+  const [inLists, inNotebooks] = await Promise.all([
+    plannerTabOn('Reminders') ? apiJson(REMINDERS_ENDPOINT) : [],
+    apiJson(NOTEBOOK_REMINDERS_ENDPOINT),
+  ]);
+  if (!Array.isArray(inLists) || !Array.isArray(inNotebooks)) return null;
+  return [...inLists, ...inNotebooks.map((reminder) => ({ ...reminder, id: `notebook-${reminder.id}` }))];
+}
 const REFRESH_INTERVAL_MS = 60000;
 // Only reminders that came due this recently notify, so opening the app does not
 // replay every old overdue reminder one by one.
@@ -180,7 +194,7 @@ export default function useReminderNotifications(enabled, onInAppAlert) {
       if (Date.now() - lastRefresh >= REFRESH_INTERVAL_MS) {
         lastRefresh = Date.now();
         try {
-          reminders = await apiJson(REMINDERS_ENDPOINT);
+          reminders = await loadAlertingReminders();
         } catch {
           return;
         }

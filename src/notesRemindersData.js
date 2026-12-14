@@ -7,14 +7,16 @@ export const REMINDER_LISTS_ENDPOINT = `${API_URL}/api/reminder-lists`;
 export const HABITS_ENDPOINT = `${API_URL}/api/habits`;
 export const HABIT_VACATIONS_ENDPOINT = `${API_URL}/api/habit-vacations`;
 
-export default function useNotesRemindersData() {
+// `enabled`: false while the Notes and Reminders tabs are switched off
+// (plannerTabs.js); then nothing is loaded.
+export default function useNotesRemindersData(enabled = true) {
   const [notes, setNotes] = useState([]);
   const [reminders, setReminders] = useState([]);
   const [reminderLists, setReminderLists] = useState([]);
   const [trashReminderLists, setTrashReminderLists] = useState([]);
   const [trashNotes, setTrashNotes] = useState([]);
   const [trashReminders, setTrashReminders] = useState([]);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(enabled);
   const [hasLoaded, setHasLoaded] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const [loadError, setLoadError] = useState('');
@@ -46,6 +48,7 @@ export default function useNotesRemindersData() {
   }, []);
 
   useEffect(() => {
+    if (!enabled) return undefined;
     let active = true;
     loadData().then(() => {
       if (active) setHasLoaded(true);
@@ -55,7 +58,7 @@ export default function useNotesRemindersData() {
       if (active) setLoading(false);
     });
     return () => { active = false; };
-  }, [loadData]);
+  }, [enabled, loadData]);
 
   async function retryLoading() {
     setRefreshing(true);

@@ -9,6 +9,7 @@ import { nextDate } from './ImportantDates';
 import { memberFullName } from './members';
 import { REMINDERS_ICON_COLOR } from './sections';
 import { BadgeGlyph } from './icons';
+import { plannerTabOn } from './plannerTabs';
 
 const DAY = 86400000;
 const UPCOMING_DAYS = 30;
@@ -63,9 +64,10 @@ function useTodayData(access, today) {
     let current = true;
     const sources = [
       (access.milestones || access.family) && ['milestones', '/api/important-dates'],
-      access.notes && ['reminders', '/api/reminders'],
+      access.notes && plannerTabOn('Reminders') && ['reminders', '/api/reminders'],
+      access.notes && ['notebookReminders', '/api/notebook-reminders'],
       access.notes && ['habits', '/api/habits'],
-      access.notes && ['notes', '/api/notes'],
+      access.notes && plannerTabOn('Notes') && ['notes', '/api/notes'],
       access.medical && ['reports', '/api/medical/reports'],
       access.travel && ['onThisDay', `/api/travel/on-this-day?date=${today}`],
       access.travel && ['trips', '/api/travel/trips'],
@@ -116,8 +118,13 @@ export default function TodayPage({ familyName, access, members, onOpen, onOpenA
   const anyAccess = Object.values(access).some(Boolean);
 
   const upcoming = upcomingEvents(members, Array.isArray(data.milestones) ? data.milestones : [], today);
-  const reminders = (Array.isArray(data.reminders) ? data.reminders : [])
-    .filter((item) => !item.is_completed && item.due_date && item.due_date <= today)
+  // Reminders due, from lists (while the Reminders tab is on) and from notebooks;
+  // each opens the tab it lives in.
+  const reminders = [
+    ...(Array.isArray(data.reminders) ? data.reminders : []).map((item) => ({ ...item, key: `list-${item.id}`, opens: 'Reminders' })),
+    ...(Array.isArray(data.notebookReminders) ? data.notebookReminders : [])
+      .map((item) => ({ ...item, key: `notebook-${item.id}`, opens: 'Notebook' })),
+  ].filter((item) => !item.is_completed && item.due_date && item.due_date <= today)
     .sort((a, b) => a.due_date.localeCompare(b.due_date));
   const overdue = reminders.filter((item) => item.due_date < today).length;
   const habits = (Array.isArray(data.habits) ? data.habits : [])
@@ -131,8 +138,10 @@ export default function TodayPage({ familyName, access, members, onOpen, onOpenA
     .filter((trip) => trip.startDate <= today)
     .sort((a, b) => b.startDate.localeCompare(a.startDate))[0];
 
-  const status = (key, content) => (loading ? <p className="today-empty" role="status">Loading…</p>
-    : failed.includes(key) ? <p className="today-empty">Could not load this right now.</p> : content);
+  // `keys`: what the card shows; it says so if any of it could not load.
+  const status = (keys, content) => (loading ? <p className="today-empty" role="status">Loading…</p>
+    : [keys].flat().some((key) => failed.includes(key)) ? <p className="today-empty">Could not load this right now.</p> : content);
+  const remindersTab = plannerTabOn('Reminders') ? 'Reminders' : 'Notebook';
 
   return <section className="page-content today-page" aria-labelledby="today-heading">
     <header className="section-header introduction-hero welcome-banner today-hero">
@@ -166,12 +175,12 @@ export default function TodayPage({ familyName, access, members, onOpen, onOpenA
         </ul> : <Empty>No birthdays, anniversaries or milestones in the next {UPCOMING_DAYS} days.</Empty>)}
       </Card>}
 
-      {access.notes && <Card icon="◷" color={REMINDERS_ICON_COLOR} title="Reminders" action="Reminders" onAction={() => onOpen('Reminders')}>
-        {status('reminders', reminders.length ? <>
+      {access.notes && <Card icon="◷" color={REMINDERS_ICON_COLOR} title="Reminders" action={remindersTab} onAction={() => onOpen(remindersTab)}>
+        {status(['reminders', 'notebookReminders'], reminders.length ? <>
           <p className="today-summary">{reminders.length} due{overdue ? `, ${overdue} overdue` : ''}</p>
           <ul className="today-list">
-            {reminders.slice(0, 5).map((item) => <li key={item.id}>
-              <button type="button" onClick={() => onOpen('Reminders')}>
+            {reminders.slice(0, 5).map((item) => <li key={item.key}>
+              <button type="button" onClick={() => onOpen(item.opens)}>
                 <span className={`today-when${item.due_date < today ? ' today-when-late' : ''}`}>
                   {item.due_date < today ? `Overdue · ${shortDate(item.due_date)}` : 'Today'}</span>
                 <span className="today-item-title">{item.title}</span>
@@ -214,7 +223,7 @@ export default function TodayPage({ familyName, access, members, onOpen, onOpenA
         </> : <Empty>No reports waiting for review.</Empty>)}
       </Card>}
 
-      {access.notes && <Card icon="✎" color="blue" title="Recent notes" action="Notes" onAction={() => onOpen('Notes')}>
+      {access.notes && plannerTabOn('Notes') && <Card icon="✎" color="blue" title="Recent notes" action="Notes" onAction={() => onOpen('Notes')}>
         {status('notes', notes.length ? <ul className="today-list">
           {notes.map((note) => <li key={note.id}>
             <button type="button" onClick={() => onOpen('Notes', note.title)}>

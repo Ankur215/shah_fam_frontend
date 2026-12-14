@@ -144,3 +144,21 @@ test('reports travel search failures and clears the error after a successful sea
   expect(await dialog.findByText('Nothing matches “clear”.')).toBeInTheDocument();
   expect(dialog.queryByRole('alert')).not.toBeInTheDocument();
 });
+
+test('searches the words of rich notes and notebooks, not their stored format', async () => {
+  const rich = (text) => `<!-- shah-family-note-format:2 -->\n${JSON.stringify({
+    document: { type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text }] }] }, markdown: text })}`;
+  global.fetch = jest.fn((url) => respond({
+    '/api/notes': [{ id: 1, title: 'Plans', content: rich('Paint the fence'), tags: [], is_locked: false }],
+    '/api/notebooks': [{ id: 2, title: 'Mom', content: rich('Fence repair quote') }],
+  }[url] || []));
+  render(<GlobalSearch access={{ notes: true }} members={[]} onOpen={jest.fn()} />);
+  fireEvent.click(screen.getByRole('button', { name: /search everything/i }));
+  const dialog = screen.getByRole('dialog', { name: 'Search everything' });
+  fireEvent.change(within(dialog).getByRole('searchbox'), { target: { value: 'fence' } });
+  expect(await within(dialog).findByRole('region', { name: 'Notebooks' })).toHaveTextContent('Mom');
+  expect(within(dialog).getByRole('region', { name: 'Notes' })).toHaveTextContent('Plans');
+
+  fireEvent.change(within(dialog).getByRole('searchbox'), { target: { value: 'paragraph' } });
+  expect(await within(dialog).findByText('Nothing matches “paragraph”.')).toBeInTheDocument();
+});

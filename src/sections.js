@@ -1,3 +1,5 @@
+import { plannerDescription, plannerTabOn } from './plannerTabs';
+
 // The family sections of the app, in display order. The sidebar and the
 // introduction page both read this list, so they always show the same
 // sections, grouped the same way, with the same icon and color.
@@ -57,17 +59,16 @@ export const SECTIONS = [
     label: 'Daily Planner',
     shortLabel: 'Planner',
     title: 'Daily Planner',
-    description: 'Write notes, keep reminder lists, and track daily habits.',
+    // Getters: they follow the Notes and Reminders switch (plannerTabs.js).
+    get description() { return plannerDescription(); },
     icon: '🗓',
     color: 'blue',
     accessPages: ['notes'],
     pages: ['notes'],
-    parts: [
-      { access: 'notes', label: 'Notes' },
-      { access: 'notes', label: 'Reminders' },
-      { access: 'notes', label: 'Habits' },
-    ],
-    shares: ['notes', 'reminders', 'habits'],
+    get parts() {
+      return ['Notebook', 'Notes', 'Reminders', 'Habits'].filter(plannerTabOn).map((label) => ({ access: 'notes', label }));
+    },
+    shares: ['notebooks', 'notes', 'reminders', 'habits'],
   },
   {
     id: 'documents',

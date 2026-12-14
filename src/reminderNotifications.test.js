@@ -8,6 +8,11 @@ function response(data) {
   return { ok: true, status: 200, text: async () => JSON.stringify(data) };
 }
 
+// Reminders in lists (/api/reminders), none in notebooks (/api/notebook-reminders).
+function inListsOnly(reminders, inNotebooks = []) {
+  return jest.fn((url) => Promise.resolve(response(url === '/api/notebook-reminders' ? inNotebooks : reminders)));
+}
+
 const now = new Date(2026, 4, 10, 10, 0, 30);
 const at = (hours, minutes) => `${String(hours).padStart(2, '0')}:${String(minutes).padStart(2, '0')}:00`;
 const reminder = (overrides) => ({
@@ -50,9 +55,9 @@ test('the app-level notifier shows a browser notification for a due reminder', a
   global.Notification.permission = 'granted';
   const dueNow = new Date(Date.now() - 30000);
   const dueTime = `${String(dueNow.getHours()).padStart(2, '0')}:${String(dueNow.getMinutes()).padStart(2, '0')}:00`;
-  global.fetch = jest.fn(() => Promise.resolve(response([
+  global.fetch = inListsOnly([
     reminder({ due_date: localDateString(dueNow), due_time: dueTime, description: 'Ask about Sunday' }),
-  ])));
+  ]);
   try {
     const { unmount } = render(<Notifier enabled />);
     await waitFor(() => expect(shown).toEqual([expect.objectContaining({ title: 'Call home', body: 'Ask about Sunday' })]));
@@ -109,9 +114,9 @@ describe('settings and all-day reminders', () => {
     global.Notification.permission = 'denied';
     const dueNow = new Date(Date.now() - 30000);
     const dueTime = `${String(dueNow.getHours()).padStart(2, '0')}:${String(dueNow.getMinutes()).padStart(2, '0')}:00`;
-    global.fetch = jest.fn(() => Promise.resolve(response([
+    global.fetch = inListsOnly([
       reminder({ id: 9, due_date: localDateString(dueNow), due_time: dueTime }),
-    ])));
+    ]);
     const alerts = [];
     function InAppNotifier() {
       useReminderNotifications(true, (alert) => alerts.push(alert));
@@ -139,7 +144,7 @@ describe('settings and all-day reminders', () => {
     global.Notification.permission = 'granted';
     const dueNow = new Date(Date.now() - 30000);
     const dueTime = `${String(dueNow.getHours()).padStart(2, '0')}:${String(dueNow.getMinutes()).padStart(2, '0')}:00`;
-    global.fetch = jest.fn(() => Promise.resolve(response([reminder({ id: 7, due_date: localDateString(dueNow), due_time: dueTime })])));
+    global.fetch = inListsOnly([reminder({ id: 7, due_date: localDateString(dueNow), due_time: dueTime })]);
     try {
       window.localStorage.setItem('shahFamily.reminders.notificationSettings', JSON.stringify({ enabled: false }));
       const { unmount: unmountOff } = render(<Notifier enabled />);
@@ -203,4 +208,28 @@ describe('habit reminders', () => {
       window.localStorage.clear();
     }
   });
+});
+
+test('reminders in notebooks alert too, kept apart from list reminders with the same id', async () => {
+  window.localStorage.setItem('shahFamily.reminders.notificationSettings', JSON.stringify({ inApp: true, missedSummary: false }));
+  global.Notification = jest.fn();
+  global.Notification.permission = 'denied';
+  const dueNow = new Date(Date.now() - 30000);
+  const dueTime = `${String(dueNow.getHours()).padStart(2, '0')}:${String(dueNow.getMinutes()).padStart(2, '0')}:00`;
+  global.fetch = inListsOnly(
+    [reminder({ id: 9, due_date: localDateString(dueNow), due_time: dueTime })],
+    [reminder({ id: 9, title: 'Refill tablets', notebook_id: 1, block_id: 'b1', due_date: localDateString(dueNow), due_time: dueTime })],
+  );
+  const alerts = [];
+  function InAppNotifier() {
+    useReminderNotifications(true, (alert) => alerts.push(alert));
+    return null;
+  }
+  try {
+    const { unmount } = render(<InAppNotifier />);
+    await waitFor(() => expect(alerts.map((alert) => alert.title).sort()).toEqual(['Call home', 'Refill tablets']));
+    unmount();
+  } finally {
+    delete global.Notification;
+  }
 });

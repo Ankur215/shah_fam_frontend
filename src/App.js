@@ -9,7 +9,8 @@ import UpcomingCelebration from './UpcomingCelebration';
 import ImportantDates from './ImportantDates';
 import HouseholdContacts, { CONTACTS_TAB } from './HouseholdContacts';
 import Subscriptions, { SUBSCRIPTIONS_TAB } from './Subscriptions';
-import NotesReminders from './NotesReminders';
+import NotesReminders, { FIRST_MAIN_VIEW } from './NotesReminders';
+import { plannerTabOn } from './plannerTabs';
 import MedicalReports from './MedicalReports';
 import AccountManagement from './AccountManagement';
 import AuthPage from './AuthPage';
@@ -63,7 +64,7 @@ function App() {
   // Which Notes tab is showing (for the sidebar), and which to open next.
   const [moduleVisit, setModuleVisit] = useState(0);
   const [notesView, setNotesView] = useState('Notes');
-  const [notesStartView, setNotesStartView] = useState('Notes');
+  const [notesStartView, setNotesStartView] = useState(FIRST_MAIN_VIEW);
   // A search handed to a section from the search across sections:
   // { section, view?, query, at } (a new object each time, so it re-applies).
   const [searchRequest, setSearchRequest] = useState(null);
@@ -533,8 +534,10 @@ function App() {
     }
   }
 
-  // Opens Notes, Reminders or Habits from the sidebar.
-  function openNotesView(view) {
+  // Opens Notebook, Notes, Reminders or Habits from the sidebar.
+  // A tab that is switched off (plannerTabs.js) opens the first tab instead.
+  function openNotesView(requested) {
+    const view = plannerTabOn(requested) ? requested : FIRST_MAIN_VIEW;
     if (activePage === 'notes') {
       setSearchRequest(null);
       notesModuleRef.current?.openMainView(view);
@@ -547,7 +550,8 @@ function App() {
   // Opens a section from the sidebar at its first tab.
   function openSection(section) {
     if (section.id === 'family') navigateTo('members', { resetFamily: true });
-    else if (section.id === 'notes') openNotesView('Notes');
+    // Opened from the sidebar, the Daily Planner always starts at its first tab.
+    else if (section.id === 'notes') openNotesView(FIRST_MAIN_VIEW);
     else if (section.id === 'expenses') {
       // Gifts and Charity are tabs of Expenses; an account without Expenses
       // access opens the first of them. Opened again, it starts over.
@@ -581,7 +585,7 @@ function App() {
       // Milestones, contacts and subscriptions share the Household page, each in its own tab.
       setMilestoneTab(section);
       navigateTo('milestones', { searchRequest: request });
-    } else if (['notes', 'reminders', 'habits'].includes(section)) {
+    } else if (['notebook', 'notes', 'reminders', 'habits'].includes(section)) {
       const view = section.charAt(0).toUpperCase() + section.slice(1);
       if (activePage !== 'notes') setNotesStartView(view);
       navigateTo('notes', { searchRequest: { ...request, section: 'notes', view } });
@@ -596,7 +600,7 @@ function App() {
     else if (target === 'milestones') {
       setMilestoneTab('milestones');
       navigateTo('milestones');
-    } else if (['Notes', 'Reminders', 'Habits'].includes(target)) {
+    } else if (['Notebook', 'Notes', 'Reminders', 'Habits'].includes(target)) {
       if (query) openSearchResult({ section: target.toLowerCase(), query });
       else openNotesView(target);
     } else if (target === 'medical' || target === 'travel') {
@@ -807,7 +811,7 @@ function App() {
             onOpenSection={(id) => {
               if (id === 'family') navigateTo('members', { resetFamily: true });
               else if (id === 'giving') navigateTo(hasGiftsPageAccess ? 'gifts' : 'charity');
-              else if (['Notes', 'Reminders', 'Habits'].includes(id)) openNotesView(id);
+              else if (['Notebook', 'Notes', 'Reminders', 'Habits'].includes(id)) openNotesView(id);
               else if (id === 'medical' || id === 'travel') openSection({ id });
               else navigateTo(id);
             }}

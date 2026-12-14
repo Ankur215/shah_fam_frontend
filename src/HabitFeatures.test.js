@@ -133,13 +133,16 @@ test('the week strip shows earlier days, which can be corrected, and future days
   fakeServer([habit({ id: 1, name: 'Read', completed_dates: [addDays(today, -1)] })]);
   render(<HabitTracker view="Today" />);
   const week = within(await screen.findByRole('navigation', { name: 'Week' }));
+  // Weeks start on Monday, so on a Monday yesterday is in the week before.
+  const yesterdayLastWeek = weekdayOf(today) === 0;
   fireEvent.click(week.getByRole('button', { name: 'Previous week' }));
-  fireEvent.click(week.getByRole('button', { name: 'Next week' }));
+  if (!yesterdayLastWeek) fireEvent.click(week.getByRole('button', { name: 'Next week' }));
   fireEvent.click(week.getByRole('button', { name: new RegExp(`^${formatHabitDay(addDays(today, -1))}`) }));
   const yesterdayList = within(screen.getByRole('region', { name: `${formatHabitDay(addDays(today, -1))} habits` }));
   fireEvent.click(yesterdayList.getByRole('button', { name: `Undo Read for ${formatHabitDay(addDays(today, -1), DAY)}` }));
   await waitFor(() => expect(putBody(`/api/habits/1/completions/${addDays(today, -1)}`)).toEqual({ completed: false }));
 
+  if (yesterdayLastWeek) fireEvent.click(week.getByRole('button', { name: 'Next week' }));
   fireEvent.click(week.getByRole('button', { name: 'Next week' }));
   const nextWeekDay = addDays(today, 7);
   fireEvent.click(week.getByRole('button', { name: new RegExp(`^${formatHabitDay(nextWeekDay)}`) }));

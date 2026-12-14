@@ -21,3 +21,11 @@ if (!global.TextDecoder) global.TextDecoder = NodeTextDecoder;
 if (!window.crypto?.subtle) {
   Object.defineProperty(window, 'crypto', { configurable: true, value: webcrypto });
 }
+
+// The Notes and Reminders tabs are switched off in the app (plannerTabs.js); most
+// tests cover them, so they are on unless a test turns them off. Set before the
+// app's modules load, and again before each test.
+process.env.REACT_APP_NOTES_AND_REMINDERS = 'on';
+beforeEach(() => {
+  process.env.REACT_APP_NOTES_AND_REMINDERS = 'on';
+});

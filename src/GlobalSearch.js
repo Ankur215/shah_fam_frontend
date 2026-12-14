@@ -8,6 +8,8 @@ import { medicalApi } from './medicalApi';
 import { STANDALONE_MODULES } from './modules';
 import { REMINDERS_ICON_COLOR, SECTIONS } from './sections';
 import { BadgeGlyph } from './icons';
+import { plannerTabOn } from './plannerTabs';
+import { noteListText } from './noteDocument';
 
 const GROUP_LIMIT = 5;
 const EMPTY_TRAVEL = { query: '', results: [], loading: false, error: false };
@@ -18,8 +20,9 @@ const SOURCES = [
   { id: 'milestones', label: 'Milestones', icon: '⚑', color: 'purple', access: 'milestones', url: '/api/important-dates' },
   { id: 'contacts', label: 'Go-to Contacts', icon: '☎', color: 'cyan', access: 'milestones', url: '/api/household-contacts' },
   { id: 'subscriptions', label: 'Subscriptions', icon: '↻', color: 'slate', access: 'milestones', url: '/api/subscriptions' },
-  { id: 'notes', label: 'Notes', icon: '✎', color: 'blue', access: 'notes', url: '/api/notes' },
-  { id: 'reminders', label: 'Reminders', icon: '◷', color: REMINDERS_ICON_COLOR, access: 'notes', url: '/api/reminders' },
+  { id: 'notebook', label: 'Notebooks', icon: '❏', color: 'indigo', access: 'notes', url: '/api/notebooks' },
+  { id: 'notes', label: 'Notes', icon: '✎', color: 'blue', access: 'notes', url: '/api/notes', tab: 'Notes' },
+  { id: 'reminders', label: 'Reminders', icon: '◷', color: REMINDERS_ICON_COLOR, access: 'notes', url: '/api/reminders', tab: 'Reminders' },
   { id: 'habits', label: 'Habits', icon: '✓', color: 'green', access: 'notes', url: '/api/habits' },
   { id: 'gifts', label: 'Gifts', icon: '🎁', color: 'fuchsia', access: 'gifts', url: '/api/gifts' },
   { id: 'charity', label: 'Charity', icon: '🤲', color: 'rose', access: 'charity', url: '/api/charity-records' },
@@ -48,10 +51,14 @@ function describe(sourceId, item) {
       const name = `${item.firstName || ''} ${item.lastName || ''}`.trim();
       return { title: name, detail: item.relationship || '', text: [name, item.relationship, item.email, item.phone] };
     }
+    case 'notebook':
+      return { title: item.title || 'Untitled notebook', detail: '', text: [item.title, plainText(noteListText(item.content))] };
     case 'notes':
-      // A locked note's text is encrypted, so only its title is searched.
+      // A locked note's text is encrypted, so only its title is searched. Rich
+      // notes are stored as a document, so only their words are searched.
       return { title: item.title || 'Untitled note', detail: [item.group_name, ...(item.tags || [])].filter(Boolean).join(' · '),
-        text: item.is_locked ? [item.title] : [item.title, plainText(item.content), item.group_name, ...(item.tags || [])] };
+        text: item.is_locked ? [item.title]
+          : [item.title, plainText(noteListText(item.content)), item.group_name, ...(item.tags || [])] };
     case 'milestones':
       return { title: item.title, detail: [item.memberName, item.date].filter(Boolean).join(' · '),
         text: [item.title, item.memberName, item.date] };
@@ -113,7 +120,7 @@ export default function GlobalSearch({ access, members, onOpen }) {
   const input = useRef(null);
   const trigger = useRef(null);
   const titleId = useId();
-  const sources = ALL_SOURCES.filter((source) => access[source.access]);
+  const sources = ALL_SOURCES.filter((source) => access[source.access] && (!source.tab || plannerTabOn(source.tab)));
 
   // Load each section's records when the panel opens (fresh each time).
   useEffect(() => {

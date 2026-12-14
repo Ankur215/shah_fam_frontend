@@ -10,6 +10,7 @@ import FormDialog from './FormDialog';
 import ShareDialog, { sectionShareApi } from './Sharing';
 import { ActionIconButton, BadgeGlyph } from './icons';
 import { SECTIONS } from './sections';
+import { plannerSharing } from './plannerTabs';
 
 const PERMISSION_TEXT = { view: 'can view', edit: 'can edit' };
 
@@ -71,7 +72,7 @@ export default function SectionSharing({ onClose }) {
           })) {
         throw new Error('The server returned unsupported sharing sections.');
       }
-      setData(result);
+      setData(plannerSharing(result));
       setError('');
     } catch (err) {
       setError(`Could not load sharing. ${err.message}`);

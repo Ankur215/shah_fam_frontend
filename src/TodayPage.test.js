@@ -113,3 +113,30 @@ test('updates the displayed date, greeting, and date-specific data after midnigh
     jest.useRealTimers();
   }
 });
+
+test('lists reminders due in notebooks with those in lists, each opening its own tab', async () => {
+  mockApi({ '/api/notebook-reminders': respond([
+    { id: 1, title: 'Refill tablets', notebook_id: 4, block_id: 'b1', due_date: today, is_completed: false },
+    { id: 2, title: 'Later', notebook_id: 4, block_id: 'b1', due_date: shift(3), is_completed: false },
+  ]) });
+  const onOpen = jest.fn();
+  render(<TodayPage familyName="Patel Family" members={[]} onOpen={onOpen} onOpenAccess={jest.fn()}
+    access={{ family: false, notes: true, medical: false, travel: false }} />);
+  const reminders = screen.getByRole('region', { name: 'Reminders' });
+  // Same id as a list reminder (Pay electricity bill is 1), shown apart.
+  expect(await within(reminders).findByText('3 due, 1 overdue')).toBeInTheDocument();
+  expect(within(reminders).getByText('Pay electricity bill')).toBeInTheDocument();
+  expect(within(reminders).queryByText('Later')).not.toBeInTheDocument();
+  fireEvent.click(within(reminders).getByRole('button', { name: /Refill tablets/ }));
+  expect(onOpen).toHaveBeenLastCalledWith('Notebook');
+  fireEvent.click(within(reminders).getByRole('button', { name: /Call grandma/ }));
+  expect(onOpen).toHaveBeenLastCalledWith('Reminders');
+});
+
+test('says the reminders could not load when the notebook reminders fail', async () => {
+  mockApi({ '/api/notebook-reminders': respond({ error: 'Down' }, 503) });
+  render(<TodayPage familyName="Patel Family" members={[]} onOpen={jest.fn()} onOpenAccess={jest.fn()}
+    access={{ family: false, notes: true, medical: false, travel: false }} />);
+  expect(await within(screen.getByRole('region', { name: 'Reminders' })).findByText('Could not load this right now.'))
+    .toBeInTheDocument();
+});

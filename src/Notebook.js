@@ -1,0 +1,353 @@
+// The Notebook tab of the Daily Planner: notebooks, each made of sections that
+// fold, some for text and some for reminders (real reminders, with due dates,
+// repeats and notifications). It is separate from the Notes and Reminders
+// tabs: it loads and saves only notebooks and their reminders (notebookApi.js).
+import { useCallback, useEffect, useRef, useState } from 'react';
+import EmptyState from './EmptyState';
+import MoreMenu from './MoreMenu';
+import { NoteRemindersContext } from './NotebookReminderBlock';
+import { NotebookEditor } from './NotebookEditor';
+import { NotificationButtons, ReminderEditor } from './ReminderEditor';
+import SearchToolbar from './SearchToolbar';
+import UndoToast from './UndoToast';
+import ShareDialog from './Sharing';
+import { ActionIconButton, AddIcon, StarIcon, TabIcon, TrashIcon } from './icons';
+import {
+  addNotebookReminder, createNotebook, duplicateNotebook, loadNotebookData, reorderReminders, restoreNotebook, restoreReminder,
+  saveNotebook, skipReminder, trashNotebook, trashReminder, updateReminder,
+} from './notebookApi';
+import { notebookExportText, notebookText } from './notebookDocument';
+import { readNotificationSettings } from './reminderNotifications';
+import { duplicateTitle, exportFileName, formatNoteDate } from './noteActions';
+import './Notebook.css';
+
+const EMPTY = { notebooks: [], reminders: [], trashNotebooks: [], trashReminders: [] };
+
+// The tabs under Notebook, like those under Notes: every notebook, the pinned ones, and Trash.
+const TABS = [
+  ['all', 'All notebooks', <TabIcon glyph="❏" color="indigo" />],
+  ['pinned', 'Pinned', <TabIcon icon={StarIcon} color="amber" />],
+  ['trash', 'Trash', <TabIcon icon={TrashIcon} color="gray" />],
+];
+
+function matches(notebook, reminders, query) {
+  return [notebook.title, notebookText(notebook.content), ...reminders.map((item) => item.title)]
+    .some((value) => String(value || '').toLowerCase().includes(query));
+}
+
+// onRemindersChange receives the notebooks' reminders whenever they load, for
+// the count on the Notebook tab.
+export default function Notebook({ searchRequest = null, onRemindersChange }) {
+  const [data, setData] = useState(EMPTY);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [view, setView] = useState('all');
+  const [selectedId, setSelectedId] = useState(null);
+  const [search, setSearch] = useState('');
+  const [reminderEditor, setReminderEditor] = useState(null);
+  const [sharing, setSharing] = useState(null);
+  const [now, setNow] = useState(() => new Date());
+  const [notice, setNotice] = useState(null);
+  // The notebook whose row menu (Pin, Duplicate) is open.
+  const [menuId, setMenuId] = useState(null);
+  const menuRef = useRef(null);
+  const editorRef = useRef(null);
+  const noticeCounter = useRef(0);
+
+  const reload = useCallback(async () => {
+    const next = await loadNotebookData();
+    setData(next);
+    return next;
+  }, []);
+
+  useEffect(() => {
+    let active = true;
+    loadNotebookData().then((next) => {
+      if (active) setData(next);
+    }).catch((err) => {
+      if (active) setError(`Could not load notebooks: ${err.message}`);
+    }).finally(() => {
+      if (active) setLoading(false);
+    });
+    return () => { active = false; };
+  }, []);
+
+  useEffect(() => {
+    if (!loading) onRemindersChange?.(data.reminders);
+  }, [data.reminders, loading, onRemindersChange]);
+
+  // Due and overdue labels stay current while the tab is open.
+  useEffect(() => {
+    const timer = setInterval(() => setNow(new Date()), 60000);
+    return () => clearInterval(timer);
+  }, []);
+
+  // The row menu closes on a click outside it or on Escape.
+  useEffect(() => {
+    if (menuId === null) return undefined;
+    const closeOutside = (event) => {
+      if (!menuRef.current?.contains(event.target)) setMenuId(null);
+    };
+    const closeOnEscape = (event) => {
+      if (event.key === 'Escape') setMenuId(null);
+    };
+    document.addEventListener('mousedown', closeOutside);
+    document.addEventListener('keydown', closeOnEscape);
+    return () => {
+      document.removeEventListener('mousedown', closeOutside);
+      document.removeEventListener('keydown', closeOnEscape);
+    };
+  }, [menuId]);
+
+  // Opened from the search across sections: that search, filled in.
+  useEffect(() => {
+    if (searchRequest) {
+      setView('all');
+      setSearch(searchRequest.query || '');
+    }
+  }, [searchRequest]);
+
+  // Runs a change, then reloads; shows `failure` with the reason if it fails.
+  async function change(action, failure) {
+    setBusy(true);
+    setError('');
+    try {
+      const result = await action();
+      await reload();
+      return result ?? true;
+    } catch (err) {
+      setError(`${failure}: ${err.message}`);
+      return false;
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function open(notebookId) {
+    if (editorRef.current && !(await editorRef.current.flush())) return;
+    setSelectedId(notebookId);
+  }
+
+  async function addNotebook() {
+    if (editorRef.current && !(await editorRef.current.flush())) return;
+    const created = await change(() => createNotebook('New notebook'), 'Could not create the notebook');
+    if (created) {
+      setView('all');
+      setSearch('');
+      setSelectedId(created.id);
+    }
+  }
+
+  function showNotice(message) {
+    setNotice({ id: ++noticeCounter.current, message });
+  }
+
+  // The notebook as plain text, with any changes still being saved.
+  async function exportText(notebook) {
+    if (editorRef.current && !(await editorRef.current.flush())) return null;
+    const latest = (await reload()).notebooks.find((item) => item.id === notebook.id) || notebook;
+    return notebookExportText(latest, remindersOf(notebook.id));
+  }
+
+  async function copyText(notebook) {
+    const text = await exportText(notebook);
+    if (text === null) return;
+    try {
+      await navigator.clipboard.writeText(text);
+      showNotice('Copied the notebook text.');
+    } catch (err) {
+      console.error(err);
+      setError('Could not copy the notebook: this browser did not allow access to the clipboard.');
+    }
+  }
+
+  async function exportFile(notebook) {
+    if (typeof URL.createObjectURL !== 'function') {
+      setError('Could not export the notebook: this browser cannot save files.');
+      return;
+    }
+    const text = await exportText(notebook);
+    if (text === null) return;
+    const url = URL.createObjectURL(new Blob([text], { type: 'text/plain;charset=utf-8' }));
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = exportFileName(notebook.title);
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    URL.revokeObjectURL(url);
+  }
+
+  async function sendCopy(notebook) {
+    const text = await exportText(notebook);
+    if (text === null) return;
+    try {
+      await navigator.share({ title: notebook.title, text });
+    } catch (err) {
+      // Closing the share sheet is not an error.
+      if (err?.name !== 'AbortError') setError(`Could not send the notebook: ${err.message}`);
+    }
+  }
+
+  // A copy of the notebook, with copies of its open reminders, opened in the editor.
+  async function duplicate(notebook) {
+    if (editorRef.current && !(await editorRef.current.flush())) return;
+    const latest = (await reload()).notebooks.find((item) => item.id === notebook.id) || notebook;
+    const title = duplicateTitle(latest.title, data.notebooks.map((item) => item.title));
+    const created = await change(() => duplicateNotebook(latest, title, remindersOf(notebook.id)),
+      'Could not duplicate the notebook');
+    if (created) {
+      if (view === 'pinned') setView('all');
+      setSearch('');
+      setSelectedId(created.id);
+    }
+  }
+
+  // Runs a row menu action and closes the menu.
+  function fromMenu(action) {
+    setMenuId(null);
+    action();
+  }
+
+  function togglePin(notebook) {
+    return change(() => saveNotebook(notebook.id, { is_pinned: !notebook.is_pinned }), 'Could not update the notebook');
+  }
+
+  async function moveToTrash(notebook) {
+    if (await change(() => trashNotebook(notebook.id), 'Could not move the notebook to Trash')) setSelectedId(null);
+  }
+
+  const query = search.trim().toLowerCase();
+  const remindersOf = (notebookId) => data.reminders.filter((item) => item.notebook_id === notebookId);
+  // Pinned notebooks first, then the most recently changed.
+  const shown = view === 'pinned' ? data.notebooks.filter((notebook) => notebook.is_pinned) : data.notebooks;
+  const listed = shown.filter((notebook) => !query || matches(notebook, remindersOf(notebook.id), query))
+    .sort((a, b) => Number(Boolean(b.is_pinned)) - Number(Boolean(a.is_pinned)));
+  const selected = view === 'trash' ? null : shown.find((notebook) => notebook.id === selectedId) || listed[0] || null;
+  const canEdit = Boolean(selected) && selected.access !== 'view';
+
+  // What the reminder sections of the open notebook show and do (see NotebookReminderBlock.js).
+  const reminderSections = selected ? {
+    reminders: remindersOf(selected.id),
+    canEdit, busy, now, snoozeTime: readNotificationSettings().allDayTime,
+    onAdd: (fields, blockId) => change(async () => (await addNotebookReminder(selected.id, blockId, fields)).id,
+      'Could not add the reminder'),
+    onUpdateItem: (item, changes) => change(() => updateReminder(item.id, changes), 'Could not update the reminder'),
+    onEditItem: setReminderEditor,
+    onSkipItem: (item) => change(() => skipReminder(item.id), 'Could not skip the reminder'),
+    onTrashItem: (item) => change(() => trashReminder(item.id), 'Could not move the reminder to Trash'),
+    onReorder: (ids) => change(() => reorderReminders(ids), 'Could not reorder the reminders'),
+  } : null;
+
+  const trash = [
+    ...data.trashNotebooks.map((item) => ({ ...item, type: 'notebook' })),
+    ...data.trashReminders.map((item) => ({ ...item, type: 'reminder' })),
+  ].filter((item) => !query || String(item.title).toLowerCase().includes(query));
+
+  function restore(item) {
+    return change(() => (item.type === 'notebook' ? restoreNotebook(item.id) : restoreReminder(item.id)), 'Could not restore');
+  }
+
+  function deleteForever(item) {
+    if (!window.confirm(`Permanently delete "${item.title}"? This cannot be undone.`)) return;
+    change(() => (item.type === 'notebook' ? trashNotebook(item.id, true) : trashReminder(item.id, true)),
+      'Could not permanently delete');
+  }
+
+  return <div className="nb-page">
+    <nav className="section-tabs section-subtabs nr-subtabs" aria-label="Notebook sections">
+      {TABS.map(([key, label, icon]) => <button key={key} type="button" aria-current={view === key ? 'page' : undefined}
+          className={view === key ? 'active' : ''} onClick={async () => {
+            if (editorRef.current && !(await editorRef.current.flush())) return;
+            setView(key);
+          }}>{icon}{label}</button>)}
+    </nav>
+    <SearchToolbar label="Search notebooks" placeholder={view === 'trash' ? 'Search notebooks in Trash...' : 'Search notebooks...'}
+      value={search} disabled={loading} onChange={setSearch}
+      resultCount={query && !loading ? (view === 'trash' ? trash.length : listed.length) : null}>
+      <NotificationButtons turnOnLabel="Turn on reminder notifications" />
+      {view !== 'trash' && <button type="button" className="primary-button" disabled={loading || busy} onClick={addNotebook}
+        title="New notebook"><AddIcon /><span className="button-label">Notebook</span></button>}
+    </SearchToolbar>
+    {error && <p className="nr-error" role="alert">{error}</p>}
+    {loading ? <p className="nr-empty">Loading notebooks...</p> : view === 'trash'
+      ? <section className="members-panel nr-section"><div className="panel-heading"><h2>Trash</h2></div>
+        {!trash.length ? <EmptyState icon="✓" color="green" title="Trash is empty.">Deleted notebooks and their reminders stay here until you delete them permanently.</EmptyState>
+          : <div className="nr-list">{trash.map((item) => <article className="nr-reminder" key={`${item.type}-${item.id}`}>
+            <div><h3>{item.title}</h3><span className="nr-help">{item.type === 'notebook' ? 'Notebook' : 'Reminder in a notebook'}</span></div>
+            <div className="nr-actions"><button type="button" disabled={busy} onClick={() => restore(item)}>Restore</button>
+              <ActionIconButton action="delete" label={`Delete ${item.title} permanently`} disabled={busy}
+                onClick={() => deleteForever(item)} /></div>
+          </article>)}</div>}
+      </section>
+      : <div className="nr-note-workspace nb-workspace">
+        <aside className="nr-note-sidebar" aria-label="Notebook list">
+          <div className="nr-note-sidebar-heading"><h2>{view === 'pinned' ? 'Pinned notebooks' : 'Notebooks'}</h2>
+            <span>{shown.length}</span></div>
+          {!listed.length && <p className="nr-note-list-empty">{query ? 'No matching notebooks.'
+            : view === 'pinned' ? 'Pin a notebook to keep it close.'
+              : 'No notebooks yet. Create one to keep notes and reminders together.'}</p>}
+          <ul className="nb-list">{listed.map((notebook) => <li key={notebook.id} className="nr-note-list-entry"
+            ref={menuId === notebook.id ? menuRef : undefined}>
+            <div className="nr-note-list-row"><button type="button" className={`nr-note-list-item${selected?.id === notebook.id ? ' nr-note-list-selected' : ''}`}
+              aria-current={selected?.id === notebook.id ? 'true' : undefined} onClick={() => open(notebook.id)}>
+              <strong>{notebook.title}</strong>
+              <span>{notebookText(notebook.content) || 'No additional text'}</span>
+              <small>{formatNoteDate(notebook.updated_at, now)}{notebook.is_pinned ? ' · Pinned' : ''}</small>
+            </button>
+            <button type="button" className="nr-note-menu-trigger" aria-label={`Options for ${notebook.title}`}
+              aria-expanded={menuId === notebook.id}
+              onClick={() => setMenuId(menuId === notebook.id ? null : notebook.id)}>⋯</button></div>
+            {menuId === notebook.id && <div className="nr-note-menu" role="group" aria-label={`Options for ${notebook.title}`}>
+              {notebook.access !== 'view' && <button type="button" disabled={busy} onClick={() => fromMenu(() => togglePin(notebook))}>
+                {notebook.is_pinned ? 'Unpin notebook' : 'Pin notebook'}</button>}
+              <button type="button" disabled={busy} onClick={() => fromMenu(() => duplicate(notebook))}>Duplicate</button>
+            </div>}
+          </li>)}</ul>
+        </aside>
+        <section className="nr-note-detail" aria-label="Notebook editor">
+          {selected ? <>
+            <div className="nr-note-detail-toolbar">
+              <div className="nr-actions">
+                {selected.is_owner !== false && <ActionIconButton action="share" label="Share notebook" disabled={busy}
+                  onClick={() => setSharing(selected)} />}
+                {canEdit && <ActionIconButton action="delete" label="Move notebook to Trash" disabled={busy}
+                  onClick={() => moveToTrash(selected)} />}
+                <MoreMenu disabled={busy} label="More notebook actions" items={[
+                  ['Copy text', () => copyText(selected)],
+                  ['Export as text file', () => exportFile(selected)],
+                  typeof navigator !== 'undefined' && typeof navigator.share === 'function'
+                    && ['Send a copy…', () => sendCopy(selected)],
+                  canEdit && [selected.is_pinned ? 'Unpin notebook' : 'Pin notebook', () => togglePin(selected)],
+                  ['Duplicate', () => duplicate(selected)],
+                ]} />
+              </div>
+            </div>
+            {selected.is_owner === false && <p className="nr-help">Shared with you{canEdit ? '' : ' (view only)'}.</p>}
+            <NoteRemindersContext.Provider value={reminderSections}>
+              <NotebookEditor key={selected.id} ref={editorRef} notebook={selected} canEdit={canEdit}
+                onSave={(changes) => saveNotebook(selected.id, changes).then(reload)} />
+            </NoteRemindersContext.Provider>
+          </> : <div className="nr-note-detail-empty">
+            {query && data.notebooks.length ? <EmptyState icon="⌕" title="No notebook matches your search." />
+              : view === 'pinned' && data.notebooks.length ? <EmptyState icon="★" color="amber" title="No pinned notebooks">
+                Pin a notebook from its ⋯ menu to keep it here.</EmptyState>
+              : <EmptyState icon="❏" color="indigo" title="Start your first notebook"
+                action={<button type="button" className="primary-button" disabled={busy} onClick={addNotebook}>
+                  <AddIcon />New notebook</button>}>
+                One per person or topic, with text sections and reminder sections you can fold.
+              </EmptyState>}
+          </div>}
+        </section>
+      </div>}
+    {reminderEditor && <ReminderEditor reminder={reminderEditor} lists={[]} now={now} busy={busy} error={error}
+      onSave={async (id, changes) => {
+        if (await change(() => updateReminder(id, changes), 'Could not save the reminder')) setReminderEditor(null);
+      }}
+      onClose={() => setReminderEditor(null)} />}
+    {notice && <UndoToast key={notice.id} message={notice.message} onDismiss={() => setNotice(null)} />}
+    {sharing && <ShareDialog module="notebook" itemType="item" item={sharing} title={`Share ${sharing.title}`}
+      onClose={() => { setSharing(null); reload().catch((err) => setError(`Could not refresh notebooks: ${err.message}`)); }} />}
+  </div>;
+}

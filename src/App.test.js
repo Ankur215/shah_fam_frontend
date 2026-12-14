@@ -296,7 +296,7 @@ test('sidebar opens the first tab of family, giving, accounts, and notes', async
   fireEvent.click(await findNotesMainTab('Reminders'));
   fireEvent.click(within(sidebar).getByRole('button', { name: 'Daily Planner', exact: true }));
   await waitFor(() => expect(within(screen.getByRole('navigation', { name: 'Notes and reminders navigation' }))
-    .getByRole('button', { name: 'Notes' })).toHaveAttribute('aria-current', 'page'));
+    .getByRole('button', { name: 'Notebook' })).toHaveAttribute('aria-current', 'page'));
 });
 
 test('sidebar reset keeps unsaved note edits when saving fails', async () => {
@@ -1017,7 +1017,7 @@ test.each([
       expect(await screen.findByText('Drink water')).toBeInTheDocument();
     },
   },
-])('habit search opens the matching $archived archived view and does not hijack later Notes navigation', async ({ archived, expectHabitShown }) => {
+])('habit search opens the matching $archived archived view and does not hijack later Daily Planner navigation', async ({ archived, expectHabitShown }) => {
   const habit = {
     id: 7, name: 'Drink water', description: '', group_name: 'Health', schedule_type: 'daily',
     schedule_days: [], start_date: '2020-01-01', is_archived: archived, completed_dates: [dateFromToday(0)],
@@ -1041,7 +1041,7 @@ test.each([
   await expectHabitShown();
   fireEvent.click(sidebarButton('Family'));
   fireEvent.click(sidebarButton('Daily Planner'));
-  expect(await findNotesMainTab('Notes')).toHaveAttribute('aria-current', 'page');
+  expect(await findNotesMainTab('Notebook')).toHaveAttribute('aria-current', 'page');
   expect(screen.queryByRole('navigation', { name: 'Habits sections' })).not.toBeInTheDocument();
 });
 
@@ -1949,15 +1949,15 @@ test('each side navigation item opens its first section', async () => {
   const nav = await screen.findByRole('navigation', { name: 'Main navigation' });
   const go = (name) => fireEvent.click(within(nav).getByRole('button', { name }));
 
-  // Daily Planner: one entry for Notes, Reminders and Habits. It opens Notes, stays
-  // marked while any of its tabs is open, and goes back to Notes from Habits.
+  // Daily Planner: one entry for Notebook, Notes, Reminders and Habits. It opens its
+  // first tab (Notebook), stays marked while any tab is open, and goes back to Notebook from Habits.
   go('Daily Planner');
-  expect(await findNotesMainTab('Notes')).toHaveAttribute('aria-current', 'page');
+  expect(await findNotesMainTab('Notebook')).toHaveAttribute('aria-current', 'page');
   fireEvent.click(await findNotesMainTab('Habits'));
   await waitFor(async () => expect(await findNotesMainTab('Habits')).toHaveAttribute('aria-current', 'page'));
   expect(within(nav).getByRole('button', { name: 'Daily Planner' })).toHaveAttribute('aria-current', 'page');
   go('Daily Planner');
-  await waitFor(async () => expect(await findNotesMainTab('Notes')).toHaveAttribute('aria-current', 'page'));
+  await waitFor(async () => expect(await findNotesMainTab('Notebook')).toHaveAttribute('aria-current', 'page'));
 
   // Family: Household, then back to Family members.
   go('Family');

@@ -49,3 +49,13 @@ test('explains reminder quick-add, note recovery, and theme previews', async () 
   await userEvent.click(screen.getByText('How do I change the family name or colors?'));
   expect(screen.getByText(/Leaving Settings without saving cancels the preview/i)).toBeVisible();
 });
+
+test('answers notebook questions, and the Notes and Reminders ones while those tabs are on', () => {
+  renderHelp(['notes']);
+  expect(screen.getByText('How do I pin or copy a notebook?')).toBeInTheDocument();
+  expect(screen.getByText('Who sees the reminders in a shared notebook?')).toBeInTheDocument();
+  expect(screen.getByText('Where did a deleted notebook or reminder go?')).toBeInTheDocument();
+  expect(screen.getByText(/choose \+ Reminder List/)).toBeInTheDocument();
+  expect(screen.queryByText(/Choose Sections › Reminders section/)).not.toBeInTheDocument();
+  expect(screen.getByText('What if I forget a note password?')).toBeInTheDocument();
+});

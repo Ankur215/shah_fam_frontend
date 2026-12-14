@@ -1734,7 +1734,7 @@ test('organizes notes and reminders under their main tabs with separate trash vi
   await waitForLoad();
   const main = within(screen.getByRole('navigation', { name: 'Notes and reminders navigation' }));
   expect(main.getAllByRole('button').map((button) => button.textContent))
-    .toEqual(['Notes', 'Reminders', 'Habits']);
+    .toEqual(['Notebook', 'Notes', 'Reminders', 'Habits']);
   expect(main.getByRole('button', { name: 'Notes' })).toHaveAttribute('aria-current', 'page');
 
   fireEvent.click(main.getByRole('button', { name: 'Notes' }));
