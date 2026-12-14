@@ -43,9 +43,8 @@ test('create a folder, move a document, and upload directly into that folder', a
   fireEvent.click(move.getByRole('button', { name: 'Move' }));
   await waitFor(() => expect(api.updateDocument).toHaveBeenCalledWith(1, { folder_id: 2 }));
   await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
-  // All still lists the document, now labelled with its folder.
-  expect(screen.getByRole('button', { name: 'Passport' })).toBeVisible();
-  expect(screen.getByText(/in Personal$/)).toBeVisible();
+  // It now shows only inside its folder, not also on the main list.
+  expect(screen.queryByRole('button', { name: 'Passport' })).toBeNull();
   expect(screen.getByRole('button', { name: 'Personal' })).toHaveTextContent('1 file');
 
   fireEvent.click(screen.getByRole('button', { name: 'Personal' }));
@@ -348,14 +347,15 @@ test('a folder is not deleted when the confirmation is cancelled', async () => {
   confirm.mockRestore();
 });
 
-test('All lists every document across folders, and clicking All leaves the open folder', async () => {
+test('a document shows only where it was put: in its folder, not also on the main list', async () => {
   api.fetchFolders.mockResolvedValue({ folders: [{ id: 2, name: 'Medical', parentFolderId: null }] });
   api.fetchDocuments.mockResolvedValue({ documents: [
     existingDocument, { ...existingDocument, id: 5, name: 'Lab report', folderId: 2 },
   ], pagination: { pages: 1 } });
   render(<DocumentsVault />);
-  expect(await screen.findByRole('button', { name: 'Lab report' })).toBeVisible();
-  expect(screen.getByRole('button', { name: 'Passport' })).toBeVisible();
+  expect(await screen.findByRole('button', { name: 'Passport' })).toBeVisible();
+  expect(screen.queryByRole('button', { name: 'Lab report' })).toBeNull();
+  expect(screen.getByRole('button', { name: 'Medical' })).toHaveTextContent('1 file');
   expect(within(screen.getByRole('navigation', { name: 'Show' })).getByRole('button', { name: /^All/ })).toHaveTextContent('All(2)');
 
   // Inside a folder only that folder's documents show.
@@ -363,10 +363,34 @@ test('All lists every document across folders, and clicking All leaves the open 
   expect(screen.getByRole('button', { name: 'Lab report' })).toBeVisible();
   expect(screen.queryByRole('button', { name: 'Passport' })).toBeNull();
 
+  // Searching still looks in every folder, and says where each one is.
+  fireEvent.change(screen.getByRole('searchbox', { name: 'Search documents and folders' }), { target: { value: 'lab' } });
+  expect(screen.getByRole('button', { name: 'Lab report' })).toBeVisible();
+  expect(screen.getByText(/in Medical$/)).toBeVisible();
+  fireEvent.change(screen.getByRole('searchbox', { name: 'Search documents and folders' }), { target: { value: '' } });
+
   fireEvent.click(within(screen.getByRole('navigation', { name: 'Show' })).getByRole('button', { name: /^All/ }));
   expect(screen.queryByRole('navigation', { name: 'Folder path' })).toBeNull();
   expect(screen.getByRole('button', { name: 'Passport' })).toBeVisible();
-  expect(screen.getByRole('button', { name: 'Lab report' })).toBeVisible();
+  expect(screen.queryByRole('button', { name: 'Lab report' })).toBeNull();
+});
+
+test('a document uploaded inside a folder shows only in that folder', async () => {
+  api.fetchFolders.mockResolvedValue({ folders: [{ id: 2, name: 'Personal', parentFolderId: null }] });
+  render(<DocumentsVault />);
+  fireEvent.click(await screen.findByRole('button', { name: 'Personal' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Upload documents' }));
+  fireEvent.change(screen.getByLabelText('Document name'), { target: { value: 'New file' } });
+  fireEvent.change(screen.getByLabelText('Choose files'), { target: { files: [new File(['%PDF-'], 'new.pdf', { type: 'application/pdf' })] } });
+  fireEvent.click(screen.getByRole('button', { name: 'Upload', exact: true }));
+  await waitFor(() => expect(api.createDocument).toHaveBeenCalledWith(expect.objectContaining({ folder_id: 2 }), expect.anything(), expect.anything()));
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  expect(await screen.findByRole('button', { name: 'New file' })).toBeVisible();
+
+  fireEvent.click(within(screen.getByRole('navigation', { name: 'Folder path' })).getByRole('button', { name: 'All documents' }));
+  expect(screen.queryByRole('button', { name: 'New file' })).toBeNull();
+  expect(screen.getByRole('button', { name: 'Passport' })).toBeVisible();
+  expect(screen.getByRole('button', { name: 'Personal' })).toHaveTextContent('1 file');
 });
 
 const folder = (id, name, extra = {}) => ({ id, name, parentFolderId: null, isOwner: true, ...extra });

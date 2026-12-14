@@ -817,11 +817,14 @@ export default function DocumentsVault({ searchRequest = null }) {
       ? matchesFilter(folder, folder.isFavorite) && matchesQuery(folder.name)
       : folder.parentFolderId === currentFolderId))
     .sort(byStarThenName);
-  // "All" with no folder open lists every document, each labelled with its folder.
-  const showsEveryDocument = isFiltering || !currentFolder;
+  // A document shows only where it was put: inside its folder, or on the main
+  // list when it is in no folder. Searching, Starred and Shared with me look
+  // in every folder, and label each document with its folder.
+  const showsEveryDocument = isFiltering;
+  const openFolderId = currentFolder ? currentFolder.id : null;
   const shownDocuments = sortDocuments(documents.filter((doc) => {
     if (isFiltering) return matchesFilter(doc, doc.isStarred) && (!query || documentMatches(doc, query));
-    return showsEveryDocument || doc.folderId === currentFolderId;
+    return (doc.folderId ?? null) === openFolderId;
   }), sort);
   // Picking several files: only your own can be changed together.
   const pickable = shownDocuments.filter((doc) => doc.isOwner !== false);
