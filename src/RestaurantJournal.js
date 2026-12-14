@@ -5,6 +5,7 @@ import EmptyState from './EmptyState';
 import GroupHeader from './GroupHeader';
 import ModuleToolbar from './ModuleToolbar';
 import ViewToggle from './ViewToggle';
+import SelectionBar, { SelectBox } from './SelectionBar';
 import ShareDialog from './Sharing';
 import { ConfirmDialog } from './MedicalDialogs';
 import { ActionIconButton, AddIcon, FilterIcon } from './icons';
@@ -49,13 +50,20 @@ function TagList({ tags, onTagClick }) {
   </ul>;
 }
 
-export function RestaurantCard({ restaurant, onOpen, onToggleFavorite, onAddVisit, onTagClick, onMove }) {
-  return <article className="tx-card tx-restaurant-card">
+// `pick` ({ checked, onToggle }) shows a tick box while picking several.
+function PickBox({ restaurant, pick }) {
+  if (!pick) return null;
+  return <SelectBox label={`Select ${restaurant.name}`} checked={pick.checked} onChange={pick.onToggle} />;
+}
+
+export function RestaurantCard({ restaurant, onOpen, onToggleFavorite, onAddVisit, onTagClick, onMove, pick }) {
+  return <article className={`tx-card tx-restaurant-card${pick?.checked ? ' is-selected' : ''}`}>
     <button type="button" className="tx-card-open" onClick={() => onOpen(restaurant.id)} aria-label={`Open ${restaurant.name}`}>
       <Thumb photoId={restaurant.coverPhotoId} className="tx-card-image" fallback="🍽" />
     </button>
     <div className="tx-card-body">
       <div className="tx-card-title">
+        <PickBox restaurant={restaurant} pick={pick} />
         <h3><button type="button" className="tx-title-button" onClick={() => onOpen(restaurant.id)}>{restaurant.name}</button></h3>
         <MoveButton restaurant={restaurant} onMove={onMove} />
         <FavoriteButton item={restaurant} onToggle={onToggleFavorite} noun="restaurant" />
@@ -88,8 +96,8 @@ export function RestaurantCard({ restaurant, onOpen, onToggleFavorite, onAddVisi
 }
 
 // One restaurant as a compact row, for the list layout.
-function RestaurantRow({ restaurant, onOpen, onToggleFavorite, onTagClick, onMove }) {
-  return <li className="rf-row">
+function RestaurantRow({ restaurant, onOpen, onToggleFavorite, onTagClick, onMove, onAddVisit, pick }) {
+  return <li className={`rf-row${pick?.checked ? ' is-selected' : ''}`}>
     <button type="button" className="rf-row-thumb" onClick={() => onOpen(restaurant.id)} aria-label={`Open ${restaurant.name}`}>
       <Thumb photoId={restaurant.coverPhotoId} className="rf-row-image" fallback="🍽" />
     </button>
@@ -105,16 +113,50 @@ function RestaurantRow({ restaurant, onOpen, onToggleFavorite, onTagClick, onMov
       {!restaurant.isOwner && <span className="tx-tag">Shared with you</span>}
     </div>
     <div className="rf-row-actions">
+      <PickBox restaurant={restaurant} pick={pick} />
+      {onAddVisit && !restaurant.visitCount && restaurant.access === 'edit' && <button type="button"
+        className="secondary-button rf-row-went" onClick={() => onAddVisit(restaurant)}>
+        <span aria-hidden="true">✓ </span>We went!<span className="visually-hidden"> — add a visit to {restaurant.name}</span></button>}
       <MoveButton restaurant={restaurant} onMove={onMove} />
       <FavoriteButton item={restaurant} onToggle={onToggleFavorite} noun="restaurant" />
     </div>
   </li>;
 }
 
+// One-tap filters for the most common cuisines and cities, so the Filters
+// panel is not needed for the everyday "Indian near home" question.
+function QuickFilters({ restaurants, filters, onPick }) {
+  const groups = [['cuisine', 'Cuisine'], ['city', 'City']].map(([key, label]) => {
+    const counts = new Map();
+    restaurants.forEach((restaurant) => {
+      const value = (restaurant[key] || '').trim();
+      if (!value) return;
+      const known = [...counts.keys()].find((item) => item.toLowerCase() === value.toLowerCase()) || value;
+      counts.set(known, (counts.get(known) || 0) + 1);
+    });
+    const top = [...counts].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).slice(0, 6);
+    return { key, label, top };
+  }).filter((group) => group.top.length > 1);
+  if (!groups.length) return null;
+  return <div className="rf-quick">
+    {groups.map(({ key, label, top }) => <div key={key} className="tx-matches" role="group" aria-label={`Filter by ${label.toLowerCase()}`}>
+      <span className="tx-help">{label}:</span>
+      {top.map(([value, count]) => {
+        const active = (filters[key] || '').toLowerCase() === value.toLowerCase();
+        return <button type="button" key={value} className={`tx-chip tx-chip-button${active ? ' tx-chip-on' : ''}`}
+          aria-pressed={active} onClick={() => onPick(key, active ? '' : value)}>{value} <span className="tx-help">{count}</span></button>;
+      })}
+    </div>)}
+  </div>;
+}
+
 export default function RestaurantJournal({
   restaurants, isLoading, onOpen, onAdd, onAddWishlist, onToggleFavorite, onTagClick, hidden, emptyState, tagFilter, onNewFolder, folderGroup,
-  onMove, onSearchAll,
+  onMove, onSearchAll, onBulkStar, onBulkMove, onBulkDelete,
 }) {
+  const [picking, setPicking] = useState(false);
+  const [pickedIds, setPickedIds] = useState([]);
+  const stopPicking = () => { setPicking(false); setPickedIds([]); };
   const [filters, setFilters] = useState(EMPTY_FILTERS);
   const [sort, setSort] = usePersistentState('travel.restaurantSort', 'recent', (value) => SORTS.some((item) => item.id === value));
   const [view, setView] = useState('journal');
@@ -135,6 +177,15 @@ export default function RestaurantJournal({
     }),
   ), [restaurants, filters, view, sort]);
   const wishlistCount = restaurants.filter((item) => item.isWishlist && !item.visitCount).length;
+  const inView = useMemo(() => filterRestaurants(restaurants, { view }), [restaurants, view]);
+  // Only restaurants you can change can be picked; deleting needs them all to be yours.
+  const pickable = shown.filter((item) => item.access === 'edit');
+  const picked = pickable.filter((item) => pickedIds.includes(item.id));
+  const pickOf = (restaurant) => (picking && restaurant.access === 'edit' ? {
+    checked: pickedIds.includes(restaurant.id),
+    onToggle: () => setPickedIds((ids) => (ids.includes(restaurant.id) ? ids.filter((id) => id !== restaurant.id) : [...ids, restaurant.id])),
+  } : null);
+  const runOnPicked = async (action) => { if (await action(picked)) stopPicking(); };
   const activeFilters = Object.entries(filters).filter(([key, value]) => key !== 'query' && value).length;
 
   return <section hidden={hidden} aria-label="Restaurant journal" className="tx-section">
@@ -160,8 +211,18 @@ export default function RestaurantJournal({
       <button type="button" className="secondary-button" aria-expanded={showFilters} onClick={() => setShowFilters((value) => !value)}>
         <FilterIcon />Filters{activeFilters ? ` (${activeFilters})` : ''}
       </button>
+      {onBulkStar && !picking && pickable.length > 0 && <button type="button" className="secondary-button"
+        onClick={() => setPicking(true)}>Select</button>}
       <ViewToggle viewMode={layout} onChange={setLayout} />
     </GroupHeader>
+    {picking && <SelectionBar count={picked.length} total={pickable.length} onDone={stopPicking}
+      onSelectAll={() => setPickedIds(pickable.map((item) => item.id))}>
+      <button type="button" className="secondary-button" onClick={() => runOnPicked(onBulkStar)}>
+        <span aria-hidden="true">★ </span>{picked.every((item) => item.isFavorite) ? 'Unstar' : 'Star'}</button>
+      <button type="button" className="secondary-button" onClick={() => onBulkMove(picked, stopPicking)}>Move</button>
+      {picked.every((item) => item.isOwner) && <button type="button" className="secondary-button tx-danger-button"
+        onClick={() => runOnPicked(onBulkDelete)}>Delete</button>}
+    </SelectionBar>}
     {showFilters && <div className="tx-filters" role="group" aria-label="Restaurant filters">
       {['city', 'state', 'country', 'cuisine'].map((key) => <label key={key}>{key[0].toUpperCase() + key.slice(1)}
         <select value={filters[key]} onChange={set(key)}>
@@ -183,6 +244,8 @@ export default function RestaurantJournal({
       <label className="tx-check"><input type="checkbox" checked={filters.vegetarian} onChange={set('vegetarian')} />Vegetarian-friendly</label>
       <button type="button" className="tx-link-button" onClick={() => setFilters({ ...EMPTY_FILTERS, query: filters.query })}>Clear filters</button>
     </div>}
+    <QuickFilters restaurants={inView} filters={filters}
+      onPick={(key, value) => setFilters((current) => ({ ...current, [key]: value }))} />
     {tagFilter}
 
     {isLoading && !restaurants.length ? <SkeletonCards label="Loading restaurants…" />
@@ -191,11 +254,13 @@ export default function RestaurantJournal({
         {layout === 'list'
           ? <ul className="rf-list" aria-label="Restaurants">
             {shown.map((restaurant) => <RestaurantRow key={restaurant.id} restaurant={restaurant} onOpen={onOpen}
-              onToggleFavorite={() => onToggleFavorite(restaurant)} onTagClick={onTagClick} onMove={onMove} />)}
+              onToggleFavorite={() => onToggleFavorite(restaurant)} onTagClick={onTagClick} onMove={onMove}
+              onAddVisit={onAdd} pick={pickOf(restaurant)} />)}
           </ul>
           : <div className="tx-card-grid">
             {shown.map((restaurant) => <RestaurantCard key={restaurant.id} restaurant={restaurant} onOpen={onOpen}
-              onToggleFavorite={() => onToggleFavorite(restaurant)} onAddVisit={onAdd} onTagClick={onTagClick} onMove={onMove} />)}
+              onToggleFavorite={() => onToggleFavorite(restaurant)} onAddVisit={onAdd} onTagClick={onTagClick} onMove={onMove}
+              pick={pickOf(restaurant)} />)}
           </div>}
       </> : emptyState && !restaurants.length ? emptyState
       : restaurants.length && (filters.query || activeFilters)

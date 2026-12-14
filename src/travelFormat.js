@@ -200,8 +200,10 @@ export const SORTS = [
   { id: 'name', label: 'Alphabetical' },
 ];
 
-// Restaurants can also be sorted by how often the family went.
-export const RESTAURANT_SORTS = [...SORTS.slice(0, 4), { id: 'visits', label: 'Most visited' }, SORTS[4]];
+// Restaurants can also be sorted by how often the family went, and by how
+// long ago the last visit was (to rediscover old favorites).
+export const RESTAURANT_SORTS = [...SORTS.slice(0, 4), { id: 'visits', label: 'Most visited' },
+  { id: 'longest', label: 'Not been in a while' }, SORTS[4]];
 
 function compare(sort, a, b) {
   const byName = a.name.localeCompare(b.name);
@@ -214,7 +216,7 @@ function compare(sort, a, b) {
     if (b.rating === null) return -1;
     return (sort === 'highest' ? b.rating - a.rating : a.rating - b.rating) || byName;
   }
-  const direction = sort === 'oldest' ? 1 : -1;
+  const direction = sort === 'oldest' || sort === 'longest' ? 1 : -1;
   if (!a.date && !b.date) return byName;
   if (!a.date) return 1;
   if (!b.date) return -1;

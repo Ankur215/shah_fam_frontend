@@ -544,3 +544,83 @@ test('a document can be moved only into your own folders', async () => {
   const select = within(screen.getByRole('dialog', { name: 'Move “Passport”' })).getByLabelText('Move Passport to folder');
   expect(within(select).getAllByRole('option').map((option) => option.textContent)).toEqual(['No folder', 'Home']);
 });
+
+const twoFiles = () => api.fetchDocuments.mockResolvedValue({ documents: [
+  existingDocument, { ...existingDocument, id: 5, name: 'Visa' },
+  { ...existingDocument, id: 6, name: 'Lease', isOwner: false, access: 'edit', ownerName: 'Asha' },
+], pagination: { pages: 1 } });
+const selectionBar = () => within(screen.getByRole('toolbar', { name: 'Selected items' }));
+
+test('several of your files can be starred and moved together; files shared with you cannot be picked', async () => {
+  twoFiles();
+  api.fetchFolders.mockResolvedValue({ folders: [folder(1, 'Travel')] });
+  api.toggleStarDocument.mockResolvedValue({ isStarred: true });
+  api.updateDocument.mockResolvedValue({});
+  render(<DocumentsVault />);
+  fireEvent.click(await screen.findByRole('button', { name: 'Select' }));
+  expect(screen.queryByRole('checkbox', { name: 'Select Lease' })).toBeNull();
+  fireEvent.click(selectionBar().getByRole('button', { name: 'Select all 2' }));
+  expect(selectionBar().getByText('2 selected')).toBeInTheDocument();
+
+  fireEvent.click(selectionBar().getByRole('button', { name: /Star/ }));
+  await waitFor(() => expect(api.toggleStarDocument.mock.calls.map(([id]) => id).sort()).toEqual([1, 5]));
+  await waitFor(() => expect(screen.queryByRole('toolbar', { name: 'Selected items' })).toBeNull());
+  expect(screen.getByRole('button', { name: 'Unstar Visa' })).toBeInTheDocument();
+
+  fireEvent.click(screen.getByRole('button', { name: 'Select' }));
+  fireEvent.click(screen.getByRole('checkbox', { name: 'Select Passport' }));
+  fireEvent.click(screen.getByRole('checkbox', { name: 'Select Visa' }));
+  fireEvent.click(selectionBar().getByRole('button', { name: /Move/ }));
+  const dialog = within(screen.getByRole('dialog', { name: 'Move 2 files' }));
+  fireEvent.change(dialog.getByLabelText('Move 2 files to folder'), { target: { value: '1' } });
+  fireEvent.click(dialog.getByRole('button', { name: 'Move' }));
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  expect(api.updateDocument.mock.calls.map(([id, body]) => [id, body]).sort())
+    .toEqual([[1, { folder_id: 1 }], [5, { folder_id: 1 }]]);
+  expect(screen.getByRole('button', { name: 'Travel' })).toHaveTextContent('2 files');
+  expect(screen.queryByRole('toolbar', { name: 'Selected items' })).toBeNull();
+});
+
+test('several files can be deleted together and brought back with Undo', async () => {
+  twoFiles();
+  api.deleteDocument.mockResolvedValue({});
+  api.restoreDocument.mockResolvedValue({ folderId: null });
+  render(<DocumentsVault />);
+  fireEvent.click(await screen.findByRole('button', { name: 'Select' }));
+  fireEvent.click(screen.getByRole('checkbox', { name: 'Select Passport' }));
+  fireEvent.click(screen.getByRole('checkbox', { name: 'Select Visa' }));
+  fireEvent.click(selectionBar().getByRole('button', { name: /Delete/ }));
+  expect(await screen.findByText('Deleted 2 files.')).toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: 'Passport' })).toBeNull();
+  expect(screen.queryByRole('button', { name: 'Visa' })).toBeNull();
+  fireEvent.click(screen.getByRole('button', { name: 'Undo' }));
+  expect(await screen.findByRole('button', { name: 'Passport' })).toBeVisible();
+  expect(screen.getByRole('button', { name: 'Visa' })).toBeVisible();
+  expect(api.restoreDocument.mock.calls.map(([id]) => id).sort()).toEqual([1, 5]);
+});
+
+test('when some picked files cannot be deleted, the rest are and it says how many failed', async () => {
+  twoFiles();
+  api.deleteDocument.mockImplementation((id) => (id === 5 ? Promise.reject(new Error('Server down')) : Promise.resolve({})));
+  render(<DocumentsVault />);
+  fireEvent.click(await screen.findByRole('button', { name: 'Select' }));
+  fireEvent.click(selectionBar().getByRole('button', { name: 'Select all 2' }));
+  fireEvent.click(selectionBar().getByRole('button', { name: /Delete/ }));
+  expect(await screen.findByRole('alert')).toHaveTextContent('Could not delete 1 of 2 files: Server down');
+  expect(screen.queryByRole('button', { name: 'Passport' })).toBeNull();
+  expect(screen.getByRole('button', { name: 'Visa' })).toBeVisible();
+  expect(selectionBar().getByText('1 selected')).toBeInTheDocument();
+});
+
+test('files you open show under Recently opened, which can be cleared', async () => {
+  window.localStorage.clear();
+  render(<DocumentsVault />);
+  fireEvent.click(await screen.findByRole('button', { name: 'Passport' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Close preview' }));
+  const recent = () => within(screen.getByRole('heading', { name: 'Recently opened' }).closest('section'));
+  fireEvent.click(recent().getByRole('button', { name: /Passport/ }));
+  expect(await screen.findByRole('button', { name: 'Close preview' })).toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button', { name: 'Close preview' }));
+  fireEvent.click(recent().getByRole('button', { name: 'Clear' }));
+  expect(screen.queryByRole('heading', { name: 'Recently opened' })).toBeNull();
+});

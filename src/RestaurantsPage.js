@@ -5,6 +5,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import './TravelExperiences.css';
 import FormDialog from './FormDialog';
 import UndoToast from './UndoToast';
+import RecentlyOpened, { useRecentlyOpened } from './RecentlyOpened';
 import ShareDialog from './Sharing';
 import { ConfirmDialog } from './MedicalDialogs';
 import {
@@ -86,24 +87,44 @@ function MoveFolderDialog({ folder, folders, onSaved, onClose }) {
 }
 
 // Files a restaurant in one of the folders you can add to, or takes it out.
-function MoveRestaurantDialog({ restaurant, folders, onSaved, onClose }) {
-  const [folderId, setFolderId] = useState(String(restaurant.folderId ?? ''));
+// Moves one restaurant, or several picked at once, into a folder (or out of one).
+function MoveRestaurantDialog({ restaurants, folders, onSaved, onClose }) {
+  const [first] = restaurants;
+  const one = restaurants.length === 1;
+  const shared = restaurants.every((item) => (item.folderId ?? null) === (first.folderId ?? null));
+  const [folderId, setFolderId] = useState(shared ? String(first.folderId ?? '') : '');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   async function submit(event) {
     event.preventDefault();
     setBusy(true);
     setError('');
-    try {
-      const saved = await travelApi.updateRestaurant(restaurant.id, { folderId: folderId ? Number(folderId) : null });
-      const folder = folders.find((item) => item.id === saved.folderId);
-      onSaved(folder ? `Moved “${restaurant.name}” to ${folderLabel(folder, folders)}.` : `Took “${restaurant.name}” out of its folder.`);
-    } catch (err) {
-      setError(err.message);
-      setBusy(false);
+    const target = folderId ? Number(folderId) : null;
+    if (one) {
+      try {
+        const saved = await travelApi.updateRestaurant(first.id, { folderId: target });
+        const folder = folders.find((item) => item.id === saved.folderId);
+        onSaved(folder ? `Moved “${first.name}” to ${folderLabel(folder, folders)}.` : `Took “${first.name}” out of its folder.`);
+      } catch (err) {
+        setError(err.message);
+        setBusy(false);
+      }
+      return;
     }
+    const results = await Promise.allSettled(restaurants.map((item) => travelApi.updateRestaurant(item.id, { folderId: target })));
+    const failure = results.find((result) => result.status === 'rejected');
+    if (failure) {
+      const failed = results.filter((result) => result.status === 'rejected').length;
+      setError(`Could not move ${failed} of ${plural(restaurants.length, 'restaurant')}: ${failure.reason.message}`);
+      setBusy(false);
+      onSaved(null);
+      return;
+    }
+    const folder = folders.find((item) => item.id === target);
+    onSaved(folder ? `Moved ${plural(restaurants.length, 'restaurant')} to ${folderLabel(folder, folders)}.`
+      : `Took ${plural(restaurants.length, 'restaurant')} out of their folders.`);
   }
-  return <FormDialog title={`Move ${restaurant.name}`} onClose={onClose} isBusy={busy}>
+  return <FormDialog title={one ? `Move ${first.name}` : `Move ${plural(restaurants.length, 'restaurant')}`} onClose={onClose} isBusy={busy}>
     <form className="tx-form" onSubmit={submit}>
       <SelectField label="Folder" value={folderId} onChange={setFolderId} placeholder="Not in a folder" wide
         options={fileableFolders(folders).map((item) => [String(item.id), folderLabel(item, folders)])} />
@@ -202,6 +223,11 @@ export default function RestaurantsPage({ onOpenTrip }) {
   const [detailId, setDetailId] = useState(null);
   const [dialog, setDialog] = useState(null);
   const [notice, setNotice] = useState(null);
+  const [recentIds, rememberOpened, clearRecent] = useRecentlyOpened('restaurants.recent');
+  const openRestaurant = useCallback((id) => {
+    rememberOpened(id);
+    setDetailId(id);
+  }, [rememberOpened]);
 
   const notify = useCallback((message, onUndo) => setNotice({ id: Date.now(), message, onUndo }), []);
 
@@ -269,6 +295,32 @@ export default function RestaurantsPage({ onOpenTrip }) {
     }
   }
 
+  // Picking several restaurants: each action returns true when every one worked.
+  async function eachRestaurant(list, action, verb) {
+    const results = await Promise.allSettled(list.map(action));
+    const failures = results.filter((result) => result.status === 'rejected');
+    load();
+    if (failures.length) notify(`Could not ${verb} ${failures.length} of ${plural(list.length, 'restaurant')}: ${failures[0].reason.message}`);
+    return { ok: !failures.length, done: list.filter((_item, index) => results[index].status === 'fulfilled') };
+  }
+
+  async function starPicked(list) {
+    const starring = !list.every((item) => item.isFavorite);
+    const targets = list.filter((item) => Boolean(item.isFavorite) !== starring);
+    const { ok } = await eachRestaurant(targets, (item) => travelApi.updateRestaurant(item.id, { isFavorite: starring }),
+      starring ? 'star' : 'unstar');
+    return ok;
+  }
+
+  async function deletePicked(list) {
+    const { ok, done } = await eachRestaurant(list, (item) => travelApi.deleteRestaurant(item.id), 'delete');
+    if (done.length) {
+      notify(`Deleted ${plural(done.length, 'restaurant')}.`, () => eachRestaurant(done,
+        (item) => travelApi.restoreRestaurant(item.id), 'bring back'));
+    }
+    return ok;
+  }
+
   function deleted(restaurant) {
     setDetailId(null);
     load();
@@ -306,7 +358,10 @@ export default function RestaurantsPage({ onOpenTrip }) {
       onChanged={load} onDeleted={deleted} onOpenTrip={onOpenTrip} notify={notify} />
       : <>
         <RestaurantJournal restaurants={shown} tagFilter={<TagFilter tags={tags} selected={tag} onSelect={setTag} />}
-          folderGroup={<FolderGroup folders={folders} restaurants={restaurants} onSelect={selectFolder}
+          folderGroup={<>
+            {selected === ALL_FOLDERS && !tag && <RecentlyOpened id="rf-recent-heading" ids={recentIds} items={restaurants}
+              onOpen={(item) => openRestaurant(item.id)} onClear={clearRecent} icon={() => '🍽'} />}
+            <FolderGroup folders={folders} restaurants={restaurants} onSelect={selectFolder}
             only={selected === STARRED ? starredFolders : undefined}
             cardActions={(item) => item.canManage && <>
               <StarFolderButton folder={item} onToggle={toggleFolderStar} />
@@ -326,12 +381,14 @@ export default function RestaurantsPage({ onOpenTrip }) {
                 <ActionIconButton action="edit" label={`Rename ${folder.name}`} onClick={() => setDialog({ type: 'folder', folder })} />
                 <ActionIconButton action="delete" label={`Delete ${folder.name}`} onClick={() => setDialog({ type: 'deleteFolder', folder })} />
               </>}
-            </>} />}
-          isLoading={loading} onOpen={setDetailId} emptyState={emptyState}
+            </>} /></>}
+          isLoading={loading} onOpen={openRestaurant} emptyState={emptyState}
           onAdd={(restaurant) => setDialog({ type: 'visit', restaurant })}
           onAddWishlist={() => setDialog({ type: 'restaurantWish' })}
           onNewFolder={() => setDialog({ type: 'newFolder' })}
-          onMove={(restaurant) => setDialog({ type: 'moveRestaurant', restaurant })}
+          onMove={(restaurant) => setDialog({ type: 'moveRestaurant', restaurants: [restaurant] })}
+          onBulkStar={starPicked} onBulkDelete={deletePicked}
+          onBulkMove={(list, done) => setDialog({ type: 'moveRestaurant', restaurants: list, onDone: done })}
           onSearchAll={selected !== ALL_FOLDERS ? () => selectFolder(ALL_FOLDERS) : undefined}
           onToggleFavorite={toggleFavorite} onTagClick={setTag} />
       </>}
@@ -343,8 +400,14 @@ export default function RestaurantsPage({ onOpenTrip }) {
     {dialog?.type === 'folder' && <FolderNameDialog folder={dialog.folder} onSaved={folderSaved} onClose={() => setDialog(null)} />}
     {dialog?.type === 'moveFolder' && <MoveFolderDialog folder={dialog.folder} folders={folders}
       onSaved={(record, message) => { setDialog(null); notify(message); reloadFolders(); }} onClose={() => setDialog(null)} />}
-    {dialog?.type === 'moveRestaurant' && <MoveRestaurantDialog restaurant={dialog.restaurant} folders={folders}
-      onSaved={(message) => { setDialog(null); notify(message); load(); }} onClose={() => setDialog(null)} />}
+    {dialog?.type === 'moveRestaurant' && <MoveRestaurantDialog restaurants={dialog.restaurants} folders={folders}
+      onSaved={(message) => {
+        load();
+        if (!message) return; // Some could not move: the dialog stays open with the reason.
+        setDialog(null);
+        notify(message);
+        dialog.onDone?.();
+      }} onClose={() => setDialog(null)} />}
     {dialog?.type === 'newFolder' && <FolderNameDialog parent={folder?.canManage ? folder : null} openFolder={folder}
       onSaved={folderSaved} onClose={() => setDialog(null)} />}
     {dialog?.type === 'shareFolder' && <ShareDialog module="restaurant_folder" itemType="item" item={dialog.folder}

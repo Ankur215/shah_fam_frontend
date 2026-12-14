@@ -426,3 +426,5 @@
 /* "Sort [Newest added]" beside the List / Cards switch. */
 .doc-inline-select { display: inline-flex; align-items: center; gap: 6px; color: var(--doc-muted, #66706a); font-size: 13px; font-weight: 600; }
 .doc-inline-select select { padding: 6px 8px; border: 1px solid var(--family-border); border-radius: 8px; background: #fff; color: inherit; font: inherit; }
+.doc-btn.doc-btn-danger { color: #b3261e; }
+.doc-btn.doc-btn-danger:hover { border-color: #b3261e; }

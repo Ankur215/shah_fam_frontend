@@ -176,3 +176,25 @@
 /* A folder card something is being dragged over: drop to move it in. */
 .doc-folder-item.doc-drop-target { border-color: var(--family-primary); background: var(--family-tint); box-shadow: 0 0 0 2px var(--family-focus); }
 .doc-folder-item[draggable="true"], .doc-list-item[draggable="true"], .doc-card[draggable="true"] { cursor: grab; }
+
+/* Picking several items: a bar above the list, and a tick box on each item. */
+.selection-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 8px 12px; border: 1px solid var(--family-primary); border-radius: var(--doc-radius, 12px); background: var(--family-tint); }
+.selection-count { font-weight: 700; color: var(--family-heading); }
+.selection-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-left: auto; }
+.selection-link { padding: 0; border: 0; background: none; color: var(--family-primary); font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; text-decoration: underline; }
+.select-box { display: inline-flex; align-items: center; justify-content: center; min-width: 32px; min-height: 32px; cursor: pointer; }
+.select-box input { width: 18px; height: 18px; margin: 0; accent-color: var(--family-primary); cursor: pointer; }
+.is-selected, .doc-list-item.is-selected, .doc-card.is-selected, .rf-row.is-selected { background: var(--family-tint); }
+
+/* Recently opened: a short row of chips above the folders. */
+.recent-group { display: grid; gap: 10px; min-width: 0; }
+.recent-list { display: flex; flex-wrap: wrap; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.recent-list li { min-width: 0; max-width: 100%; }
+.recent-item { display: inline-flex; align-items: center; gap: 8px; max-width: 260px; padding: 6px 12px 6px 6px; border: 1px solid var(--family-border); border-radius: 999px; background: #fff; color: var(--family-text); font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; }
+.recent-item:hover { border-color: var(--family-primary); }
+.recent-icon { display: inline-flex; align-items: center; justify-content: center; flex: none; width: 30px; height: 30px; border-radius: 999px; background: var(--family-tint); font-size: 11px; font-weight: 800; }
+.recent-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+@media (max-width: 740px) {
+  .selection-actions { width: 100%; margin-left: 0; }
+  .recent-item { max-width: 100%; }
+}

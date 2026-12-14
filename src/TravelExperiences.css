@@ -679,3 +679,9 @@ button.tx-rank-row { cursor: pointer; }
   .rf-folder-bar-actions { justify-content: flex-start; }
   .rf-folder-bar-actions .tx-help { flex-basis: 100%; }
 }
+
+/* Quick cuisine / city chips, "We went!" on a list row, and Delete while picking. */
+.rf-quick { display: grid; gap: 6px; min-width: 0; }
+.rf-row-went { padding: 6px 10px; font-size: 13px; white-space: nowrap; }
+.secondary-button.tx-danger-button { color: #a3412f; }
+.secondary-button.tx-danger-button:hover { border-color: #a3412f; }

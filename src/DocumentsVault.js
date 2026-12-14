@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import usePersistentState from './persistentState';
 import UndoToast from './UndoToast';
+import SelectionBar, { SelectBox } from './SelectionBar';
+import RecentlyOpened, { useRecentlyOpened } from './RecentlyOpened';
 import './DocumentsVault.css';
 import { formatDate } from './dates';
 import {
@@ -58,6 +60,15 @@ function documentMatches(doc, query) {
 }
 
 const plural = (count, word) => `${count} ${word}${count === 1 ? '' : 's'}`;
+
+// Runs `action` on each item; returns the ones it worked for and the first
+// error (with how many failed), so one failure does not stop the rest.
+async function eachOf(items, action) {
+  const results = await Promise.allSettled(items.map(action));
+  const done = items.filter((_item, index) => results[index].status === 'fulfilled');
+  const failures = results.filter((result) => result.status === 'rejected');
+  return { done, failed: failures.length, error: failures[0]?.reason };
+}
 
 // The ids of a folder and every folder inside it, at any depth.
 function folderAndInside(folderId, folders) {
@@ -175,8 +186,13 @@ function DocumentActions({ doc, onStar, onEdit, onShare, onMove, onDelete }) {
 
 // The files in the open folder (or matching the search or filter), as a list
 // or as cards.
-function DocumentLibrary({ documents, folders, showFolder, viewMode, onDocumentClick, actions }) {
-  const drag = (doc) => (doc.isOwner === false ? {} : actions.dragProps({ kind: 'document', item: doc }));
+// While picking (`selection.active`), each of your files has a tick box.
+function DocumentLibrary({ documents, folders, showFolder, viewMode, onDocumentClick, actions, selection }) {
+  const picking = selection?.active;
+  const drag = (doc) => (doc.isOwner === false || picking ? {} : actions.dragProps({ kind: 'document', item: doc }));
+  const tick = (doc) => picking && doc.isOwner !== false && <SelectBox label={`Select ${doc.name}`}
+    checked={selection.isSelected(doc)} onChange={() => selection.toggle(doc)} />;
+  const picked = (doc) => (picking && selection.isSelected(doc) ? ' is-selected' : '');
   const folderName = (doc) => {
     if (!showFolder || !doc.folderId) return '';
     const folder = folders.find((item) => item.id === doc.folderId);
@@ -186,7 +202,8 @@ function DocumentLibrary({ documents, folders, showFolder, viewMode, onDocumentC
   if (viewMode === 'grid') {
     return <ul className="doc-grid-view" aria-label="Files">
       {documents.map((doc) => (
-        <li key={doc.id} className="doc-card" {...drag(doc)}>
+        <li key={doc.id} className={`doc-card${picked(doc)}`} {...drag(doc)}>
+          {tick(doc)}
           <button type="button" className="doc-card-open" onClick={() => onDocumentClick(doc)} aria-label={doc.name}>
             <FileBadge doc={doc} large />
           </button>
@@ -205,7 +222,8 @@ function DocumentLibrary({ documents, folders, showFolder, viewMode, onDocumentC
 
   return <ul className="doc-list-view" aria-label="Files">
     {documents.map((doc) => (
-      <li key={doc.id} className="doc-list-item" {...drag(doc)}>
+      <li key={doc.id} className={`doc-list-item${picked(doc)}`} {...drag(doc)}>
+        {tick(doc)}
         <FileBadge doc={doc} />
         <div className="doc-item-text">
           <span className="doc-item-title">
@@ -517,7 +535,7 @@ export default function DocumentsVault({ searchRequest = null }) {
   const [actionError, setActionError] = useState('');
   const [previewDocument, setPreviewDocument] = useState(null);
   const [sharingTarget, setSharingTarget] = useState(null);
-  const [movingDocument, setMovingDocument] = useState(null);
+  const [movingDocuments, setMovingDocuments] = useState(null);
   const [editingDocument, setEditingDocument] = useState(null);
   const [renamingFolder, setRenamingFolder] = useState(null);
   const [reloadKey, setReloadKey] = useState(0);
@@ -531,6 +549,13 @@ export default function DocumentsVault({ searchRequest = null }) {
   // What is being dragged ({ kind: 'document' | 'folder', item }) and the folder it is over.
   const dragged = useRef(null);
   const [dropTargetId, setDropTargetId] = useState(null);
+  const [picking, setPicking] = useState(false);
+  const [pickedIds, setPickedIds] = useState([]);
+  const [recentIds, rememberOpened, clearRecent] = useRecentlyOpened('documents.recent');
+  const openDocument = useCallback((doc) => {
+    rememberOpened(doc.id);
+    setPreviewDocument(doc);
+  }, [rememberOpened]);
   const notify = useCallback((message, onUndo) => setNotice({ id: Date.now(), message, onUndo }), []);
 
   // A result chosen in "Search everything" opens the library filtered to it.
@@ -698,6 +723,43 @@ export default function DocumentsVault({ searchRequest = null }) {
     },
   });
 
+  const stopPicking = () => { setPicking(false); setPickedIds([]); };
+  const failureText = (verb, failed, total, error) => (total === 1
+    ? `Could not ${verb} the document: ${error.message}`
+    : `Could not ${verb} ${failed} of ${plural(total, 'file')}: ${error.message}`);
+
+  const starPicked = async (picked) => {
+    // Star them all, or unstar them all when every one is already starred.
+    const starring = !picked.every((doc) => doc.isStarred);
+    const targets = picked.filter((doc) => Boolean(doc.isStarred) !== starring);
+    setActionError('');
+    const { done, failed, error } = await eachOf(targets, (doc) => toggleStarDocument(doc.id));
+    const ids = new Set(done.map((doc) => doc.id));
+    setDocuments((previous) => previous.map((doc) => (ids.has(doc.id) ? { ...doc, isStarred: starring } : doc)));
+    if (failed) setActionError(failureText(starring ? 'star' : 'unstar', failed, targets.length, error));
+    else stopPicking();
+  };
+
+  const deletePicked = async (picked) => {
+    setActionError('');
+    const { done, failed, error } = await eachOf(picked, (doc) => deleteDocument(doc.id));
+    const ids = new Set(done.map((doc) => doc.id));
+    setDocuments((previous) => previous.filter((doc) => !ids.has(doc.id)));
+    if (done.length) {
+      notify(`Deleted ${plural(done.length, 'file')}.`, async () => {
+        const results = await Promise.allSettled(done.map((doc) => restoreDocument(doc.id)));
+        const back = done.flatMap((doc, index) => (results[index].status === 'fulfilled'
+          ? [{ ...doc, folderId: results[index].value.folderId ?? null }] : []));
+        const backIds = new Set(back.map((doc) => doc.id));
+        setDocuments((previous) => [...back, ...previous.filter((doc) => !backIds.has(doc.id))]);
+        const failure = results.find((result) => result.status === 'rejected');
+        if (failure) setActionError(`Could not bring back ${done.length - back.length} of ${plural(done.length, 'file')}: ${failure.reason.message}`);
+      });
+    }
+    if (failed) setActionError(failureText('delete', failed, picked.length, error));
+    else stopPicking();
+  };
+
   // Deleting a folder keeps what is inside: its documents and subfolders move
   // up into the folder that held it.
   const handleFolderDelete = async (folder) => {
@@ -761,6 +823,9 @@ export default function DocumentsVault({ searchRequest = null }) {
     if (isFiltering) return matchesFilter(doc, doc.isStarred) && (!query || documentMatches(doc, query));
     return showsEveryDocument || doc.folderId === currentFolderId;
   }), sort);
+  // Picking several files: only your own can be changed together.
+  const pickable = shownDocuments.filter((doc) => doc.isOwner !== false);
+  const picked = pickable.filter((doc) => pickedIds.includes(doc.id));
   const filterCounts = {
     all: documents.length,
     starred: documents.filter((doc) => doc.isStarred).length + folders.filter((folder) => folder.isFavorite).length,
@@ -825,7 +890,7 @@ export default function DocumentsVault({ searchRequest = null }) {
   const actions = {
     onStar: handleDocumentStar,
     onDelete: handleDocumentDelete,
-    onMove: setMovingDocument,
+    onMove: (doc) => setMovingDocuments([doc]),
     onEdit: setEditingDocument,
     onShare: (doc) => setSharingTarget({ module: 'document', item: doc, title: `Share ${doc.name}` }),
     dragProps,
@@ -865,6 +930,8 @@ export default function DocumentsVault({ searchRequest = null }) {
       {actionError && <p className="doc-upload-error" role="alert">{actionError}</p>}
 
       {isLoading ? <div className="doc-loading">Loading documents…</div> : <div className="doc-content">
+        {!isFiltering && !currentFolder && <RecentlyOpened id="doc-recent-heading" ids={recentIds} items={documents}
+          onOpen={openDocument} onClear={clearRecent} icon={(doc) => fileKind(doc).label} />}
         {shownFolders.length > 0 && <section className="doc-group" aria-labelledby="doc-folders-heading">
           <GroupHeader id="doc-folders-heading" title="Folders" count={shownFolders.length} />
           <ul className="doc-folder-list">{shownFolders.map(renderFolderCard)}</ul>
@@ -876,10 +943,25 @@ export default function DocumentsVault({ searchRequest = null }) {
                 {DOCUMENT_SORTS.map((item) => <option key={item.id} value={item.id}>{item.label}</option>)}
               </select>
             </label>
+            {!picking && pickable.length > 0 && <button type="button" className="doc-btn doc-btn-secondary"
+              onClick={() => setPicking(true)}>Select</button>}
             <ViewToggle viewMode={viewMode} onChange={setViewMode} />
           </GroupHeader>
+          {picking && <SelectionBar count={picked.length} total={pickable.length} onDone={stopPicking}
+            onSelectAll={() => setPickedIds(pickable.map((doc) => doc.id))}>
+            <button type="button" className="doc-btn doc-btn-secondary" onClick={() => starPicked(picked)}>
+              <StarIcon /> {picked.every((doc) => doc.isStarred) ? 'Unstar' : 'Star'}</button>
+            <button type="button" className="doc-btn doc-btn-secondary" onClick={() => setMovingDocuments(picked)}>
+              <MoveIcon /> Move</button>
+            <button type="button" className="doc-btn doc-btn-secondary doc-btn-danger" onClick={() => deletePicked(picked)}>
+              <TrashIcon /> Delete</button>
+          </SelectionBar>}
           <DocumentLibrary documents={shownDocuments} folders={folders} showFolder={showsEveryDocument} viewMode={viewMode}
-            onDocumentClick={setPreviewDocument} actions={actions} />
+            onDocumentClick={openDocument} actions={actions} selection={{
+              active: picking,
+              isSelected: (doc) => pickedIds.includes(doc.id),
+              toggle: (doc) => setPickedIds((ids) => (ids.includes(doc.id) ? ids.filter((id) => id !== doc.id) : [...ids, doc.id])),
+            }} />
         </section>}
         {!shownFolders.length && !shownDocuments.length && emptyState()}
       </div>}
@@ -898,11 +980,11 @@ export default function DocumentsVault({ searchRequest = null }) {
           setMovingFolder(null);
         }} />}
       {notice && <UndoToast key={notice.id} message={notice.message} onUndo={notice.onUndo} onDismiss={() => setNotice(null)} />}
-      {movingDocument && <MoveDialog document={movingDocument} folders={folders} onClose={() => setMovingDocument(null)}
-        onMoved={(folderId) => {
-          setDocuments((previous) => previous.map((doc) => doc.id === movingDocument.id ? { ...doc, folderId } : doc));
-          setMovingDocument(null);
-        }} />}
+      {movingDocuments && <MoveDialog documents={movingDocuments} folders={folders} onClose={() => setMovingDocuments(null)}
+        onMoved={(folderId, ids) => {
+          setDocuments((previous) => previous.map((doc) => (ids.includes(doc.id) ? { ...doc, folderId } : doc)));
+        }}
+        onDone={() => { setMovingDocuments(null); if (picking) stopPicking(); }} />}
       {editingDocument && <EditDocumentDialog document={editingDocument} onClose={() => setEditingDocument(null)}
         onSaved={(name, description) => {
           setDocuments((previous) => previous.map((doc) => doc.id === editingDocument.id ? { ...doc, name, description } : doc));
@@ -950,34 +1032,42 @@ export default function DocumentsVault({ searchRequest = null }) {
   );
 }
 
-// Moves one document to another folder (or out of every folder).
-function MoveDialog({ document, folders, onClose, onMoved }) {
-  const [folderId, setFolderId] = useState(document.folderId || null);
+// Moves one or more documents to another folder (or out of every folder).
+// `onMoved(folderId, ids)` gets the ones that moved; `onDone` closes it once all did.
+function MoveDialog({ documents, folders, onClose, onMoved, onDone }) {
+  const [first] = documents;
+  const one = documents.length === 1;
+  const sameFolder = documents.every((doc) => (doc.folderId || null) === (first.folderId || null));
+  const [folderId, setFolderId] = useState(sameFolder ? first.folderId || null : null);
   const [isMoving, setIsMoving] = useState(false);
   const [error, setError] = useState('');
+  const what = one ? first.name : plural(documents.length, 'file');
+  const toMove = documents.filter((doc) => (doc.folderId || null) !== folderId);
 
   async function move(event) {
     event.preventDefault();
     setIsMoving(true);
     setError('');
-    try {
-      await updateDocument(document.id, { folder_id: folderId });
-      onMoved(folderId);
-    } catch (failure) {
-      setError(`Could not move the document: ${failure.message}`);
-      setIsMoving(false);
+    const { done, failed, error: failure } = await eachOf(toMove, (doc) => updateDocument(doc.id, { folder_id: folderId }));
+    onMoved(folderId, done.map((doc) => doc.id));
+    if (!failed) {
+      onDone();
+      return;
     }
+    setError(one ? `Could not move the document: ${failure.message}`
+      : `Could not move ${failed} of ${plural(toMove.length, 'file')}: ${failure.message}`);
+    setIsMoving(false);
   }
 
-  return <FormDialog title={`Move “${document.name}”`} isBusy={isMoving} onClose={onClose}>
+  return <FormDialog title={one ? `Move “${first.name}”` : `Move ${what}`} isBusy={isMoving} onClose={onClose}>
     <form className="doc-folder-form" onSubmit={move}>
       <label htmlFor="move-folder">Folder</label>
       <FolderSelect id="move-folder" value={folderId} folders={folders} choices={moveTargets(folders)} onChange={setFolderId}
-        label={`Move ${document.name} to folder`} />
+        label={`Move ${what} to folder`} />
       {error && <p className="doc-upload-error" role="alert">{error}</p>}
       <div className="doc-folder-form-actions">
         <button type="button" className="doc-btn doc-btn-secondary" onClick={onClose} disabled={isMoving}>Cancel</button>
-        <button className="doc-btn doc-btn-primary" disabled={isMoving || folderId === (document.folderId || null)} type="submit">
+        <button className="doc-btn doc-btn-primary" disabled={isMoving || !toMove.length} type="submit">
           {isMoving ? 'Moving…' : 'Move'}
         </button>
       </div>

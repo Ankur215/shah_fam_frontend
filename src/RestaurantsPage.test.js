@@ -490,3 +490,129 @@ test('restaurants can be shown as a list or as cards, and the choice is remember
   expect(screen.getByRole('button', { name: 'List view' })).toHaveAttribute('aria-pressed', 'true');
   expect(screen.getByRole('list', { name: 'Restaurants' })).toBeInTheDocument();
 });
+
+test('restaurants can be sorted by how long since the last visit, places never visited last', async () => {
+  mockRestaurants((url) => (url === '/api/travel/restaurants' ? { data: [
+    { ...RESTAURANT, lastVisit: '2026-11-26' }, { ...BEAN, lastVisit: '2024-02-01' },
+    { ...DINER, visitCount: 0, isWishlist: false, lastVisit: null, firstVisit: null }] } : undefined));
+  render(<RestaurantsPage />);
+  await screen.findByRole('button', { name: 'Pasta House' });
+  fireEvent.change(screen.getByRole('combobox', { name: 'Sort' }), { target: { value: 'longest' } });
+  expect(cardNames()).toEqual(['Bean There', 'Pasta House', 'Night Diner']);
+});
+
+test('a cuisine chip filters in one tap, and tapping it again shows everything', async () => {
+  mockRestaurants();
+  render(<RestaurantsPage />);
+  const cuisines = within(await screen.findByRole('group', { name: 'Filter by cuisine' }));
+  // Every restaurant is in Asheville, so there is no city row to choose from.
+  expect(screen.queryByRole('group', { name: 'Filter by city' })).toBeNull();
+  fireEvent.click(cuisines.getByRole('button', { name: /^Cafe/ }));
+  expect(cardNames()).toEqual(['Bean There']);
+  expect(cuisines.getByRole('button', { name: /^Cafe/ })).toHaveAttribute('aria-pressed', 'true');
+  expect(screen.getByRole('button', { name: 'Filters (1)' })).toBeInTheDocument();
+  fireEvent.click(cuisines.getByRole('button', { name: /^Cafe/ }));
+  expect(cardNames()).toHaveLength(3);
+});
+
+test('a restaurant to try can be marked as visited from its row in the list layout', async () => {
+  const toTry = { ...DINER, visitCount: 0, isWishlist: true, lastVisit: null, firstVisit: null, averageRating: null };
+  mockRestaurants((url) => (url === '/api/travel/restaurants' ? { data: [RESTAURANT, toTry] } : undefined));
+  render(<RestaurantsPage />);
+  await screen.findByRole('button', { name: 'Pasta House' });
+  fireEvent.click(screen.getByRole('button', { name: 'List view' }));
+  fireEvent.click(screen.getByRole('button', { name: /^Want to try/ }));
+  fireEvent.click(screen.getByRole('button', { name: 'We went! — add a visit to Night Diner' }));
+  expect(await screen.findByRole('dialog', { name: 'New visit to Night Diner' })).toBeInTheDocument();
+});
+
+test('several restaurants can be starred, moved and deleted together, with Undo', async () => {
+  const calls = mockRestaurants((url, method) => {
+    if (method === 'PUT' && url.startsWith('/api/travel/restaurants/')) return { data: { ...RESTAURANT, folderId: 3 } };
+    if (method === 'DELETE') return { data: { message: 'Deleted.' } };
+    if (method === 'POST' && url.endsWith('/restore')) return { data: RESTAURANT };
+    return undefined;
+  });
+  render(<RestaurantsPage />);
+  await screen.findByRole('button', { name: 'Pasta House' });
+  fireEvent.click(screen.getByRole('button', { name: 'Select' }));
+  const bar = () => within(screen.getByRole('toolbar', { name: 'Selected items' }));
+  expect(bar().getByText('Pick the items to change')).toBeInTheDocument();
+  fireEvent.click(screen.getByRole('checkbox', { name: 'Select Pasta House' }));
+  fireEvent.click(screen.getByRole('checkbox', { name: 'Select Night Diner' }));
+  expect(bar().getByText('2 selected')).toBeInTheDocument();
+
+  fireEvent.click(bar().getByRole('button', { name: /Star/ }));
+  await waitFor(() => expect(calls.filter((call) => call.method === 'PUT').map((call) => [call.url, call.body]).sort())
+    .toEqual([['/api/travel/restaurants/5', { isFavorite: true }], ['/api/travel/restaurants/7', { isFavorite: true }]]));
+  await waitFor(() => expect(screen.queryByRole('toolbar', { name: 'Selected items' })).toBeNull());
+
+  fireEvent.click(screen.getByRole('button', { name: 'Select' }));
+  fireEvent.click(bar().getByRole('button', { name: 'Select all 3' }));
+  fireEvent.click(bar().getByRole('button', { name: 'Move' }));
+  const dialog = within(await screen.findByRole('dialog', { name: 'Move 3 restaurants' }));
+  fireEvent.change(dialog.getByLabelText('Folder'), { target: { value: '3' } });
+  fireEvent.click(dialog.getByRole('button', { name: 'Move' }));
+  expect(await screen.findByText('Moved 3 restaurants to NC.')).toBeInTheDocument();
+  expect(calls.filter((call) => call.method === 'PUT' && call.body.folderId === 3)).toHaveLength(3);
+  expect(screen.queryByRole('toolbar', { name: 'Selected items' })).toBeNull();
+
+  fireEvent.click(screen.getByRole('button', { name: 'Select' }));
+  fireEvent.click(screen.getByRole('checkbox', { name: 'Select Bean There' }));
+  fireEvent.click(screen.getByRole('checkbox', { name: 'Select Night Diner' }));
+  fireEvent.click(bar().getByRole('button', { name: 'Delete' }));
+  expect(await screen.findByText('Deleted 2 restaurants.')).toBeInTheDocument();
+  expect(calls.filter((call) => call.method === 'DELETE').map((call) => call.url).sort())
+    .toEqual(['/api/travel/restaurants/6', '/api/travel/restaurants/7']);
+  fireEvent.click(screen.getByRole('button', { name: 'Undo' }));
+  await waitFor(() => expect(calls.filter((call) => call.url.endsWith('/restore')).map((call) => call.url).sort())
+    .toEqual(['/api/travel/restaurants/6/restore', '/api/travel/restaurants/7/restore']));
+});
+
+test('only restaurants you can change can be picked, and only your own deleted', async () => {
+  const shared = { ...BEAN, isOwner: false, access: 'edit', ownerName: 'Asha' };
+  const viewOnly = { ...DINER, isOwner: false, access: 'view', ownerName: 'Asha' };
+  mockRestaurants((url) => (url === '/api/travel/restaurants' ? { data: [RESTAURANT, shared, viewOnly] } : undefined));
+  render(<RestaurantsPage />);
+  await screen.findByRole('button', { name: 'Pasta House' });
+  fireEvent.click(screen.getByRole('button', { name: 'Select' }));
+  expect(screen.queryByRole('checkbox', { name: 'Select Night Diner' })).toBeNull();
+  const bar = within(screen.getByRole('toolbar', { name: 'Selected items' }));
+  fireEvent.click(screen.getByRole('checkbox', { name: 'Select Pasta House' }));
+  expect(bar.getByRole('button', { name: 'Delete' })).toBeInTheDocument();
+  fireEvent.click(screen.getByRole('checkbox', { name: 'Select Bean There' }));
+  expect(bar.queryByRole('button', { name: 'Delete' })).toBeNull();
+  expect(bar.getByRole('button', { name: 'Move' })).toBeInTheDocument();
+});
+
+test('when some picked restaurants cannot be starred, it says so and keeps them picked', async () => {
+  mockRestaurants((url, method) => {
+    if (method === 'PUT' && url === '/api/travel/restaurants/7') return { data: { error: 'You can only view this restaurant.' }, status: 403 };
+    if (method === 'PUT') return { data: RESTAURANT };
+    return undefined;
+  });
+  render(<RestaurantsPage />);
+  await screen.findByRole('button', { name: 'Pasta House' });
+  fireEvent.click(screen.getByRole('button', { name: 'Select' }));
+  fireEvent.click(screen.getByRole('checkbox', { name: 'Select Pasta House' }));
+  fireEvent.click(screen.getByRole('checkbox', { name: 'Select Night Diner' }));
+  fireEvent.click(within(screen.getByRole('toolbar', { name: 'Selected items' })).getByRole('button', { name: /Star/ }));
+  expect(await screen.findByText('Could not star 1 of 2 restaurants: You can only view this restaurant.')).toBeInTheDocument();
+  expect(screen.getByRole('toolbar', { name: 'Selected items' })).toBeInTheDocument();
+});
+
+test('restaurants you open show under Recently opened, which can be cleared', async () => {
+  mockRestaurants((url) => (url === '/api/travel/restaurants/6' ? { data: { ...BEAN, visits: [], photos: [] } } : undefined));
+  render(<RestaurantsPage />);
+  await screen.findByRole('button', { name: 'Pasta House' });
+  expect(screen.queryByRole('heading', { name: 'Recently opened' })).toBeNull();
+  fireEvent.click(screen.getByRole('button', { name: 'Bean There' }));
+  fireEvent.click(await screen.findByRole('button', { name: '← Restaurants' }));
+
+  const recent = within(screen.getByRole('heading', { name: 'Recently opened' }).closest('section'));
+  fireEvent.click(recent.getByRole('button', { name: /Bean There/ }));
+  expect(await screen.findByRole('button', { name: '← Restaurants' })).toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button', { name: '← Restaurants' }));
+  fireEvent.click(within(screen.getByRole('heading', { name: 'Recently opened' }).closest('section')).getByRole('button', { name: 'Clear' }));
+  expect(screen.queryByRole('heading', { name: 'Recently opened' })).toBeNull();
+});
