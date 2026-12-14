@@ -3,12 +3,12 @@
    categorical set; every marker also carries a glyph and a white ring. */
 
 .travel-page {
-  --tx-radius: 12px;
+  --tx-radius: var(--panel-radius);
   /* Flat like the other sections (Family, Gifts, Notes): borders, no shadows. */
   --tx-shadow: none;
-  --tx-muted: #66706a;
+  --tx-muted: var(--muted-text);
   --tx-star: #c98a0c;
-  --tx-danger: #a3412f;
+  --tx-danger: var(--danger-text);
   --tx-marker-city: #257de0;
   --tx-marker-restaurant: #f47230;
   --tx-marker-hotel: #00b894;
@@ -70,12 +70,6 @@
 
 /* Shared building blocks */
 .tx-section, .tx-stack, .tx-dashboard, .tx-analytics, .tx-map-page { display: grid; gap: 16px; min-width: 0; }
-.card-panel {
-  min-width: 0; padding: 22px 23px; border: 1px solid var(--family-border); border-radius: var(--tx-radius);
-  background: #fff;
-}
-.card-panel-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 12px; }
-.card-panel-head h3 { margin: 0; }
 .tx-section-title { margin: 6px 0 0; }
 .tx-subhead { margin: 18px 0 8px; font-size: 13px; font-weight: 700; letter-spacing: .02em; }
 .tx-help { color: var(--tx-muted); font-size: 13px; line-height: 1.5; }
@@ -85,16 +79,11 @@ p.tx-help { margin: 4px 0; }
 .tx-count { margin: 0; color: var(--tx-muted); font-size: 13px; font-weight: 600; }
 .tx-two-col { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
 .tx-three-col { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
-.link-button, .tx-danger-link {
+.tx-danger-link {
   padding: 2px 4px; border: 0; background: none; color: var(--family-primary-strong); font: inherit; font-size: 13px;
   font-weight: 600; cursor: pointer; text-decoration: none;
 }
-.link-button:hover { text-decoration: underline; }
 .tx-danger-link, .tx-danger-text { color: var(--tx-danger); }
-.title-button {
-  padding: 0; border: 0; background: none; color: var(--family-heading); font: inherit; font-weight: 700; text-align: left; cursor: pointer;
-}
-.title-button:hover { color: var(--family-primary-strong); text-decoration: underline; }
 .tx-back { justify-self: start; padding: 6px 0; border: 0; background: none; color: var(--family-primary-strong); font-weight: 700; font-size: 13px; }
 .tx-row-actions, .tx-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .tx-actions a.secondary-button, .tx-row-actions a.secondary-button { text-decoration: none; }
@@ -223,44 +212,7 @@ p.tx-help { margin: 4px 0; }
 
 /* Charts */
 .tx-chart-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 18px; margin-top: 14px; }
-.chart { min-width: 0; margin: 12px 0 0; }
-.chart-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
-.chart-title { color: var(--family-heading); font-size: 13px; font-weight: 700; }
-.chart-plot { position: relative; }
-.chart svg { display: block; width: 100%; height: auto; overflow: visible; }
-.chart-grid { stroke: #eef1ed; stroke-width: 1; }
-.chart-baseline { stroke: #c9d0ca; stroke-width: 1; }
-.chart-axis { fill: #7d887f; font-size: 10px; font-variant-numeric: tabular-nums; }
-.chart-bar-mark { fill: var(--family-primary); transition: fill 120ms ease; }
-.chart-bar-active { fill: var(--family-primary-strong); }
-.chart rect[tabindex]:focus-visible { outline: none; stroke: var(--family-focus); stroke-width: 2; }
-.chart-tooltip {
-  position: absolute; top: 0; z-index: 3; display: grid; gap: 2px; padding: 7px 10px; border-radius: 8px; background: #26322b;
-  color: #fff; font-size: 12px; white-space: nowrap; pointer-events: none; transform: translateX(-50%);
-}
-.chart-rank { display: grid; gap: 4px; margin: 8px 0 0; padding: 0; list-style: none; }
-.chart-rank-row {
-  display: grid; grid-template-columns: minmax(80px, 34%) 1fr auto; align-items: center; gap: 4px 10px; width: 100%;
-  padding: 4px 0; border: 0; background: none; color: var(--family-text); font-size: 13px; text-align: left;
-}
-button.chart-rank-row { cursor: pointer; }
-.chart-rank-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.chart-rank-bar { height: 10px; overflow: hidden; border-radius: 0 4px 4px 0; }
-.chart-rank-bar span { display: block; height: 100%; min-width: 2px; border-radius: 0 4px 4px 0; background: var(--family-primary); }
-.chart-rank-value { color: var(--family-heading); font-weight: 700; font-variant-numeric: tabular-nums; }
-.chart-rank-detail { grid-column: 1 / -1; margin-top: -2px; color: var(--tx-muted); font-size: 12px; }
-.chart-split { display: grid; gap: 8px; }
-.chart-split-bar { display: flex; gap: 2px; height: 14px; overflow: hidden; border-radius: 4px; }
-.chart-split-part { min-width: 4px; }
-.chart-split-0 { background: var(--family-primary); }
-.chart-split-1 { background: var(--family-muted-accent); background-image: repeating-linear-gradient(45deg, rgb(255 255 255 / 35%) 0 2px, transparent 2px 6px); }
-.chart-split-labels { display: flex; flex-wrap: wrap; gap: 14px; font-size: 13px; }
-.chart-split-key { display: inline-block; width: 10px; height: 10px; margin-right: 5px; border-radius: 2px; vertical-align: -1px; }
 .tx-table-wrap { overflow-x: auto; }
-.data-table { width: 100%; border-collapse: collapse; font-size: 13px; font-variant-numeric: tabular-nums; }
-.data-table th, .data-table td { padding: 7px 10px; border-bottom: 1px solid var(--family-border); text-align: left; vertical-align: top; }
-.data-table thead th { color: var(--tx-muted); font-size: 12px; }
-.data-table thead small { display: block; font-weight: 400; }
 .tx-change { color: var(--tx-muted); font-size: 12px; }
 
 /* Detail pages */
@@ -446,7 +398,6 @@ button.chart-rank-row { cursor: pointer; }
   .tx-stat { min-height: 0; padding: 9px; }
   .tx-stat-icon { display: none !important; }
   .tx-stat-value { font-size: 18px; }
-  .card-panel { padding: 18px 16px; }
   .tx-hero-text { padding: 18px; }
   .tx-map { height: 380px; }
   .tx-rating-grid { grid-template-columns: 1fr; }

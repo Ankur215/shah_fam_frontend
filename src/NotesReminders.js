@@ -104,7 +104,9 @@ function matchesSearch(values, search) {
 // startView opens a particular tab ('Notebook', 'Notes', 'Reminders' or 'Habits'), as the
 // Today page and search do; onMainViewChange reports the tab shown, so the
 // breadcrumb can name it.
-const NotesReminders = forwardRef(function NotesReminders({ startOnFirstTab = false, startView = null, onMainViewChange, searchRequest = null }, ref) {
+const NotesReminders = forwardRef(function NotesReminders({
+  startOnFirstTab = false, startView = null, onMainViewChange, searchRequest = null, createRequest = null,
+}, ref) {
   const [view, setView] = usePersistentState('notes.view', startView === 'Habits' ? SUB_VIEWS.Habits[0] : openableView(startView || 'Notes'),
     (value) => (MAIN_VIEWS.includes(value) || Object.values(SUB_VIEWS).some((views) => views.includes(value)))
       && plannerTabOn(mainViewOf(value)),
@@ -786,6 +788,28 @@ const NotesReminders = forwardRef(function NotesReminders({ startOnFirstTab = fa
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [searchRequest]);
+  // Quick Add: once loaded, start a new notebook or note (as their buttons do)
+  // or jump to the new-reminder line. Each request is handled once. Notebook
+  // remounts when its tab is left, so it clears its request when it starts.
+  const handledCreate = useRef(null);
+  const [focusNewReminderAt, setFocusNewReminderAt] = useState(null);
+  const [notebookCreateRequest, setNotebookCreateRequest] = useState(null);
+  useEffect(() => {
+    if (!createRequest || !hasLoaded || handledCreate.current === createRequest.at) return;
+    handledCreate.current = createRequest.at;
+    if (createRequest.kind === 'notebook') {
+      switchView('Notebook').then((switched) => { if (switched) setNotebookCreateRequest(createRequest); });
+    } else if (createRequest.kind === 'note') {
+      changeSelection({}).then((changed) => {
+        if (changed) { setView('Notes'); setSearch(''); setMetadataEdit('title'); }
+      });
+    } else {
+      switchView('Reminders').then((switched) => { if (switched) setFocusNewReminderAt(createRequest.at); });
+    }
+    // Runs for a new request or when loading finishes; the helpers it calls
+    // change every render and would repeat it.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [createRequest, hasLoaded]);
   const isTrash = view === 'Notes Trash' || view === 'Reminders Trash';
   // Searching from the Reminders tab shows results in the reminders workspace.
   const searchingReminders = Boolean(query) && activeMainView === 'Reminders' && !isTrash && view !== 'Reminder Calendar';
@@ -874,6 +898,7 @@ const NotesReminders = forwardRef(function NotesReminders({ startOnFirstTab = fa
     {activeMainView === 'Habits' ? <HabitTracker view={view} onHabitsChange={updateHabitBadge}
       searchRequest={searchRequest?.view === 'Habits' ? searchRequest : null} />
       : activeMainView === 'Notebook' ? <Notebook searchRequest={searchRequest?.view === 'Notebook' ? searchRequest : null}
+        createRequest={notebookCreateRequest} onCreateHandled={() => setNotebookCreateRequest(null)}
         onRemindersChange={setBadgeNotebookReminders} />
       : loading ? <p className="nr-empty">Loading notes and reminders...</p> : !hasLoaded ? null : isNoteListView || view === 'Reminders' || searchingReminders ? null
       : view === 'Reminder Calendar' ? <div className="nr-calendar-layout">
@@ -911,7 +936,7 @@ const NotesReminders = forwardRef(function NotesReminders({ startOnFirstTab = fa
       lists={reminderLists} reminders={reminders} selectedListId={selectedListId}
       onSelect={(listId) => { setSmartView(null); setSelectedListId(listId); setView('Reminders'); setSearch(''); }}
       smartView={smartView} onSelectSmart={(key) => { setSmartView(key); setView('Reminders'); setSearch(''); }}
-      busy={busy} now={now} snoozeTime={readNotificationSettings().allDayTime}
+      busy={busy} now={now} snoozeTime={readNotificationSettings().allDayTime} focusNewLineAt={focusNewReminderAt}
       onSkipItem={skipReminder} onTrashMany={trashManyReminders}
       onEditList={(list) => setListEditor(list)} onEditMeta={(list, field) => setListMeta({ list, field })}
       onEditItem={(item) => setReminderEditor(item)}

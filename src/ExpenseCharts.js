@@ -2,7 +2,6 @@
 // tooltip on hover or keyboard focus, and a table view (from ChartFrame).
 import { useEffect, useRef, useState } from 'react';
 import { ChartFrame } from './Charts';
-import './TravelExperiences.css';
 import { SERIES_COLORS, monthLabel } from './expensesApi';
 
 const LAYOUT = { height: 220, left: 52, right: 8, top: 12, bottom: 28 };

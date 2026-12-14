@@ -48,7 +48,7 @@ function matches(notebook, reminders, query) {
 
 // onRemindersChange receives the notebooks' reminders whenever they load, for
 // the count on the Notebook tab.
-export default function Notebook({ searchRequest = null, onRemindersChange }) {
+export default function Notebook({ searchRequest = null, createRequest = null, onCreateHandled = () => {}, onRemindersChange }) {
   const [data, setData] = useState(EMPTY);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -121,6 +121,15 @@ export default function Notebook({ searchRequest = null, onRemindersChange }) {
       setSearch(searchRequest.query || '');
     }
   }, [searchRequest]);
+
+  // Quick Add: once the notebooks have loaded, add one as the "Notebook" button does.
+  useEffect(() => {
+    if (!createRequest || loading) return;
+    onCreateHandled();
+    addNotebook();
+    // Runs once per request after loading; addNotebook and the callback change every render.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [createRequest, loading]);
 
   // Runs a change, then reloads; shows `failure` with the reason if it fails.
   async function change(action, failure) {

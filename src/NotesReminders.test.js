@@ -2378,3 +2378,17 @@ test('reorders reminders in a list with up and down buttons', async () => {
     method: 'PUT', body: JSON.stringify({ ids: [2, 3] }),
   })));
 });
+
+test('Quick Add starts a new note once the notes have loaded', async () => {
+  global.fetch = jest.fn(() => Promise.resolve(response([])));
+  render(<NotesReminders startView="Notes" createRequest={{ kind: 'note', at: 1 }} />);
+  expect(await screen.findByRole('dialog', { name: 'Rename note' })).toBeInTheDocument();
+});
+
+test('Quick Add opens Reminders with the new-reminder line ready to type in', async () => {
+  global.fetch = jest.fn((url) => Promise.resolve(response(url.startsWith('/api/reminder-lists') ? [defaultList] : [])));
+  render(<NotesReminders createRequest={{ kind: 'reminder', at: 1 }} />);
+  await waitForLoad();
+  await waitFor(() => expect(document.activeElement).toHaveAttribute('aria-label', expect.stringMatching(/New reminder/)));
+  expect(mainTab('Reminders')).toHaveAttribute('aria-current');
+});

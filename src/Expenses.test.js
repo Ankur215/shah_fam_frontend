@@ -584,3 +584,16 @@ test('administrators set a monthly budget on a top-level expense category', asyn
   fireEvent.click(screen.getAllByRole('button', { name: 'Edit' })[1]);
   expect(screen.queryByLabelText(/Monthly budget/)).toBeNull();
 });
+
+test('Quick Add opens the add-expense form', async () => {
+  mockApi();
+  render(<Expenses createRequest={{ kind: 'expense', at: 1 }} />);
+  expect(await screen.findByRole('dialog', { name: 'Add expense' })).toBeInTheDocument();
+});
+
+test('Quick Add does not open a form when expenses are read-only', async () => {
+  mockApi();
+  render(<Expenses canEdit={false} createRequest={{ kind: 'expense', at: 1 }} />);
+  await screen.findByLabelText('Summary');
+  expect(screen.queryByRole('dialog')).toBeNull();
+});

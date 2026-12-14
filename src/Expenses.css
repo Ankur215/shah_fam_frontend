@@ -1,9 +1,6 @@
-/* Expenses: overview, earnings, savings, expenses and categories. Panels and charts reuse the
-   Travel styles (card-panel, chart, chart-rank); everything else is exp-*. */
+/* Expenses: overview, earnings, savings, expenses and categories. Panels, links and charts
+   use the shared styles (card-panel and link-button in App.css, Charts.css); everything else is exp-*. */
 .expenses-page {
-  --tx-radius: 12px;
-  --tx-muted: #66706a;
-  --tx-danger: #a3412f;
   --exp-income: #1f6a9e;
   --exp-expense: #b45a1b;
   --exp-saving: #2b7a4b;
@@ -17,11 +14,11 @@
   min-height: 36px; padding: 0 8px; border: 1px solid var(--family-border); border-radius: 8px; background: #fff; color: var(--family-text);
 }
 .expenses-page :is(button, a, input, select, [tabindex]):focus-visible { outline: 2px solid var(--family-focus); outline-offset: 2px; }
-.exp-help { margin: 0; color: var(--tx-muted); font-size: 13px; line-height: 1.5; }
+.exp-help { margin: 0; color: var(--muted-text); font-size: 13px; line-height: 1.5; }
 .exp-income, .exp-amount-income { color: var(--exp-income); }
 .exp-amount-saving { color: var(--exp-saving); }
-.exp-danger { color: var(--tx-danger) !important; }
-.exp-muted { color: var(--tx-muted); font-size: 12px; }
+.exp-danger { color: var(--danger-text) !important; }
+.exp-muted { color: var(--muted-text); font-size: 12px; }
 
 .exp-header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; }
 .exp-quick-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-left: auto; }
@@ -53,10 +50,10 @@ button.exp-card:hover { border-color: var(--family-focus); background: var(--fam
   font-variant-numeric: tabular-nums;
 }
 .exp-card-detail { color: #66706a; font-size: 11px; line-height: 1.2; }
-.exp-card-value.exp-card-negative { color: var(--tx-danger); }
+.exp-card-value.exp-card-negative { color: var(--danger-text); }
 .exp-card-change { font-size: 11px; font-weight: 600; line-height: 1.2; }
 .exp-change-good { color: var(--exp-saving); }
-.exp-change-bad { color: var(--tx-danger); }
+.exp-change-bad { color: var(--danger-text); }
 .exp-change-flat { color: #66706a; }
 @media (max-width: 900px) { .exp-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 740px) {
@@ -77,9 +74,9 @@ button.exp-card:hover { border-color: var(--family-focus); background: var(--fam
 .exp-budget-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
 .exp-budget-bar { display: block; height: 8px; overflow: hidden; border-radius: 999px; background: #edf0ec; }
 .exp-budget-bar i { display: block; height: 100%; border-radius: inherit; background: var(--exp-saving); }
-.exp-budget-row small { color: var(--tx-muted); font-size: 12px; }
-.exp-budget-over .exp-budget-bar i { background: var(--tx-danger); }
-.exp-budget-over small { color: var(--tx-danger); font-weight: 600; }
+.exp-budget-row small { color: var(--muted-text); font-size: 12px; }
+.exp-budget-over .exp-budget-bar i { background: var(--danger-text); }
+.exp-budget-over small { color: var(--danger-text); font-weight: 600; }
 .exp-budget-hint .secondary-button { justify-self: start; }
 /* Repeating entries to add again this month. */
 .exp-repeat-row { display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto; align-items: center; gap: 10px; padding: 6px; }
@@ -97,7 +94,7 @@ button.exp-card:hover { border-color: var(--family-focus); background: var(--fam
 .exp-mini-row:hover:not(:disabled) { background: var(--family-canvas); }
 .exp-mini-row:disabled { cursor: default; color: var(--family-text); }
 .exp-mini-title { display: grid; min-width: 0; }
-.exp-mini-title small { color: var(--tx-muted); }
+.exp-mini-title small { color: var(--muted-text); }
 .exp-mini-row strong { font-variant-numeric: tabular-nums; white-space: nowrap; }
 
 /* Loading skeletons */
@@ -114,7 +111,7 @@ button.exp-card:hover { border-color: var(--family-focus); background: var(--fam
 .exp-filters { padding: 8px 12px; border: 1px solid var(--family-border); border-radius: 10px; background: #fff; }
 .exp-filters summary { cursor: pointer; color: var(--family-primary-strong); font-size: 13px; font-weight: 700; }
 .exp-filter-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 10px; margin-top: 10px; }
-.exp-filter-grid label { display: grid; gap: 4px; font-size: 12px; color: var(--tx-muted); }
+.exp-filter-grid label { display: grid; gap: 4px; font-size: 12px; color: var(--muted-text); }
 .exp-check { display: flex !important; align-items: center; gap: 8px; font-size: 13px; }
 .exp-chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; padding: 0; list-style: none; }
 .exp-chips li { display: inline-flex; align-items: center; gap: 4px; padding: 3px 4px 3px 10px; border-radius: 999px;
@@ -123,8 +120,8 @@ button.exp-card:hover { border-color: var(--family-focus); background: var(--fam
 .exp-chips li:last-child { background: none; }
 .exp-table { width: 100%; border-collapse: collapse; border: 1px solid var(--family-border); border-radius: 12px; overflow: hidden; background: #fff; font-size: 13px; }
 .exp-table th, .exp-table td { padding: 9px 10px; border-bottom: 1px solid var(--family-border); text-align: left; vertical-align: top; }
-.exp-table thead th { color: var(--tx-muted); font-size: 12px; background: var(--family-canvas); }
-.exp-table td small { display: block; color: var(--tx-muted); }
+.exp-table thead th { color: var(--muted-text); font-size: 12px; background: var(--family-canvas); }
+.exp-table td small { display: block; color: var(--muted-text); }
 .exp-flags { margin-top: 4px; }
 .exp-num { text-align: right !important; font-variant-numeric: tabular-nums; white-space: nowrap; font-weight: 700; }
 .exp-badge { margin-left: 6px; font-size: 12px; }
@@ -138,14 +135,14 @@ button.exp-card:hover { border-color: var(--family-focus); background: var(--fam
 
 .exp-calendar { display: grid; gap: 10px; }
 .exp-calendar-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; }
-.exp-calendar-head { padding: 4px; color: var(--tx-muted); font-size: 12px; font-weight: 700; text-align: center; }
+.exp-calendar-head { padding: 4px; color: var(--muted-text); font-size: 12px; font-weight: 700; text-align: center; }
 .exp-calendar-day {
   display: grid; align-content: start; gap: 2px; min-height: 74px; padding: 6px; border: 1px solid var(--family-border);
   border-radius: 8px; background: #fff; color: var(--family-text); font-size: 11px; text-align: left; overflow: hidden;
 }
 .exp-calendar-day.has-items { cursor: pointer; background: var(--family-canvas); }
 .exp-calendar-day.has-items:hover { border-color: var(--family-focus); }
-.exp-calendar-day:disabled { color: var(--tx-muted); }
+.exp-calendar-day:disabled { color: var(--muted-text); }
 .exp-calendar-date { font-weight: 700; font-size: 12px; }
 .exp-calendar-amount { font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
 .exp-calendar-amount.exp-amount-expense { color: var(--exp-expense); }
@@ -156,7 +153,7 @@ button.exp-card:hover { border-color: var(--family-focus); background: var(--fam
   border: 1px solid var(--family-border); border-radius: 10px; background: #fff; color: var(--family-text); font-size: 13px; text-align: left; cursor: pointer;
 }
 .exp-category-groups button:hover { border-color: var(--family-focus); }
-.exp-category-groups small { grid-column: 1 / -1; color: var(--tx-muted); }
+.exp-category-groups small { grid-column: 1 / -1; color: var(--muted-text); }
 .exp-category-groups .chart-rank-bar { height: 10px; }
 
 /* Forms and details */
@@ -172,16 +169,16 @@ button.exp-card:hover { border-color: var(--family-focus); background: var(--fam
 .exp-scope .exp-help { flex-basis: 100%; }
 .exp-more summary { cursor: pointer; color: var(--family-primary-strong); font-size: 13px; font-weight: 700; margin-bottom: 10px; }
 .exp-detail { display: grid; gap: 16px; }
-.exp-detail-kind { margin: 0; color: var(--tx-muted); font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: .03em; }
+.exp-detail-kind { margin: 0; color: var(--muted-text); font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: .03em; }
 .exp-detail-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 10px 18px; margin: 0; }
-.exp-detail-fields dt { color: var(--tx-muted); font-size: 12px; }
+.exp-detail-fields dt { color: var(--muted-text); font-size: 12px; }
 .exp-detail-fields dd { margin: 2px 0 0; overflow-wrap: anywhere; }
 .exp-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 .exp-actions a { text-decoration: none; }
 .exp-receipt img { display: block; max-width: 100%; max-height: 360px; margin-bottom: 8px; border: 1px solid var(--family-border); border-radius: 8px; object-fit: contain; }
 .exp-upload { display: grid; gap: 4px; margin-top: 10px; font-size: 13px; font-weight: 600; }
 .exp-history ol { display: grid; gap: 8px; margin: 0; padding-left: 18px; font-size: 13px; }
-.exp-change { display: block; color: var(--tx-muted); font-size: 12px; }
+.exp-change { display: block; color: var(--muted-text); font-size: 12px; }
 
 /* Categories */
 .exp-categories-manager { padding: 18px 20px; border: 1px solid var(--family-border); border-radius: 12px; background: #fff; display: grid; gap: 10px; }
@@ -190,9 +187,9 @@ button.exp-card:hover { border-color: var(--family-focus); background: var(--fam
 .exp-category-tree ul { margin: 4px 0 8px 26px; }
 .exp-category-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 12px; padding: 6px 8px;
   border-radius: 8px; background: var(--family-canvas); font-size: 13px; }
-.exp-category-row small { color: var(--tx-muted); }
+.exp-category-row small { color: var(--muted-text); }
 .exp-category-actions { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 8px; }
-.exp-inactive .exp-category-name { color: var(--tx-muted); text-decoration: line-through; }
+.exp-inactive .exp-category-name { color: var(--muted-text); text-decoration: line-through; }
 
 @media (max-width: 900px) {
   .exp-grid { grid-template-columns: 1fr; }
@@ -206,7 +203,7 @@ button.exp-card:hover { border-color: var(--family-focus); background: var(--fam
   .exp-table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
   .exp-table tr { margin-bottom: 8px; padding: 8px 10px; border: 1px solid var(--family-border); border-radius: 12px; background: #fff; }
   .exp-table td { display: flex; justify-content: space-between; gap: 12px; padding: 4px 0; border: 0; text-align: right; }
-  .exp-table td[data-label]::before { content: attr(data-label); color: var(--tx-muted); font-size: 12px; text-align: left; }
+  .exp-table td[data-label]::before { content: attr(data-label); color: var(--muted-text); font-size: 12px; text-align: left; }
   .exp-table td small { display: inline; margin-left: 6px; }
   .exp-row-actions { justify-content: flex-end !important; }
   .exp-calendar-day { min-height: 54px; padding: 4px; font-size: 10px; }

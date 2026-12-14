@@ -2,6 +2,7 @@
 // theme color (one series, so no legend), answers hover and keyboard focus
 // with a tooltip, and can be switched to a table.
 import { useEffect, useId, useRef, useState } from 'react';
+import './Charts.css';
 
 const LAYOUT = { height: 210, left: 34, right: 10, top: 14, bottom: 30 };
 
@@ -43,7 +44,7 @@ export function ChartFrame({ title, description, table, children }) {
       <button type="button" className="link-button" aria-pressed={asTable} onClick={() => setAsTable((value) => !value)}>
         {asTable ? 'Show chart' : 'Show table'}</button>
     </figcaption>
-    {description && <p className="tx-help">{description}</p>}
+    {description && <p className="chart-description">{description}</p>}
     {asTable ? table : children}
   </figure>;
 }
@@ -122,7 +123,7 @@ export function RankBars({ title, description, items, valueLabel, formatValue = 
         </li>;
       })}
     </ol>
-    {items.length > limit && <p className="tx-help">+ {items.length - limit} more in the table view.</p>}
+    {items.length > limit && <p className="chart-description">+ {items.length - limit} more in the table view.</p>}
   </ChartFrame>;
 }
 

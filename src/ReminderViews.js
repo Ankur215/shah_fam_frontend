@@ -1,6 +1,6 @@
 // The Reminders workspace: smart lists (Today, Scheduled, ...) and "My Lists"
 // on the left, the chosen list on the right, plus the list dialogs.
-import { Fragment, useId, useRef, useState } from 'react';
+import { Fragment, useEffect, useId, useRef, useState } from 'react';
 import FormDialog from './FormDialog';
 import { ActionIconButton } from './icons';
 import ShareDialog from './Sharing';
@@ -81,7 +81,7 @@ export function ReminderWorkspace({
   hidden, lists, reminders, selectedListId, onSelect, smartView = null, onSelectSmart, busy, now, snoozeTime,
   search = '',
   onEditList, onEditMeta, onEditItem, onUpdateItem, onTrashItem, onTrashList, onAddItem, onReorderItems,
-  onSkipItem, onTrashMany,
+  onSkipItem, onTrashMany, focusNewLineAt = null,
 }) {
   const [sharingList, setSharingList] = useState(false);
   const [tabKey, setTabKey] = useState('__all__');
@@ -98,6 +98,13 @@ export function ReminderWorkspace({
   const [movingItem, setMovingItem] = useState(null);
   const [smartListId, setSmartListId] = useState('');
   const newLine = useRef(null);
+  // Quick Add asks for the new-reminder line (once per request, when shown).
+  const focusedNewLineAt = useRef(null);
+  useEffect(() => {
+    if (!focusNewLineAt || hidden || focusedNewLineAt.current === focusNewLineAt) return;
+    focusedNewLineAt.current = focusNewLineAt;
+    newLine.current?.focus();
+  }, [focusNewLineAt, hidden]);
   // Enter on a reminder opens a new line directly below it (this reminder's id).
   const [insertAfter, setInsertAfter] = useState(null);
   const listsById = new Map(lists.map((list) => [list.id, list]));

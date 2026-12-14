@@ -32,7 +32,10 @@ import YourAccess from './YourAccess';
 import TodayPage from './TodayPage';
 import HelpPage from './HelpPage';
 import SectionSharing from './SectionSharing';
-import { ACCOUNTS_ICON_COLOR, SECTIONS, hasSectionAccess } from './sections';
+import { ACCOUNTS_ICON_COLOR, REMINDERS_ICON_COLOR, SECTIONS, hasSectionAccess } from './sections';
+import usePersistentState, { forgetPersistentStates } from './persistentState';
+import { isFavoritesByUser, splitFavorites, toggleFavorite } from './favoriteSections';
+import MoreMenu from './MoreMenu';
 
 // Loaded on first visit: it carries the map library, which other pages don't need.
 const TravelExperiences = lazy(() => import('./TravelExperiences'));
@@ -68,6 +71,12 @@ function App() {
   // A search handed to a section from the search across sections:
   // { section, view?, query, at } (a new object each time, so it re-applies).
   const [searchRequest, setSearchRequest] = useState(null);
+  // "New notebook / note / reminder / expense" from Quick Add or the command palette: the
+  // section opens its own form for it once its data has loaded.
+  const [createRequest, setCreateRequest] = useState(null);
+  const [isSidebarCollapsed, setIsSidebarCollapsed] = usePersistentState('sidebarCollapsed', false,
+    (value) => typeof value === 'boolean');
+  const [favoritesByUser, setFavoritesByUser] = usePersistentState('favoriteSections', {}, isFavoritesByUser);
   const [showAccess, setShowAccess] = useState(false);
   const [showSharing, setShowSharing] = useState(false);
   // An in-app reminder alert, shown when browser notifications are off.
@@ -609,11 +618,30 @@ function App() {
     } else navigateTo(target);
   }
 
-  async function navigateTo(page, { resetFamily = false, searchRequest: nextSearchRequest = null } = {}) {
+  // Opens the section where a new notebook, note, reminder or expense is written.
+  function startCreate(kind) {
+    const request = { kind, at: Date.now() };
+    if (kind === 'expense') {
+      navigateTo('expenses', { createRequest: request });
+      return;
+    }
+    if (activePage !== 'notes') setNotesStartView({ notebook: 'Notebook', note: 'Notes', reminder: 'Reminders' }[kind]);
+    navigateTo('notes', { createRequest: request });
+  }
+
+  function toggleSectionFavorite(sectionId) {
+    const userKey = String(authUser.id);
+    setFavoritesByUser((current) => ({ ...current, [userKey]: toggleFavorite(current[userKey] || [], sectionId) }));
+  }
+
+  async function navigateTo(page, {
+    resetFamily = false, searchRequest: nextSearchRequest = null, createRequest: nextCreateRequest = null,
+  } = {}) {
     if (activePage === 'notes' && page !== 'notes' &&
         notesModuleRef.current && !(await notesModuleRef.current.flush())) return;
     if (resetFamily) setFamilyTab('members');
     setSearchRequest(nextSearchRequest);
+    setCreateRequest(nextCreateRequest);
     setActivePage(page);
   }
 
@@ -626,6 +654,8 @@ function App() {
         method: 'POST',
       });
       await readApiResponse(response);
+      // Recently viewed lists record titles: they leave with the person.
+      forgetPersistentStates('recentlyViewed.');
       setAuthUser(null);
       setMembers([]);
       setActivePage('intro');
@@ -671,8 +701,63 @@ function App() {
       : activePage === 'charity' ? 'Charity'
         : null;
 
+  const navSections = SECTIONS.filter((section) => hasSectionAccess(section, accessPages));
+  const { favorites, others } = splitFavorites(navSections, favoritesByUser[String(authUser.id)] || []);
+  const favoriteCandidate = navSections.find((section) => section.id === currentSection?.id) || null;
+  const isCurrentFavorite = Boolean(favoriteCandidate && favorites.includes(favoriteCandidate));
+  const expensesSection = SECTIONS.find((section) => section.id === 'expenses');
+  const createActions = [
+    hasNotesPageAccess && plannerTabOn('Notebook') && { kind: 'notebook', label: 'New notebook', icon: '❏', color: 'indigo' },
+    hasNotesPageAccess && plannerTabOn('Notes') && { kind: 'note', label: 'New note', icon: '✎', color: 'blue' },
+    hasNotesPageAccess && plannerTabOn('Reminders')
+      && { kind: 'reminder', label: 'New reminder or task', icon: '◷', color: REMINDERS_ICON_COLOR },
+    hasExpensesPageAccess && { kind: 'expense', label: 'New expense', icon: expensesSection.icon, color: expensesSection.color },
+  ].filter(Boolean);
+  const isAdmin = ['admin', 'super_admin'].includes(authUser.role);
+  // What the command palette (Ctrl+K) offers besides search results.
+  const paletteCommands = [
+    ...createActions.map((action) => ({
+      key: `new-${action.kind}`, group: 'Create', label: action.label, icon: action.icon, color: action.color,
+      keywords: ['add', 'new', 'create'], run: () => startCreate(action.kind),
+    })),
+    { key: 'go-home', group: 'Go to', label: 'Home', icon: '☀', color: 'amber', keywords: ['today'],
+      run: () => navigateTo('intro') },
+    ...navSections.map((section) => ({
+      key: `go-${section.id}`, group: 'Go to', label: section.label, icon: section.icon, color: section.color,
+      keywords: [section.title, ...(section.parts || []).map((part) => part.label)], run: () => openSection(section),
+    })),
+    isAdmin && { key: 'go-accounts', group: 'Go to', label: 'User accounts', icon: '♙', color: ACCOUNTS_ICON_COLOR,
+      run: () => navigateTo('accounts') },
+    { key: 'go-help', group: 'Go to', label: 'Help', icon: '?', color: 'slate', run: () => navigateTo('help') },
+    { key: 'open-access', group: 'Go to', label: 'Your access', icon: '✓', color: 'teal', run: () => setShowAccess(true) },
+    { key: 'open-sharing', group: 'Go to', label: 'Sharing', icon: '⇄', color: 'teal', run: () => setShowSharing(true) },
+    favoriteCandidate && {
+      key: 'toggle-favorite', group: 'Layout', icon: '★', color: 'amber', keywords: ['pin', 'favorite', 'favourite'],
+      label: isCurrentFavorite ? `Remove ${favoriteCandidate.label} from favorites` : `Add ${favoriteCandidate.label} to favorites`,
+      run: () => toggleSectionFavorite(favoriteCandidate.id),
+    },
+    { key: 'toggle-sidebar', group: 'Layout', icon: '◧', color: 'slate', keywords: ['sidebar', 'menu'],
+      label: isSidebarCollapsed ? 'Expand sidebar' : 'Collapse sidebar', run: () => setIsSidebarCollapsed((value) => !value) },
+    { key: 'sign-out', group: 'Account', label: 'Sign out', icon: '⎋', color: 'gray', keywords: ['log out'], run: signOut },
+  ].filter(Boolean);
+  const renderSectionButton = (section) => (
+    <button
+      key={section.id}
+      title={section.label}
+      className={`nav-item ${section.pages.includes(activePage) ? 'nav-item-active' : ''}`}
+      type="button"
+      aria-current={section.pages.includes(activePage) ? 'page' : undefined}
+      onClick={() => openSection(section)}
+    >
+      <span className={`nav-icon icon-badge icon-badge-${section.color}`} aria-hidden="true"><BadgeGlyph glyph={section.icon} /></span>
+      <span className="nav-label">{section.label}</span>
+      {section.shortLabel !== section.label && <span className="nav-short-label" aria-hidden="true">{section.shortLabel}</span>}
+    </button>
+  );
+
   return (
-    <div className="app-shell" data-theme={(activePage === 'accounts' && previewTheme) || authUser.theme || 'sage'}>
+    <div className={`app-shell${isSidebarCollapsed ? ' sidebar-collapsed' : ''}`}
+      data-theme={(activePage === 'accounts' && previewTheme) || authUser.theme || 'sage'}>
       <aside className="sidebar">
         <a
           className="brand"
@@ -691,22 +776,18 @@ function App() {
             <small>Our family space</small>
           </span>
         </a>
-        <nav aria-label="Main navigation">
-          {SECTIONS.filter((section) => hasSectionAccess(section, accessPages)).map((section) => (
-            <button
-              key={section.id}
-              title={section.label}
-              className={`nav-item ${section.pages.includes(activePage) ? 'nav-item-active' : ''}`}
-              type="button"
-              aria-current={section.pages.includes(activePage) ? 'page' : undefined}
-              onClick={() => openSection(section)}
-            >
-              <span className={`nav-icon icon-badge icon-badge-${section.color}`} aria-hidden="true"><BadgeGlyph glyph={section.icon} /></span>
-              <span className="nav-label">{section.label}</span>
-              {section.shortLabel !== section.label && <span className="nav-short-label" aria-hidden="true">{section.shortLabel}</span>}
-            </button>
-          ))}
-          {['admin', 'super_admin'].includes(authUser.role) && <>
+        <button type="button" className="sidebar-toggle" aria-controls="main-navigation" aria-pressed={isSidebarCollapsed}
+          title={isSidebarCollapsed ? 'Expand sidebar' : 'Collapse sidebar'} onClick={() => setIsSidebarCollapsed((value) => !value)}>
+          <span aria-hidden="true">{isSidebarCollapsed ? '›' : '‹'}</span>
+          <span className="visually-hidden">Collapse sidebar</span>
+        </button>
+        <nav id="main-navigation" aria-label="Main navigation">
+          {/* Pinned sections come first; the rest keep the usual order. */}
+          {favorites.length > 0 && <div className="sidebar-label">FAVORITES</div>}
+          {favorites.map(renderSectionButton)}
+          {favorites.length > 0 && others.length > 0 && <div className="sidebar-label">SECTIONS</div>}
+          {others.map(renderSectionButton)}
+          {isAdmin && <>
             <div className="sidebar-label">ADMIN</div>
             <button
               title="User accounts"
@@ -776,7 +857,17 @@ function App() {
               {currentTab && <li><span aria-current="page">{currentTab}</span></li>}
             </ol>
           </nav>
+          {favoriteCandidate && <button type="button" className="favorite-toggle" aria-pressed={isCurrentFavorite}
+            title={isCurrentFavorite ? `Remove ${favoriteCandidate.label} from favorites` : `Pin ${favoriteCandidate.label} to the top of the sidebar`}
+            onClick={() => toggleSectionFavorite(favoriteCandidate.id)}>
+            <span aria-hidden="true">{isCurrentFavorite ? '★' : '☆'}</span>
+            <span className="favorite-toggle-text">Favorite</span>
+          </button>}
+          <MoreMenu className="quick-add" label="Quick add" items={createActions.map((action) => [action.label, () => startCreate(action.kind)])}
+            summary={<><AddIcon /><span className="quick-add-text">New</span></>} />
           <GlobalSearch
+            commands={paletteCommands}
+            recentKey={`recentlyViewed.${authUser.id}.${authUser.currentWorkspaceId || authUser.workspaceId}`}
             access={{
               family: hasFamilyPageAccess, milestones: true, notes: hasNotesPageAccess, gifts: hasGiftsPageAccess,
               charity: hasCharityPageAccess, medical: hasMedicalPageAccess, travel: hasTravelPageAccess,
@@ -1142,6 +1233,7 @@ function App() {
             key={`expenses-${authUser.currentWorkspaceId || authUser.workspaceId}-${moduleVisit}`}
             canUseExpenses={hasExpensesPageAccess}
             searchRequest={searchRequest?.section === 'expenses' ? searchRequest : null}
+            createRequest={createRequest?.kind === 'expense' ? createRequest : null}
             activeExtra={activePage === 'expenses' ? null : activePage}
             onExtraTab={(id) => navigateTo(id || 'expenses')}
             extraTabs={[
@@ -1171,6 +1263,7 @@ function App() {
             startView={notesStartView}
             onMainViewChange={setNotesView}
             searchRequest={searchRequest?.section === 'notes' ? searchRequest : null}
+            createRequest={['notebook', 'note', 'reminder'].includes(createRequest?.kind) ? createRequest : null}
             key={authUser.currentWorkspaceId || authUser.workspaceId}
           />
         ) : standaloneModule(activePage) && accessPages.includes(activePage) ? (

@@ -2,6 +2,12 @@
 // reminders, habits, gifts, charity, medical reports, travel and every standalone module. Results are
 // grouped by section; choosing one opens that section with its own search
 // filled in, so the item is right there.
+//
+// It is also the command palette: Ctrl+K (⌘K on a Mac) opens it from anywhere,
+// `commands` ({ key, group, label, icon, color, keywords?, run }) are listed
+// and filtered with the results, and the arrow keys move between them. Items
+// opened from the results are remembered as "Recently viewed" in this browser
+// (under `recentKey`); medical reports never are, as they are sensitive.
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { API_URL, apiJson } from './api';
 import { medicalApi } from './medicalApi';
@@ -9,10 +15,17 @@ import { STANDALONE_MODULES } from './modules';
 import { REMINDERS_ICON_COLOR, SECTIONS } from './sections';
 import { BadgeGlyph } from './icons';
 import { plannerTabOn } from './plannerTabs';
+import usePersistentState from './persistentState';
 import { noteListText } from './noteDocument';
 
 const GROUP_LIMIT = 5;
 const EMPTY_TRAVEL = { query: '', results: [], loading: false, error: false };
+const RECENT_LIMIT = 6;
+const NOT_REMEMBERED = ['medical'];
+const isRecentList = (value) => Array.isArray(value) && value.every((entry) => entry && typeof entry === 'object'
+  && ['key', 'title', 'label', 'icon', 'color'].every((field) => typeof entry[field] === 'string')
+  && entry.request && typeof entry.request.section === 'string');
+const isMac = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform || '');
 
 // Sections, in sidebar order, with how to load and read their records.
 const SOURCES = [
@@ -110,7 +123,7 @@ async function loadMedicalReports() {
   };
 }
 
-export default function GlobalSearch({ access, members, onOpen }) {
+export default function GlobalSearch({ access, members, onOpen, commands = [], recentKey = 'recentlyViewed' }) {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState('');
   const [data, setData] = useState({});
@@ -119,7 +132,9 @@ export default function GlobalSearch({ access, members, onOpen }) {
   const [travel, setTravel] = useState(EMPTY_TRAVEL);
   const input = useRef(null);
   const trigger = useRef(null);
+  const panel = useRef(null);
   const titleId = useId();
+  const [recent, setRecent] = usePersistentState(recentKey, [], isRecentList);
   const sources = ALL_SOURCES.filter((source) => access[source.access] && (!source.tab || plannerTabOn(source.tab)));
 
   // Load each section's records when the panel opens (fresh each time).
@@ -174,6 +189,18 @@ export default function GlobalSearch({ access, members, onOpen }) {
     if (open) input.current?.focus();
   }, [open]);
 
+  // Ctrl+K / ⌘K opens the palette from anywhere in the app.
+  useEffect(() => {
+    function openFromShortcut(event) {
+      if (!(event.metaKey || event.ctrlKey) || event.altKey || event.shiftKey || event.key.toLowerCase() !== 'k') return;
+      event.preventDefault();
+      setOpen(true);
+      input.current?.focus();
+    }
+    document.addEventListener('keydown', openFromShortcut);
+    return () => document.removeEventListener('keydown', openFromShortcut);
+  }, []);
+
   const groups = useMemo(() => {
     const words = text.toLowerCase().split(/\s+/).filter(Boolean);
     if (!words.length || text.length < 2) return [];
@@ -218,29 +245,81 @@ export default function GlobalSearch({ access, members, onOpen }) {
     trigger.current?.focus();
   }
 
-  function choose(group, item) {
+  function reset() {
     setOpen(false);
     setQuery('');
     setTravel(EMPTY_TRAVEL);
-    onOpen({
+  }
+
+  function rememberRecent(entry) {
+    setRecent((current) => [entry, ...current.filter((item) => item.key !== entry.key)].slice(0, RECENT_LIMIT));
+  }
+
+  function choose(group, item) {
+    reset();
+    const request = {
       section: group.id, query: item.query,
       ...(group.id === 'medical' ? { profileKey: group.profileKey } : {}),
       ...(group.id === 'habits' ? { habitArchived: group.habitArchived, ...(item.habitId != null ? { habitId: item.habitId } : {}) } : {}),
-    });
+    };
+    if (item.title && !NOT_REMEMBERED.includes(group.id)) {
+      rememberRecent({ key: `${group.key}:${item.key}`, title: item.title, detail: item.detail || '',
+        label: group.label, icon: group.icon, color: group.color, request });
+    }
+    onOpen(request);
   }
 
-  const total = groups.reduce((sum, group) => sum + group.items.length, 0);
+  function openRecent(entry) {
+    reset();
+    rememberRecent(entry);
+    onOpen(entry.request);
+  }
+
+  function runCommand(command) {
+    close();
+    command.run();
+  }
+
+  // Up and down arrows move between the search box and every result; Enter in
+  // the search box opens the first result.
+  function moveWithKeys(event) {
+    if (event.key === 'Escape') {
+      event.preventDefault();
+      close();
+      return;
+    }
+    const results = [...panel.current.querySelectorAll('[data-result]')];
+    if (event.key === 'Enter' && event.target === input.current) {
+      event.preventDefault();
+      results[0]?.click();
+      return;
+    }
+    if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return;
+    event.preventDefault();
+    const stops = [input.current, ...results];
+    const index = stops.indexOf(document.activeElement);
+    stops[(index + (event.key === 'ArrowDown' ? 1 : -1) + stops.length) % stops.length]?.focus();
+  }
+
+  const commandWords = text.toLowerCase().split(/\s+/).filter(Boolean);
+  const shownCommands = commands.filter((command) =>
+    matches([command.label, command.group, ...(command.keywords || [])], commandWords));
+  const commandGroups = [...new Set(shownCommands.map((command) => command.group))]
+    .map((name) => ({ name, items: shownCommands.filter((command) => command.group === name) }));
+
+  const total = groups.reduce((sum, group) => sum + group.items.length, 0) + shownCommands.length;
   const travelPending = access.travel && text.length >= 2 && (travel.query !== text || travel.loading);
   const failedSections = [...failed, ...(travel.query === text && travel.error ? ['Travel & Experiences'] : [])];
   return <>
     <button ref={trigger} type="button" className="global-search-trigger" onClick={() => setOpen(true)}
-      aria-haspopup="dialog" title="Search everything">
+      aria-haspopup="dialog" aria-keyshortcuts="Control+K Meta+K" title={`Search everything (${isMac ? '⌘K' : 'Ctrl+K'})`}>
       <span className="search-icon" aria-hidden="true">⌕</span>
       <span className="global-search-trigger-text">Search everything…</span>
+      <kbd className="global-search-shortcut" aria-hidden="true">{isMac ? '⌘K' : 'Ctrl K'}</kbd>
     </button>
     {open && <div className="global-search-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) close(); }}>
-      <section className="global-search-panel" role="dialog" aria-modal="true" aria-labelledby={titleId}
-        onKeyDown={(event) => { if (event.key === 'Escape') { event.preventDefault(); close(); } }}>
+      <section ref={panel} className="global-search-panel" role="dialog" aria-modal="true" aria-labelledby={titleId}
+        onKeyDown={moveWithKeys}>
         <h2 id={titleId} className="visually-hidden">Search everything</h2>
         <div className="global-search-input">
           <span className="search-icon" aria-hidden="true">⌕</span>
@@ -249,6 +328,30 @@ export default function GlobalSearch({ access, members, onOpen }) {
           <button type="button" className="global-search-close" onClick={close}>Close</button>
         </div>
         <div className="global-search-results" aria-live="polite">
+          {!text && recent.length > 0 && <section className="global-search-group" aria-label="Recently viewed">
+            <h3>Recently viewed
+              <button type="button" className="global-search-clear" onClick={() => setRecent([])}>Clear</button></h3>
+            <ul>
+              {recent.map((entry) => <li key={entry.key}>
+                <button type="button" data-result onClick={() => openRecent(entry)}>
+                  <strong><span className={`icon-badge icon-badge-${entry.color} global-search-group-icon`} aria-hidden="true">
+                    <BadgeGlyph glyph={entry.icon} /></span>{entry.title}</strong>
+                  <span>{[entry.label, entry.detail].filter(Boolean).join(' · ')}</span>
+                </button>
+              </li>)}
+            </ul>
+          </section>}
+          {commandGroups.map((group) => <section key={group.name} className="global-search-group" aria-label={group.name}>
+            <h3>{group.name}</h3>
+            <ul>
+              {group.items.map((command) => <li key={command.key}>
+                <button type="button" data-result onClick={() => runCommand(command)}>
+                  <strong><span className={`icon-badge icon-badge-${command.color} global-search-group-icon`} aria-hidden="true">
+                    <BadgeGlyph glyph={command.icon} /></span>{command.label}</strong>
+                </button>
+              </li>)}
+            </ul>
+          </section>)}
           {text.length < 2 ? <p className="global-search-hint">
             Type at least two letters to search {sources.map((source) => source.label.toLowerCase()).join(', ')}.</p>
             : (loading || travelPending) && !total ? <p className="global-search-hint" role="status">Searching…</p>
@@ -260,13 +363,13 @@ export default function GlobalSearch({ access, members, onOpen }) {
               {group.label}<span className="global-search-count">{group.items.length}</span></h3>
             <ul>
               {group.items.slice(0, GROUP_LIMIT).map((item) => <li key={item.key}>
-                <button type="button" onClick={() => choose(group, item)}>
+                <button type="button" data-result onClick={() => choose(group, item)}>
                   <strong>{item.title}</strong>
                   {item.detail && <span>{item.detail}</span>}
                 </button>
               </li>)}
             </ul>
-            {group.items.length > GROUP_LIMIT && <button type="button" className="global-search-more"
+            {group.items.length > GROUP_LIMIT && <button type="button" data-result className="global-search-more"
               onClick={() => choose(group, { query: text })}>See all {group.items.length} in {group.label} →</button>}
           </section>)}
           {failedSections.length > 0 && text.length >= 2 && <p className="global-search-hint" role="alert">Could not search {failedSections.join(', ')} right now.</p>}

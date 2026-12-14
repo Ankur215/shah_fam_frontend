@@ -2034,3 +2034,87 @@ test('Gifts and Charity are sub-tabs of the Expenses tab', async () => {
   expect(await screen.findByRole('heading', { name: 'Gifts by person' })).toBeInTheDocument();
   expect(main.getByRole('button', { name: 'Expenses', exact: true })).toHaveAttribute('aria-pressed', 'true');
 });
+
+describe('workspace shortcuts', () => {
+  test('pins the open section to the top of the sidebar, per account, and unpins it', async () => {
+    render(<App />);
+    await screen.findByRole('heading', { name: 'Today', level: 1 });
+    // Home is not a section, so it cannot be pinned.
+    expect(screen.queryByRole('button', { name: 'Favorite' })).not.toBeInTheDocument();
+    fireEvent.click(sidebarButton('Daily Planner'));
+    const star = await screen.findByRole('button', { name: 'Favorite', pressed: false });
+    fireEvent.click(star);
+    expect(star).toHaveAttribute('aria-pressed', 'true');
+    expect(mainNav().getAllByRole('button')[0]).toHaveAccessibleName('Daily Planner');
+    expect(mainNav().getByText('FAVORITES')).toBeInTheDocument();
+    expect(JSON.parse(window.localStorage.getItem('shahFamily.favoriteSections'))).toEqual({ 1: ['notes'] });
+
+    fireEvent.click(star);
+    expect(star).toHaveAttribute('aria-pressed', 'false');
+    expect(mainNav().queryByText('FAVORITES')).not.toBeInTheDocument();
+    expect(mainNav().getAllByRole('button')[0]).toHaveAccessibleName('Family');
+  });
+
+  test('another account on the same browser does not get someone else\'s favorites', async () => {
+    window.localStorage.setItem('shahFamily.favoriteSections', JSON.stringify({ 7: ['notes'] }));
+    render(<App />);
+    await screen.findByRole('heading', { name: 'Today', level: 1 });
+    expect(mainNav().queryByText('FAVORITES')).not.toBeInTheDocument();
+    expect(mainNav().getAllByRole('button')[0]).toHaveAccessibleName('Family');
+  });
+
+  test('collapses the sidebar to icons, keeps the section names for screen readers, and remembers it', async () => {
+    const { container, unmount } = render(<App />);
+    await screen.findByRole('heading', { name: 'Today', level: 1 });
+    const toggle = screen.getByRole('button', { name: 'Collapse sidebar', pressed: false });
+    fireEvent.click(toggle);
+    expect(container.querySelector('.app-shell')).toHaveClass('sidebar-collapsed');
+    expect(toggle).toHaveAttribute('aria-pressed', 'true');
+    expect(sidebarButton('Family')).toBeInTheDocument();
+    unmount();
+
+    const { container: again } = render(<App />);
+    await screen.findByRole('heading', { name: 'Today', level: 1 });
+    expect(again.querySelector('.app-shell')).toHaveClass('sidebar-collapsed');
+  });
+
+  test('Quick Add offers only what the account can create', async () => {
+    const user = { id: 2, email: 'family@example.com', role: 'user', accessPages: ['medical'] };
+    global.fetch = jest.fn((url) => Promise.resolve(url === '/api/auth/me' ? apiResponse({ user }) : apiResponse([])));
+    render(<App />);
+    await screen.findByRole('heading', { name: 'Today', level: 1 });
+    expect(screen.queryByText('New', { selector: '.quick-add-text' })).not.toBeInTheDocument();
+  });
+
+  test('Quick Add opens a new note in the Daily Planner', async () => {
+    render(<App />);
+    await screen.findByRole('heading', { name: 'Today', level: 1 });
+    fireEvent.click(screen.getByText('New', { selector: '.quick-add-text' }));
+    const menu = within(screen.getByLabelText('Quick add'));
+    expect(menu.getByRole('button', { name: 'New reminder or task' })).toBeInTheDocument();
+    expect(menu.getByRole('button', { name: 'New expense' })).toBeInTheDocument();
+    fireEvent.click(menu.getByRole('button', { name: 'New note' }));
+    expect(await screen.findByRole('dialog', { name: 'Rename note' })).toBeInTheDocument();
+    expect(sidebarButton('Daily Planner')).toHaveAttribute('aria-current', 'page');
+  });
+
+  test('Ctrl+K opens the command palette and goes to a page', async () => {
+    render(<App />);
+    await screen.findByRole('heading', { name: 'Today', level: 1 });
+    fireEvent.keyDown(document.body, { key: 'k', ctrlKey: true });
+    const palette = within(screen.getByRole('dialog', { name: 'Search everything' }));
+    fireEvent.change(palette.getByRole('searchbox'), { target: { value: 'help' } });
+    fireEvent.keyDown(palette.getByRole('searchbox'), { key: 'Enter' });
+    expect(await screen.findByRole('heading', { name: /how this site works/i, level: 1 })).toBeInTheDocument();
+  });
+
+  test('signing out forgets recently viewed items but keeps layout preferences', async () => {
+    window.localStorage.setItem('shahFamily.recentlyViewed.1.4', JSON.stringify([]));
+    window.localStorage.setItem('shahFamily.sidebarCollapsed', 'true');
+    render(<App />);
+    fireEvent.click(within(await screen.findByRole('region', { name: 'Signed in' })).getByRole('button', { name: 'Sign out' }));
+    await waitFor(() => expect(screen.queryByRole('navigation', { name: 'Main navigation' })).not.toBeInTheDocument());
+    expect(window.localStorage.getItem('shahFamily.recentlyViewed.1.4')).toBeNull();
+    expect(window.localStorage.getItem('shahFamily.sidebarCollapsed')).toBe('true');
+  });
+});

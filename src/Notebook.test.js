@@ -587,3 +587,15 @@ test('Today lists the next 7 days under a fold', async () => {
   expect(group.getByRole('textbox', { name: 'Reminder Book eye check-up' })).toBeInTheDocument();
   expect(screen.queryByRole('textbox', { name: 'Reminder Next month' })).not.toBeInTheDocument();
 });
+
+test('Quick Add creates one new notebook, even after leaving the tab and coming back', async () => {
+  mockApi();
+  render(<NotesReminders startView="Notebook" createRequest={{ kind: 'notebook', at: 1 }} />);
+  await waitFor(() => expect(calls('POST', '/api/notebooks')).toHaveLength(1));
+  const nav = within(screen.getByRole('navigation', { name: 'Notes and reminders navigation' }));
+  fireEvent.click(nav.getByRole('button', { name: 'Habits' }));
+  fireEvent.click(nav.getByRole('button', { name: 'Notebook' }));
+  await screen.findByRole('navigation', { name: 'Notes and reminders navigation' });
+  await waitFor(() => expect(global.fetch.mock.calls.filter(([url]) => url === '/api/notebooks').length).toBeGreaterThan(2));
+  expect(calls('POST', '/api/notebooks')).toHaveLength(1);
+});

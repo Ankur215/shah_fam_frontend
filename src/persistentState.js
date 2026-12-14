@@ -33,3 +33,14 @@ export default function usePersistentState(key, initialValue, isValid = () => tr
 
   return [value, setValue];
 }
+
+// Forgets every remembered value whose key starts with `keyPrefix`, e.g. the
+// recently viewed items of everyone who signed in on this browser.
+export function forgetPersistentStates(keyPrefix) {
+  try {
+    const keys = Array.from({ length: window.localStorage.length }, (_, index) => window.localStorage.key(index));
+    keys.filter((key) => key?.startsWith(PREFIX + keyPrefix)).forEach((key) => window.localStorage.removeItem(key));
+  } catch {
+    // Storage unavailable: nothing was remembered, so there is nothing to forget.
+  }
+}

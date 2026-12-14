@@ -17,6 +17,7 @@ const RECORDS = {
 };
 
 beforeEach(() => {
+  window.localStorage.clear();
   global.fetch = jest.fn((url) => respond(RECORDS[url] || []));
 });
 
@@ -161,4 +162,119 @@ test('searches the words of rich notes and notebooks, not their stored format', 
 
   fireEvent.change(within(dialog).getByRole('searchbox'), { target: { value: 'paragraph' } });
   expect(await within(dialog).findByText('Nothing matches “paragraph”.')).toBeInTheDocument();
+});
+
+const paletteDialog = () => screen.getByRole('dialog', { name: 'Search everything' });
+
+test('Ctrl+K and ⌘K open the palette from anywhere', () => {
+  render(<GlobalSearch access={{ notes: true }} members={[]} onOpen={jest.fn()} />);
+  expect(screen.getByRole('button', { name: /search everything/i })).toHaveAttribute('aria-keyshortcuts', 'Control+K Meta+K');
+  fireEvent.keyDown(document.body, { key: 'k', ctrlKey: true });
+  expect(within(paletteDialog()).getByRole('searchbox')).toHaveFocus();
+  fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' });
+  expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  fireEvent.keyDown(document.body, { key: 'K', metaKey: true });
+  expect(screen.getByRole('dialog', { name: 'Search everything' })).toBeInTheDocument();
+  // Other shortcuts are left alone.
+  fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' });
+  fireEvent.keyDown(document.body, { key: 'k', ctrlKey: true, shiftKey: true });
+  fireEvent.keyDown(document.body, { key: 'k' });
+  expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+});
+
+test('lists commands, filters them as you type and runs the chosen one', async () => {
+  const goToTravel = jest.fn();
+  const newNote = jest.fn();
+  const commands = [
+    { key: 'new-note', group: 'Create', label: 'New note', icon: '✎', color: 'blue', keywords: ['add'], run: newNote },
+    { key: 'go-travel', group: 'Go to', label: 'Travel & Experiences', icon: '✈', color: 'indigo', keywords: ['trips'], run: goToTravel },
+  ];
+  render(<GlobalSearch access={{ notes: true }} members={[]} onOpen={jest.fn()} commands={commands} />);
+  fireEvent.click(screen.getByRole('button', { name: /search everything/i }));
+  let palette = within(paletteDialog());
+  expect(palette.getByRole('region', { name: 'Create' })).toHaveTextContent('New note');
+  expect(palette.getByRole('region', { name: 'Go to' })).toHaveTextContent('Travel & Experiences');
+
+  // Keywords match too ("trips" finds Travel); other commands drop out.
+  fireEvent.change(palette.getByRole('searchbox'), { target: { value: 'trips' } });
+  expect(palette.queryByRole('region', { name: 'Create' })).not.toBeInTheDocument();
+  fireEvent.click(palette.getByRole('button', { name: 'Travel & Experiences' }));
+  expect(goToTravel).toHaveBeenCalledTimes(1);
+  expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+
+  // Enter in the search box runs the first result.
+  fireEvent.click(screen.getByRole('button', { name: /search everything/i }));
+  palette = within(paletteDialog());
+  fireEvent.change(palette.getByRole('searchbox'), { target: { value: 'new' } });
+  fireEvent.keyDown(palette.getByRole('searchbox'), { key: 'Enter' });
+  expect(newNote).toHaveBeenCalledTimes(1);
+  expect(goToTravel).toHaveBeenCalledTimes(1);
+  await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+});
+
+test('arrow keys move between the search box and the results, wrapping around', () => {
+  const commands = ['Home', 'Help'].map((label) => ({ key: label, group: 'Go to', label, icon: '?', color: 'slate', run: jest.fn() }));
+  render(<GlobalSearch access={{}} members={[]} onOpen={jest.fn()} commands={commands} />);
+  fireEvent.click(screen.getByRole('button', { name: /search everything/i }));
+  const palette = within(paletteDialog());
+  const box = palette.getByRole('searchbox');
+  fireEvent.keyDown(box, { key: 'ArrowDown' });
+  expect(palette.getByRole('button', { name: 'Home' })).toHaveFocus();
+  fireEvent.keyDown(document.activeElement, { key: 'ArrowDown' });
+  expect(palette.getByRole('button', { name: 'Help' })).toHaveFocus();
+  fireEvent.keyDown(document.activeElement, { key: 'ArrowDown' });
+  expect(box).toHaveFocus();
+  fireEvent.keyDown(box, { key: 'ArrowUp' });
+  expect(palette.getByRole('button', { name: 'Help' })).toHaveFocus();
+});
+
+test('remembers opened results as Recently viewed, reopens them, and can clear them', async () => {
+  const onOpen = jest.fn();
+  render(<GlobalSearch access={{ gifts: true }} members={[]} onOpen={onOpen} recentKey="recentlyViewed.1.1" />);
+  fireEvent.click(screen.getByRole('button', { name: /search everything/i }));
+  let palette = within(paletteDialog());
+  expect(palette.queryByRole('region', { name: 'Recently viewed' })).not.toBeInTheDocument();
+  fireEvent.change(palette.getByRole('searchbox'), { target: { value: 'rice' } });
+  fireEvent.click(await palette.findByRole('button', { name: /Rice cooker/ }));
+  expect(JSON.parse(window.localStorage.getItem('shahFamily.recentlyViewed.1.1'))).toHaveLength(1);
+
+  fireEvent.click(screen.getByRole('button', { name: /search everything/i }));
+  palette = within(paletteDialog());
+  const recent = palette.getByRole('region', { name: 'Recently viewed' });
+  expect(recent).toHaveTextContent('Gifts · Given · Birthday · 2026-01-02');
+  fireEvent.click(within(recent).getByRole('button', { name: /Rice cooker — Asha Patel/ }));
+  expect(onOpen).toHaveBeenLastCalledWith({ section: 'gifts', query: 'Asha Patel' });
+  expect(onOpen).toHaveBeenCalledTimes(2);
+
+  fireEvent.click(screen.getByRole('button', { name: /search everything/i }));
+  palette = within(paletteDialog());
+  fireEvent.click(within(palette.getByRole('region', { name: 'Recently viewed' })).getByRole('button', { name: 'Clear' }));
+  expect(palette.queryByRole('region', { name: 'Recently viewed' })).not.toBeInTheDocument();
+  // Recently viewed is hidden while searching.
+  expect(window.localStorage.getItem('shahFamily.recentlyViewed.1.1')).toBe('[]');
+});
+
+test('never remembers medical reports as recently viewed', async () => {
+  global.fetch = jest.fn((url) => {
+    if (url === '/api/medical/profiles') return respond([{ key: '1:self', ownerUserId: 1, familyMemberId: null, name: 'Me' }]);
+    if (url === '/api/medical/reports?owner=1&member=self') return respond([{ id: 8, title: 'Blood report', tags: [] }]);
+    return respond([]);
+  });
+  const onOpen = jest.fn();
+  render(<GlobalSearch access={{ medical: true }} members={[]} onOpen={onOpen} />);
+  fireEvent.click(screen.getByRole('button', { name: /search everything/i }));
+  const palette = within(paletteDialog());
+  fireEvent.change(palette.getByRole('searchbox'), { target: { value: 'blood' } });
+  fireEvent.click(await palette.findByRole('button', { name: 'Blood report' }));
+  expect(onOpen).toHaveBeenCalledWith({ section: 'medical', query: 'Blood report', profileKey: '1:self' });
+  fireEvent.click(screen.getByRole('button', { name: /search everything/i }));
+  expect(within(paletteDialog()).queryByRole('region', { name: 'Recently viewed' })).not.toBeInTheDocument();
+  expect(window.localStorage.getItem('shahFamily.recentlyViewed')).toBe('[]');
+});
+
+test('ignores a malformed Recently viewed list in storage', () => {
+  window.localStorage.setItem('shahFamily.recentlyViewed', JSON.stringify([{ title: 'No request' }]));
+  render(<GlobalSearch access={{}} members={[]} onOpen={jest.fn()} />);
+  fireEvent.click(screen.getByRole('button', { name: /search everything/i }));
+  expect(within(paletteDialog()).queryByRole('region', { name: 'Recently viewed' })).not.toBeInTheDocument();
 });

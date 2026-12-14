@@ -14,6 +14,10 @@ button {
 
 .app-shell {
   --page-gutter: 24px;
+  /* Shared by panels, charts and helper text in every section. */
+  --panel-radius: 12px;
+  --muted-text: #66706a;
+  --danger-text: #a3412f;
   min-height: 100vh;
   background: var(--family-canvas);
   color: var(--family-text);
@@ -2469,3 +2473,86 @@ body .form-dialog-backdrop, body .modal-backdrop, body .tx-lightbox { z-index: 4
 .your-access-sharing { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; margin-top: 14px; }
 .your-access-sharing p { flex: 1 1 260px; margin: 0; }
 .your-access-included { margin: 4px 0 0; color: #66706a; font-size: 12px; font-weight: 600; }
+
+/* Collapsible sidebar (desktop): a handle on the sidebar's edge narrows it to
+   the section icons. Names stay available to screen readers and as tooltips. */
+.sidebar-toggle {
+  position: absolute; top: 34px; right: -13px; z-index: 3;
+  display: grid; width: 26px; height: 26px; place-items: center; padding: 0;
+  border: 1px solid var(--family-border); border-radius: 50%; background: #fff;
+  color: #526357; font-size: 16px; line-height: 1; cursor: pointer;
+}
+.sidebar-toggle:hover { background: var(--family-tint); }
+.sidebar-toggle:focus-visible { outline: 2px solid var(--family-focus); outline-offset: 2px; }
+@media (max-width: 740px) { .sidebar-toggle { display: none; } }
+@media (min-width: 741px) {
+  .sidebar-collapsed .sidebar { width: 84px; padding: 28px 10px 20px; }
+  .sidebar-collapsed .main-content { margin-left: 84px; }
+  .sidebar-collapsed .brand { justify-content: center; margin: 1px 0 51px; }
+  .sidebar-collapsed .nav-item { justify-content: center; padding: 0; }
+  .sidebar-collapsed .brand-name,
+  .sidebar-collapsed .nav-label,
+  .sidebar-collapsed .account-session-details {
+    position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0, 0, 0, 0); clip-path: inset(50%); white-space: nowrap;
+  }
+  .sidebar-collapsed .sidebar nav > .sidebar-label { height: 1px; margin: 12px 8px; overflow: hidden; background: var(--family-border); color: transparent; }
+  .sidebar-collapsed .account-session-identity { justify-content: center; }
+  .sidebar-collapsed .account-session-links { flex-direction: column; align-items: stretch; }
+  .sidebar-collapsed .account-session-sharing,
+  .sidebar-collapsed .sidebar .sign-out-button { margin: 0; padding: 5px 2px; font-size: 11px; text-align: center; }
+}
+
+/* Favorite: pins the open section to the top of the sidebar. */
+.favorite-toggle {
+  display: inline-flex; align-items: center; gap: 5px; margin-left: 10px; padding: 4px 9px;
+  border: 1px solid var(--family-border); border-radius: 999px; background: #fff;
+  color: #526357; font-size: 12px; font-weight: 600; cursor: pointer;
+}
+.favorite-toggle[aria-pressed='true'] { border-color: #e0b44a; background: #fff8e6; color: #7a5700; }
+.favorite-toggle:hover { background: var(--family-tint); }
+.favorite-toggle:focus-visible { outline: 2px solid var(--family-focus); outline-offset: 2px; }
+
+/* Quick Add (+ New) beside "Search everything". */
+.topbar .quick-add { margin-left: auto; }
+.topbar .quick-add + .global-search-trigger { margin-left: 8px; }
+.quick-add summary { display: inline-flex; align-items: center; gap: 5px; padding: 7px 11px; background: var(--family-primary); color: #fff; font-size: 13px; }
+.quick-add summary svg { width: 14px; height: 14px; }
+.quick-add summary:focus-visible { outline: 2px solid var(--family-focus); outline-offset: 2px; }
+.topbar .quick-add .nr-format-options { right: 0; left: auto; z-index: 40; min-width: 200px; }
+
+/* Command palette extras in "Search everything". */
+.global-search-shortcut { margin-left: auto; padding: 1px 6px; border: 1px solid var(--family-border); border-radius: 5px; color: #66706a; font-size: 11px; font-weight: 600; line-height: 1.6; font-family: inherit; }
+.global-search-clear { margin-left: auto; padding: 0; border: 0; background: none; color: var(--family-primary-strong); font-size: 12px; font-weight: 600; letter-spacing: 0; cursor: pointer; }
+/* Item icons are a little larger than the group heading icons, so their glyphs read. */
+.global-search-group li strong .global-search-group-icon { --icon-badge-size: 24px; flex: 0 0 auto; margin-right: 10px; font-size: 13px !important; }
+
+@media (max-width: 740px) {
+  .favorite-toggle-text, .quick-add-text, .global-search-shortcut {
+    position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0, 0, 0, 0); clip-path: inset(50%); white-space: nowrap;
+  }
+  .favorite-toggle { padding: 4px 7px; }
+}
+.topbar .quick-add .nr-format-options { gap: 0; padding: 4px; border-radius: 10px; background: #fff; box-shadow: 0 10px 28px rgba(31, 45, 37, .14); }
+.topbar .quick-add .nr-format-options button { min-height: 34px; padding: 7px 10px; border: 0; border-radius: 6px; color: var(--family-text); font: inherit; font-size: 13px; cursor: pointer; }
+.topbar .quick-add .nr-format-options button:hover, .topbar .quick-add .nr-format-options button:focus-visible { outline: none; background: var(--family-tint); }
+.global-search-group li strong:has(.global-search-group-icon) { display: flex; align-items: center; }
+
+/* A white bordered panel, and text-style buttons: shared by FinTrack and Travel. */
+.card-panel {
+  min-width: 0; padding: 22px 23px; border: 1px solid var(--family-border); border-radius: var(--panel-radius);
+  background: #fff;
+}
+.card-panel-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 12px; }
+.card-panel-head h3 { margin: 0; }
+.link-button {
+  padding: 2px 4px; border: 0; background: none; color: var(--family-primary-strong); font: inherit; font-size: 13px;
+  font-weight: 600; cursor: pointer; text-decoration: none;
+}
+.link-button:hover { text-decoration: underline; }
+.title-button {
+  padding: 0; border: 0; background: none; color: var(--family-heading); font: inherit; font-weight: 700; text-align: left; cursor: pointer;
+}
+.title-button:hover { color: var(--family-primary-strong); text-decoration: underline; }
+@media (max-width: 600px) {
+  .card-panel { padding: 18px 16px; }
+}

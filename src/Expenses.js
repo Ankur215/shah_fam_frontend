@@ -39,7 +39,7 @@ const VIEWS = ['list', 'calendar', 'category'];
 // App to open one or go back to the expense tabs. canUseExpenses is false for
 // an account with only Gifts or Charity access: just those tabs show.
 export default function Expenses({
-  canEdit = true, searchRequest, canUseExpenses = true, extraTabs = [], activeExtra = null, onExtraTab = () => {},
+  canEdit = true, searchRequest, createRequest = null, canUseExpenses = true, extraTabs = [], activeExtra = null, onExtraTab = () => {},
 }) {
   // Always opens on the overview; a search from Search everything can open a list tab.
   const [tab, setTab] = useState('overview');
@@ -72,6 +72,11 @@ export default function Expenses({
     fetchTransactions({ q, per_page: 1 }).then((data) => data.transactions[0]?.kind).catch(() => null)
       .then((kind) => openList({ kind: KINDS[kind] ? kind : 'expense', q }));
   }, [searchRequest]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Quick Add: open the new-expense form, as the "+ Expense" button does.
+  useEffect(() => {
+    if (createRequest && canUseExpenses && canEdit) setForm({ kind: 'expense' });
+  }, [createRequest, canUseExpenses, canEdit]);
 
   const categoryById = flattenCategories(categories);
   const tabs = canUseExpenses ? TABS.filter((item) => !item.adminOnly || categories.canManage) : [];
