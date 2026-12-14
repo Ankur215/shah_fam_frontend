@@ -6,7 +6,7 @@ import GroupHeader from './GroupHeader';
 import ModuleToolbar from './ModuleToolbar';
 import ViewToggle from './ViewToggle';
 import ShareDialog from './Sharing';
-import { ConfirmDialog } from './MedicalDialogs';
+import ConfirmDialog from './ConfirmDialog';
 import { ActionIconButton, AddIcon, FilterIcon, PrintIcon } from './icons';
 import { AddVisitDialog, EditVisitDialog } from './RestaurantDialogs';
 import { DayDialog, HotelDialog, PlaceDialog, TripDialog } from './TripDialogs';
@@ -45,7 +45,7 @@ function TripRow({ trip, onOpen, onToggleFavorite }) {
       <Thumb photoId={trip.coverPhotoId} className="rf-row-image" fallback="🧳" />
     </button>
     <div className="rf-row-body">
-      <h3><button type="button" className="tx-title-button" onClick={() => onOpen(trip.id)}>{trip.name}</button></h3>
+      <h3><button type="button" className="title-button" onClick={() => onOpen(trip.id)}>{trip.name}</button></h3>
       <p className="tx-card-meta">{[dateRange(trip.startDate, trip.endDate), trip.destination || locationText(trip)].filter(Boolean).join(' · ')}</p>
       {tripCounts(trip.counts) && <p className="tx-help">{tripCounts(trip.counts)}</p>}
     </div>
@@ -66,7 +66,7 @@ export function TripCard({ trip, onOpen, onToggleFavorite }) {
     </button>
     <div className="tx-card-body">
       <div className="tx-card-title">
-        <h3><button type="button" className="tx-title-button" onClick={() => onOpen(trip.id)}>{trip.name}</button></h3>
+        <h3><button type="button" className="title-button" onClick={() => onOpen(trip.id)}>{trip.name}</button></h3>
         <FavoriteTripButton trip={trip} onToggle={onToggleFavorite} />
       </div>
       <p className="tx-card-meta">{[trip.destination, locationText(trip)].filter(Boolean).join(' · ') || 'No destination yet'}</p>
@@ -127,7 +127,7 @@ export default function TripJournal({ trips, isLoading, onOpen, onAdd, onToggleF
       <label>From<input type="date" value={filters.from} onChange={set('from')} /></label>
       <label>to<input type="date" value={filters.to} onChange={set('to')} /></label>
       <label className="tx-check"><input type="checkbox" checked={filters.favorites} onChange={set('favorites')} />Favorites</label>
-      <button type="button" className="tx-link-button" onClick={() => setFilters({ ...EMPTY_FILTERS, query: filters.query })}>Clear filters</button>
+      <button type="button" className="link-button" onClick={() => setFilters({ ...EMPTY_FILTERS, query: filters.query })}>Clear filters</button>
     </div>}
     {isLoading && !trips.length ? <SkeletonCards label="Loading trips…" />
       : shown.length ? <>
@@ -156,7 +156,7 @@ function TimelineItem({ item, canEdit, onEdit }) {
     <div>
       <p className="tx-timeline-title">
         {item.time && <span className="tx-time">{item.time}</span>}
-        {canEdit ? <button type="button" className="tx-title-button" onClick={onEdit}>{item.title}</button> : <strong>{item.title}</strong>}
+        {canEdit ? <button type="button" className="title-button" onClick={onEdit}>{item.title}</button> : <strong>{item.title}</strong>}
         {rating ? <StarDisplay rating={rating} label={item.title} /> : null}
       </p>
       {extra && <p className="tx-help">{extra}</p>}
@@ -207,14 +207,14 @@ function FolderRestaurants({ folderId, restaurants, onOpenRestaurant }) {
   const folder = folders.find((item) => item.id === folderId);
   const saved = restaurantsIn(restaurants, folderId);
   if (!folder) return null;
-  return <section className="tx-panel" aria-labelledby="tx-folder-restaurants-heading">
+  return <section className="card-panel" aria-labelledby="tx-folder-restaurants-heading">
     <h3 id="tx-folder-restaurants-heading">Restaurants in {folder.name}</h3>
     {saved.length ? <ul className="tx-place-list">
       {saved.map((restaurant) => <li key={restaurant.id}>
         <span aria-hidden="true">🍽</span>
         <div>
           <p className="tx-timeline-title">
-            <button type="button" className="tx-title-button" onClick={() => onOpenRestaurant(restaurant.id)}>{restaurant.name}</button>
+            <button type="button" className="title-button" onClick={() => onOpenRestaurant(restaurant.id)}>{restaurant.name}</button>
             {restaurant.averageRating !== null && <StarDisplay rating={restaurant.averageRating} label={restaurant.name} />}
           </p>
           <p className="tx-help">{[restaurant.cuisine, locationText(restaurant), ...(restaurant.tags || []).map((tag) => `#${tag}`)]
@@ -326,12 +326,12 @@ export function TripDetail({ tripId, trips, restaurants, companions, aiEnabled, 
       <button type="button" className="secondary-button" onClick={printTrip}><PrintIcon />Print / Save as PDF</button>
       {trip.isOwner && <ActionIconButton action="delete" label="Delete trip" onClick={() => setDialog({ type: 'delete' })} />}
     </div>
-    {!canEdit && <p className="med-shared-banner" role="note">Shared with you to view. Only people with edit access can change it.</p>}
+    {!canEdit && <p className="shared-banner" role="note">Shared with you to view. Only people with edit access can change it.</p>}
 
     {aiEnabled && <TripSummaryPanel trip={trip} canEdit={canEdit}
       onSave={async (text) => { await travelApi.updateTrip(trip.id, { summary: text }); await refresh('Summary saved to the trip.'); }} />}
 
-    {hasMemories && <section className="tx-panel tx-memories" aria-labelledby="tx-memories-heading">
+    {hasMemories && <section className="card-panel tx-memories" aria-labelledby="tx-memories-heading">
       <h3 id="tx-memories-heading">Trip memories</h3>
       {trip.summary && <p className="tx-lead">{trip.summary}</p>}
       <div className="tx-memory-grid">
@@ -345,14 +345,14 @@ export function TripDetail({ tripId, trips, restaurants, companions, aiEnabled, 
       </p>
     </section>}
 
-    {stops.length > 0 && <section className="tx-panel tx-no-print" aria-labelledby="tx-route-heading">
+    {stops.length > 0 && <section className="card-panel tx-no-print" aria-labelledby="tx-route-heading">
       <h3 id="tx-route-heading">Route</h3>
       <TripRouteMap stops={stops} />
       {stops.length < timeline.days.reduce((sum, day) => sum + day.items.length, timeline.loose.length) && <p className="tx-help">
         Only stops with a map pin are shown. {canEdit ? 'Edit a place, stay or restaurant and paste a map link to add it.' : ''}</p>}
     </section>}
 
-    <section className="tx-panel" aria-labelledby="tx-timeline-heading">
+    <section className="card-panel" aria-labelledby="tx-timeline-heading">
       <h3 id="tx-timeline-heading">Timeline</h3>
       {timeline.days.length > 1 && <DayStrip days={timeline.days} />}
       {timeline.days.length === 0 && timeline.loose.length === 0 && <p className="tx-help">
@@ -363,7 +363,7 @@ export function TripDetail({ tripId, trips, restaurants, companions, aiEnabled, 
             <h4 tabIndex={-1}>Day {day.number}{day.title ? ` – ${day.title}` : ''}</h4>
             {day.dayDate && <span className="tx-help">{shortDate(day.dayDate)}</span>}
             {canEdit && <span className="tx-day-actions">
-              <button type="button" className="tx-link-button" onClick={() => setDialog({ type: 'place', presetDayId: day.id })}>+ Place</button>
+              <button type="button" className="link-button" onClick={() => setDialog({ type: 'place', presetDayId: day.id })}>+ Place</button>
               <ActionIconButton action="edit" label={`Edit day ${day.number}`} onClick={() => setDialog({ type: 'day', day, number: day.number })} />
               <PhotoUploadButton target="day" targetId={day.id} label="+ Photos" onDone={(result) => refresh(uploadSummary(result))} />
               <ActionIconButton action="delete" label={`Remove day ${day.number}`} onClick={() => setDialog({ type: 'deleteDay', day })} />
@@ -384,7 +384,7 @@ export function TripDetail({ tripId, trips, restaurants, companions, aiEnabled, 
       </ol>
     </section>
 
-    {trip.hotels.length > 0 && <section className="tx-panel" aria-labelledby="tx-hotels-heading">
+    {trip.hotels.length > 0 && <section className="card-panel" aria-labelledby="tx-hotels-heading">
       <h3 id="tx-hotels-heading">Where we stayed</h3>
       <div className="tx-stack">
         {trip.hotels.map((hotel) => <div key={hotel.id} className="tx-stay">
@@ -406,7 +406,7 @@ export function TripDetail({ tripId, trips, restaurants, companions, aiEnabled, 
       </div>
     </section>}
 
-    {trip.places.length > 0 && <section className="tx-panel" aria-labelledby="tx-places-heading">
+    {trip.places.length > 0 && <section className="card-panel" aria-labelledby="tx-places-heading">
       <h3 id="tx-places-heading">Places visited ({trip.places.length})</h3>
       <ul className="tx-place-list">
         {trip.places.map((place) => <li key={place.id}>
@@ -418,7 +418,7 @@ export function TripDetail({ tripId, trips, restaurants, companions, aiEnabled, 
             <Gallery photos={trip.photos.filter((photo) => photo.placeId === place.id)} canEdit={canEdit} onChanged={() => refresh()} />
           </div>
           <span className="tx-row-actions">
-            {mapsLink(place) && <a className="tx-link-button" href={mapsLink(place)} target="_blank" rel="noreferrer">Map ↗</a>}
+            {mapsLink(place) && <a className="link-button" href={mapsLink(place)} target="_blank" rel="noreferrer">Map ↗</a>}
             {canEdit && <PhotoUploadButton target="place" targetId={place.id} label="+ Photos" onDone={(result) => refresh(uploadSummary(result))} />}
             {canEdit && <ActionIconButton action="edit" label={`Edit place ${place.name}`} onClick={() => setDialog({ type: 'place', place })} />}
             {canEdit && <ActionIconButton action="delete" label={`Remove place ${place.name}`} onClick={() => setDialog({ type: 'deletePlace', place })} />}
@@ -427,14 +427,14 @@ export function TripDetail({ tripId, trips, restaurants, companions, aiEnabled, 
       </ul>
     </section>}
 
-    {trip.restaurantVisits.length > 0 && <section className="tx-panel" aria-labelledby="tx-meals-heading">
+    {trip.restaurantVisits.length > 0 && <section className="card-panel" aria-labelledby="tx-meals-heading">
       <h3 id="tx-meals-heading">Restaurants & cafés</h3>
       <ul className="tx-place-list">
         {trip.restaurantVisits.map((visit) => <li key={visit.id}>
           <span aria-hidden="true">🍽</span>
           <div>
             <p className="tx-timeline-title">
-              <button type="button" className="tx-title-button" onClick={() => onOpenRestaurant(visit.restaurantId)}>{visit.restaurant?.name}</button>
+              <button type="button" className="title-button" onClick={() => onOpenRestaurant(visit.restaurantId)}>{visit.restaurant?.name}</button>
               {visit.ratingOverall && <StarDisplay rating={visit.ratingOverall} label={visit.restaurant?.name} />}
             </p>
             <p className="tx-help">{[shortDate(visit.visitDate), visit.restaurant?.cuisine, visit.occasion].filter(Boolean).join(' · ')}</p>
@@ -448,7 +448,7 @@ export function TripDetail({ tripId, trips, restaurants, companions, aiEnabled, 
     {trip.restaurantFolderId && <FolderRestaurants folderId={trip.restaurantFolderId} restaurants={restaurants}
       onOpenRestaurant={onOpenRestaurant} />}
 
-    <section className="tx-panel" aria-labelledby="tx-photos-heading">
+    <section className="card-panel" aria-labelledby="tx-photos-heading">
       <h3 id="tx-photos-heading">Photo gallery ({trip.photos.length})</h3>
       <Gallery photos={trip.photos} canEdit={canEdit} onChanged={() => refresh()} contextLabel={photoLabel}
         emptyText={canEdit ? 'Add photos to the trip, a day, a place or a stay — they all show up here.' : 'No photos yet.'} />

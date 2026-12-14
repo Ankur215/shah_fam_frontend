@@ -47,7 +47,7 @@ function GiftEntry({
 
   return (
     <article className="gift-record">
-      <span className="gift-record-icon" aria-hidden="true">{occasionIcon(gift.occasion, gift.giftName)}</span>
+      <span className="fin-record-emoji" aria-hidden="true">{occasionIcon(gift.occasion, gift.giftName)}</span>
       <div className="gift-record-body">
         <div className="gift-record-top">
           <div className="gift-record-heading">
@@ -57,7 +57,7 @@ function GiftEntry({
           </div>
           <div className="gift-record-actions">
             {gift.access === 'edit' && <button
-              className="member-move-button"
+              className="move-button"
               type="button"
               disabled={isBusy || !canReorder || !canMoveUp}
               title={reorderHint}
@@ -67,7 +67,7 @@ function GiftEntry({
               ↑
             </button>}
             {gift.access === 'edit' && <button
-              className="member-move-button"
+              className="move-button"
               type="button"
               disabled={isBusy || !canReorder || !canMoveDown}
               title={reorderHint}
@@ -537,10 +537,10 @@ function GiftLog({
         </FormDialog>
         )}
 
-        <section className="giving-list-section gift-history-card" aria-labelledby="gift-history-heading">
+        <section className="fin-list-section gift-history-card" aria-labelledby="gift-history-heading">
           <h2 id="gift-history-heading" className="visually-hidden">Gifts by person</h2>
-          <div className="members-panel nr-search-panel giving-list-toolbar">
-            <div className="member-toolbar nr-search-toolbar giving-toolbar">
+          <div className="content-panel search-panel fin-list-toolbar">
+            <div className="panel-toolbar search-toolbar fin-toolbar">
               <label className="search-box">
                 <span className="search-icon" aria-hidden="true">⌕</span>
                 <span className="visually-hidden">Search gifts</span>
@@ -551,24 +551,24 @@ function GiftLog({
                   onChange={(event) => setGroupSearch(event.target.value)}
                 />
               </label>
-              <div className="giving-filters">
-                <div className="giving-chips" role="group" aria-label="Show gifts">
+              <div className="fin-filters">
+                <div className="fin-chips" role="group" aria-label="Show gifts">
                   {['All', ...DIRECTIONS].map((value) => (
                     <button type="button" key={value} aria-pressed={directionFilter === value}
-                      className={`giving-chip${directionFilter === value ? ' giving-chip-active' : ''}`}
+                      className={`fin-chip${directionFilter === value ? ' fin-chip-active' : ''}`}
                       onClick={() => setDirectionFilter(value)}>
                       {value === 'Given' ? '↗ ' : value === 'Received' ? '↙ ' : ''}{value}
                     </button>
                   ))}
                 </div>
-                <select className="giving-select" aria-label="Filter by who they are" value={typeFilter}
+                <select className="fin-select" aria-label="Filter by who they are" value={typeFilter}
                   onChange={(event) => setTypeFilter(event.target.value)}>
                   <option value="All">Everyone</option>
                   {RECIPIENT_TYPES.map((type) => <option key={type.value} value={type.value}>{type.plural}</option>)}
                 </select>
               </div>
-              <div className="nr-search-actions">
-                <span className="member-count">
+              <div className="search-actions">
+                <span className="item-count">
                   {recipientGroups.length} {recipientGroups.length === 1 ? 'person' : 'people'}
                 </span>
                 <button className="secondary-button" type="button" aria-label="Export gifts as CSV"
@@ -590,7 +590,7 @@ function GiftLog({
             </div>
           </div>
 
-          <div className="members-panel giving-list-panel">
+          <div className="content-panel fin-list-panel">
 
           {error && isLoadError && (
             <div className="error-message" role="alert">

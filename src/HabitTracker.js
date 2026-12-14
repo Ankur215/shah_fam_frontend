@@ -370,12 +370,12 @@ function HabitTracker({ view, onHabitsChange, searchRequest = null }) {
   }
 
   function renderHabitCard(habit, actions, progress = null) {
-    return <article className="members-panel nr-section habit-item habit-card" key={habit.id}>
+    return <article className="content-panel nr-section habit-item habit-card" key={habit.id}>
       <HabitIcon habit={habit} />
       <div className="habit-card-main">
         <h3>{habit.name}</h3>
-        <span className="nr-help">{describeSchedule(habit)} · {habitListName(habit)}</span>
-        <span className="nr-help">{streakText(habit, today, vacations)}{habit.reminder_time && ` · Reminder ${formatReminderTime(habit.reminder_time)}`}</span>
+        <span className="help-text">{describeSchedule(habit)} · {habitListName(habit)}</span>
+        <span className="help-text">{streakText(habit, today, vacations)}{habit.reminder_time && ` · Reminder ${formatReminderTime(habit.reminder_time)}`}</span>
       </div>
       {progress}
       <div className="nr-actions">{actions}</div>
@@ -505,10 +505,10 @@ function HabitTracker({ view, onHabitsChange, searchRequest = null }) {
   }
 
   function renderArchived() {
-    return <section className="members-panel nr-section" aria-labelledby="habit-archived-heading">
+    return <section className="content-panel nr-section" aria-labelledby="habit-archived-heading">
       <div className="panel-heading"><h2 id="habit-archived-heading">Archived habits</h2>
-        <span className="member-count">{archivedHabits.length}</span></div>
-      <p className="nr-help">Archived habits keep their history and stop appearing in Today.</p>
+        <span className="item-count">{archivedHabits.length}</span></div>
+      <p className="help-text">Archived habits keep their history and stop appearing in Today.</p>
       {archivedHabits.length === 0
         ? (query ? <EmptyState icon="⌕" title="No matching habits." />
           : <EmptyState icon="▣" title="No archived habits.">Archive a habit you have finished; its history is kept here.</EmptyState>)
@@ -520,21 +520,21 @@ function HabitTracker({ view, onHabitsChange, searchRequest = null }) {
   }
 
   function renderVacations() {
-    return <section className="members-panel nr-section" aria-labelledby="habit-vacation-heading">
+    return <section className="content-panel nr-section" aria-labelledby="habit-vacation-heading">
       <div className="panel-heading"><h2 id="habit-vacation-heading">Vacations</h2>
-        <span className="member-count">{vacations.length}</span></div>
-      <p className="nr-help">Vacation days are excused for every habit: no reminders, nothing counted as missed, and streaks keep going.</p>
+        <span className="item-count">{vacations.length}</span></div>
+      <p className="help-text">Vacation days are excused for every habit: no reminders, nothing counted as missed, and streaks keep going.</p>
       {vacations.length === 0
         ? <EmptyState icon="✈" color="blue" title="No vacations planned.">Add one before a trip so your streaks are safe.</EmptyState>
         : shownVacations.length === 0
           ? <EmptyState icon="⌕" title="No matching vacations.">Try a month, a year, or Upcoming / Past.</EmptyState>
         : <div className="nr-list">{shownVacations.map((vacation) => {
           const { status, days, range } = vacationSummary(vacation, today);
-          return <article className={`members-panel nr-section habit-item habit-vacation-card habit-vacation-${status.toLowerCase()}`} key={vacation.id}>
+          return <article className={`content-panel nr-section habit-item habit-vacation-card habit-vacation-${status.toLowerCase()}`} key={vacation.id}>
           <span className={`habit-icon icon-badge icon-badge-${status === 'Past' ? 'gray' : 'blue'}`} aria-hidden="true">✈</span>
           <div className="habit-card-main">
             <h3>{vacation.description || range}</h3>
-            <span className="nr-help"><span className="habit-tag">{status}</span>{vacation.description ? ` ${range} ·` : ''} {days} {days === 1 ? 'day' : 'days'}</span>
+            <span className="help-text"><span className="habit-tag">{status}</span>{vacation.description ? ` ${range} ·` : ''} {days} {days === 1 ? 'day' : 'days'}</span>
           </div>
           <div className="nr-actions">
             <ActionIconButton action="edit" label={`Edit vacation ${vacation.description || range}`} disabled={busy}
@@ -584,7 +584,7 @@ function HabitTracker({ view, onHabitsChange, searchRequest = null }) {
       {view === 'Vacations' && <button type="button" className="primary-button" disabled={busy}
         onClick={() => { setFormError(''); setVacationEditor({}); }} title="Add vacation"><AddIcon /><span className="button-label">Vacation</span></button>}
     </SearchToolbar>
-    {error && <p className="nr-error" role="alert">{error}</p>}
+    {error && <p className="form-error" role="alert">{error}</p>}
     {content}
     {detailHabit && <HabitDetail habit={detailHabit} today={today} vacations={vacations} busy={busy}
       onUpdateDay={(day, changes) => recordDay(detailHabit, day, changes)}
@@ -644,14 +644,14 @@ function VacationEditor({ vacation, today, busy, error, onSave, onClose }) {
         <label>End date<input type="date" required value={endDate}
           onChange={(event) => setEndDate(event.target.value)} /></label>
       </div>
-      <p className="nr-help">Both dates are included in the vacation.</p>
-      <label>Description <span className="nr-help">(optional)</span>
+      <p className="help-text">Both dates are included in the vacation.</p>
+      <label>Description <span className="help-text">(optional)</span>
         <input maxLength={200} value={description} placeholder="e.g. Family trip to the mountains"
           onChange={(event) => setDescription(event.target.value)} /></label>
-      {(localError || error) && <p className="nr-error" role="alert">{localError || error}</p>}
-      <div className="nr-form-footer">
-        <button type="button" className="nr-button nr-button-secondary" disabled={busy} onClick={onClose}>Cancel</button>
-        <button type="submit" className="nr-button nr-button-primary" disabled={busy}>{isNew ? 'Save Vacation' : 'Save changes'}</button>
+      {(localError || error) && <p className="form-error" role="alert">{localError || error}</p>}
+      <div className="form-footer">
+        <button type="button" className="form-button form-button-secondary" disabled={busy} onClick={onClose}>Cancel</button>
+        <button type="submit" className="form-button form-button-primary" disabled={busy}>{isNew ? 'Save Vacation' : 'Save changes'}</button>
       </div>
     </form>
   </FormDialog>;
@@ -765,9 +765,9 @@ function HabitListDialog({ list, listNames, busy, error, onSave, onOpenExisting,
     }}>
       <label>List name<input placeholder="e.g. Morning routine" maxLength={100} value={name} autoFocus
         onChange={(event) => setName(event.target.value)} /></label>
-      {(localError || error) && <p className="nr-error" role="alert">{localError || error}</p>}
-      <div className="nr-form-footer"><button type="button" className="nr-button nr-button-secondary" disabled={busy} onClick={onClose}>Cancel</button>
-        <button type="submit" className="nr-button nr-button-primary" disabled={busy}>{renaming ? 'Save' : 'Create list'}</button></div>
+      {(localError || error) && <p className="form-error" role="alert">{localError || error}</p>}
+      <div className="form-footer"><button type="button" className="form-button form-button-secondary" disabled={busy} onClick={onClose}>Cancel</button>
+        <button type="submit" className="form-button form-button-primary" disabled={busy}>{renaming ? 'Save' : 'Create list'}</button></div>
     </form>
   </FormDialog>;
 }
@@ -780,12 +780,12 @@ function HabitGroupDialog({ habit, groupNames, busy, onSave, onClose }) {
       event.preventDefault();
       onSave(value.trim() || DEFAULT_HABIT_LIST);
     }}>
-      <label>List <span className="nr-help">(type a new name or choose an existing list)</span>
+      <label>List <span className="help-text">(type a new name or choose an existing list)</span>
         <input list={listId} maxLength={100} value={value} onChange={(event) => setValue(event.target.value)} />
         <datalist id={listId}>{groupNames.map((name) => <option key={name} value={name} />)}</datalist></label>
-      <p className="nr-help">Leave empty to move the habit to {DEFAULT_HABIT_LIST}.</p>
-      <div className="nr-form-footer"><button type="button" className="nr-button nr-button-secondary" disabled={busy} onClick={onClose}>Cancel</button>
-        <button type="submit" className="nr-button nr-button-primary" disabled={busy}>Save</button></div>
+      <p className="help-text">Leave empty to move the habit to {DEFAULT_HABIT_LIST}.</p>
+      <div className="form-footer"><button type="button" className="form-button form-button-secondary" disabled={busy} onClick={onClose}>Cancel</button>
+        <button type="submit" className="form-button form-button-primary" disabled={busy}>Save</button></div>
     </form>
   </FormDialog>;
 }

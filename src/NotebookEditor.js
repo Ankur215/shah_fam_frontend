@@ -131,12 +131,12 @@ export const NotebookEditor = forwardRef(function NotebookEditor({ notebook, can
           editor?.commands.focus('start');
         }
       }} />
-    {!loaded && <p className="nr-error" role="alert">This notebook has an invalid saved format and cannot be edited.</p>}
+    {!loaded && <p className="form-error" role="alert">This notebook has an invalid saved format and cannot be edited.</p>}
     <EditorContent editor={editor} className="nr-rich-editor" />
     <LooseNoteReminders editor={editor} />
-    {status !== 'Saved' && <div className="nr-form-footer"><span role="status">{status}</span>
-      {error && <button className="nr-button nr-button-secondary" type="button" onClick={flush}>Retry saving</button>}
+    {status !== 'Saved' && <div className="form-footer"><span role="status">{status}</span>
+      {error && <button className="form-button form-button-secondary" type="button" onClick={flush}>Retry saving</button>}
     </div>}
-    {error && <p className="nr-error" role="alert">Failed to save the notebook: {error}</p>}
+    {error && <p className="form-error" role="alert">Failed to save the notebook: {error}</p>}
   </div>;
 });

@@ -28,7 +28,7 @@ export function NoteLockScreen({ note, onUnlock, onRecover }) {
   return <form className="nr-lock-screen" onSubmit={submit} aria-label={`${note.title} is locked`}>
     <span className="nr-lock-icon icon-badge icon-badge-gray" aria-hidden="true">🔒</span>
     <h3>This note is locked</h3>
-    <p className="nr-help">{usingRecovery
+    <p className="help-text">{usingRecovery
       ? <>Enter the recovery key you saved when you locked “{note.title}”. You will then choose a new password.</>
       : <>Enter the password for “{note.title}” to view it.</>}</p>
     <label className="visually-hidden" htmlFor={`unlock-${note.id}`}>{usingRecovery ? 'Recovery key' : 'Note password'}</label>
@@ -38,13 +38,13 @@ export function NoteLockScreen({ note, onUnlock, onRecover }) {
         spellCheck={false} className={usingRecovery ? 'nr-recovery-input' : undefined}
         placeholder={usingRecovery ? 'XXXX-XXXX-XXXX-…' : 'Password'} disabled={busy}
         onChange={(event) => setPassword(event.target.value)} />
-      <button type="submit" className="nr-button nr-button-primary" disabled={busy || !password}>
+      <button type="submit" className="form-button form-button-primary" disabled={busy || !password}>
         {busy ? 'Unlocking…' : 'Unlock'}
       </button>
     </div>
-    {error && <p className="nr-error" role="alert">{error}</p>}
+    {error && <p className="form-error" role="alert">{error}</p>}
     {!usingRecovery && note.lock_hint && (showHint
-      ? <p className="nr-help">Hint: {note.lock_hint}</p>
+      ? <p className="help-text">Hint: {note.lock_hint}</p>
       : <button type="button" className="nr-link" onClick={() => setShowHint(true)}>Show password hint</button>)}
     {hasRecoveryKey(note.content) && onRecover && <button type="button" className="nr-link" onClick={() => {
       setUsingRecovery(!usingRecovery);
@@ -89,14 +89,14 @@ export function NoteLockDialog({ mode, note, busy, onSubmit, onClose }) {
 
   return <FormDialog title={TITLES[mode]} description={`“${note.title}”`} onClose={onClose} isBusy={busy}>
     <form className="nr-form" onSubmit={submit}>
-      {mode === 'set' && <p className="nr-help nr-lock-warning">
+      {mode === 'set' && <p className="help-text nr-lock-warning">
         This note gets its own password. Its text is encrypted in your browser before it is saved, so nobody
         can read it without the password. Next you will get a <strong>recovery key</strong>: the only way back
         in if you forget the password. Anyone you share the note with will need the password too.
       </p>}
-      {mode === 'reset' && <p className="nr-help">You opened this note with its recovery key. Choose a new password;
+      {mode === 'reset' && <p className="help-text">You opened this note with its recovery key. Choose a new password;
         a new recovery key will replace the old one.</p>}
-      {mode === 'change' && <p className="nr-help">A new recovery key will replace the old one.</p>}
+      {mode === 'change' && <p className="help-text">A new recovery key will replace the old one.</p>}
       {needsCurrent && <label>Current password<input type="password" autoComplete="current-password" required
         value={current} onChange={(event) => setCurrent(event.target.value)} /></label>}
       {needsNew && <>
@@ -104,13 +104,13 @@ export function NoteLockDialog({ mode, note, busy, onSubmit, onClose }) {
           value={password} onChange={(event) => setPassword(event.target.value)} /></label>
         <label>Confirm password<input type="password" autoComplete="new-password" required
           value={confirm} onChange={(event) => setConfirm(event.target.value)} /></label>
-        <label>Hint <span className="nr-help">(optional, shown on the lock screen)</span>
+        <label>Hint <span className="help-text">(optional, shown on the lock screen)</span>
           <input maxLength={100} value={hint} onChange={(event) => setHint(event.target.value)} /></label>
       </>}
-      {mode === 'remove' && <p className="nr-help">The note will be saved without encryption and open without a password.</p>}
-      {error && <p className="nr-error" role="alert">{error}</p>}
-      <div className="nr-form-footer"><button type="button" className="nr-button nr-button-secondary" disabled={busy} onClick={onClose}>Cancel</button>
-        <button type="submit" className="nr-button nr-button-primary" disabled={busy}>{busy ? 'Working…' : ACTIONS[mode]}</button></div>
+      {mode === 'remove' && <p className="help-text">The note will be saved without encryption and open without a password.</p>}
+      {error && <p className="form-error" role="alert">{error}</p>}
+      <div className="form-footer"><button type="button" className="form-button form-button-secondary" disabled={busy} onClick={onClose}>Cancel</button>
+        <button type="submit" className="form-button form-button-primary" disabled={busy}>{busy ? 'Working…' : ACTIONS[mode]}</button></div>
     </form>
   </FormDialog>;
 }
@@ -146,7 +146,7 @@ export function RecoveryKeyDialog({ noteTitle, recoveryKey, onClose }) {
   return <FormDialog title="Save your recovery key" description={`“${noteTitle}”`} isBusy={!saved}
     onClose={() => { if (saved) onClose(); }}>
     <div className="nr-form">
-      <p className="nr-help">If you forget this note’s password, this key is the only way to open it. Keep it somewhere
+      <p className="help-text">If you forget this note’s password, this key is the only way to open it. Keep it somewhere
         safe, like a password manager or a printed copy. <strong>It will not be shown again.</strong></p>
       <output className="nr-recovery-key" aria-label="Recovery key">{recoveryKey}</output>
       <div className="nr-chip-row">
@@ -157,8 +157,8 @@ export function RecoveryKeyDialog({ noteTitle, recoveryKey, onClose }) {
       </div>
       <label className="nr-check-label"><input type="checkbox" checked={saved} onChange={(event) => setSaved(event.target.checked)} />
         I have saved this recovery key</label>
-      <div className="nr-form-footer">
-        <button type="button" className="nr-button nr-button-primary" disabled={!saved} onClick={onClose}>Done</button>
+      <div className="form-footer">
+        <button type="button" className="form-button form-button-primary" disabled={!saved} onClick={onClose}>Done</button>
       </div>
     </div>
   </FormDialog>;

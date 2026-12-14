@@ -75,7 +75,7 @@ function RestaurantFolderField({ form, onChange }) {
       options={fileableFolders(folders).map((folder) => [String(folder.id), folderLabel(folder, folders)])}
       hint={error ? `Could not load folders: ${error}` : 'The trip page lists the restaurants saved in this folder.'} />
     {suggestion && <p className="tx-help" role="status">
-      <button type="button" className="tx-link-button" onClick={() => onChange(String(suggestion.id))}>
+      <button type="button" className="link-button" onClick={() => onChange(String(suggestion.id))}>
         Use the “{suggestion.name}” folder</button> for this trip’s restaurants?</p>}
   </>;
 }
@@ -142,7 +142,7 @@ export function TripDialog({ trip, preset, companions, onSaved, onClose }) {
         {canChangePrivacy && <PrivacyField value={form.isPrivate} onChange={set('isPrivate')} noun="trip" />}
         {!trip && <PhotoPicker files={cover} onChange={setCover} label="Photos (the first becomes the cover)" />}
       </> : <TextField label="Country" value={form.country} onChange={set('country')} maxLength={100} />}
-      {!trip && <button type="button" className="tx-link-button tx-field-wide tx-more-toggle" aria-expanded={showAll}
+      {!trip && <button type="button" className="link-button tx-field-wide tx-more-toggle" aria-expanded={showAll}
         onClick={() => setShowAll((value) => !value)}>
         {showAll ? 'Show fewer fields' : 'More details: companions, budget, ratings, memories, photos…'}
       </button>}

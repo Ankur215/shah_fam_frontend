@@ -1,0 +1,5 @@
+.confirm-dialog { display: grid; gap: 12px; }
+.confirm-dialog-text p { margin: 0; font-size: 13px; line-height: 1.6; }
+.confirm-dialog-error { margin: 0; color: #9c4f3e; font-size: 13px; }
+.confirm-dialog-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
+.danger-button { border-color: #a3402c !important; background: #a3402c !important; }

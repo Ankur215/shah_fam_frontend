@@ -1,5 +1,5 @@
 // Dialogs for the Medical reports section: upload, manual entry, report
-// details, categories and confirmations. They collect input and hand it to the
+// details and categories. They collect input and hand it to the
 // page; saving happens in MedicalReports.js.
 import { useState } from 'react';
 import FormDialog from './FormDialog';
@@ -279,30 +279,6 @@ export function CategoriesDialog({ defaults, custom, onCreate, onRename, onDelet
         <button type="submit" className="primary-button" disabled={!name.trim()}>Add category</button>
       </form>
       {error && <p className="med-error" role="alert">{error}</p>}
-    </div>
-  </FormDialog>;
-}
-
-export function ConfirmDialog({ title, children, confirmLabel, danger = false, onConfirm, onClose }) {
-  const [isBusy, setIsBusy] = useState(false);
-  const [error, setError] = useState('');
-  return <FormDialog title={title} onClose={onClose} isBusy={isBusy}>
-    <div className="med-form">
-      <div className="med-confirm-text">{children}</div>
-      {error && <p className="med-error" role="alert">{error}</p>}
-      <div className="med-form-actions">
-        <button type="button" className="cancel-button" onClick={onClose} disabled={isBusy}>Cancel</button>
-        <button type="button" className={`primary-button${danger ? ' med-danger-button' : ''}`} disabled={isBusy}
-          onClick={async () => {
-            setIsBusy(true);
-            try {
-              await onConfirm();
-            } catch (confirmError) {
-              setError(confirmError.message);
-              setIsBusy(false);
-            }
-          }}>{confirmLabel}</button>
-      </div>
     </div>
   </FormDialog>;
 }

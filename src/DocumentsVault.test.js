@@ -525,12 +525,12 @@ test('a file dragged onto a folder moves there, with Undo', async () => {
   const home = rowOf('Home');
   fireEvent.dragStart(file.closest('li'), { dataTransfer: { setData: jest.fn() } });
   fireEvent.dragOver(home);
-  expect(home).toHaveClass('doc-drop-target');
+  expect(home).toHaveClass('folder-drop-target');
   fireEvent.drop(home);
 
   await waitFor(() => expect(api.updateDocument).toHaveBeenCalledWith(1, { folder_id: 1 }));
   expect(await screen.findByText('Moved “Passport” to Home.')).toBeInTheDocument();
-  expect(home).not.toHaveClass('doc-drop-target');
+  expect(home).not.toHaveClass('folder-drop-target');
   expect(screen.getByRole('button', { name: 'Home' })).toHaveTextContent('1 file');
   fireEvent.click(screen.getByRole('button', { name: 'Undo' }));
   await waitFor(() => expect(api.updateDocument).toHaveBeenLastCalledWith(1, { folder_id: null }));

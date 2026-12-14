@@ -2,7 +2,7 @@
    folders look and work the same in both. */
 
 /* Folder path */
-.doc-folder-breadcrumbs {
+.folder-breadcrumbs {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
@@ -11,7 +11,7 @@
   font-size: 14px;
 }
 
-.doc-folder-crumb {
+.folder-crumb {
   display: inline-flex;
   align-items: center;
   gap: 8px;
@@ -19,9 +19,9 @@
   overflow-wrap: anywhere;
 }
 
-.doc-folder-crumb [aria-current] { color: var(--family-heading); font-weight: 700; }
+.folder-crumb [aria-current] { color: var(--family-heading); font-weight: 700; }
 
-.doc-folder-breadcrumbs button {
+.folder-breadcrumbs button {
   padding: 2px 0;
   border: 0;
   background: none;
@@ -31,21 +31,21 @@
   cursor: pointer;
 }
 
-.doc-folder-breadcrumbs button:hover { text-decoration: underline; }
+.folder-breadcrumbs button:hover { text-decoration: underline; }
 
-.doc-folder-list {
+.folder-list {
   margin: 0;
   padding: 0;
   list-style: none;
 }
 
-.doc-folder-list {
+.folder-list {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(min(100%, 240px), 1fr));
   gap: 10px;
 }
 
-.doc-folder-item {
+.folder-item {
   display: flex;
   align-items: center;
   gap: 4px;
@@ -57,9 +57,9 @@
   transition: border-color 140ms ease, background 140ms ease;
 }
 
-.doc-folder-item:hover { border-color: var(--family-primary); background: var(--family-canvas); }
+.folder-item:hover { border-color: var(--family-primary); background: var(--family-canvas); }
 
-.doc-folder-open {
+.folder-open {
   display: flex;
   flex: 1;
   align-items: center;
@@ -74,7 +74,7 @@
   cursor: pointer;
 }
 
-.doc-folder-icon {
+.folder-icon {
   display: grid;
   width: 38px;
   height: 38px;
@@ -85,24 +85,24 @@
   color: #a16207;
 }
 
-.doc-folder-icon svg { width: 20px; height: 20px; }
+.folder-icon svg { width: 20px; height: 20px; }
 
-.doc-folder-card-text {
+.folder-card-text {
   display: grid;
   min-width: 0;
   gap: 2px;
 }
 
-.doc-folder-card-text strong {
+.folder-card-text strong {
   overflow: hidden;
   font-size: 14px;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-.doc-folder-card-text span { color: var(--doc-muted, #66706a); font-size: 12px; }
+.folder-card-text span { color: var(--doc-muted, #66706a); font-size: 12px; }
 
-.doc-folder-card-text .doc-shared-tag {
+.folder-card-text .shared-tag {
   justify-self: start;
   max-width: 100%;
   margin-top: 2px;
@@ -113,14 +113,14 @@
 }
 
 /* Icon buttons on folders and files */
-.doc-actions {
+.item-actions {
   display: flex;
   flex: 0 0 auto;
   align-items: center;
   gap: 2px;
 }
 
-.doc-action-btn {
+.item-action-button {
   display: grid;
   width: 32px;
   height: 32px;
@@ -133,22 +133,22 @@
   transition: background 140ms ease, color 140ms ease;
 }
 
-.doc-action-btn:hover { background: var(--family-tint); color: var(--family-primary-strong); }
-.doc-action-danger:hover { background: #fdecea; color: #b42318; }
+.item-action-button:hover { background: var(--family-tint); color: var(--family-primary-strong); }
+.item-action-danger:hover { background: #fdecea; color: #b42318; }
 
-.doc-starred { color: #b7791f; }
-.doc-starred svg path { fill: currentColor; }
+.item-starred { color: #b7791f; }
+.item-starred svg path { fill: currentColor; }
 
 /* On wide screens, a folder card's buttons stay hidden until it is hovered
    or focused (they take no room, so the name shows in full); a set star
    always shows. */
 @media (hover: hover) and (min-width: 741px) {
-  .doc-folder-item .doc-action-btn:not(.doc-starred) { display: none; }
-  .doc-folder-item:hover .doc-action-btn,
-  .doc-folder-item:focus-within .doc-action-btn { display: grid; }
+  .folder-item .item-action-button:not(.item-starred) { display: none; }
+  .folder-item:hover .item-action-button,
+  .folder-item:focus-within .item-action-button { display: grid; }
 }
 
-.doc-shared-tag {
+.shared-tag {
   flex: 0 0 auto;
   padding: 1px 8px;
   border-radius: 999px;
@@ -163,9 +163,9 @@
    take their own row at the bottom of the card, so the name and what is
    inside keep the card's full width. */
 @media (hover: none), (max-width: 740px) {
-  .doc-folder-item { flex-wrap: wrap; padding-right: 0; }
-  .doc-folder-open { flex-basis: 100%; }
-  .doc-folder-item .doc-actions {
+  .folder-item { flex-wrap: wrap; padding-right: 0; }
+  .folder-open { flex-basis: 100%; }
+  .folder-item .item-actions {
     width: 100%;
     justify-content: flex-end;
     margin-top: -4px;
@@ -174,8 +174,8 @@
 }
 
 /* A folder card something is being dragged over: drop to move it in. */
-.doc-folder-item.doc-drop-target { border-color: var(--family-primary); background: var(--family-tint); box-shadow: 0 0 0 2px var(--family-focus); }
-.doc-folder-item[draggable="true"], .doc-list-item[draggable="true"], .doc-card[draggable="true"] { cursor: grab; }
+.folder-item.folder-drop-target { border-color: var(--family-primary); background: var(--family-tint); box-shadow: 0 0 0 2px var(--family-focus); }
+.folder-item[draggable="true"], .doc-list-item[draggable="true"], .doc-card[draggable="true"] { cursor: grab; }
 
 /* Picking several items: a bar above the list, and a tick box on each item. */
 .selection-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 8px 12px; border: 1px solid var(--family-primary); border-radius: var(--doc-radius, 12px); background: var(--family-tint); }

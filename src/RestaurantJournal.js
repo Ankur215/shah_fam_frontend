@@ -7,7 +7,7 @@ import ModuleToolbar from './ModuleToolbar';
 import ViewToggle from './ViewToggle';
 import SelectionBar, { SelectBox } from './SelectionBar';
 import ShareDialog from './Sharing';
-import { ConfirmDialog } from './MedicalDialogs';
+import ConfirmDialog from './ConfirmDialog';
 import { ActionIconButton, AddIcon, FilterIcon } from './icons';
 import { AddVisitDialog, EditVisitDialog, RestaurantDialog } from './RestaurantDialogs';
 import { StarDisplay } from './TravelFields';
@@ -64,7 +64,7 @@ export function RestaurantCard({ restaurant, onOpen, onToggleFavorite, onAddVisi
     <div className="tx-card-body">
       <div className="tx-card-title">
         <PickBox restaurant={restaurant} pick={pick} />
-        <h3><button type="button" className="tx-title-button" onClick={() => onOpen(restaurant.id)}>{restaurant.name}</button></h3>
+        <h3><button type="button" className="title-button" onClick={() => onOpen(restaurant.id)}>{restaurant.name}</button></h3>
         <MoveButton restaurant={restaurant} onMove={onMove} />
         <FavoriteButton item={restaurant} onToggle={onToggleFavorite} noun="restaurant" />
       </div>
@@ -102,7 +102,7 @@ function RestaurantRow({ restaurant, onOpen, onToggleFavorite, onTagClick, onMov
       <Thumb photoId={restaurant.coverPhotoId} className="rf-row-image" fallback="🍽" />
     </button>
     <div className="rf-row-body">
-      <h3><button type="button" className="tx-title-button" onClick={() => onOpen(restaurant.id)}>{restaurant.name}</button></h3>
+      <h3><button type="button" className="title-button" onClick={() => onOpen(restaurant.id)}>{restaurant.name}</button></h3>
       <p className="tx-card-meta">{[restaurant.cuisine, PRICE_LABELS[restaurant.priceRange], locationText(restaurant)].filter(Boolean).join(' · ')}</p>
       <TagList tags={tagsOf(restaurant)} onTagClick={onTagClick} />
     </div>
@@ -242,7 +242,7 @@ export default function RestaurantJournal({
       <label>to<input type="date" value={filters.to} onChange={set('to')} /></label>
       <label className="tx-check"><input type="checkbox" checked={filters.favorites} onChange={set('favorites')} />Starred</label>
       <label className="tx-check"><input type="checkbox" checked={filters.vegetarian} onChange={set('vegetarian')} />Vegetarian-friendly</label>
-      <button type="button" className="tx-link-button" onClick={() => setFilters({ ...EMPTY_FILTERS, query: filters.query })}>Clear filters</button>
+      <button type="button" className="link-button" onClick={() => setFilters({ ...EMPTY_FILTERS, query: filters.query })}>Clear filters</button>
     </div>}
     <QuickFilters restaurants={inView} filters={filters}
       onPick={(key, value) => setFilters((current) => ({ ...current, [key]: value }))} />
@@ -304,7 +304,7 @@ function CompareVisits({ visits }) {
   const rows = [['ratingOverall', 'Overall'], ...RATING_PARTS]
     .filter(([key]) => columns.some((visit) => visit[key] !== null));
   return <div className="tx-table-wrap">
-    <table className="tx-table">
+    <table className="data-table">
       <caption className="visually-hidden">Ratings and spending for each visit, oldest first</caption>
       <thead><tr><th scope="col">Visit</th>{columns.map((visit) => <th scope="col" key={visit.id}>
         #{visit.visitNumber}<small>{shortDate(visit.visitDate)}</small></th>)}</tr></thead>
@@ -334,7 +334,7 @@ function VisitCard({ visit, canEdit, onEdit, onDelete, onPhotosChanged, onOpenTr
           <span className={`tx-tag${visit.isFirstVisit ? ' tx-tag-green' : ''}`}>{visit.isFirstVisit ? 'First visit' : `Visit #${visit.visitNumber}`}</span>
           {visit.occasion && ` ${visit.occasion}`}
           {visit.companions.length > 0 && ` · with ${visit.companions.join(', ')}`}
-          {visit.tripName && <> · <button type="button" className="tx-link-button" onClick={() => onOpenTrip(visit.tripId)}>{visit.tripName}</button></>}
+          {visit.tripName && <> · <button type="button" className="link-button" onClick={() => onOpenTrip(visit.tripId)}>{visit.tripName}</button></>}
         </p>
       </div>
       <StarDisplay rating={visit.ratingOverall} label="Overall" />
@@ -437,16 +437,16 @@ export function RestaurantDetail({
         onClick={() => setDialog({ type: 'share' })} />}
       {restaurant.isOwner && <ActionIconButton action="delete" label="Delete restaurant" onClick={() => setDialog({ type: 'delete' })} />}
     </div>
-    {!canEdit && <p className="med-shared-banner" role="note">Shared with you to view. Only people with edit access can change it.</p>}
+    {!canEdit && <p className="shared-banner" role="note">Shared with you to view. Only people with edit access can change it.</p>}
     {restaurant.notes && <p className="tx-note">{restaurant.notes}</p>}
 
-    {restaurant.visitCount > 0 && <section className="tx-panel" aria-labelledby="tx-ratings-heading">
+    {restaurant.visitCount > 0 && <section className="card-panel" aria-labelledby="tx-ratings-heading">
       <h3 id="tx-ratings-heading">Ratings across {plural(restaurant.visitCount, 'visit')}</h3>
       <RatingBars ratings={restaurant.averageRatings} />
       {restaurant.favoriteDishes.length > 0 && <p className="tx-help">Most loved: {restaurant.favoriteDishes.join(', ')}</p>}
     </section>}
 
-    {restaurant.visits.length > 1 && <section className="tx-panel" aria-labelledby="tx-compare-heading">
+    {restaurant.visits.length > 1 && <section className="card-panel" aria-labelledby="tx-compare-heading">
       <h3 id="tx-compare-heading">Compare visits</h3>
       <CompareVisits visits={restaurant.visits} />
     </section>}
@@ -459,7 +459,7 @@ export function RestaurantDetail({
         onEdit={() => setDialog({ type: 'editVisit', visit })} onDelete={() => setDialog({ type: 'deleteVisit', visit })} />)}
     </section>
 
-    {restaurant.photos.length > 0 && <section className="tx-panel" aria-labelledby="tx-restaurant-photos">
+    {restaurant.photos.length > 0 && <section className="card-panel" aria-labelledby="tx-restaurant-photos">
       <h3 id="tx-restaurant-photos">All photos ({restaurant.photos.length})</h3>
       <Gallery photos={restaurant.photos} canEdit={canEdit} onChanged={photosChanged} />
     </section>}

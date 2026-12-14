@@ -70,11 +70,11 @@ export default function YourAccess({ role, accessPages, onClose, onOpenSharing, 
       </div>
     </aside>
     {onOpenSharing && <div className="your-access-sharing">
-      <p className="nr-help">Nothing you add is shared until you share it. Share a whole section, a folder or list, or a single item with the people you choose.</p>
+      <p className="help-text">Nothing you add is shared until you share it. Share a whole section, a folder or list, or a single item with the people you choose.</p>
       <button type="button" className="secondary-button" onClick={onOpenSharing}>Manage sharing</button>
     </div>}
     {onOpenHelp && <div className="your-access-sharing">
-      <p className="nr-help">New here? Learn how the site works and who sees what.</p>
+      <p className="help-text">New here? Learn how the site works and who sees what.</p>
       <button type="button" className="secondary-button" onClick={onOpenHelp}>How this site works</button>
     </div>}
   </FormDialog>;

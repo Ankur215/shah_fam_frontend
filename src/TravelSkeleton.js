@@ -22,7 +22,7 @@ export function SkeletonDetail({ label }) {
     <div aria-hidden="true" className="tx-stack">
       <span className="tx-skel tx-skel-hero" />
       <span className="tx-skel tx-skel-line tx-skel-short" />
-      <div className="tx-panel tx-stack">
+      <div className="card-panel tx-stack">
         <span className="tx-skel tx-skel-line tx-skel-title" />
         <span className="tx-skel tx-skel-line" />
         <span className="tx-skel tx-skel-line" />
@@ -39,7 +39,7 @@ export function SkeletonDashboard({ label }) {
       {[0, 1, 2, 3].map((index) => <span key={index} className="tx-skel tx-skel-stat" />)}
     </div>
     <div className="tx-two-col" aria-hidden="true">
-      {[0, 1].map((index) => <div key={index} className="tx-panel tx-stack">
+      {[0, 1].map((index) => <div key={index} className="card-panel tx-stack">
         <span className="tx-skel tx-skel-line tx-skel-title" />
         {[0, 1, 2, 3].map((row) => <span key={row} className="tx-skel tx-skel-row" />)}
       </div>)}

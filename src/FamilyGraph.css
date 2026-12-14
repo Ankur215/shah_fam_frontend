@@ -782,10 +782,10 @@
 /* Phones: unlike the Reminders toolbar (icon-only buttons), this one wraps —
    search on its own row, then the point of view and the button. */
 @media (max-width: 740px) {
-  .family-graph-header .member-toolbar.nr-search-toolbar { flex-wrap: wrap; }
-  .family-graph-header .nr-search-toolbar .family-graph-search { flex: 1 1 100%; max-width: none; }
-  .family-graph-header .nr-search-toolbar .nr-search-actions { width: 100%; min-width: 0; flex-wrap: wrap; justify-content: space-between; }
-  .family-graph-header .nr-search-actions select { max-width: 100%; min-width: 0; }
+  .family-graph-header .panel-toolbar.search-toolbar { flex-wrap: wrap; }
+  .family-graph-header .search-toolbar .family-graph-search { flex: 1 1 100%; max-width: none; }
+  .family-graph-header .search-toolbar .search-actions { width: 100%; min-width: 0; flex-wrap: wrap; justify-content: space-between; }
+  .family-graph-header .search-actions select { max-width: 100%; min-width: 0; }
   .family-graph-page > * { min-width: 0; }
 }
 /* Keep the graph area (and the "Not connected yet" tray) within the screen. */

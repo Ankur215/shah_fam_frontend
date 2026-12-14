@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import EmptyState from './EmptyState';
 import FormDialog from './FormDialog';
-import { ConfirmDialog } from './MedicalDialogs';
+import ConfirmDialog from './ConfirmDialog';
 import ShareDialog from './Sharing';
 import { ActionIconButton, AddIcon } from './icons';
 import { DialogActions, LocationFields, PrivacyField, SelectField, TextArea, TextField } from './TravelFields';
@@ -58,8 +58,8 @@ export default function TravelWishlist({ items, onChanged, onPlanTrip, onOpenRes
   }
 
   return <div className="tx-wishlist">
-    <section className="tx-panel" aria-labelledby="tx-wish-places">
-      <div className="tx-panel-head">
+    <section className="card-panel" aria-labelledby="tx-wish-places">
+      <div className="card-panel-head">
         <h3 id="tx-wish-places">Places to go ({items.length})</h3>
         <button type="button" className="primary-button" onClick={() => setDialog({ type: 'edit' })}><AddIcon />Place</button>
       </div>
@@ -74,7 +74,7 @@ export default function TravelWishlist({ items, onChanged, onPlanTrip, onOpenRes
           </div>
           <div className="tx-row-actions">
             {item.access === 'edit' && <button type="button" className="secondary-button" onClick={() => onPlanTrip(item)}><AddIcon />Plan a trip</button>}
-            {mapsLink(item) && <a className="tx-link-button" href={mapsLink(item)} target="_blank" rel="noreferrer">Map ↗</a>}
+            {mapsLink(item) && <a className="link-button" href={mapsLink(item)} target="_blank" rel="noreferrer">Map ↗</a>}
             {item.isOwner && <ActionIconButton action="share" label={`Share ${item.name}`} onClick={() => setDialog({ type: 'share', item })} />}
             {item.access === 'edit' && <ActionIconButton action="edit" label={`Edit ${item.name}`} onClick={() => setDialog({ type: 'edit', item })} />}
             {item.access === 'edit' && <ActionIconButton action="delete" label={`Remove ${item.name} from wishlist`}
@@ -84,7 +84,7 @@ export default function TravelWishlist({ items, onChanged, onPlanTrip, onOpenRes
     </section>
 
     <p className="tx-help tx-wish-restaurants">Restaurants you want to try are kept with your restaurants.
-      {' '}<button type="button" className="tx-link-button" onClick={onOpenRestaurants}>Open Restaurants ›</button></p>
+      {' '}<button type="button" className="link-button" onClick={onOpenRestaurants}>Open Restaurants ›</button></p>
 
     {dialog?.type === 'share' && <ShareDialog module="wishlist" itemType="item" item={dialog.item}
       title={`Share ${dialog.item.name}`} onClose={() => { setDialog(null); onChanged(); }} />}

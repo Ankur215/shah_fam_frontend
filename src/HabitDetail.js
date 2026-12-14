@@ -60,7 +60,7 @@ function DayEditor({ habit, day, today, vacations, busy, disabled, onUpdate }) {
       <span className={`habit-status-chip habit-day-${status}`}>{STATUS_LABELS[status]}</span>
     </div>
     <HabitDayControl habit={habit} day={day} today={today} busy={busy} disabled={disabled} onUpdate={onUpdate} />
-    <label className="habit-note-field">Note for this day <span className="nr-help">(optional)</span>
+    <label className="habit-note-field">Note for this day <span className="help-text">(optional)</span>
       <textarea rows="2" maxLength={500} value={note} disabled={disabled}
         placeholder="How did it go?" onChange={(event) => setNote(event.target.value)} /></label>
     {note !== entry.note && <div className="nr-chip-row">
@@ -86,8 +86,8 @@ export function PauseDialog({ habit, today, busy, onSave, onClose }) {
           onChange={(event) => setUntil(event.target.value)} />}
         <label><input type="radio" name="pause-mode" checked={mode === 'open'} onChange={() => setMode('open')} /> Until I resume it</label>
       </fieldset>
-      <div className="nr-form-footer"><button type="button" className="nr-button nr-button-secondary" disabled={busy} onClick={onClose}>Cancel</button>
-        <button type="submit" className="nr-button nr-button-primary" disabled={busy}>Pause habit</button></div>
+      <div className="form-footer"><button type="button" className="form-button form-button-secondary" disabled={busy} onClick={onClose}>Cancel</button>
+        <button type="submit" className="form-button form-button-primary" disabled={busy}>Pause habit</button></div>
     </form>
   </FormDialog>;
 }
@@ -115,23 +115,23 @@ export function HabitDetail({
         Paused {pause.until ? `until ${formatHabitDay(pause.until, RANGE)}` : 'until you resume it'}.
         {editable && <> <button type="button" className="nr-link" disabled={busy} onClick={onResume}>Resume now</button></>}
       </p>}
-      {habit.description && <p className="nr-help">{habit.description}</p>}
+      {habit.description && <p className="help-text">{habit.description}</p>}
       <dl className="habit-stats">
         <div><dt>Current streak</dt><dd>{streaks.current}</dd></div>
         <div><dt>Longest streak</dt><dd>{streaks.longest}</dd></div>
         <div><dt>Completion</dt><dd>{percent(allTime)}%</dd></div>
         <div><dt>Total done</dt><dd>{habit.completed_dates.length}</dd></div>
       </dl>
-      <p className="nr-help">Streaks count scheduled days in a row. Days off, paused days, and vacations never break them.</p>
+      <p className="help-text">Streaks count scheduled days in a row. Days off, paused days, and vacations never break them.</p>
       <HabitMonth habit={habit} today={today} vacations={vacations} month={month} onMonth={setMonth}
         selected={selected} onSelect={setSelected} />
       {selected && <DayEditor key={selected} habit={habit} day={selected} today={today} vacations={vacations}
         busy={busy} disabled={!editable} onUpdate={(changes) => onUpdateDay(selected, changes)} />}
-      <div className="nr-form-footer habit-detail-actions">
+      <div className="form-footer habit-detail-actions">
         {editable && !habit.is_archived && (pause
-          ? <button type="button" className="nr-button nr-button-secondary" disabled={busy} onClick={onResume}>Resume</button>
-          : <button type="button" className="nr-button nr-button-secondary" disabled={busy} onClick={onPause}>Pause…</button>)}
-        {editable && <button type="button" className="nr-button nr-button-secondary" disabled={busy} onClick={onArchive}>
+          ? <button type="button" className="form-button form-button-secondary" disabled={busy} onClick={onResume}>Resume</button>
+          : <button type="button" className="form-button form-button-secondary" disabled={busy} onClick={onPause}>Pause…</button>)}
+        {editable && <button type="button" className="form-button form-button-secondary" disabled={busy} onClick={onArchive}>
           {habit.is_archived ? 'Restore' : 'Archive'}
         </button>}
         {habit.is_owner && <ActionIconButton action="share" label="Share habit" disabled={busy} onClick={onShare} />}

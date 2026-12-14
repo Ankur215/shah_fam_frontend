@@ -52,7 +52,7 @@ function ScheduleFields({ choice, setChoice, days, setDays, interval, setInterva
           aria-pressed={monthDays.includes(value)} aria-label={`Day ${value}`}
           onClick={() => toggleMonthDay(value)}>{value}</button>)}
       </div>
-      <p className="nr-help">The 29th–31st fall on the last day of shorter months.</p>
+      <p className="help-text">The 29th–31st fall on the last day of shorter months.</p>
     </fieldset>}
   </>;
 }
@@ -114,7 +114,7 @@ export function HabitEditor({ habit, today, busy, error, groupNames = [], onSave
       <label>Name<input placeholder="e.g. Drink water" required maxLength={100} value={name}
         onChange={(event) => setName(event.target.value)} /></label>
       <fieldset className="habit-icon-picker">
-        <legend>Icon <span className="nr-help">(optional)</span></legend>
+        <legend>Icon <span className="help-text">(optional)</span></legend>
         <div className="habit-icon-row">
           {HABIT_ICONS.map((value) => <button type="button" key={value} aria-label={`Icon ${value}`}
             aria-pressed={icon === value} className={`habit-icon-choice${icon === value ? ' habit-icon-choice-active' : ''}`}
@@ -128,7 +128,7 @@ export function HabitEditor({ habit, today, busy, error, groupNames = [], onSave
         {goalType !== 'check' && <label>Target {goalType === 'duration' ? '(minutes)' : ''}
           <input type="number" min="1" step="any" required value={target} onChange={(event) => setTarget(event.target.value)} /></label>}
       </div>
-      {goalType === 'count' && <label>Unit <span className="nr-help">(e.g. glasses, pages, steps)</span>
+      {goalType === 'count' && <label>Unit <span className="help-text">(e.g. glasses, pages, steps)</span>
         <input maxLength={20} value={unit} placeholder="times" onChange={(event) => setUnit(event.target.value)} /></label>}
       <ScheduleFields choice={choice} setChoice={setChoice} days={days} setDays={setDays} interval={interval}
         setInterval={setInterval} monthDays={monthDays} setMonthDays={setMonthDays} today={today} />
@@ -136,17 +136,17 @@ export function HabitEditor({ habit, today, busy, error, groupNames = [], onSave
         <summary>More details</summary>
         <div className="nr-more-details-body">
           <div className="nr-form-row">
-            <label>List <span className="nr-help">(empty means {DEFAULT_HABIT_LIST})</span>
+            <label>List <span className="help-text">(empty means {DEFAULT_HABIT_LIST})</span>
               <input list={groupListId} maxLength={100} placeholder={DEFAULT_HABIT_LIST} value={groupName}
                 onChange={(event) => setGroupName(event.target.value)} />
               <datalist id={groupListId}>{groupNames.map((value) => <option key={value} value={value} />)}</datalist></label>
-            <label>Category <span className="nr-help">(optional)</span>
+            <label>Category <span className="help-text">(optional)</span>
               <input list={categoryListId} maxLength={40} value={category} placeholder="e.g. Health"
                 onChange={(event) => setCategory(event.target.value)} />
               <datalist id={categoryListId}>{HABIT_CATEGORIES.map((value) => <option key={value} value={value} />)}</datalist></label>
           </div>
           <fieldset className="nr-color-picker">
-            <legend>Color <span className="nr-help">(Theme follows your family's theme color)</span></legend>
+            <legend>Color <span className="help-text">(Theme follows your family's theme color)</span></legend>
             <label className="nr-color-swatch nr-color-swatch-theme" title="Theme color">
               <input type="radio" name="habit-color" value="" checked={!color}
                 onChange={() => setColor('')} aria-label="Theme color" />
@@ -158,21 +158,21 @@ export function HabitEditor({ habit, today, busy, error, groupNames = [], onSave
           </fieldset>
           <div className="nr-form-row">
             <label>Start date<input type="date" required value={startDate} onChange={(event) => setStartDate(event.target.value)} /></label>
-            <label>End date <span className="nr-help">(optional)</span>
+            <label>End date <span className="help-text">(optional)</span>
               <input type="date" min={startDate} value={endDate} onChange={(event) => setEndDate(event.target.value)} /></label>
           </div>
-          <label>Reminder <span className="nr-help">(optional; uses your reminder notification settings)</span>
+          <label>Reminder <span className="help-text">(optional; uses your reminder notification settings)</span>
             <input type="time" value={reminderTime} onChange={(event) => setReminderTime(event.target.value)} /></label>
-          <label>Notes <span className="nr-help">(optional)</span>
+          <label>Notes <span className="help-text">(optional)</span>
             <textarea rows="2" maxLength={500} placeholder="Why this habit matters, tips..." value={description}
               onChange={(event) => setDescription(event.target.value)} /></label>
-          {!isNew && <p className="nr-help">Schedule changes apply from today; past days keep the schedule they had.</p>}
+          {!isNew && <p className="help-text">Schedule changes apply from today; past days keep the schedule they had.</p>}
         </div>
       </details>
-      {(localError || error) && <p className="nr-error" role="alert">{localError || error}</p>}
-      <div className="nr-form-footer">
-        <button type="button" className="nr-button nr-button-secondary" disabled={busy} onClick={onClose}>Cancel</button>
-        <button type="submit" className="nr-button nr-button-primary" disabled={busy}>Save Habit</button>
+      {(localError || error) && <p className="form-error" role="alert">{localError || error}</p>}
+      <div className="form-footer">
+        <button type="button" className="form-button form-button-secondary" disabled={busy} onClick={onClose}>Cancel</button>
+        <button type="submit" className="form-button form-button-primary" disabled={busy}>Save Habit</button>
       </div>
     </form>
   </FormDialog>;

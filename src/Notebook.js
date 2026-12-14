@@ -348,9 +348,9 @@ export default function Notebook({ searchRequest = null, onRemindersChange }) {
       {view !== 'trash' && <button type="button" className="primary-button" disabled={loading || busy} onClick={() => addNotebook()}
         title="New notebook"><AddIcon /><span className="button-label">Notebook</span></button>}
     </SearchToolbar>
-    {error && <p className="nr-error" role="alert">{error}</p>}
+    {error && <p className="form-error" role="alert">{error}</p>}
     {loading ? <p className="nr-empty">Loading notebooks...</p> : view === 'today'
-      ? <section className="members-panel nr-section nb-today" aria-labelledby="nb-today-heading">
+      ? <section className="content-panel nr-section nb-today" aria-labelledby="nb-today-heading">
         <div className="panel-heading"><h2 id="nb-today-heading">Due today</h2>
           {dueItems.length > 0 && <span className="nb-today-summary">{doneToday} of {dueItems.length} done</span>}</div>
         {!todayGroups.length ? (query ? <EmptyState icon="⌕" title="No reminder due today matches your search." />
@@ -382,10 +382,10 @@ export default function Notebook({ searchRequest = null, onRemindersChange }) {
         </details>}
       </section>
       : view === 'trash'
-      ? <section className="members-panel nr-section"><div className="panel-heading"><h2>Trash</h2></div>
+      ? <section className="content-panel nr-section"><div className="panel-heading"><h2>Trash</h2></div>
         {!trash.length ? <EmptyState icon="✓" color="green" title="Trash is empty.">Deleted notebooks and their reminders stay here until you delete them permanently.</EmptyState>
           : <div className="nr-list">{trash.map((item) => <article className="nr-reminder" key={`${item.type}-${item.id}`}>
-            <div><h3>{item.title}</h3><span className="nr-help">{item.type === 'notebook' ? 'Notebook'
+            <div><h3>{item.title}</h3><span className="help-text">{item.type === 'notebook' ? 'Notebook'
               : notebookTitles.has(item.notebook_id) ? `Reminder in ${notebookTitles.get(item.notebook_id)}` : 'Reminder in a notebook'}</span></div>
             <div className="nr-actions"><button type="button" disabled={busy} onClick={() => restore(item)}>Restore</button>
               <ActionIconButton action="delete" label={`Delete ${item.title} permanently`} disabled={busy}
@@ -437,7 +437,7 @@ export default function Notebook({ searchRequest = null, onRemindersChange }) {
                 ]} />
               </div>
             </div>
-            {selected.is_owner === false && <p className="nr-help">Shared with you{canEdit ? '' : ' (view only)'}.</p>}
+            {selected.is_owner === false && <p className="help-text">Shared with you{canEdit ? '' : ' (view only)'}.</p>}
             <NoteRemindersContext.Provider value={reminderSections}>
               <NotebookEditor key={selected.id} ref={editorRef} notebook={selected} canEdit={canEdit}
                 onSave={(changes) => saveNotebook(selected.id, changes).then(() => savedLocally(selected.id, changes))} />

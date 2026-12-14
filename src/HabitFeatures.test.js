@@ -242,7 +242,7 @@ test('the Habits toolbar has search, notifications, and + New Habit like Reminde
     habit({ id: 3, name: 'Old diary', is_archived: true }),
   ]);
   const { unmount } = render(<HabitTracker view="Today" />);
-  const toolbar = within(await screen.findByLabelText('Search habits').then((input) => input.closest('.nr-search-toolbar')));
+  const toolbar = within(await screen.findByLabelText('Search habits').then((input) => input.closest('.search-toolbar')));
   expect(toolbar.getByRole('button', { name: 'Notification settings' })).toBeInTheDocument();
   expect(toolbar.getByRole('button', { name: 'Habit' })).toBeInTheDocument();
   expect(toolbar.queryByRole('button', { name: 'Habit List' })).not.toBeInTheDocument();
@@ -292,7 +292,7 @@ test('Vacations can be searched by date, status, and length', async () => {
   fireEvent.change(search, { target: { value: 'zzz' } });
   expect(screen.getByText('No matching vacations.')).toBeInTheDocument();
   // + Add vacation sits in the toolbar row, like the other tabs' main buttons.
-  const toolbar = screen.getByRole('button', { name: 'Notification settings' }).closest('.nr-search-toolbar');
+  const toolbar = screen.getByRole('button', { name: 'Notification settings' }).closest('.search-toolbar');
   expect(within(toolbar).getByRole('button', { name: 'Vacation' })).toBeInTheDocument();
 });
 

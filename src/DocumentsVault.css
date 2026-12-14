@@ -64,7 +64,7 @@
   min-width: 0;
 }
 
-.doc-folder-list,
+.folder-list,
 .doc-list-view,
 .doc-grid-view {
   margin: 0;
@@ -75,9 +75,9 @@
 /* On wide screens, a row's buttons stay quiet until the row is hovered or
    focused; a set star always shows. (Folder cards: see FolderCards.css.) */
 @media (hover: hover) and (min-width: 741px) {
-  .doc-list-item .doc-action-btn:not(.doc-starred) { opacity: 0; }
-  .doc-list-item:hover .doc-action-btn,
-  .doc-list-item:focus-within .doc-action-btn { opacity: 1; }
+  .doc-list-item .item-action-button:not(.item-starred) { opacity: 0; }
+  .doc-list-item:hover .item-action-button,
+  .doc-list-item:focus-within .item-action-button { opacity: 1; }
 }
 
 /* File type badge: PDF, IMG, DOC, XLS */
@@ -204,7 +204,7 @@
 .doc-card-body .doc-item-name,
 .doc-card-body .doc-item-details { max-width: 100%; }
 
-.doc-card .doc-actions {
+.doc-card .item-actions {
   justify-content: flex-end;
   margin-top: auto;
   padding-top: 6px;
@@ -408,7 +408,7 @@
   .doc-item-title .doc-item-name { max-width: 100%; }
   .doc-list-item { flex-wrap: wrap; }
   .doc-list-item .doc-item-text { flex-basis: calc(100% - 60px); }
-  .doc-list-item .doc-actions { width: 100%; justify-content: flex-end; margin-top: -4px; }
+  .doc-list-item .item-actions { width: 100%; justify-content: flex-end; margin-top: -4px; }
   .doc-grid-view { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .doc-modal-footer { flex-direction: column-reverse; }
   .doc-modal-footer .doc-btn { width: 100%; }
@@ -418,7 +418,7 @@
   .module-toolbar,
   .doc-vault-container > .section-tabs,
   .view-toggle,
-  .doc-actions,
+  .item-actions,
   .doc-modal-overlay { display: none; }
   .doc-list-item { break-inside: avoid; }
 }

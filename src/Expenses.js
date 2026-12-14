@@ -174,7 +174,7 @@ export default function Expenses({
       <PeriodPicker period={period} onChange={setPeriod} />
       {shownTab === 'overview' && quickActions}
     </div>}
-    {!canEdit && <p className="family-readonly-note">Expenses are read-only.</p>}
+    {!canEdit && <p className="readonly-note">Expenses are read-only.</p>}
     {setupError && <p className="error-message" role="alert">{setupError}</p>}
 
     {shownTab === 'overview' && <ExpenseDashboard view="family" period={period} refreshKey={refreshKey}

@@ -63,21 +63,21 @@ function CharityRecordEntry({
   const type = workType(record.workType);
   const members = memberNames(record.familyMemberIds, familyMembers);
   return (
-    <article className="charity-record">
-      <span className={`charity-record-icon icon-badge icon-badge-${type.color}`} aria-hidden="true"><BadgeGlyph glyph={type.icon} /></span>
-      <div className="charity-record-body">
-        <header className="charity-record-top">
+    <article className="fin-record">
+      <span className={`fin-record-icon icon-badge icon-badge-${type.color}`} aria-hidden="true"><BadgeGlyph glyph={type.icon} /></span>
+      <div className="fin-record-body">
+        <header className="fin-record-top">
           <div>
-            <h3 className="charity-record-organization">{record.organization}</h3>
-            <div className="charity-record-meta">
+            <h3 className="fin-record-title">{record.organization}</h3>
+            <div className="fin-record-meta">
               <time dateTime={record.datePerformed}>{formatDate(record.datePerformed)}</time>
-              <span className="charity-record-type">{record.workType}</span>
+              <span className="fin-record-type">{record.workType}</span>
               <VisibilityTag record={record} />
             </div>
           </div>
-          <div className="charity-record-actions">
+          <div className="fin-record-actions">
             <button
-              className="member-move-button"
+              className="move-button"
               type="button"
               disabled={isBusy || !canReorder || index === 0}
               aria-label={`Move ${record.activity} up`}
@@ -87,7 +87,7 @@ function CharityRecordEntry({
               ↑
             </button>
             <button
-              className="member-move-button"
+              className="move-button"
               type="button"
               disabled={isBusy || !canReorder || index === recordCount - 1}
               aria-label={`Move ${record.activity} down`}
@@ -358,25 +358,25 @@ function CharityLog({
 
   return (
     <section className="charity-page" aria-label="Charity" hidden={hidden}>
-      <div className="charity-summary">
+      <div className="fin-summary">
         <div>
-          <span className="charity-summary-icon icon-badge icon-badge-rose" aria-hidden="true"><BadgeGlyph glyph="🤲" /></span>
+          <span className="fin-summary-icon icon-badge icon-badge-rose" aria-hidden="true"><BadgeGlyph glyph="🤲" /></span>
           <div>
             <span className="summary-label">{`RECORDS${scope || ' SAVED'}`}</span>
             <strong>{visibleRecords.length}</strong>
           </div>
         </div>
         <div>
-          <span className="charity-summary-icon icon-badge icon-badge-amber" aria-hidden="true">✦</span>
+          <span className="fin-summary-icon icon-badge icon-badge-amber" aria-hidden="true">✦</span>
           <div>
             <span className="summary-label">{`FINANCIAL SUPPORT${scope}`}</span>
-            <strong className={financialTotal ? undefined : 'giving-summary-empty'}>
+            <strong className={financialTotal ? undefined : 'fin-summary-empty'}>
               {financialTotal || 'No amounts recorded'}
             </strong>
           </div>
         </div>
         <div>
-          <span className="charity-summary-icon icon-badge icon-badge-blue" aria-hidden="true">◷</span>
+          <span className="fin-summary-icon icon-badge icon-badge-blue" aria-hidden="true">◷</span>
           <div>
             <span className="summary-label">{`VOLUNTEER HOURS${scope}`}</span>
             <strong>{totalVolunteerHours.toLocaleString(undefined, { maximumFractionDigits: 2 })}</strong>
@@ -528,10 +528,10 @@ function CharityLog({
         </FormDialog>
         )}
 
-        <section className="giving-list-section charity-history-card" aria-labelledby="charity-history-heading">
+        <section className="fin-list-section charity-history-card" aria-labelledby="charity-history-heading">
           <h2 id="charity-history-heading" className="visually-hidden">All charity records</h2>
-          <div className="members-panel nr-search-panel giving-list-toolbar">
-            <div className="member-toolbar nr-search-toolbar giving-toolbar">
+          <div className="content-panel search-panel fin-list-toolbar">
+            <div className="panel-toolbar search-toolbar fin-toolbar">
               <label className="search-box">
                 <span className="search-icon" aria-hidden="true">⌕</span>
                 <span className="visually-hidden">Search charity records</span>
@@ -542,20 +542,20 @@ function CharityLog({
                   onChange={(event) => setSearch(event.target.value)}
                 />
               </label>
-              <div className="giving-filters">
-                <select className="giving-select" aria-label="Filter by year" value={yearFilter}
+              <div className="fin-filters">
+                <select className="fin-select" aria-label="Filter by year" value={yearFilter}
                   onChange={(event) => setYearFilter(event.target.value)}>
                   <option value="All">All years</option>
                   {years.map((year) => <option key={year} value={year}>{year}</option>)}
                 </select>
-                <select className="giving-select" aria-label="Filter by work type" value={typeFilter}
+                <select className="fin-select" aria-label="Filter by work type" value={typeFilter}
                   onChange={(event) => setTypeFilter(event.target.value)}>
                   <option value="All">All types</option>
                   {WORK_TYPES.map((type) => <option key={type.value} value={type.value}>{type.value}</option>)}
                 </select>
               </div>
-              <div className="nr-search-actions">
-                <span className="member-count">
+              <div className="search-actions">
+                <span className="item-count">
                   {visibleRecords.length} {visibleRecords.length === 1 ? 'record' : 'records'}
                 </span>
                 <button className="secondary-button" type="button" aria-label="Export charity records as CSV"
@@ -577,7 +577,7 @@ function CharityLog({
             </div>
           </div>
 
-          <div className="members-panel giving-list-panel">
+          <div className="content-panel fin-list-panel">
 
           {error && isLoadError && (
             <div className="error-message" role="alert">
@@ -605,7 +605,7 @@ function CharityLog({
               <p>Your family’s contributions will be saved here.</p>
             </div>
           ) : (
-            <div className="charity-record-list">
+            <div className="fin-record-list">
               {visibleRecords.length > 0 ? (
                 visibleRecords.map((record, index) => (
                   <CharityRecordEntry

@@ -9,7 +9,7 @@
   align-items: center;
 }
 .habit-tracker .habit-item h3 { font-size: 14px; }
-.habit-tracker .habit-item .nr-help { font-size: 13px; }
+.habit-tracker .habit-item .help-text { font-size: 13px; }
 .habit-tracker .habit-item .nr-actions { flex: 0 0 auto; justify-content: flex-end; }
 .habit-card-main { display: flex; align-items: center; gap: 12px; min-width: 0; }
 .habit-card-main { display: grid; gap: 4px; }

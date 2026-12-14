@@ -179,18 +179,18 @@ export default function HouseholdContacts({ canEdit = true, searchRequest }) {
     return words.includes(query) || (queryDigits.length >= 3 && digits.includes(queryDigits));
   }) : ordered;
 
-  return <section className="family-list-section important-dates household-contacts" aria-labelledby="household-contacts-heading">
+  return <section className="list-section important-dates household-contacts" aria-labelledby="household-contacts-heading">
     <h2 id="household-contacts-heading" className="visually-hidden">{CONTACTS_TAB.label}</h2>
-    <div className="members-panel nr-search-panel family-list-toolbar">
-      <div className="member-toolbar nr-search-toolbar">
+    <div className="content-panel search-panel list-toolbar">
+      <div className="panel-toolbar search-toolbar">
         <label className="search-box">
           <span className="search-icon" aria-hidden="true">⌕</span>
           <span className="visually-hidden">Search contacts</span>
           <input type="search" placeholder="Search by name, category, or number..." value={search}
             onChange={(event) => setSearch(event.target.value)} />
         </label>
-        <div className="nr-search-actions">
-          <span className="member-count">{shown.length} {shown.length === 1 ? 'contact' : 'contacts'}</span>
+        <div className="search-actions">
+          <span className="item-count">{shown.length} {shown.length === 1 ? 'contact' : 'contacts'}</span>
           {canEdit && <button aria-label="Add contact" className="primary-button" type="button" disabled={busy} onClick={() => {
             setFormError('');
             setEditing({});
@@ -198,35 +198,35 @@ export default function HouseholdContacts({ canEdit = true, searchRequest }) {
         </div>
       </div>
     </div>
-    <div className="members-panel">
-      {!canEdit && <p className="family-readonly-note">Contacts are read-only.</p>}
+    <div className="content-panel">
+      {!canEdit && <p className="readonly-note">Contacts are read-only.</p>}
       {error && <div className="error-message" role="alert">
         <span>{error}</span>
         <button className="retry-button" type="button" onClick={() => setAttempt((value) => value + 1)}>Reload</button>
       </div>}
       {loading ? <div role="status"><EmptyState icon={CONTACTS_TAB.icon} color={CONTACTS_TAB.color} title="Loading contacts…" /></div>
-        : shown.length ? <div className="important-date-list">
+        : shown.length ? <div className="household-list">
           {shown.map((item) => {
             const ownerIndex = owned.findIndex((contact) => contact.id === item.id);
-            return <article className="important-date-row contact-row" key={item.id}>
-              <span className={`important-date-icon icon-badge icon-badge-${CONTACTS_TAB.color}`} aria-hidden="true">{CONTACTS_TAB.icon}</span>
-              <div className="important-date-details">
-                <div className="important-date-label">
+            return <article className="household-row contact-row" key={item.id}>
+              <span className={`household-row-icon icon-badge icon-badge-${CONTACTS_TAB.color}`} aria-hidden="true">{CONTACTS_TAB.icon}</span>
+              <div className="household-row-details">
+                <div className="household-row-label">
                   <strong className="important-date-title">{item.name}</strong>
                   <span>{[item.category, !item.isOwner && 'Shared with you'].filter(Boolean).join(' · ')}</span>
-                  {item.notes && <span className="contact-notes">{item.notes}</span>}
+                  {item.notes && <span className="household-row-notes">{item.notes}</span>}
                 </div>
-                <div className="important-date-when contact-numbers">
+                <div className="household-row-when contact-numbers">
                   <PhoneLink phone={item.phone} name={item.name} />
                   {item.alternatePhone && <PhoneLink phone={item.alternatePhone} name={item.name} label="other number" />}
                 </div>
               </div>
-              {canEdit && (item.isOwner || item.access === 'edit') && <div className="member-actions">
+              {canEdit && (item.isOwner || item.access === 'edit') && <div className="row-actions">
                 {item.isOwner && <>
-                  <button className="member-move-button" type="button" disabled={busy || loadError || Boolean(query) || ownerIndex === 0}
+                  <button className="move-button" type="button" disabled={busy || loadError || Boolean(query) || ownerIndex === 0}
                     title={query ? 'Clear search to reorder your contacts' : 'Move up'} aria-label={`Move ${item.name} up`}
                     onClick={() => move(ownerIndex, -1)}>↑</button>
-                  <button className="member-move-button" type="button" disabled={busy || loadError || Boolean(query) || ownerIndex === owned.length - 1}
+                  <button className="move-button" type="button" disabled={busy || loadError || Boolean(query) || ownerIndex === owned.length - 1}
                     title={query ? 'Clear search to reorder your contacts' : 'Move down'} aria-label={`Move ${item.name} down`}
                     onClick={() => move(ownerIndex, 1)}>↓</button>
                   <ActionIconButton action="share" label={`Share ${item.name}`} disabled={busy} onClick={() => setSharing(item)} />

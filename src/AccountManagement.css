@@ -317,9 +317,9 @@
 .account-save { justify-self: start; margin-top: 6px; }
 .account-theme-name { color: #66706a; font-weight: 500; }
 @media (max-width: 740px) {
-  .account-toolbar .member-toolbar.nr-search-toolbar { flex-wrap: wrap; }
-  .account-toolbar .nr-search-toolbar .search-box { flex: 1 1 100%; width: 100%; max-width: none; }
-  .account-toolbar .nr-search-toolbar .nr-search-actions { width: 100%; min-width: 0; flex-wrap: wrap; }
-  .account-toolbar .member-count { margin-right: auto; align-self: center; }
+  .account-toolbar .panel-toolbar.search-toolbar { flex-wrap: wrap; }
+  .account-toolbar .search-toolbar .search-box { flex: 1 1 100%; width: 100%; max-width: none; }
+  .account-toolbar .search-toolbar .search-actions { width: 100%; min-width: 0; flex-wrap: wrap; }
+  .account-toolbar .item-count { margin-right: auto; align-self: center; }
 }
 .account-intro { padding-top: 0; border-top: 0; }

@@ -90,7 +90,7 @@ export default function HelpPage({ accessPages, onOpenSection, onOpenAccess, onO
         .map(([key, label]) => <button type="button" key={key} onClick={() => jump(key)}>{label}</button>)}
     </nav>
 
-    <section ref={refs.around} className="members-panel help-panel" aria-labelledby="help-around">
+    <section ref={refs.around} className="content-panel help-panel" aria-labelledby="help-around">
       <h2 id="help-around">Finding your way</h2>
       <dl className="help-list">
         <div><dt>Today</dt><dd>The home page. What needs attention today: birthdays and milestones coming up, reminders due, habits to do, and more. Click the family name at the top of the menu to come back to it.</dd></div>
@@ -121,7 +121,7 @@ export default function HelpPage({ accessPages, onOpenSection, onOpenAccess, onO
       </div>
     </section>
 
-    <section ref={refs.sharing} className="members-panel help-panel" aria-labelledby="help-sharing">
+    <section ref={refs.sharing} className="content-panel help-panel" aria-labelledby="help-sharing">
       <h2 id="help-sharing">Who sees what</h2>
       <ol className="help-steps">
         <li><strong>The super admin decides which sections each person can open.</strong> A section that is off doesn’t appear for you.</li>
@@ -142,7 +142,7 @@ export default function HelpPage({ accessPages, onOpenSection, onOpenAccess, onO
       </div>
     </section>
 
-    <section ref={refs.questions} className="members-panel help-panel" aria-labelledby="help-questions">
+    <section ref={refs.questions} className="content-panel help-panel" aria-labelledby="help-questions">
       <h2 id="help-questions">Common questions</h2>
       <div className="help-questions">
         {QUESTIONS.filter(([, , tab, { whenOff = false } = {}]) => !tab || plannerTabOn(tab) !== whenOff)

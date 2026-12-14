@@ -5,7 +5,7 @@ import { useEffect, useState } from 'react';
 import EmptyState from './EmptyState';
 import GroupHeader from './GroupHeader';
 import { AddIcon, BadgeGlyph, PrintIcon } from './icons';
-import { ColumnChart, RankBars, SplitBar } from './TravelCharts';
+import { ColumnChart, RankBars, SplitBar } from './Charts';
 import { StarDisplay } from './TravelFields';
 import { Lightbox, Thumb } from './TravelPhotos';
 import { photoUrl, travelApi } from './travelApi';
@@ -54,7 +54,7 @@ function BriefList({ items, onOpen, empty, metric }) {
     {items.map((item) => <li key={item.id}>
       <Thumb photoId={item.coverPhotoId} className="tx-brief-thumb" fallback={item.cuisine !== undefined ? '🍽' : '🧳'} />
       <div>
-        <button type="button" className="tx-title-button" onClick={() => onOpen(item)}>{item.name}</button>
+        <button type="button" className="title-button" onClick={() => onOpen(item)}>{item.name}</button>
         <span className="tx-help">{metric(item)}</span>
       </div>
     </li>)}
@@ -88,7 +88,7 @@ function OnThisDay({ refreshKey, onOpen }) {
     return () => { current = false; };
   }, [refreshKey]);
   if (!items.length) return null;
-  return <section className="tx-panel tx-on-this-day" aria-labelledby="tx-otd-heading">
+  return <section className="card-panel tx-on-this-day" aria-labelledby="tx-otd-heading">
     <h3 id="tx-otd-heading"><span aria-hidden="true">🕰 </span>On this day</h3>
     <ul className="tx-otd-list">
       {items.map((item) => <li key={`${item.type}-${item.id}`}>
@@ -140,7 +140,7 @@ export function TravelDashboard({ refreshKey, onTab, onOpenTrip, onOpenRestauran
       <SummaryTiles summary={summary} onTab={onTab} />
       <OnThisDay refreshKey={refreshKey} onOpen={openRecent} />
       <div className={photos.length ? 'tx-two-col' : ''}>
-        <section className="tx-panel" aria-labelledby="tx-recent-heading">
+        <section className="card-panel" aria-labelledby="tx-recent-heading">
           <h3 id="tx-recent-heading">Recent experiences</h3>
           <ul className="tx-recent">
             {recent.map((item) => <li key={`${item.type}-${item.id}`}>
@@ -156,8 +156,8 @@ export function TravelDashboard({ refreshKey, onTab, onOpenTrip, onOpenRestauran
           </ul>
         </section>
 
-        {photos.length > 0 && <section className="tx-panel" aria-labelledby="tx-memories-heading">
-          <div className="tx-panel-head">
+        {photos.length > 0 && <section className="card-panel" aria-labelledby="tx-memories-heading">
+          <div className="card-panel-head">
             <h3 id="tx-memories-heading">Memories</h3>
             <span className="tx-help">{plural(photos.length, 'photo')}</span>
           </div>
@@ -180,7 +180,7 @@ export function TravelDashboard({ refreshKey, onTab, onOpenTrip, onOpenRestauran
 }
 
 function InsightPanel({ insights }) {
-  return <section className="tx-panel" aria-labelledby="tx-insights-heading">
+  return <section className="card-panel" aria-labelledby="tx-insights-heading">
     <h3 id="tx-insights-heading">Personal insights</h3>
     {insights.length ? <InsightCards insights={insights} />
       : <p className="tx-help">Insights appear as you add trips, ratings and restaurant visits.</p>}
@@ -229,7 +229,7 @@ function ChipList({ label, items, limit = 12 }) {
 // For one year: the countries, cities and restaurants that were new that year.
 function NewThisYear({ year, firsts }) {
   if (!firsts || (!firsts.countries.length && !firsts.cities.length && !firsts.restaurants)) return null;
-  return <section className="tx-panel" aria-labelledby="tx-a-new">
+  return <section className="card-panel" aria-labelledby="tx-a-new">
     <h3 id="tx-a-new"><span aria-hidden="true">✨ </span>New in {year}</h3>
     <ChipList label={`First time in ${plural(firsts.countries.length, 'country', 'countries')}`} items={firsts.countries} />
     <ChipList label={plural(firsts.cities.length, 'new city', 'new cities')} items={firsts.cities} />
@@ -265,7 +265,7 @@ export default function TravelAnalytics({ refreshKey, onOpenTrip, onOpenRestaura
       {year && data.year === Number(year) && <NewThisYear year={year} firsts={data.firsts} />}
       <InsightPanel insights={insights} />
 
-      <section className="tx-panel" aria-labelledby="tx-a-travel">
+      <section className="card-panel" aria-labelledby="tx-a-travel">
         <h3 id="tx-a-travel">Travel</h3>
         <div className="tx-mini-stats">
           <div><strong>{travel.tripCount}</strong><span>trips</span></div>
@@ -308,7 +308,7 @@ export default function TravelAnalytics({ refreshKey, onOpenTrip, onOpenRestaura
         </div>
       </section>
 
-      <section className="tx-panel" aria-labelledby="tx-a-restaurants">
+      <section className="card-panel" aria-labelledby="tx-a-restaurants">
         <h3 id="tx-a-restaurants">Restaurants</h3>
         <div className="tx-mini-stats">
           <div><strong>{restaurants.restaurantCount}</strong><span>restaurants</span></div>

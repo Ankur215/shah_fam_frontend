@@ -153,12 +153,12 @@ function ShareDialog({
     : undefined}
     onClose={onClose} isBusy={busy}>
     <div className="share-sheet">
-      {notice && <p className="nr-help">{notice}</p>}
-      {!loaded && loading && <p className="nr-help" role="status">Loading sharing…</p>}
+      {notice && <p className="help-text">{notice}</p>}
+      {!loaded && loading && <p className="help-text" role="status">Loading sharing…</p>}
       {loaded && <>
       <section className="share-section" aria-label="Shared with">
         <h3>Shared with</h3>
-        {shares.length === 0 && <p className="nr-help">Add people below to share.</p>}
+        {shares.length === 0 && <p className="help-text">Add people below to share.</p>}
         <ul className="share-list">
           {shares.map((share) => <li className="share-person" key={share.id}>
             <span className="share-avatar" aria-hidden="true">{initials(share.name)}</span>
@@ -186,14 +186,14 @@ function ShareDialog({
               <small>{share.permission === 'edit' ? 'Can edit' : 'Can view'} · through {share.via}</small></span>
           </li>)}
         </ul>
-        <p className="nr-help">Change these where they were shared: the folder, the list, or Sharing.</p>
+        <p className="help-text">Change these where they were shared: the folder, the list, or Sharing.</p>
       </section>}
       <section className="share-section" aria-label="Add people">
         <h3>Add people</h3>
         {people.length === 0
-          ? <p className="nr-help">{viewOnly ? 'No other family accounts are available yet.' : 'No one else in your family can open this section yet. Your super admin can turn it on for them in User accounts.'}</p>
+          ? <p className="help-text">{viewOnly ? 'No other family accounts are available yet.' : 'No one else in your family can open this section yet. Your super admin can turn it on for them in User accounts.'}</p>
           : available.length === 0
-            ? <p className="nr-help">All available accounts already have access.</p>
+            ? <p className="help-text">All available accounts already have access.</p>
             : <>
               <fieldset className="share-field" disabled={busy}>
                 <legend>Available accounts</legend>
@@ -214,8 +214,8 @@ function ShareDialog({
                   className={permission === option.value ? 'share-access-active' : ''}
                   onClick={() => setPermission(option.value)}>{option.label}</button>)}
               </div>
-              <div className="nr-form-footer">
-                <button type="button" className="nr-button nr-button-primary" disabled={busy || !selectedIds.length}
+              <div className="form-footer">
+                <button type="button" className="form-button form-button-primary" disabled={busy || !selectedIds.length}
                   onClick={addSelected}>
                   Add{selectedIds.length > 1 ? ` ${selectedIds.length} people` : ''}
                 </button>
@@ -223,7 +223,7 @@ function ShareDialog({
             </>}
       </section>
       </>}
-      {error && <p className="nr-error" role="alert">{error}</p>}
+      {error && <p className="form-error" role="alert">{error}</p>}
     </div>
   </FormDialog>;
 }

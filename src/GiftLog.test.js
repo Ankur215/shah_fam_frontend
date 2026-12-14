@@ -43,7 +43,7 @@ test('loads gift history from the API', async () => {
   expect(container.querySelector('.gift-record h4')).toHaveTextContent('Handmade photo album');
   expect(container.querySelector('.gift-record-occasion')).toHaveTextContent('Birthday');
   expect(container.querySelector('.gift-record-amount')).toHaveTextContent('$35.50');
-  expect(container.querySelector('.gift-record-icon')).toHaveTextContent('🎂');
+  expect(container.querySelector('.fin-record-emoji')).toHaveTextContent('🎂');
   expect(global.fetch).toHaveBeenCalledWith('/api/gifts');
 });
 

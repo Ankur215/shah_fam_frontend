@@ -429,7 +429,7 @@ const AccountManagement = forwardRef(function AccountManagement({
 
       {isSuperAdmin && accountSection === 'settings' && (
           <section
-            className="members-panel account-settings"
+            className="content-panel account-settings"
             aria-labelledby="family-appearance-heading"
           >
             <div className="panel-heading">
@@ -510,8 +510,8 @@ const AccountManagement = forwardRef(function AccountManagement({
       {(!isSuperAdmin || accountSection === 'accounts') && (
         <section className="account-list-section" aria-labelledby="existing-accounts-heading">
         <h2 id="existing-accounts-heading" className="visually-hidden">Existing accounts</h2>
-        <div className="members-panel nr-search-panel account-toolbar">
-          <div className="member-toolbar nr-search-toolbar">
+        <div className="content-panel search-panel account-toolbar">
+          <div className="panel-toolbar search-toolbar">
             <label className="search-box">
               <span className="search-icon" aria-hidden="true">⌕</span>
               <span className="visually-hidden">Search user accounts</span>
@@ -522,8 +522,8 @@ const AccountManagement = forwardRef(function AccountManagement({
                 onChange={(event) => setSearch(event.target.value)}
               />
             </label>
-            <div className="nr-search-actions">
-              <span className="member-count">
+            <div className="search-actions">
+              <span className="item-count">
                 {filteredUsers.length} {filteredUsers.length === 1 ? 'account' : 'accounts'}
               </span>
               {!isSuperAdmin && (
@@ -551,7 +551,7 @@ const AccountManagement = forwardRef(function AccountManagement({
             </div>
           </div>
         </div>
-        <div className="members-panel account-panel">
+        <div className="content-panel account-panel">
         <p className="storage-note account-intro">
           <span className="storage-note-icon icon-badge icon-badge-indigo" aria-hidden="true">i</span>
           {isSuperAdmin

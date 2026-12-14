@@ -56,7 +56,7 @@ export function StarInput({ label, value, onChange, compact = false }) {
         <span aria-hidden="true">★</span>
         <span className="visually-hidden">{star} star{star === 1 ? '' : 's'}</span>
       </label>)}
-      {current > 0 && !compact && <button type="button" className="tx-link-button" onClick={() => onChange(null)}>Clear</button>}
+      {current > 0 && !compact && <button type="button" className="link-button" onClick={() => onChange(null)}>Clear</button>}
     </div>
   </fieldset>;
 }
@@ -258,6 +258,6 @@ export function DraftNotice({ drafts }) {
   if (!list.some((draft) => draft.restored)) return null;
   return <p className="tx-field-wide tx-draft-note" role="status">
     <span aria-hidden="true">📝 </span>Picked up where you left off — your unsaved draft is back.
-    <button type="button" className="tx-link-button" onClick={() => list.forEach((draft) => draft.discard())}>Start over</button>
+    <button type="button" className="link-button" onClick={() => list.forEach((draft) => draft.discard())}>Start over</button>
   </p>;
 }

@@ -158,26 +158,26 @@ function FolderSelect({ id, value, folders, onChange, label, choices = folders, 
 
 // The buttons for a document its owner can change: star, share, move, delete.
 function DocumentActions({ doc, onStar, onEdit, onShare, onMove, onDelete }) {
-  const editButton = <button type="button" className="doc-action-btn" onClick={() => onEdit(doc)} title="Edit details"
+  const editButton = <button type="button" className="item-action-button" onClick={() => onEdit(doc)} title="Edit details"
     aria-label={`Edit ${doc.name}`}>
     <EditIcon />
   </button>;
   // Someone it is shared with can edit its details with edit access; only the owner can do the rest.
-  if (doc.isOwner === false) return doc.access === 'edit' ? <div className="doc-actions">{editButton}</div> : null;
-  return <div className="doc-actions">
-    <button type="button" className={`doc-action-btn${doc.isStarred ? ' doc-starred' : ''}`}
+  if (doc.isOwner === false) return doc.access === 'edit' ? <div className="item-actions">{editButton}</div> : null;
+  return <div className="item-actions">
+    <button type="button" className={`item-action-button${doc.isStarred ? ' item-starred' : ''}`}
       onClick={() => onStar(doc.id)} title={doc.isStarred ? 'Unstar' : 'Star'}
       aria-label={`${doc.isStarred ? 'Unstar' : 'Star'} ${doc.name}`} aria-pressed={Boolean(doc.isStarred)}>
       <StarIcon />
     </button>
     {editButton}
-    <button type="button" className="doc-action-btn" onClick={() => onShare(doc)} title="Share" aria-label={`Share ${doc.name}`}>
+    <button type="button" className="item-action-button" onClick={() => onShare(doc)} title="Share" aria-label={`Share ${doc.name}`}>
       <ShareIcon />
     </button>
-    <button type="button" className="doc-action-btn" onClick={() => onMove(doc)} title="Move to folder" aria-label={`Move ${doc.name}`}>
+    <button type="button" className="item-action-button" onClick={() => onMove(doc)} title="Move to folder" aria-label={`Move ${doc.name}`}>
       <MoveIcon />
     </button>
-    <button type="button" className="doc-action-btn doc-action-danger" onClick={() => onDelete(doc)} title="Delete"
+    <button type="button" className="item-action-button item-action-danger" onClick={() => onDelete(doc)} title="Delete"
       aria-label={`Delete ${doc.name}`}>
       <TrashIcon />
     </button>
@@ -937,7 +937,7 @@ export default function DocumentsVault({ searchRequest = null }) {
           onOpen={openDocument} onClear={clearRecent} icon={(doc) => fileKind(doc).label} />}
         {shownFolders.length > 0 && <section className="doc-group" aria-labelledby="doc-folders-heading">
           <GroupHeader id="doc-folders-heading" title="Folders" count={shownFolders.length} />
-          <ul className="doc-folder-list">{shownFolders.map(renderFolderCard)}</ul>
+          <ul className="folder-list">{shownFolders.map(renderFolderCard)}</ul>
         </section>}
         {shownDocuments.length > 0 && <section className="doc-group" aria-labelledby="doc-files-heading">
           <GroupHeader id="doc-files-heading" title="Files" count={shownDocuments.length}>

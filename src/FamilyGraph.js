@@ -677,9 +677,9 @@ function FamilyGraph({
   // The row under the tabs, like the Notes and Reminders toolbar: search on
   // the left, point of view and actions on the right.
   const header = (
-    <div className="members-panel nr-search-panel family-graph-header">
+    <div className="content-panel search-panel family-graph-header">
       <h2 id="family-graph-title" className="visually-hidden">Family hierarchy</h2>
-      <div className="member-toolbar nr-search-toolbar">
+      <div className="panel-toolbar search-toolbar">
         <form className="search-box family-graph-search" role="search" onSubmit={(event) => {
           event.preventDefault();
           if (matches[0]) selectMember(matches[0].id);
@@ -691,7 +691,7 @@ function FamilyGraph({
             {matches.length ? `${matches.length} found` : 'No one found'}
           </span>}
         </form>
-        <div className="nr-search-actions family-graph-actions">
+        <div className="search-actions family-graph-actions">
           {onChangeMe && members.length > 1 && (
             <PerspectivePicker members={members} meId={meId} onChange={onChangeMe} />
           )}

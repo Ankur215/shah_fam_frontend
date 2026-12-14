@@ -1,7 +1,7 @@
 /* Shared by the Gifts and Charity pages: toolbar filters, export button,
    icon cards, and the shared form pieces. */
 .gift-stats,
-.charity-summary {
+.fin-summary {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 10px;
@@ -9,7 +9,7 @@
 }
 
 .gift-stat-card,
-.charity-summary > div {
+.fin-summary > div {
   display: flex;
   min-width: 0;
   min-height: 74px;
@@ -22,58 +22,58 @@
 }
 
 .gift-stat-card > div,
-.charity-summary > div > div {
+.fin-summary > div > div {
   display: grid;
   min-width: 0;
   gap: 1px;
 }
 
 .gift-stat-card .summary-label,
-.charity-summary .summary-label {
+.fin-summary .summary-label {
   margin-bottom: 0;
   line-height: 1.15;
 }
 
 .gift-stat-card strong,
-.charity-summary strong {
+.fin-summary strong {
   overflow-wrap: anywhere;
   color: var(--family-heading);
   font: 500 18px/1.1 Georgia, 'Times New Roman', serif;
 }
 
 .gift-stat-card small,
-.charity-summary strong.giving-summary-empty {
+.fin-summary strong.fin-summary-empty {
   color: #66706a;
   font: 400 11px/1.15 -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
 }
 
 .gift-stat-icon,
-.charity-summary-icon {
+.fin-summary-icon {
   --icon-badge-size: 32px;
 }
 
 @media (max-width: 740px) {
   .gift-stats,
-  .charity-summary {
+  .fin-summary {
     gap: 8px;
   }
 
   .gift-stat-card,
-  .charity-summary > div {
+  .fin-summary > div {
     padding: 5px 8px;
   }
 
   .gift-stat-card span.gift-stat-icon,
-  .charity-summary span.charity-summary-icon {
+  .fin-summary span.fin-summary-icon {
     display: none;
   }
 
   .gift-stat-card strong,
-  .charity-summary strong {
+  .fin-summary strong {
     font-size: 17px;
   }
 
-  .charity-summary strong.giving-summary-empty {
+  .fin-summary strong.fin-summary-empty {
     font-size: 11px;
   }
 }
@@ -91,11 +91,11 @@
   gap: 6px;
 }
 
-.giving-toolbar {
+.fin-toolbar {
   flex-wrap: wrap;
 }
 
-.giving-filters {
+.fin-filters {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
@@ -103,13 +103,13 @@
   margin-right: auto;
 }
 
-.giving-chips {
+.fin-chips {
   display: flex;
   flex-wrap: wrap;
   gap: 6px;
 }
 
-.giving-chip {
+.fin-chip {
   min-height: 28px;
   padding: 0 11px;
   border: 1px solid var(--family-border);
@@ -123,23 +123,23 @@
   white-space: nowrap;
 }
 
-.giving-chip:hover {
+.fin-chip:hover {
   border-color: var(--family-primary);
 }
 
-.giving-chip-active {
+.fin-chip-active {
   border-color: var(--family-primary);
   background: var(--family-primary);
   color: #fff;
 }
 
-.giving-chip:focus-visible,
-.giving-select:focus-visible {
+.fin-chip:focus-visible,
+.fin-select:focus-visible {
   outline: 2px solid var(--family-focus);
   outline-offset: 2px;
 }
 
-.giving-select {
+.fin-select {
   height: 30px;
   padding: 0 8px;
   border: 1px solid var(--family-border);
@@ -157,7 +157,7 @@
   align-items: flex-start;
 }
 
-.gift-record-icon {
+.fin-record-emoji {
   display: grid;
   width: 32px;
   height: 32px;
@@ -204,30 +204,30 @@
 }
 
 /* Charity cards: work-type icon beside the details. */
-.charity-record {
+.fin-record {
   display: flex;
   gap: 12px;
   align-items: flex-start;
 }
 
-.charity-record-icon {
+.fin-record-icon {
   width: 36px;
   height: 36px;
   flex: 0 0 auto;
   font-size: 16px;
 }
 
-.charity-record-body {
+.fin-record-body {
   min-width: 0;
   flex: 1;
 }
 
-.charity-record-top > div:first-child {
+.fin-record-top > div:first-child {
   display: grid;
   gap: 4px;
 }
 
-.charity-record-meta {
+.fin-record-meta {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
@@ -251,17 +251,17 @@
     width: 100%;
   }
 
-  .giving-filters {
+  .fin-filters {
     width: 100%;
   }
 
-  .gift-record-icon {
+  .fin-record-emoji {
     width: 28px;
     height: 28px;
     font-size: 14px;
   }
 
-  .charity-record-icon {
+  .fin-record-icon {
     width: 30px;
     height: 30px;
     font-size: 14px;
@@ -282,19 +282,19 @@
 
 /* Gifts and Charity: a search toolbar row (as in Notes, Reminders and
    Family) above the list panel, instead of a title block. */
-.giving-list-section { display: grid; gap: 12px; }
-.giving-list-toolbar .giving-toolbar { flex-wrap: wrap; }
-.giving-list-toolbar .giving-filters { margin-right: auto; }
-.giving-list-panel { padding-top: 6px; }
+.fin-list-section { display: grid; gap: 12px; }
+.fin-list-toolbar .fin-toolbar { flex-wrap: wrap; }
+.fin-list-toolbar .fin-filters { margin-right: auto; }
+.fin-list-panel { padding-top: 6px; }
 @media (max-width: 740px) {
-  .giving-list-toolbar .member-toolbar.nr-search-toolbar { flex-wrap: wrap; }
-  .giving-list-toolbar .nr-search-toolbar .search-box { flex: 1 1 100%; width: 100%; max-width: none; }
-  .giving-list-toolbar .nr-search-toolbar .nr-search-actions { width: 100%; min-width: 0; flex-wrap: wrap; }
-  .giving-list-toolbar .member-count { margin-right: auto; align-self: center; }
+  .fin-list-toolbar .panel-toolbar.search-toolbar { flex-wrap: wrap; }
+  .fin-list-toolbar .search-toolbar .search-box { flex: 1 1 100%; width: 100%; max-width: none; }
+  .fin-list-toolbar .search-toolbar .search-actions { width: 100%; min-width: 0; flex-wrap: wrap; }
+  .fin-list-toolbar .item-count { margin-right: auto; align-self: center; }
 }
 
 /* Who sees a gift or charity record. */
-.giving-visibility-tag {
+.fin-visibility-tag {
   display: inline-block; margin-left: 6px; padding: 1px 8px; border-radius: 999px; background: var(--family-tint);
   color: var(--family-primary-strong); font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
   font-size: 11px; font-weight: 600; vertical-align: middle;

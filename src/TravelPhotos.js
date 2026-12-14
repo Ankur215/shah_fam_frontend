@@ -65,7 +65,7 @@ export function PhotoUploadButton({ target, targetId, onDone, label = 'Add photo
       {!progress && !label.startsWith('+') && <UploadIcon />}
       {progress ? `Uploading ${progress.index + 1} of ${progress.count}… ${progress.percent}%` : label}
     </button>
-    {progress && <button type="button" className="tx-link-button" onClick={() => controller.current?.abort()}>Cancel upload</button>}
+    {progress && <button type="button" className="link-button" onClick={() => controller.current?.abort()}>Cancel upload</button>}
   </>;
 }
 

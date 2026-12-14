@@ -74,7 +74,7 @@ function DishesEditor({ dishes, onChange }) {
         onChange={(event) => update(index, { isFavorite: event.target.checked })} />Favorite</label>
       <input aria-label={`Notes for ${dish.name || `dish ${index + 1}`}`} placeholder="Notes (optional)" value={dish.notes || ''}
         maxLength={300} onChange={(event) => update(index, { notes: event.target.value })} />
-      <button type="button" className="tx-link-button" onClick={() => onChange(dishes.filter((_, i) => i !== index))}
+      <button type="button" className="link-button" onClick={() => onChange(dishes.filter((_, i) => i !== index))}
         aria-label={`Remove ${dish.name || `dish ${index + 1}`}`}>Remove</button>
     </div>)}
     <button type="button" className="secondary-button" onClick={() => onChange([...dishes, { name: '', rating: null, isFavorite: false, notes: '' }])}>
@@ -246,7 +246,7 @@ export function AddVisitDialog({
       {!presetRestaurant && <Field label="Restaurant" wide hint={existingId ? 'Adding a repeat visit to a restaurant already in your journal.' : ''}>
         {existingId ? <div className="tx-picked">
           <strong>{existing.name}</strong> <span className="tx-help">{locationText(existing)}</span>
-          <button type="button" className="tx-link-button" onClick={() => setExistingId(null)}>Change</button>
+          <button type="button" className="link-button" onClick={() => setExistingId(null)}>Change</button>
         </div> : <input value={restaurantForm_.name} maxLength={1000} required autoComplete="off"
           onChange={(event) => {
             // A pasted Google / Apple Maps link fills the name, address and pin.
@@ -276,7 +276,7 @@ export function AddVisitDialog({
         tagSuggestions={tagSuggestions} />}
       {showAll && <VisitFields form={visit} set={setVisit} trips={trips} companions={companions} part="details" />}
       {showAll && <PhotoPicker files={photos} onChange={setPhotos} label="Food & restaurant photos" />}
-      <button type="button" className="tx-link-button tx-field-wide tx-more-toggle" aria-expanded={showAll}
+      <button type="button" className="link-button tx-field-wide tx-more-toggle" aria-expanded={showAll}
         onClick={() => setShowAll((value) => !value)}>
         {showAll ? 'Show fewer fields' : 'More details: ratings, dishes, review, photos, location…'}
       </button>

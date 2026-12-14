@@ -95,7 +95,7 @@ export default function SectionSharing({ onClose }) {
     description="Nothing you add is shared until you share it. Share a whole section with the people you choose, including what you add later. From each section you can also share one folder or list (with everything in it) or a single item.">
     <div className="section-sharing">
       {error && <p className="error-message" role="alert">{error}</p>}
-      {!data && !error && <p className="nr-help" role="status">Loading…</p>}
+      {!data && !error && <p className="help-text" role="status">Loading…</p>}
       {data && <>
         <section aria-label="Your sections">
           <h3 className="section-sharing-heading">Your sections</h3>
@@ -126,7 +126,7 @@ export default function SectionSharing({ onClose }) {
         <section aria-label="Shared with you">
           <h3 className="section-sharing-heading">Shared with you</h3>
           {data.received.length === 0
-            ? <p className="nr-help">No one has shared a whole section with you yet.</p>
+            ? <p className="help-text">No one has shared a whole section with you yet.</p>
             : <ul className="section-sharing-list">
               {[...data.received].sort((a, b) => sidebarOrder(a.section) - sidebarOrder(b.section)).map((share) => {
                 const section = data.sectionInfo[share.section];

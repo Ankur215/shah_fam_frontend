@@ -47,7 +47,7 @@ export function SubtaskEditor({ subtasks, onChange, disabled }) {
   }
   const done = subtasks.filter((step) => step.done).length;
   return <fieldset className="nr-subtasks" disabled={disabled}>
-    <legend>Subtasks {subtasks.length > 0 && <span className="nr-help">({done} of {subtasks.length} done)</span>}</legend>
+    <legend>Subtasks {subtasks.length > 0 && <span className="help-text">({done} of {subtasks.length} done)</span>}</legend>
     <ul>
       {subtasks.map((step) => <li key={step.id}>
         <input type="checkbox" checked={step.done} aria-label={`Done: ${step.title}`}
@@ -62,7 +62,7 @@ export function SubtaskEditor({ subtasks, onChange, disabled }) {
       <input value={draft} maxLength={255} placeholder="Add a step" aria-label="New subtask"
         onChange={(event) => setDraft(event.target.value)}
         onKeyDown={(event) => { if (event.key === 'Enter') { event.preventDefault(); add(); } }} />
-      <button type="button" className="nr-button nr-button-secondary" onClick={add} disabled={!draft.trim()}>Add</button>
+      <button type="button" className="form-button form-button-secondary" onClick={add} disabled={!draft.trim()}>Add</button>
     </div>
   </fieldset>;
 }
@@ -90,7 +90,7 @@ function RepeatFields({ repeat, setRepeat, dueDate }) {
         return <button type="button" key={name} className="nr-chip" aria-pressed={on} onClick={() => toggleDay(day)}>{name}</button>;
       })}
     </div>}
-    {repeat.recurrence && <label>End repeat <span className="nr-help">(optional)</span>
+    {repeat.recurrence && <label>End repeat <span className="help-text">(optional)</span>
       <input type="date" min={dueDate || undefined} value={repeat.end}
         onChange={(event) => setRepeat({ ...repeat, end: event.target.value })} /></label>}
   </div>;
@@ -149,16 +149,16 @@ export function ReminderEditor({ reminder, lists, busy, error, onSave, onClose, 
   return <FormDialog title={reminder.id ? 'Edit reminder' : 'New reminder'} onClose={onClose} isBusy={busy}>
     <form className="nr-form nr-reminder-form" onSubmit={submit}>
       <label>Title<input placeholder="Reminder title" required maxLength={255} value={title} onChange={(event) => setTitle(event.target.value)} /></label>
-      <label>Notes <span className="nr-help">(optional)</span><textarea placeholder="Add notes for this item..." rows="3" value={description} onChange={(event) => setDescription(event.target.value)} /></label>
+      <label>Notes <span className="help-text">(optional)</span><textarea placeholder="Add notes for this item..." rows="3" value={description} onChange={(event) => setDescription(event.target.value)} /></label>
       <DateShortcuts value={dueDate} now={now} onChange={(value) => {
         setDueDate(value);
         if (!value) { setDueTime(''); setRepeat({ ...repeat, recurrence: '' }); }
       }} />
       <div className="nr-form-row">
         <label>Due date<input type="date" required={Boolean(dueTime || repeat.recurrence)} value={dueDate} onChange={(event) => setDueDate(event.target.value)} /></label>
-        <label>Time <span className="nr-help">(optional)</span><input type="time" value={dueTime} onChange={(event) => setDueTime(event.target.value)} /></label>
+        <label>Time <span className="help-text">(optional)</span><input type="time" value={dueTime} onChange={(event) => setDueTime(event.target.value)} /></label>
       </div>
-      {dueDate && <p className="nr-help nr-inline-help">
+      {dueDate && <p className="help-text nr-inline-help">
         {dueTime ? <>Alerts at {dueTime} on {formatDay(dueDate)}. <button type="button" className="nr-link" onClick={() => setDueTime('')}>Make all-day</button></>
           : 'All-day reminder: due any time that day.'}
       </p>}
@@ -181,17 +181,17 @@ export function ReminderEditor({ reminder, lists, busy, error, onSave, onClose, 
               {PRIORITIES.map((value) => <option key={value} value={value}>{value}</option>)}
             </select></label>
           </div>
-          <label>Tags <span className="nr-help">(separate with spaces or commas)</span>
+          <label>Tags <span className="help-text">(separate with spaces or commas)</span>
             <input value={tagText} placeholder="e.g. work, health" onChange={(event) => setTagText(event.target.value)} /></label>
           <RepeatFields repeat={repeat} setRepeat={setRepeat} dueDate={dueDate} />
-          {repeatPreview && <p className="nr-help">{repeatPreview}. Completing it adds the next one.</p>}
+          {repeatPreview && <p className="help-text">{repeatPreview}. Completing it adds the next one.</p>}
           <SubtaskEditor subtasks={subtasks} onChange={setSubtasks} />
         </div>
       </details>
-      <p className="nr-help">Date and time are optional. A date is required for a time or repeat.</p>
-      {error && <p className="nr-error" role="alert">{error}</p>}
-      <div className="nr-form-footer"><button type="button" className="nr-button nr-button-secondary" disabled={busy} onClick={onClose}>Cancel</button>
-        <button type="submit" className="nr-button nr-button-primary" disabled={busy}>Save Reminder</button></div>
+      <p className="help-text">Date and time are optional. A date is required for a time or repeat.</p>
+      {error && <p className="form-error" role="alert">{error}</p>}
+      <div className="form-footer"><button type="button" className="form-button form-button-secondary" disabled={busy} onClick={onClose}>Cancel</button>
+        <button type="submit" className="form-button form-button-primary" disabled={busy}>Save Reminder</button></div>
     </form>
   </FormDialog>;
 }
@@ -218,9 +218,9 @@ export function NotificationSettingsDialog({ onClose, onPermissionChange }) {
       saveNotificationSettings({ ...settings, allDayTime: isValidTime(settings.allDayTime) ? settings.allDayTime : DEFAULT_NOTIFICATION_SETTINGS.allDayTime });
       onClose();
     }}>
-      <p className="nr-help">{PERMISSION_TEXT[permission]}{' '}
+      <p className="help-text">{PERMISSION_TEXT[permission]}{' '}
         {permission === 'default' && <button type="button" className="nr-link" onClick={requestPermission}>Allow notifications</button>}</p>
-      <p className="nr-help">Alerts appear while this app is open in a browser tab. These settings apply to this browser only.</p>
+      <p className="help-text">Alerts appear while this app is open in a browser tab. These settings apply to this browser only.</p>
       <label className="nr-check-label"><input type="checkbox" checked={settings.enabled}
         onChange={(event) => update({ enabled: event.target.checked })} /> Alert me when reminders are due</label>
       <fieldset className="nr-settings-group" disabled={!settings.enabled}>
@@ -233,8 +233,8 @@ export function NotificationSettingsDialog({ onClose, onPermissionChange }) {
         <label className="nr-check-label"><input type="checkbox" checked={settings.inApp}
           onChange={(event) => update({ inApp: event.target.checked })} /> Show alerts inside the app when browser notifications are off</label>
       </fieldset>
-      <div className="nr-form-footer"><button type="button" className="nr-button nr-button-secondary" onClick={onClose}>Cancel</button>
-        <button type="submit" className="nr-button nr-button-primary">Save settings</button></div>
+      <div className="form-footer"><button type="button" className="form-button form-button-secondary" onClick={onClose}>Cancel</button>
+        <button type="submit" className="form-button form-button-primary">Save settings</button></div>
     </form>
   </FormDialog>;
 }
@@ -247,7 +247,7 @@ export function NotificationButtons({ turnOnLabel = 'Turn on notifications' }) {
   const [settingsOpen, setSettingsOpen] = useState(false);
   return <>
     {permission === 'default' && <button type="button" className="secondary-button" title={turnOnLabel} onClick={request}><BellIcon /><span className="button-label">{turnOnLabel}</span></button>}
-    {permission === 'denied' && <span className="nr-help nr-notification-warning">Browser notifications are blocked.{' '}
+    {permission === 'denied' && <span className="help-text nr-notification-warning">Browser notifications are blocked.{' '}
       {!readNotificationSettings().inApp && 'Turn on in-app alerts in Notification settings.'}</span>}
     <button type="button" className="secondary-button nr-icon-only-button" title="Notification settings" onClick={() => setSettingsOpen(true)}><SettingsIcon /><span className="button-label">Notification settings</span></button>
     {settingsOpen && <NotificationSettingsDialog onClose={() => setSettingsOpen(false)} onPermissionChange={setPermission} />}

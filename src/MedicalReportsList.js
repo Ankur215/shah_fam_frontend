@@ -181,7 +181,7 @@ export default function MedicalReportsList({
       </select>}
       <label className="med-date-filter">From<input type="date" value={from} onChange={(event) => setFrom(event.target.value)} /></label>
       <label className="med-date-filter">To<input type="date" value={to} onChange={(event) => setTo(event.target.value)} /></label>
-      <span className="member-count">{visible.length} {visible.length === 1 ? 'report' : 'reports'}</span>
+      <span className="item-count">{visible.length} {visible.length === 1 ? 'report' : 'reports'}</span>
     </div>
     {tidyChanges.length > 0 && onTidy && <p className="med-note">
       {tidyChanges.length} report{tidyChanges.length === 1 ? ' is' : 's are'} titled from the file name or have no category.{' '}

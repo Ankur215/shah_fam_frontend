@@ -63,7 +63,7 @@ export function AiPanel({ enabled, onOpenRecord }) {
   const [mode, setMode] = useState(null);
 
   if (!enabled) {
-    return <section className="tx-panel tx-ai" aria-labelledby="tx-ai-heading">
+    return <section className="card-panel tx-ai" aria-labelledby="tx-ai-heading">
       <h3 id="tx-ai-heading">Ask your memories</h3>
       <p className="tx-help">AI features are not turned on for this family space. An administrator can enable them by adding an
         Anthropic API key to the server settings (ANTHROPIC_API_KEY). Search above still finds anything you’ve written.</p>
@@ -78,7 +78,7 @@ export function AiPanel({ enabled, onOpenRecord }) {
     ask.run(() => travelApi.aiAsk(text.trim()));
   }
 
-  return <section className="tx-panel tx-ai" aria-labelledby="tx-ai-heading">
+  return <section className="card-panel tx-ai" aria-labelledby="tx-ai-heading">
     <h3 id="tx-ai-heading"><span aria-hidden="true">✨</span> Ask your memories</h3>
     <form className="tx-ai-form" onSubmit={submit}>
       <input value={question} maxLength={500} onChange={(event) => setQuestion(event.target.value)}
@@ -109,8 +109,8 @@ export function TripSummaryPanel({ trip, canEdit, onSave }) {
   const summary = useAi();
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState('');
-  return <section className="tx-panel tx-ai tx-no-print" aria-labelledby="tx-ai-trip-heading">
-    <div className="tx-panel-head">
+  return <section className="card-panel tx-ai tx-no-print" aria-labelledby="tx-ai-trip-heading">
+    <div className="card-panel-head">
       <h3 id="tx-ai-trip-heading"><span aria-hidden="true">✨</span> AI trip summary</h3>
       <button type="button" className="secondary-button" disabled={summary.busy}
         onClick={() => summary.run(() => travelApi.aiTripSummary(trip.id))}>

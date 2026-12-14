@@ -7,7 +7,7 @@
 import { useEffect, useState } from 'react';
 import EmptyState from './EmptyState';
 import { IncomeExpenseChart } from './ExpenseCharts';
-import { RankBars } from './TravelCharts';
+import { RankBars } from './Charts';
 import { formatDate } from './dates';
 import { formatMoney } from './money';
 import { BadgeGlyph } from './icons';
@@ -23,7 +23,7 @@ export function PeriodPicker({ period, onChange }) {
         onChange={(event) => event.target.value && onChange({ ...period, from: event.target.value })} /></label>
       <label>To<input type="date" value={period.to} min={period.from}
         onChange={(event) => event.target.value && onChange({ ...period, to: event.target.value })} /></label>
-      <button type="button" className="tx-link-button" onClick={() => onChange({ type: 'month', month: thisMonth() })}>
+      <button type="button" className="link-button" onClick={() => onChange({ type: 'month', month: thisMonth() })}>
         Back to months</button>
     </> : <>
       <button type="button" className="secondary-button exp-step" aria-label="Previous month"
@@ -31,7 +31,7 @@ export function PeriodPicker({ period, onChange }) {
       <strong aria-live="polite">{monthLabel(period.month)}</strong>
       <button type="button" className="secondary-button exp-step" aria-label="Next month"
         onClick={() => onChange({ type: 'month', month: shiftMonth(period.month, 1) })}>›</button>
-      <button type="button" className="tx-link-button" onClick={() => onChange({ type: 'range', ...monthRange(period.month) })}>
+      <button type="button" className="link-button" onClick={() => onChange({ type: 'range', ...monthRange(period.month) })}>
         Custom range</button>
     </>}
   </div>;
@@ -56,7 +56,7 @@ export const periodRange = (period) => (period.type === 'range' ? { from: period
 // serif figure): it opens the matching list, or is a plain figure when it mixes kinds.
 function Card({ label, value, detail, change, glyph, color, tone, onClick }) {
   const body = <>
-    <span className={`charity-summary-icon icon-badge icon-badge-${color}`} aria-hidden="true"><BadgeGlyph glyph={glyph} /></span>
+    <span className={`fin-summary-icon icon-badge icon-badge-${color}`} aria-hidden="true"><BadgeGlyph glyph={glyph} /></span>
     <span className="exp-card-text">
       <span className="summary-label exp-card-label">{label}</span>
       <strong className={`exp-card-value${tone ? ` exp-card-${tone}` : ''}`}>{value}</strong>
@@ -186,10 +186,10 @@ export default function ExpenseDashboard({
     </div>
 
     <div className="exp-grid">
-      <section className="tx-panel exp-wide" aria-label="Earnings, savings and expenses">
+      <section className="card-panel exp-wide" aria-label="Earnings, savings and expenses">
         <IncomeExpenseChart data={data.monthly} formatValue={money} />
       </section>
-      <section className="tx-panel" aria-label="Spending by category">
+      <section className="card-panel" aria-label="Spending by category">
         {data.byCategory.length ? <RankBars title="Spending by category" valueLabel="spent"
           items={data.byCategory.map((row) => ({ ...row, label: `${row.icon ? `${row.icon} ` : ''}${row.name}`,
             value: Number(row.amount), detail: `${row.count} ${row.source === 'gifts' ? (row.count === 1 ? 'gift' : 'gifts')
@@ -199,18 +199,18 @@ export default function ExpenseDashboard({
             : onOpenList({ ...periodFilters, kind: 'expense', categoryId: row.categoryId || '' }))} />
           : <p className="exp-help">No expenses in this period.</p>}
       </section>
-      {budgets.length > 0 ? <section className="tx-panel" aria-labelledby="exp-budgets">
+      {budgets.length > 0 ? <section className="card-panel" aria-labelledby="exp-budgets">
         <h3 id="exp-budgets">Budgets</h3>
         <BudgetList rows={budgets} money={money}
           onOpen={(row) => onOpenList({ ...periodFilters, kind: 'expense', categoryId: row.categoryId })} />
-      </section> : onSetBudgets && <section className="tx-panel exp-budget-hint" aria-labelledby="exp-budgets">
+      </section> : onSetBudgets && <section className="card-panel exp-budget-hint" aria-labelledby="exp-budgets">
         <h3 id="exp-budgets">Budgets</h3>
         <p className="exp-help">{hasBudgets
           ? `No budgets in ${data.currency || 'this currency'}. Each budget counts spending in the currency it is set in.`
           : 'Give a category a monthly budget to see how much of it is left here.'}</p>
         <button type="button" className="secondary-button" onClick={onSetBudgets}>Set budgets in Categories</button>
       </section>}
-      {repeat.length > 0 && onRepeat && <section className="tx-panel" aria-labelledby="exp-repeat">
+      {repeat.length > 0 && onRepeat && <section className="card-panel" aria-labelledby="exp-repeat">
         <h3 id="exp-repeat">Repeat this month</h3>
         <p className="exp-help">Repeating entries you have not added yet this month.</p>
         <RepeatList items={repeat} busyId={repeating} onAdd={async (item) => {
@@ -218,11 +218,11 @@ export default function ExpenseDashboard({
           try { await onRepeat(item); } finally { setRepeating(null); }
         }} />
       </section>}
-      <section className="tx-panel" aria-labelledby="exp-recent">
+      <section className="card-panel" aria-labelledby="exp-recent">
         <h3 id="exp-recent">Recent</h3>
         <MiniList items={data.recent} empty="Nothing recorded in this period." onOpen={(item) => onOpenTransaction(item.id)} />
       </section>
-      {data.upcoming.length > 0 && <section className="tx-panel exp-wide" aria-labelledby="exp-upcoming">
+      {data.upcoming.length > 0 && <section className="card-panel exp-wide" aria-labelledby="exp-upcoming">
         <h3 id="exp-upcoming">Coming up</h3>
         <MiniList items={data.upcoming} onOpen={(item) => onOpenTransaction(item.id)} />
       </section>}

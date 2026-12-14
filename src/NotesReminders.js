@@ -864,7 +864,7 @@ const NotesReminders = forwardRef(function NotesReminders({ startOnFirstTab = fa
       {activeMainView === 'Reminders' && !isTrash && view !== 'Reminder Calendar' && <button type="button" className="primary-button" disabled={!hasLoaded || loading || busy}
         onClick={() => setListEditor({})} title="New reminder list"><AddIcon /><span className="button-label">Reminder List</span></button>}
     </SearchToolbar>
-    {error && <p className="nr-error" role="alert">{error}</p>}
+    {error && <p className="form-error" role="alert">{error}</p>}
     {loadError && ['Notes', 'Reminders'].includes(activeMainView) && <div className="nr-load-error" role="alert">
       <span>{loadError}{hasLoaded && ' Displayed data may be out of date.'}</span>
       <button type="button" className="secondary-button" disabled={refreshing} onClick={retryLoading}>
@@ -877,7 +877,7 @@ const NotesReminders = forwardRef(function NotesReminders({ startOnFirstTab = fa
         onRemindersChange={setBadgeNotebookReminders} />
       : loading ? <p className="nr-empty">Loading notes and reminders...</p> : !hasLoaded ? null : isNoteListView || view === 'Reminders' || searchingReminders ? null
       : view === 'Reminder Calendar' ? <div className="nr-calendar-layout">
-        <section className="members-panel nr-calendar">
+        <section className="content-panel nr-calendar">
           <div className="nr-calendar-header"><button type="button" aria-label="Previous month" onClick={() => changeMonth(-1)}>‹</button>
             <h2>{month.toLocaleDateString(undefined, { month: 'long', year: 'numeric' })}</h2>
             <button type="button" aria-label="Next month" onClick={() => changeMonth(1)}>›</button></div>
@@ -893,14 +893,14 @@ const NotesReminders = forwardRef(function NotesReminders({ startOnFirstTab = fa
             })}
           </div>
         </section>
-        <section className="members-panel nr-section"><div className="panel-heading"><h2>{formatDay(selectedDate)}</h2></div>
+        <section className="content-panel nr-section"><div className="panel-heading"><h2>{formatDay(selectedDate)}</h2></div>
           {calendarList(selectedReminders, searchingCalendar ? 'No matching reminders on this date.' : 'No reminders on this date.')}</section>
-      </div> : <section className="members-panel nr-section"><div className="panel-heading"><h2>Trash</h2></div>
-        <p className="nr-help">Restore an item or permanently delete it.</p>
+      </div> : <section className="content-panel nr-section"><div className="panel-heading"><h2>Trash</h2></div>
+        <p className="help-text">Restore an item or permanently delete it.</p>
         {!trashItems.length ? <EmptyState icon="✓" color="green" title="Trash is empty.">Deleted items stay here until you delete them permanently.</EmptyState>
           : !shownTrash.length ? <EmptyState icon="⌕" title="Nothing in Trash matches your search." /> :
           <div className="nr-list">{shownTrash.map((item) =>
-            <article className="nr-reminder" key={`${item.type}-${item.id}`}><div><h3>{item.title}</h3><span className="nr-help">{item.type === 'note' ? 'Note' : item.type === 'list' ? 'Reminder list and its items' : 'Reminder'}</span></div>
+            <article className="nr-reminder" key={`${item.type}-${item.id}`}><div><h3>{item.title}</h3><span className="help-text">{item.type === 'note' ? 'Note' : item.type === 'list' ? 'Reminder list and its items' : 'Reminder'}</span></div>
               <div className="nr-actions"><button type="button" disabled={busy} onClick={() => restore(item.type, item)}>Restore</button>
                 <ActionIconButton action="delete" label={`Delete ${item.title} permanently`} disabled={busy}
                   onClick={() => permanentlyDelete(item.type, item)} /></div></article>)}</div>}

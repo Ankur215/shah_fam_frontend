@@ -323,7 +323,7 @@ export function ReminderWorkspace({
         {renderSections(sections, currentView.label, smartView === 'all')}
         {!sections.length && <EmptyState icon={activeFilterCount ? '⌕' : currentView.icon} color={activeFilterCount ? 'gray' : SMART_COLORS[smartView]}
           title={activeFilterCount ? 'No reminders match these filters.' : SMART_EMPTY[smartView]} />}
-        {smartView in smartDefaults && !editableLists.length && <p className="nr-help">Create a reminder list to add reminders.</p>}
+        {smartView in smartDefaults && !editableLists.length && <p className="help-text">Create a reminder list to add reminders.</p>}
       </> : selected ? <>
         <div className="nr-note-detail-toolbar">
           <button type="button" className="nr-note-back" onClick={() => setShowDetail(false)}>‹ Lists</button>
@@ -342,7 +342,7 @@ export function ReminderWorkspace({
               selected.access !== 'view' && ['Edit tags', () => onEditMeta(selected, 'tags')],
             ]} />
           </div>
-          {selected.is_owner === false && <p className="nr-help">Shared with you{selected.access === 'view' ? ' (view only)' : ''}.</p>}
+          {selected.is_owner === false && <p className="help-text">Shared with you{selected.access === 'view' ? ' (view only)' : ''}.</p>}
           {sharingList && <ShareDialog module="reminder" itemType="list" item={selected}
             title={`Share ${selected.name}`} onClose={() => setSharingList(false)} />}
         </div>
@@ -386,15 +386,15 @@ export function GroupTagsDialog({ item, field, groupNames, busy, error, onSave, 
         : { tags: [...new Set(value.split(',').map((tag) => tag.trim()).filter(Boolean))] });
     }}>
       {isGroup
-        ? <label>Group <span className="nr-help">(type a new name or choose an existing group)</span>
+        ? <label>Group <span className="help-text">(type a new name or choose an existing group)</span>
           <input list={listId} maxLength={100} value={value} onChange={(event) => setValue(event.target.value)} />
           <datalist id={listId}>{groupNames.map((name) => <option key={name} value={name} />)}</datalist></label>
-        : <label>Tags <span className="nr-help">(separate with commas)</span>
+        : <label>Tags <span className="help-text">(separate with commas)</span>
           <input value={value} placeholder="e.g. parents, weekly" onChange={(event) => setValue(event.target.value)} /></label>}
-      {isGroup && <p className="nr-help">Leave empty to move the list to Ungrouped.</p>}
-      {error && <p className="nr-error" role="alert">{error}</p>}
-      <div className="nr-form-footer"><button type="button" className="nr-button nr-button-secondary" disabled={busy} onClick={onClose}>Cancel</button>
-        <button type="submit" className="nr-button nr-button-primary" disabled={busy}>Save</button></div>
+      {isGroup && <p className="help-text">Leave empty to move the list to Ungrouped.</p>}
+      {error && <p className="form-error" role="alert">{error}</p>}
+      <div className="form-footer"><button type="button" className="form-button form-button-secondary" disabled={busy} onClick={onClose}>Cancel</button>
+        <button type="submit" className="form-button form-button-primary" disabled={busy}>Save</button></div>
     </form>
   </FormDialog>;
 }
@@ -407,8 +407,8 @@ function MoveReminderDialog({ item, lists, busy, onSave, onClose }) {
       <label>List<select value={listId} onChange={(event) => setListId(Number(event.target.value))}>
         {lists.map((list) => <option key={list.id} value={list.id}>{list.name}</option>)}
       </select></label>
-      <div className="nr-form-footer"><button type="button" className="nr-button nr-button-secondary" disabled={busy} onClick={onClose}>Cancel</button>
-        <button type="submit" className="nr-button nr-button-primary" disabled={busy}>Move</button></div>
+      <div className="form-footer"><button type="button" className="form-button form-button-secondary" disabled={busy} onClick={onClose}>Cancel</button>
+        <button type="submit" className="form-button form-button-primary" disabled={busy}>Move</button></div>
     </form>
   </FormDialog>;
 }
@@ -430,9 +430,9 @@ export function ReminderListEditor({ list, busy, error, onSave, onClose }) {
             onChange={() => setColor(value)} aria-label={value} />
         </label>)}
       </fieldset>
-      {error && <p className="nr-error" role="alert">{error}</p>}
-      <div className="nr-form-footer"><button type="button" className="nr-button nr-button-secondary" disabled={busy} onClick={onClose}>Cancel</button>
-        <button type="submit" className="nr-button nr-button-primary" disabled={busy}>Save list</button></div>
+      {error && <p className="form-error" role="alert">{error}</p>}
+      <div className="form-footer"><button type="button" className="form-button form-button-secondary" disabled={busy} onClick={onClose}>Cancel</button>
+        <button type="submit" className="form-button form-button-primary" disabled={busy}>Save list</button></div>
     </form>
   </FormDialog>;
 }

@@ -102,7 +102,7 @@ test('keeps new note and reminder actions below the tabs across views', async ()
   global.fetch = jest.fn(() => Promise.resolve(response([])));
   const { container } = render(<NotesReminders />);
   await waitForLoad();
-  const toolbar = container.querySelector('.nr-search-toolbar');
+  const toolbar = container.querySelector('.search-toolbar');
   expect(screen.getByRole('heading', { name: 'Daily Planner', level: 1 }))
     .toHaveClass('visually-hidden');
   fireEvent.click(mainTab('Reminders'));

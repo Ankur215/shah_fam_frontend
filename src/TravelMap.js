@@ -231,7 +231,7 @@ export default function TravelMap({ refreshKey, onOpenTrip, onOpenRestaurant }) 
   const counts = data.markers.reduce((result, marker) => ({ ...result, [marker.type]: (result[marker.type] || 0) + 1 }), {});
 
   return <div className="tx-map-page">
-    <section className="tx-panel" aria-labelledby="tx-map-summary">
+    <section className="card-panel" aria-labelledby="tx-map-summary">
       <h3 id="tx-map-summary">Your exploration so far</h3>
       <div className="tx-mini-stats">
         <div><strong>{data.countries.length}</strong><span>countries</span></div>

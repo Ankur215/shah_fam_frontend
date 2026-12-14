@@ -41,7 +41,7 @@
   outline-offset: 2px;
 }
 
-.med-disclaimer, .med-shared-banner {
+.med-disclaimer, .shared-banner {
   margin: 0;
   padding: 9px 12px;
   border-radius: 8px;
@@ -50,9 +50,9 @@
   font-size: 13px;
   line-height: 1.5;
 }
-.med-shared-banner { border: 1px solid #d9e3f3; background: #f3f7fd; color: #3e5577; }
+.shared-banner { border: 1px solid #d9e3f3; background: #f3f7fd; color: #3e5577; }
 
-/* Panels match .members-panel used by Family and Gifts. */
+/* Panels match .content-panel used by Family and Gifts. */
 .med-panel {
   padding: 22px 23px;
   border: 1px solid var(--family-border);
@@ -92,7 +92,6 @@
   cursor: pointer;
 }
 .med-danger-link { color: #a3402c; }
-.med-danger-button { border-color: #a3402c !important; background: #a3402c !important; }
 
 /* Badges and statuses */
 .med-badge {
@@ -432,7 +431,6 @@
 .med-category-list li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; padding: 6px 0; border-bottom: 1px solid var(--family-border); font-size: 13px; }
 .med-inline-form { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .med-inline-form input { flex: 1 1 160px; }
-.med-confirm-text p { margin: 0; font-size: 13px; line-height: 1.6; }
 
 @media (max-width: 1000px) {
   .med-overview-grid { grid-template-columns: 1fr; }

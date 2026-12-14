@@ -177,10 +177,10 @@ function ImportantDates({ members, canEdit, searchRequest }) {
             : 'No upcoming milestones'}
       />
     </div>
-    <section className="family-list-section important-dates" aria-labelledby="important-dates-heading">
+    <section className="list-section important-dates" aria-labelledby="important-dates-heading">
       <h2 id="important-dates-heading" className="visually-hidden">Milestones</h2>
-      <div className="members-panel nr-search-panel family-list-toolbar">
-        <div className="member-toolbar nr-search-toolbar">
+      <div className="content-panel search-panel list-toolbar">
+        <div className="panel-toolbar search-toolbar">
           <label className="search-box">
             <span className="search-icon" aria-hidden="true">⌕</span>
             <span className="visually-hidden">Search milestones</span>
@@ -191,8 +191,8 @@ function ImportantDates({ members, canEdit, searchRequest }) {
               onChange={(event) => setSearch(event.target.value)}
             />
           </label>
-          <div className="nr-search-actions">
-            <span className="member-count">
+          <div className="search-actions">
+            <span className="item-count">
               {filteredEvents.length} {filteredEvents.length === 1 ? 'milestone' : 'milestones'}
             </span>
             {canEdit && <button aria-label="Add milestone" className="primary-button" type="button" disabled={busy} onClick={() => {
@@ -202,23 +202,23 @@ function ImportantDates({ members, canEdit, searchRequest }) {
           </div>
         </div>
       </div>
-      <div className="members-panel">
-      {!canEdit && <p className="family-readonly-note">Milestones are read-only.</p>}
+      <div className="content-panel">
+      {!canEdit && <p className="readonly-note">Milestones are read-only.</p>}
       {error && <div className="error-message" role="alert">
         <span>{error}</span>
         <button className="retry-button" type="button" onClick={() => setAttempt((value) => value + 1)}>Reload</button>
       </div>}
       {loading ? <div role="status"><EmptyState icon="⚑" color="purple" title="Loading milestones…" /></div>
-        : filteredEvents.length ? <div className="important-date-list">
+        : filteredEvents.length ? <div className="household-list">
           {filteredEvents.map((item) => {
             const member = members.find((person) => person.id === item.familyMemberId);
             const memberName = item.memberName || (member && memberFullName(member));
             const ownerIndex = ownedEvents.findIndex((date) => date.id === item.id);
             const elapsed = formatElapsedYears(item.date, 'ago', new Date(now));
-            return <article className="important-date-row" key={item.id}>
-              <span className="important-date-icon icon-badge icon-badge-purple" aria-hidden="true">⚑</span>
-              <div className="important-date-details">
-                <div className="important-date-label">
+            return <article className="household-row" key={item.id}>
+              <span className="household-row-icon icon-badge icon-badge-purple" aria-hidden="true">⚑</span>
+              <div className="household-row-details">
+                <div className="household-row-label">
                   <strong className="important-date-title">{item.title}</strong>
                   <span>{item.repeatYearly ? 'Yearly' : 'One-time'}
                     {memberName && ` · ${memberName}${item.memberArchived ? ' (archived)' : ''}`}
@@ -226,15 +226,15 @@ function ImportantDates({ members, canEdit, searchRequest }) {
                   </span>
                   {item.legacyVisibility && item.isOwner && <span>Existing family visibility</span>}
                 </div>
-                <div className="important-date-when">
+                <div className="household-row-when">
                   <strong>{displayDate(item.date)}</strong>
                   {elapsed && <span className="elapsed-years">{elapsed}</span>}
                 </div>
               </div>
-              {canEdit && (item.isOwner || item.access === 'edit') && <div className="member-actions">
+              {canEdit && (item.isOwner || item.access === 'edit') && <div className="row-actions">
                 {item.isOwner && <>
-                <button className="member-move-button" type="button" disabled={busy || loadError || Boolean(query) || ownerIndex === 0} title={query ? 'Clear search to reorder your milestones' : 'Move up'} aria-label={`Move ${item.title} up`} onClick={() => moveDate(ownerIndex, -1)}>↑</button>
-                <button className="member-move-button" type="button" disabled={busy || loadError || Boolean(query) || ownerIndex === ownedEvents.length - 1} title={query ? 'Clear search to reorder your milestones' : 'Move down'} aria-label={`Move ${item.title} down`} onClick={() => moveDate(ownerIndex, 1)}>↓</button>
+                <button className="move-button" type="button" disabled={busy || loadError || Boolean(query) || ownerIndex === 0} title={query ? 'Clear search to reorder your milestones' : 'Move up'} aria-label={`Move ${item.title} up`} onClick={() => moveDate(ownerIndex, -1)}>↑</button>
+                <button className="move-button" type="button" disabled={busy || loadError || Boolean(query) || ownerIndex === ownedEvents.length - 1} title={query ? 'Clear search to reorder your milestones' : 'Move down'} aria-label={`Move ${item.title} down`} onClick={() => moveDate(ownerIndex, 1)}>↓</button>
                 <ActionIconButton action="share" label={`Share ${item.title}`} disabled={busy} onClick={() => setSharing(item)} />
                 </>}
                 <ActionIconButton action="edit" label={`Edit ${item.title}`} disabled={busy} onClick={() => { setFormError(''); setEditing(item); }} />

@@ -173,18 +173,18 @@ export default function Subscriptions({ canEdit = true, searchRequest }) {
     .filter(Boolean).join(' ').toLowerCase().includes(query)) : ordered;
   const monthlyTotal = formatTotals(monthlyAmounts(shown));
 
-  return <section className="family-list-section important-dates subscriptions" aria-labelledby="subscriptions-heading">
+  return <section className="list-section important-dates subscriptions" aria-labelledby="subscriptions-heading">
     <h2 id="subscriptions-heading" className="visually-hidden">{SUBSCRIPTIONS_TAB.label}</h2>
-    <div className="members-panel nr-search-panel family-list-toolbar">
-      <div className="member-toolbar nr-search-toolbar">
+    <div className="content-panel search-panel list-toolbar">
+      <div className="panel-toolbar search-toolbar">
         <label className="search-box">
           <span className="search-icon" aria-hidden="true">⌕</span>
           <span className="visually-hidden">Search subscriptions</span>
           <input type="search" placeholder="Search by name, category, plan, or login..." value={search}
             onChange={(event) => setSearch(event.target.value)} />
         </label>
-        <div className="nr-search-actions">
-          <span className="member-count">{shown.length} {shown.length === 1 ? 'subscription' : 'subscriptions'}
+        <div className="search-actions">
+          <span className="item-count">{shown.length} {shown.length === 1 ? 'subscription' : 'subscriptions'}
             {monthlyTotal && <> · about {monthlyTotal} a month</>}</span>
           {canEdit && <button aria-label="Add subscription" className="primary-button" type="button" disabled={busy} onClick={() => {
             setFormError('');
@@ -193,33 +193,33 @@ export default function Subscriptions({ canEdit = true, searchRequest }) {
         </div>
       </div>
     </div>
-    <div className="members-panel">
-      {!canEdit && <p className="family-readonly-note">Subscriptions are read-only.</p>}
+    <div className="content-panel">
+      {!canEdit && <p className="readonly-note">Subscriptions are read-only.</p>}
       {error && <div className="error-message" role="alert">
         <span>{error}</span>
         <button className="retry-button" type="button" onClick={() => setAttempt((value) => value + 1)}>Reload</button>
       </div>}
       {loading ? <div role="status"><EmptyState icon={SUBSCRIPTIONS_TAB.icon} color={SUBSCRIPTIONS_TAB.color} title="Loading subscriptions…" /></div>
-        : shown.length ? <div className="important-date-list">
+        : shown.length ? <div className="household-list">
           {shown.map((item) => {
             const soon = item.next && (utcDate(item.next) - utcDate(today)) / DAY <= RENEWS_SOON_DAYS;
-            return <article className="important-date-row subscription-row" key={item.id}>
-              <span className={`important-date-icon icon-badge icon-badge-${SUBSCRIPTIONS_TAB.color}`} aria-hidden="true"><BadgeGlyph glyph={SUBSCRIPTIONS_TAB.icon} /></span>
-              <div className="important-date-details">
-                <div className="important-date-label">
+            return <article className="household-row subscription-row" key={item.id}>
+              <span className={`household-row-icon icon-badge icon-badge-${SUBSCRIPTIONS_TAB.color}`} aria-hidden="true"><BadgeGlyph glyph={SUBSCRIPTIONS_TAB.icon} /></span>
+              <div className="household-row-details">
+                <div className="household-row-label">
                   <strong className="important-date-title">{item.name}</strong>
                   <span>{[item.category, item.plan, !item.isOwner && 'Shared with you'].filter(Boolean).join(' · ')}</span>
                   {item.login && <span className="subscription-login">Sign in as <strong>{item.login}</strong></span>}
-                  {item.notes && <span className="contact-notes">{item.notes}</span>}
+                  {item.notes && <span className="household-row-notes">{item.notes}</span>}
                 </div>
-                <div className="important-date-when subscription-billing">
+                <div className="household-row-when subscription-billing">
                   {item.amount !== '' && <strong>{formatMoney(item.amount, item.currency)} / {cycleOf(item.billingCycle).per}</strong>}
                   {item.next && <span className={soon ? 'subscription-renews-soon' : undefined}>{renewalText(item.next, today)}</span>}
                   {item.website && <a href={item.website} target="_blank" rel="noopener noreferrer"
                     aria-label={`Open ${item.name} website`}>Open site ↗</a>}
                 </div>
               </div>
-              {canEdit && (item.isOwner || item.access === 'edit') && <div className="member-actions">
+              {canEdit && (item.isOwner || item.access === 'edit') && <div className="row-actions">
                 {item.isOwner && <ActionIconButton action="share" label={`Share ${item.name}`} disabled={busy} onClick={() => setSharing(item)} />}
                 <ActionIconButton action="edit" label={`Edit ${item.name}`} disabled={busy} onClick={() => { setFormError(''); setEditing(item); }} />
                 {item.isOwner && <ActionIconButton action="delete" label={`Delete ${item.name}`} disabled={busy} onClick={() => remove(item)} />}

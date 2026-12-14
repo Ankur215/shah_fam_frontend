@@ -139,60 +139,60 @@ export default function TransactionList({
   const badge = KIND_BADGES[kind];
   const isSearching = active.length > 0 || Boolean(filters.q);
 
-  return <section className="exp-transactions giving-list-section" aria-labelledby="exp-transactions-heading">
+  return <section className="exp-transactions fin-list-section" aria-labelledby="exp-transactions-heading">
     <h2 id="exp-transactions-heading" className="visually-hidden">{meta.plural}</h2>
 
     {/* The same summary cards as Gifts and Charity. */}
-    {result && view !== 'calendar' && <div className="charity-summary exp-summary" role="group" aria-label={`${meta.plural} summary`}>
+    {result && view !== 'calendar' && <div className="fin-summary exp-summary" role="group" aria-label={`${meta.plural} summary`}>
       <div>
-        <span className={`charity-summary-icon icon-badge icon-badge-${badge.color}`} aria-hidden="true"><BadgeGlyph glyph={badge.glyph} /></span>
+        <span className={`fin-summary-icon icon-badge icon-badge-${badge.color}`} aria-hidden="true"><BadgeGlyph glyph={badge.glyph} /></span>
         <div>
           <span className="summary-label">{meta.plural.toUpperCase()}{filters.q ? ' · ALL DATES' : isSearching ? ' (FILTERED)' : ''}</span>
           <strong>{total}</strong>
         </div>
       </div>
       <div>
-        <span className="charity-summary-icon icon-badge icon-badge-amber" aria-hidden="true">✦</span>
+        <span className="fin-summary-icon icon-badge icon-badge-amber" aria-hidden="true">✦</span>
         <div>
           <span className="summary-label">{meta.total.toUpperCase()}</span>
-          <strong className={`exp-amount-${kind}${totals.length ? '' : ' giving-summary-empty'}`}>
+          <strong className={`exp-amount-${kind}${totals.length ? '' : ' fin-summary-empty'}`}>
             {totalsText(result.totals, kind) || 'No amounts yet'}</strong>
         </div>
       </div>
       <div>
-        <span className="charity-summary-icon icon-badge icon-badge-slate" aria-hidden="true">▲</span>
+        <span className="fin-summary-icon icon-badge icon-badge-slate" aria-hidden="true">▲</span>
         <div>
           <span className="summary-label">LARGEST</span>
-          <strong className={largest ? undefined : 'giving-summary-empty'}>{largest || (largestEntries.length > 1 ? 'Several currencies' : '—')}</strong>
+          <strong className={largest ? undefined : 'fin-summary-empty'}>{largest || (largestEntries.length > 1 ? 'Several currencies' : '—')}</strong>
         </div>
       </div>
     </div>}
 
-    <div className="members-panel nr-search-panel giving-list-toolbar">
-      <div className="member-toolbar nr-search-toolbar giving-toolbar">
+    <div className="content-panel search-panel fin-list-toolbar">
+      <div className="panel-toolbar search-toolbar fin-toolbar">
         <label className="search-box">
           <span className="search-icon" aria-hidden="true">⌕</span>
           <span className="visually-hidden">Search {plural}</span>
           <input type="search" placeholder={`Search ${plural}…`} value={search}
             onChange={(event) => setSearch(event.target.value)} />
         </label>
-        <div className="giving-filters">
-          <div className="giving-chips" role="group" aria-label="View">
+        <div className="fin-filters">
+          <div className="fin-chips" role="group" aria-label="View">
             {VIEWS.map(([value, label]) => <button key={value} type="button" aria-pressed={view === value}
-              className={`giving-chip${view === value ? ' giving-chip-active' : ''}`} onClick={() => onViewChange(value)}>{label}</button>)}
+              className={`fin-chip${view === value ? ' fin-chip-active' : ''}`} onClick={() => onViewChange(value)}>{label}</button>)}
           </div>
-          <select className="giving-select" aria-label="Category" value={filters.categoryId || ''}
+          <select className="fin-select" aria-label="Category" value={filters.categoryId || ''}
             onChange={(event) => set('categoryId', event.target.value)}>
             <option value="">All categories</option>
             {kindCategories.map((row) => <option key={row.id} value={row.id}>{row.name}</option>)}
           </select>
-          {view !== 'calendar' && <select className="giving-select" aria-label="Sort" value={sort}
+          {view !== 'calendar' && <select className="fin-select" aria-label="Sort" value={sort}
             onChange={(event) => onSortChange(event.target.value)}>
             {Object.entries(SORT_LABELS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
           </select>}
         </div>
-        <div className="nr-search-actions">
-          {result && <span className="member-count">{total} {total === 1 ? meta.label.toLowerCase() : plural}</span>}
+        <div className="search-actions">
+          {result && <span className="item-count">{total} {total === 1 ? meta.label.toLowerCase() : plural}</span>}
           <button className="secondary-button" type="button" aria-label={`Export ${plural} as CSV`}
             disabled={!items.length || exporting} onClick={exportCsv}>
             <DownloadIcon />{exporting ? 'Exporting…' : 'Export'}
@@ -225,14 +225,14 @@ export default function TransactionList({
     {active.length > 0 && <ul className="exp-chips" aria-label="Active filters">
       {active.map(([name, value]) => <li key={name}>{FILTER_LABELS[name]}: {describe(name, value)}
         <button type="button" aria-label={`Remove ${FILTER_LABELS[name]} filter`} onClick={() => set(name, '')}>×</button></li>)}
-      <li><button type="button" className="tx-link-button" onClick={() => { setSearch(''); onFiltersChange({}); }}>Clear all</button></li>
+      <li><button type="button" className="link-button" onClick={() => { setSearch(''); onFiltersChange({}); }}>Clear all</button></li>
     </ul>}
     </div>
 
     {error && <div className="error-message" role="alert"><span>{error}</span>
       <button type="button" className="retry-button" onClick={() => setAttempt((value) => value + 1)}>Reload</button></div>}
 
-    <div className="members-panel giving-list-panel">
+    <div className="content-panel fin-list-panel">
     {!result && loading ? <div className="exp-skeleton exp-skeleton-rows" role="status" aria-label="Loading transactions">
       {Array.from({ length: 5 }, (_, index) => <span key={index} />)}</div>
       : view === 'calendar' ? <CalendarView kind={kind} month={calendarMonth}
@@ -242,7 +242,7 @@ export default function TransactionList({
           onPick={(group) => { onFiltersChange({ ...filters, categoryId: group.categoryId || '' }); onViewChange('list'); }} />
           : items.length ? <>
             {/* Record cards, as in Charity. */}
-            <div className="charity-record-list exp-record-list" role="list" aria-label={meta.plural}>
+            <div className="fin-record-list exp-record-list" role="list" aria-label={meta.plural}>
               {items.map((item) => <TransactionEntry key={item.id} item={item} kind={kind} meta={meta}
                 onOpen={onOpen} onEdit={onEdit} onDelete={onDelete} onShare={onShare} />)}
             </div>
@@ -264,28 +264,28 @@ const VISIBILITY = { personal: 'Private', family: 'Family visibility', members: 
 function TransactionEntry({ item, kind, meta, onOpen, onEdit, onDelete, onShare }) {
   const badge = KIND_BADGES[kind];
   const category = [item.category, item.subcategory].filter(Boolean).join(' › ');
-  return <article className="charity-record exp-record" role="listitem">
+  return <article className="fin-record exp-record" role="listitem">
     {/* A category's own symbol sits on a plain circle; without one, the kind's coloured badge. */}
-    {item.categoryIcon ? <span className="gift-record-icon exp-record-icon" aria-hidden="true">{item.categoryIcon}</span>
-      : <span className={`charity-record-icon icon-badge icon-badge-${badge.color}`} aria-hidden="true"><BadgeGlyph glyph={badge.glyph} /></span>}
-    <div className="charity-record-body">
-      <header className="charity-record-top">
+    {item.categoryIcon ? <span className="fin-record-emoji exp-record-icon" aria-hidden="true">{item.categoryIcon}</span>
+      : <span className={`fin-record-icon icon-badge icon-badge-${badge.color}`} aria-hidden="true"><BadgeGlyph glyph={badge.glyph} /></span>}
+    <div className="fin-record-body">
+      <header className="fin-record-top">
         <div>
-          <h3 className="charity-record-organization">
-            <button type="button" className="tx-title-button" onClick={() => onOpen(item.id)}>{item.title}</button>
+          <h3 className="fin-record-title">
+            <button type="button" className="title-button" onClick={() => onOpen(item.id)}>{item.title}</button>
             {item.isFavorite && <span className="exp-badge" title="Favorite">★</span>}
             {item.receipt && <span className="exp-badge" title="Has a receipt">🧾</span>}
           </h3>
-          <div className="charity-record-meta">
+          <div className="fin-record-meta">
             <time dateTime={item.date}>{formatDate(item.date)}</time>
-            {category && <span className="charity-record-type">{category}</span>}
+            {category && <span className="fin-record-type">{category}</span>}
             {/* Only what needs attention; everything else is in the details. */}
             {item.status === 'pending' && <span className="exp-status exp-status-pending">{kind === 'saving' ? 'Planned' : 'Pending'}</span>}
             {item.reimbursement === 'pending' && <span className="exp-status exp-status-pending">To reimburse</span>}
-            <span className="giving-visibility-tag">{item.isOwner ? VISIBILITY[item.scope] || 'Private' : 'Shared with you'}</span>
+            <span className="fin-visibility-tag">{item.isOwner ? VISIBILITY[item.scope] || 'Private' : 'Shared with you'}</span>
           </div>
         </div>
-        <div className="charity-record-actions">
+        <div className="fin-record-actions">
           <strong className={`exp-record-amount exp-amount-${item.kind}`}>{meta.sign}{formatMoney(item.amount, item.currency)}</strong>
           {item.isOwner && <ActionIconButton action="share" label={`Share ${item.title}`} onClick={() => onShare(item)} />}
           {item.access === 'edit' && <ActionIconButton action="edit" label={`Edit ${item.title}`} onClick={() => onEdit(item)} />}
@@ -347,7 +347,7 @@ function CategoryView({ kind, groups, onPick }) {
     <ul>{rows.map((row) => <li key={`${row.categoryId}-${row.currency}`}>
       <button type="button" onClick={() => onPick(row)}>
         <span>{row.icon && <span aria-hidden="true">{row.icon} </span>}{row.name}</span>
-        <span className="tx-rank-bar" aria-hidden="true"><span style={{ width: `${(Number(row.amount) / largest) * 100}%` }} /></span>
+        <span className="chart-rank-bar" aria-hidden="true"><span style={{ width: `${(Number(row.amount) / largest) * 100}%` }} /></span>
         <strong className={`exp-amount-${kind}`}>{formatMoney(row.amount, row.currency)}</strong>
         <small>{row.count} {row.count === 1 ? KINDS[kind].label.toLowerCase() : KINDS[kind].plural.toLowerCase()}</small>
       </button>

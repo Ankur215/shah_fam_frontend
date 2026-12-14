@@ -179,22 +179,22 @@
   gap: 8px;
 }
 
-.charity-record-list {
+.fin-record-list {
   display: grid;
 }
 
-.charity-record {
+.fin-record {
   min-width: 0;
   padding: 16px 0;
   border-bottom: 1px solid var(--family-border);
   background: #fff;
 }
 
-.charity-record:last-child {
+.fin-record:last-child {
   border-bottom: 0;
 }
 
-.charity-record-top {
+.fin-record-top {
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
@@ -203,7 +203,7 @@
   margin-bottom: 9px;
 }
 
-.charity-record-top > div:first-child {
+.fin-record-top > div:first-child {
   display: flex;
   min-width: 0;
   align-items: center;
@@ -211,12 +211,12 @@
   gap: 6px 9px;
 }
 
-.charity-record time {
+.fin-record time {
   color: #66706a;
   font-size: 11px;
 }
 
-.charity-record-type {
+.fin-record-type {
   padding: 3px 7px;
   border-radius: 12px;
   background: var(--family-tint);
@@ -224,7 +224,7 @@
   font-size: 11px;
 }
 
-.charity-record-actions {
+.fin-record-actions {
   display: flex;
   flex: 0 0 auto;
   align-items: center;
@@ -258,7 +258,7 @@
   opacity: 0.6;
 }
 
-.charity-record-organization {
+.fin-record-title {
   margin: 0 0 5px;
   color: #3e4d42;
   font-size: 15px;

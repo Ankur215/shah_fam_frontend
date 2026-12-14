@@ -180,11 +180,11 @@ export const NoteEditor = forwardRef(function NoteEditor({ note, groupNames, onS
 
   const titleField = <label>Title<input placeholder="Note title" maxLength={255} value={title}
     onChange={(event) => update('title', event.target.value)} /></label>;
-  const groupField = <><label>Group <span className="nr-help">(choose an existing group or enter a new name)</span>
+  const groupField = <><label>Group <span className="help-text">(choose an existing group or enter a new name)</span>
     <input list={groupOptionsId} placeholder="e.g. Family plans" maxLength={100} value={groupName}
       onChange={(event) => update('groupName', event.target.value)} /></label>
     <datalist id={groupOptionsId}>{groupNames.map((name) => <option key={name} value={name} />)}</datalist></>;
-  const tagsField = <label>Tags <span className="nr-help">(comma-separated, e.g. #work, #ideas)</span>
+  const tagsField = <label>Tags <span className="help-text">(comma-separated, e.g. #work, #ideas)</span>
     <input placeholder="Tags (comma-separated)" value={tags} onChange={(event) => update('tags', event.target.value)} /></label>;
 
   const form = <form className={`nr-form${inline ? ' nr-inline-editor' : ''}`} onSubmit={(event) => event.preventDefault()}>
@@ -200,13 +200,13 @@ export const NoteEditor = forwardRef(function NoteEditor({ note, groupNames, onS
           }
         }} /> : titleField}
       {!inline && <label htmlFor={contentId}>Note</label>}
-      {invalidContent && <p className="nr-error" role="alert">This note has an invalid saved format and cannot be edited.</p>}
+      {invalidContent && <p className="form-error" role="alert">This note has an invalid saved format and cannot be edited.</p>}
       <EditorContent editor={editor} className="nr-rich-editor" />
       {!inline && <>{groupField}{tagsField}</>}
-      {(!inline || status !== 'Saved') && <div className="nr-form-footer"><span role="status">{status}</span>
-        {error && !error.startsWith('Saved,') && <button className="nr-button nr-button-secondary" type="button" onClick={flush}>Retry saving</button>}
+      {(!inline || status !== 'Saved') && <div className="form-footer"><span role="status">{status}</span>
+        {error && !error.startsWith('Saved,') && <button className="form-button form-button-secondary" type="button" onClick={flush}>Retry saving</button>}
       </div>}
-      {error && <p className="nr-error" role="alert">{error.startsWith('Saved,') ? error : `Failed to save note: ${error}`}</p>}
+      {error && <p className="form-error" role="alert">{error.startsWith('Saved,') ? error : `Failed to save note: ${error}`}</p>}
     </form>;
   return inline ? <>{form}{metadataEdit && <FormDialog
     title={metadataEdit === 'title' ? 'Rename note' : metadataEdit === 'groupName' ? 'Add or edit group' : 'Add or edit tags'}
@@ -215,10 +215,10 @@ export const NoteEditor = forwardRef(function NoteEditor({ note, groupNames, onS
       <fieldset className="nr-note-editor-fields" disabled={closingMetadata}>
         {metadataEdit === 'title' ? titleField : metadataEdit === 'groupName' ? groupField : tagsField}
       </fieldset>
-      <div className="nr-form-footer"><span role="status">{status}</span>
-        <button className="nr-button nr-button-primary" type="submit" disabled={closingMetadata}>Done</button>
+      <div className="form-footer"><span role="status">{status}</span>
+        <button className="form-button form-button-primary" type="submit" disabled={closingMetadata}>Done</button>
       </div>
-      {error && <p className="nr-error" role="alert">{error.startsWith('Saved,') ? error : `Failed to save note: ${error}`}</p>}
+      {error && <p className="form-error" role="alert">{error.startsWith('Saved,') ? error : `Failed to save note: ${error}`}</p>}
     </form>
   </FormDialog>}</> : <FormDialog title={note.id ? 'Edit note' : 'New note'} description="Changes save automatically after a short pause." onClose={finish}>{form}</FormDialog>;
 });
@@ -435,7 +435,7 @@ export function NoteFormatting({ editor, disabled }) {
         }}>Remove link</button>
       </>}
       <button type="button" onClick={closeLinkEditor}>Cancel</button>
-      {linkError && <p className="nr-error" role="alert">{linkError}</p>}
+      {linkError && <p className="form-error" role="alert">{linkError}</p>}
     </div>}
   </div>;
 }

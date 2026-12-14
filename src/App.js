@@ -909,10 +909,10 @@ function App() {
             <UpcomingCelebration members={members} />
           </div>
 
-          <section className="family-list-section" aria-labelledby="members-heading">
+          <section className="list-section" aria-labelledby="members-heading">
             <h2 id="members-heading" className="visually-hidden">Your people</h2>
-            <div className="members-panel nr-search-panel family-list-toolbar">
-              <div className="member-toolbar nr-search-toolbar">
+            <div className="content-panel search-panel list-toolbar">
+              <div className="panel-toolbar search-toolbar">
                 <label className="search-box">
                   <span className="search-icon" aria-hidden="true">⌕</span>
                   <span className="visually-hidden">Search family members</span>
@@ -924,9 +924,9 @@ function App() {
                   />
                   <kbd>⌘ K</kbd>
                 </label>
-                <div className="nr-search-actions">
+                <div className="search-actions">
                   {members.length > 1 && <PerspectivePicker members={members} meId={meId} onChange={setMeId} />}
-                  <span className="member-count">
+                  <span className="item-count">
                     {filteredMembers.length} {filteredMembers.length === 1 ? 'person' : 'people'}
                   </span>
                   {authUser.role === 'super_admin' && <button aria-label="Add family member"
@@ -941,9 +941,9 @@ function App() {
               </div>
             </div>
 
-            <div className="members-panel">
+            <div className="content-panel">
             {authUser.role !== 'super_admin' && (
-              <p className="family-readonly-note">
+              <p className="readonly-note">
                 Only a super administrator can change family information.
               </p>
             )}
@@ -1061,9 +1061,9 @@ function App() {
                       <span className="detail-label">CONTACT</span>
                       <span>{member.phone || member.email || '—'}</span>
                     </div>
-                    {authUser.role === 'super_admin' && <div className="member-actions">
+                    {authUser.role === 'super_admin' && <div className="row-actions">
                       <button
-                        className="member-move-button"
+                        className="move-button"
                         type="button"
                         aria-label={`Move ${memberFullName(member)} up`}
                         title={search.trim() ? 'Clear search to reorder the full list' : 'Move up'}
@@ -1075,7 +1075,7 @@ function App() {
                         ↑
                       </button>
                       <button
-                        className="member-move-button"
+                        className="move-button"
                         type="button"
                         aria-label={`Move ${memberFullName(member)} down`}
                         title={

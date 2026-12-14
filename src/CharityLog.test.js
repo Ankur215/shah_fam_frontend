@@ -52,7 +52,7 @@ test('loads and shows every charity record newest first', async () => {
   expect(container.querySelector('.charity-record-notes')).toHaveTextContent(
     'Helped serve families'
   );
-  expect(container.querySelector('.charity-summary')).toHaveTextContent('2.5');
+  expect(container.querySelector('.fin-summary')).toHaveTextContent('2.5');
   expect(global.fetch).toHaveBeenCalledWith('/api/charity-records');
 });
 
@@ -173,19 +173,19 @@ test('saves a charity record with amount, activity, and notes in order', async (
       (activity) => activity.textContent
     )
   ).toEqual(['Packed meal boxes', 'Provided supplies']);
-  const first = container.querySelector('.charity-record');
+  const first = container.querySelector('.fin-record');
   expect(first.querySelector('.charity-record-metrics')).toHaveTextContent('$25.50');
   expect(first.querySelector('.charity-record-notes')).toHaveTextContent('Family volunteer day');
   // The work-type icon sits beside the details.
   // Volunteering: a drawn people icon on its blue badge, not a colour emoji.
-  const icon = first.querySelector('.charity-record-icon');
+  const icon = first.querySelector('.fin-record-icon');
   expect(icon).toHaveClass('icon-badge-blue');
   expect(icon.querySelector('svg')).not.toBeNull();
   expect(icon).not.toHaveTextContent('🤝');
   expect(
-    [...first.querySelector('.charity-record-body').children].map((element) => element.className)
+    [...first.querySelector('.fin-record-body').children].map((element) => element.className)
   ).toEqual([
-    'charity-record-top',
+    'fin-record-top',
     'charity-record-activity',
     'charity-record-metrics',
     'charity-record-notes',
@@ -374,7 +374,7 @@ test('filters charity by year and work type with matching totals', async () => {
   ]));
   const { container } = render(<CharityLog />);
   await screen.findByText('Red Cross');
-  const summary = container.querySelector('.charity-summary');
+  const summary = container.querySelector('.fin-summary');
   expect(summary).toHaveTextContent('$250.00');
 
   fireEvent.change(screen.getByRole('combobox', { name: 'Filter by year' }), { target: { value: '2026' } });

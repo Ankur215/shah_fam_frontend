@@ -74,13 +74,13 @@ export default function HabitDashboard({ habits, today, vacations, busy, query =
   const dayTitle = day === today ? 'Today' : formatHabitDay(day);
 
   return <div className="habit-dashboard">
-    <section className="members-panel habit-today-card" aria-label="Today's progress">
+    <section className="content-panel habit-today-card" aria-label="Today's progress">
       <div>
         <span className="habit-focus-eyebrow">{formatHabitDay(today, { weekday: 'long', month: 'long', day: 'numeric' })}</span>
         <h2>{todaySummary.due === 0 ? 'Nothing scheduled today'
           : todaySummary.done === todaySummary.due ? 'All done for today 🎉'
             : `${todaySummary.done} of ${todaySummary.due} habits done`}</h2>
-        <p className="nr-help">{todaySummary.due > todaySummary.done
+        <p className="help-text">{todaySummary.due > todaySummary.done
           ? `${todaySummary.due - todaySummary.done} left to do today.` : 'Nice work — keep the streaks going.'}</p>
       </div>
       <ProgressRing percent={todayPercent} size="large" label="Today's habits"
@@ -92,12 +92,12 @@ export default function HabitDashboard({ habits, today, vacations, busy, query =
       {categories.map((value) => <button type="button" key={value} className="nr-chip" aria-pressed={category === value}
         onClick={() => setCategory(category === value ? '' : value)}>{value}</button>)}
     </div>}
-    <section className="members-panel habit-day-list" aria-label={`${dayTitle} habits`}>
+    <section className="content-panel habit-day-list" aria-label={`${dayTitle} habits`}>
       <div className="panel-heading"><h2>{dayTitle}</h2>
-        <span className="member-count">{daySummaryAll.done}/{daySummaryAll.due}</span></div>
+        <span className="item-count">{daySummaryAll.done}/{daySummaryAll.due}</span></div>
       {vacation && <p className="habit-vacation-note" role="status">
         {vacation.description ? `${vacation.description}: vacation` : 'Vacation'} until {formatHabitDay(vacation.end_date, RANGE)} — habits are excused, enjoy!</p>}
-      {day > today && <p className="nr-help">Coming up: these can be checked off on the day.</p>}
+      {day > today && <p className="help-text">Coming up: these can be checked off on the day.</p>}
       {!active.length ? <EmptyState icon="✓" color="green" title="No habits yet."
         action={<button type="button" className="primary-button" onClick={onNewHabit}>Create your first habit</button>}>
         Start small: one habit you can do every day.</EmptyState>
@@ -110,8 +110,8 @@ export default function HabitDashboard({ habits, today, vacations, busy, query =
             busy={busy} onUpdate={(changes) => onUpdateDay(habit, day, changes)} onDetails={() => onDetails(habit)} />)}
         </ul>}
     </section>
-    {paused.length > 0 && <section className="members-panel habit-paused-list" aria-label="Paused habits">
-      <div className="panel-heading"><h2>Paused</h2><span className="member-count">{paused.length}</span></div>
+    {paused.length > 0 && <section className="content-panel habit-paused-list" aria-label="Paused habits">
+      <div className="panel-heading"><h2>Paused</h2><span className="item-count">{paused.length}</span></div>
       <ul className="habit-row-list">
         {paused.map((habit) => {
           const pause = pauseOn(habit, today);

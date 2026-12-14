@@ -22,7 +22,8 @@ import { FlagBadge } from './MedicalReportTrends';
 import MedicalReportsList, { MedicalTimeline, ReportCard } from './MedicalReportsList';
 import MedicalReportViewer from './MedicalReportViewer';
 import MedicalSharing, { ShareDialog } from './MedicalSharing';
-import { CategoriesDialog, ConfirmDialog, ManualEntryDialog, UploadDialog } from './MedicalDialogs';
+import { CategoriesDialog, ManualEntryDialog, UploadDialog } from './MedicalDialogs';
+import ConfirmDialog from './ConfirmDialog';
 
 const TABS = [
   { id: 'overview', label: 'Overview', icon: OverviewIcon, color: 'red' },
@@ -445,7 +446,7 @@ const MedicalReports = forwardRef(function MedicalReports({ canUseReminders = fa
         </>}
       </div>}
     </div>
-    {profile && !isOwn && <p className="med-shared-banner" role="note">
+    {profile && !isOwn && <p className="shared-banner" role="note">
       You’re viewing <strong>{profile.name}</strong>{profile.sharedBy ? <>, shared with you by <strong>{profile.sharedBy}</strong></> : null}.
       You can see only what was shared, and can’t change it.
     </p>}

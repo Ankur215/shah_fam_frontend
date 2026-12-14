@@ -10,7 +10,7 @@ function StatCard({ title, stats }) {
   return <div className="habit-insight-card">
     <ProgressRing percent={percent(stats)} label={`${title} completion`}
       valueText={`${stats.done} of ${stats.due} scheduled habits done`} />
-    <div><strong>{title}</strong><span className="nr-help">{stats.due ? `${stats.done} of ${stats.due} done` : 'Nothing scheduled'}</span></div>
+    <div><strong>{title}</strong><span className="help-text">{stats.due ? `${stats.done} of ${stats.due} done` : 'Nothing scheduled'}</span></div>
   </div>;
 }
 
@@ -31,7 +31,7 @@ function HabitRankList({ title, items, empty }) {
 export default function HabitInsights({ habits, today, vacations }) {
   const active = habits.filter((habit) => !habit.is_archived);
   if (!active.length) {
-    return <section className="members-panel nr-section">
+    return <section className="content-panel nr-section">
       <EmptyState icon="▥" color="purple" title="No insights yet.">Add a habit and check it off for a few days to see your progress here.</EmptyState>
     </section>;
   }
@@ -48,16 +48,16 @@ export default function HabitInsights({ habits, today, vacations }) {
     .sort((a, b) => b.current - a.current || b.longest - a.longest).slice(0, 5);
 
   return <div className="habit-insights">
-    <section className="members-panel habit-insight-cards" aria-label="Completion">
+    <section className="content-panel habit-insight-cards" aria-label="Completion">
       <StatCard title="Today" stats={combinedStats(active, today, today, today, vacations)} />
       <StatCard title="This week" stats={combinedStats(active, weekStart(today), addDays(weekStart(today), 6), today, vacations)} />
       <StatCard title="This month" stats={combinedStats(active, month.from, month.to, today, vacations)} />
       <div className="habit-insight-card habit-insight-total">
         <strong className="habit-insight-number">{total}</strong>
-        <div><strong>Total completions</strong><span className="nr-help">across all habits</span></div>
+        <div><strong>Total completions</strong><span className="help-text">across all habits</span></div>
       </div>
     </section>
-    <section className="members-panel habit-insight-section" aria-label="Weekly completion">
+    <section className="content-panel habit-insight-section" aria-label="Weekly completion">
       <h3>Weekly completion</h3>
       <div className="habit-week-chart" role="list">
         {weeks.map(({ from, stats }) => <div role="listitem" key={from} className="habit-week-bar"
@@ -69,11 +69,11 @@ export default function HabitInsights({ habits, today, vacations }) {
       </div>
     </section>
     <div className="habit-insight-columns">
-      <section className="members-panel"><HabitRankList title="Most consistent (30 days)" items={best} empty="Not enough history yet." /></section>
-      <section className="members-panel"><HabitRankList title="Needs attention (30 days)" items={lowest}
+      <section className="content-panel"><HabitRankList title="Most consistent (30 days)" items={best} empty="Not enough history yet." /></section>
+      <section className="content-panel"><HabitRankList title="Needs attention (30 days)" items={lowest}
         empty="Shows up once you track more than three habits." /></section>
     </div>
-    <section className="members-panel habit-insight-section" aria-label="Streaks">
+    <section className="content-panel habit-insight-section" aria-label="Streaks">
       <h3>Streaks</h3>
       <table className="habit-streak-table">
         <thead><tr><th scope="col">Habit</th><th scope="col">Current</th><th scope="col">Longest</th></tr></thead>

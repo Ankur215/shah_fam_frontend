@@ -85,12 +85,12 @@ export default function CategoryManager({ categories, onChanged, notify }) {
           onClick={() => move(siblings, index, -1)}>↑</button>
         <button type="button" className="exp-icon-button" disabled={busy || index === siblings.length - 1} aria-label={`Move ${row.name} down`}
           onClick={() => move(siblings, index, 1)}>↓</button>
-        <button type="button" className="tx-link-button" disabled={busy} onClick={() => setEditing(row)}>Edit</button>
-        <button type="button" className="tx-link-button" disabled={busy}
+        <button type="button" className="link-button" disabled={busy} onClick={() => setEditing(row)}>Edit</button>
+        <button type="button" className="link-button" disabled={busy}
           onClick={() => run(() => apiJsonMutation(`${CATEGORIES_URL}/${row.id}`, 'PUT', { name: row.name, icon: row.icon, isActive: !row.isActive }),
             row.isActive ? `“${row.name}” is no longer offered for new transactions.` : `“${row.name}” is active again.`)}>
           {row.isActive ? 'Deactivate' : 'Activate'}</button>
-        <button type="button" className="tx-link-button exp-danger" disabled={busy}
+        <button type="button" className="link-button exp-danger" disabled={busy}
           onClick={() => (row.transactionCount ? setDeleting(row)
             : window.confirm(`Delete “${row.name}”${row.subcategories?.length ? ' and its subcategories' : ''}?`) && remove(row))}>
           Delete</button>
@@ -99,7 +99,7 @@ export default function CategoryManager({ categories, onChanged, notify }) {
   }
 
   return <section className="exp-categories-manager" aria-labelledby="exp-categories-heading">
-    <div className="tx-panel-head">
+    <div className="card-panel-head">
       <h2 id="exp-categories-heading">Categories</h2>
       <div className="exp-view-switch" role="group" aria-label="Category type">
         {KIND_ORDER.map((value) => <button key={value} type="button" aria-pressed={kind === value}
@@ -114,7 +114,7 @@ export default function CategoryManager({ categories, onChanged, notify }) {
         <Row row={row} siblings={rows} index={index} />
         <ul>
           {row.subcategories.map((sub, subIndex) => <li key={sub.id}><Row row={sub} siblings={row.subcategories} index={subIndex} /></li>)}
-          <li><button type="button" className="tx-link-button" disabled={busy}
+          <li><button type="button" className="link-button" disabled={busy}
             onClick={() => setEditing({ parentId: row.id, parentName: row.name })}>+ Subcategory of {row.name}</button></li>
         </ul>
       </li>)}

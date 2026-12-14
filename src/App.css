@@ -871,7 +871,7 @@ button {
   overflow-wrap: anywhere;
 }
 
-.members-panel {
+.content-panel {
   padding: 22px 23px 0;
   border: 1px solid var(--family-border);
   border-radius: 12px;
@@ -900,7 +900,7 @@ button {
   font-size: 12px;
 }
 
-.family-readonly-note {
+.readonly-note {
   margin: 0 0 14px;
   color: #687467;
   font-size: 13px;
@@ -929,7 +929,7 @@ button {
   background: var(--family-primary-dark);
 }
 
-.member-toolbar {
+.panel-toolbar {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -982,7 +982,7 @@ button {
   font-size: 8px;
 }
 
-.member-count {
+.item-count {
   color: #66706a;
   font-size: 12px;
 }
@@ -1105,7 +1105,7 @@ button {
   font-size: 13px;
 }
 
-.member-actions {
+.row-actions {
   display: flex;
   grid-column: -2;
   align-items: center;
@@ -1113,7 +1113,7 @@ button {
   gap: 5px;
 }
 
-.member-move-button {
+.move-button {
   width: 23px;
   height: 23px;
   padding: 0;
@@ -1125,16 +1125,16 @@ button {
   line-height: 1;
 }
 
-.member-move-button:hover:not(:disabled) {
+.move-button:hover:not(:disabled) {
   background: var(--family-tint);
 }
 
-.member-move-button:focus-visible {
+.move-button:focus-visible {
   outline: 2px solid var(--family-focus);
   outline-offset: 2px;
 }
 
-.member-move-button:disabled {
+.move-button:disabled {
   cursor: not-allowed;
   opacity: 0.4;
 }
@@ -1450,8 +1450,8 @@ nav.section-tabs.section-subtabs::-webkit-scrollbar { display: none; }
 }
 .section-tabs.section-subtabs .tab-icon { --icon-badge-size: 18px; }
 
-.important-date-list { display: grid; }
-.important-date-row {
+.household-list { display: grid; }
+.household-row {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
@@ -1459,7 +1459,7 @@ nav.section-tabs.section-subtabs::-webkit-scrollbar { display: none; }
   padding: 16px 0;
   border-bottom: 1px solid var(--family-border);
 }
-.important-date-icon {
+.household-row-icon {
   display: grid;
   place-items: center;
   width: 40px;
@@ -1470,20 +1470,20 @@ nav.section-tabs.section-subtabs::-webkit-scrollbar { display: none; }
   color: var(--family-primary-strong);
   font-size: 21px;
 }
-.important-date-details {
+.household-row-details {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(110px, 1fr);
   gap: 24px;
   flex: 1 1 220px;
   min-width: 0;
 }
-.important-date-row .member-actions { margin-left: auto; }
-.important-date-label, .important-date-when { display: grid; align-content: start; gap: 5px; min-width: 0; }
-.important-date-details strong { overflow-wrap: anywhere; }
-.important-date-label strong { color: var(--family-text); font-size: 12px; font-weight: 600; }
-.important-date-label span { color: #66706a; font-size: 11px; }
-.important-date-when strong { color: #59665d; font-size: 12px; font-weight: 400; }
-.important-date-when span { color: #66706a; font-size: 11px; }
+.household-row .row-actions { margin-left: auto; }
+.household-row-label, .household-row-when { display: grid; align-content: start; gap: 5px; min-width: 0; }
+.household-row-details strong { overflow-wrap: anywhere; }
+.household-row-label strong { color: var(--family-text); font-size: 12px; font-weight: 600; }
+.household-row-label span { color: #66706a; font-size: 11px; }
+.household-row-when strong { color: #59665d; font-size: 12px; font-weight: 400; }
+.household-row-when span { color: #66706a; font-size: 11px; }
 
 /* Go-to Contacts reuse the milestone rows; numbers are tappable links. */
 .contact-numbers { justify-items: start; }
@@ -1500,20 +1500,20 @@ nav.section-tabs.section-subtabs::-webkit-scrollbar { display: none; }
 .contact-phone:hover { text-decoration: underline; }
 .contact-phone:focus-visible { outline: 2px solid var(--family-focus); outline-offset: 2px; border-radius: 4px; }
 .contact-phone span { color: inherit; font-size: 12px; }
-.important-date-label .contact-notes { white-space: pre-line; overflow-wrap: anywhere; }
+.household-row-label .household-row-notes { white-space: pre-line; overflow-wrap: anywhere; }
 .subscription-billing { justify-items: end; text-align: right; }
 /* Subscriptions reuse the milestone rows too; cost and renewal on the right. */
-.important-date-when.subscription-billing strong { color: var(--family-primary-strong); font-size: 13px; font-weight: 600; white-space: nowrap; }
+.household-row-when.subscription-billing strong { color: var(--family-primary-strong); font-size: 13px; font-weight: 600; white-space: nowrap; }
 .subscription-billing a { color: var(--family-primary-strong); font-size: 12px; font-weight: 600; text-decoration: none; }
 .subscription-billing a:hover { text-decoration: underline; }
 .subscription-billing a:focus-visible { outline: 2px solid var(--family-focus); outline-offset: 2px; border-radius: 4px; }
-.important-date-when .subscription-renews-soon { color: #9a5b00; font-weight: 600; }
-.important-date-label .subscription-login { overflow-wrap: anywhere; }
+.household-row-when .subscription-renews-soon { color: #9a5b00; font-weight: 600; }
+.household-row-label .subscription-login { overflow-wrap: anywhere; }
 
 
 @media (max-width: 600px) {
-  .important-date-details { flex-basis: 0; gap: 12px; }
-  .important-date-row .member-actions { width: 100%; justify-content: flex-end; }
+  .household-row-details { flex-basis: 0; gap: 12px; }
+  .household-row .row-actions { width: 100%; justify-content: flex-end; }
 }
 
 .form-grid {
@@ -1840,9 +1840,9 @@ nav.section-tabs.section-subtabs::-webkit-scrollbar { display: none; }
 }
 
 @media (max-width: 1100px) {
-  .family-list-toolbar .member-toolbar.nr-search-toolbar { flex-wrap: wrap; }
-  .family-list-toolbar .nr-search-toolbar .search-box { flex: 1 1 100%; width: 100%; max-width: none; }
-  .family-list-toolbar .nr-search-toolbar .nr-search-actions { width: 100%; min-width: 0; flex-wrap: wrap; }
+  .list-toolbar .panel-toolbar.search-toolbar { flex-wrap: wrap; }
+  .list-toolbar .search-toolbar .search-box { flex: 1 1 100%; width: 100%; max-width: none; }
+  .list-toolbar .search-toolbar .search-actions { width: 100%; min-width: 0; flex-wrap: wrap; }
 }
 
 @media (max-width: 740px) {
@@ -1946,7 +1946,7 @@ nav.section-tabs.section-subtabs::-webkit-scrollbar { display: none; }
     margin-top: 1px;
   }
 
-  .members-panel {
+  .content-panel {
     padding: 18px 16px 0;
   }
 
@@ -2027,7 +2027,7 @@ nav.section-tabs.section-subtabs::-webkit-scrollbar { display: none; }
     white-space: nowrap;
   }
 
-  .member-toolbar {
+  .panel-toolbar {
     align-items: flex-start;
     flex-direction: column;
   }
@@ -2036,7 +2036,7 @@ nav.section-tabs.section-subtabs::-webkit-scrollbar { display: none; }
     width: 100%;
   }
 
-  .member-count {
+  .item-count {
     align-self: flex-end;
   }
 
@@ -2084,7 +2084,7 @@ nav.section-tabs.section-subtabs::-webkit-scrollbar { display: none; }
 .introduction-module-icon { --icon-badge-size: 36px; }
 .introduction-module-locked .introduction-module-icon { opacity: .55; }
 .introduction-permission-icon { --icon-badge-size: 23px; font-family: Georgia, serif; }
-.important-date-icon { --icon-badge-size: 38px; }
+.household-row-icon { --icon-badge-size: 38px; }
 .summary-icon { --icon-badge-size: 39px; }
 @media (max-width: 740px) {
   .nav-icon { --icon-badge-size: 20px; }
@@ -2204,7 +2204,7 @@ nav.section-tabs.section-subtabs::-webkit-scrollbar { display: none; }
     display: none;
   }
 
-  .member-row > .member-actions {
+  .member-row > .row-actions {
     grid-column: 2;
     grid-row: 1;
   }
@@ -2219,17 +2219,17 @@ nav.section-tabs.section-subtabs::-webkit-scrollbar { display: none; }
 
 /* Family members and Milestones: a search toolbar row (as in Notes and
    Reminders) above the list panel, instead of a repeated title. */
-.family-list-section { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
-.family-list-section > .members-panel:last-child { padding-top: 6px; }
+.list-section { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
+.list-section > .content-panel:last-child { padding-top: 6px; }
 @media (max-width: 740px) {
-  .family-list-toolbar .member-toolbar.nr-search-toolbar { flex-wrap: wrap; }
-  .family-list-toolbar .nr-search-toolbar .search-box { flex: 1 1 100%; width: 100%; max-width: none; }
-  .family-list-toolbar .nr-search-toolbar .nr-search-actions { width: 100%; min-width: 0; flex-wrap: wrap; justify-content: space-between; }
-  .family-list-toolbar .nr-search-actions select { max-width: 100%; min-width: 0; }
+  .list-toolbar .panel-toolbar.search-toolbar { flex-wrap: wrap; }
+  .list-toolbar .search-toolbar .search-box { flex: 1 1 100%; width: 100%; max-width: none; }
+  .list-toolbar .search-toolbar .search-actions { width: 100%; min-width: 0; flex-wrap: wrap; justify-content: space-between; }
+  .list-toolbar .search-actions select { max-width: 100%; min-width: 0; }
   /* Count on the left, the add button on the right of the same row. */
-  .family-list-toolbar .member-count { order: 1; align-self: center; margin-right: auto; }
-  .family-list-toolbar .nr-search-actions .primary-button { order: 2; }
-  .family-list-toolbar .nr-search-actions > label, .family-list-toolbar .nr-search-actions > div { order: 0; flex: 1 1 100%; }
+  .list-toolbar .item-count { order: 1; align-self: center; margin-right: auto; }
+  .list-toolbar .search-actions .primary-button { order: 2; }
+  .list-toolbar .search-actions > label, .list-toolbar .search-actions > div { order: 0; flex: 1 1 100%; }
 }
 /* Milestones: the lone upcoming-event card is as compact as the members row. */
 .important-dates-summary .summary-card { min-height: 0; padding: 9px 14px; border-radius: 10px; }

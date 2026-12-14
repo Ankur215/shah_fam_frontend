@@ -1,7 +1,7 @@
 // Earnings, savings and expenses by month: grouped columns on one axis, with a legend, a
 // tooltip on hover or keyboard focus, and a table view (from ChartFrame).
 import { useEffect, useRef, useState } from 'react';
-import { ChartFrame } from './TravelCharts';
+import { ChartFrame } from './Charts';
 import './TravelExperiences.css';
 import { SERIES_COLORS, monthLabel } from './expensesApi';
 
@@ -44,7 +44,7 @@ export function IncomeExpenseChart({ data, formatValue }) {
   const bar = Math.max(3, Math.min(14, (slot - 10) / SERIES.length));
   const y = (value) => LAYOUT.top + plotHeight - (value / max) * plotHeight;
   const labelEvery = Math.max(1, Math.ceil(data.length / Math.max(1, Math.floor(plotWidth / 40))));
-  const table = <table className="tx-table"><thead><tr><th scope="col">Month</th>
+  const table = <table className="data-table"><thead><tr><th scope="col">Month</th>
     {SERIES.map(([key, label]) => <th key={key} scope="col">{label}</th>)}<th scope="col">Left over</th></tr></thead>
     <tbody>{data.map((row) => <tr key={row.month}><th scope="row">{monthLabel(row.month)}</th>
       {SERIES.map(([key]) => <td key={key}>{formatValue(row[key] || 0)}</td>)}
@@ -54,12 +54,12 @@ export function IncomeExpenseChart({ data, formatValue }) {
     <ul className="exp-legend" aria-label="Legend">
       {SERIES.map(([key, label]) => <li key={key}><i style={{ background: SERIES_COLORS[key] }} />{label}</li>)}
     </ul>
-    <div className="tx-chart-plot" ref={plotRef}>
+    <div className="chart-plot" ref={plotRef}>
       <svg viewBox={`0 0 ${width} ${LAYOUT.height}`} role="img" onMouseLeave={() => setActive(null)}
         aria-label={`Earnings, savings and expenses by month: ${data.map((row) => `${monthLabel(row.month)} ${describe(row, formatValue)}`).join('; ')}`}>
         {[0, 0.25, 0.5, 0.75, 1].map((share) => <g key={share}>
-          <line className="tx-grid" x1={LAYOUT.left} x2={width - LAYOUT.right} y1={y(max * share)} y2={y(max * share)} />
-          <text className="tx-axis" x={LAYOUT.left - 6} y={y(max * share) + 3} textAnchor="end">{compact(max * share)}</text>
+          <line className="chart-grid" x1={LAYOUT.left} x2={width - LAYOUT.right} y1={y(max * share)} y2={y(max * share)} />
+          <text className="chart-axis" x={LAYOUT.left - 6} y={y(max * share) + 3} textAnchor="end">{compact(max * share)}</text>
         </g>)}
         {data.map((row, index) => {
           const start = LAYOUT.left + slot * index + (slot - bar * SERIES.length - 2 * (SERIES.length - 1)) / 2;
@@ -78,13 +78,13 @@ export function IncomeExpenseChart({ data, formatValue }) {
                 d={`M${x},${top + height} V${top + radius} Q${x},${top} ${x + radius},${top} H${x + bar - radius}
                   Q${x + bar},${top} ${x + bar},${top + radius} V${top + height} Z`} />;
             })}
-            {index % labelEvery === 0 && <text className="tx-axis" x={LAYOUT.left + slot * index + slot / 2} y={LAYOUT.height - 9}
+            {index % labelEvery === 0 && <text className="chart-axis" x={LAYOUT.left + slot * index + slot / 2} y={LAYOUT.height - 9}
               textAnchor="middle">{monthLabel(row.month, 'short')}</text>}
           </g>;
         })}
-        <line className="tx-baseline" x1={LAYOUT.left} x2={width - LAYOUT.right} y1={y(0)} y2={y(0)} />
+        <line className="chart-baseline" x1={LAYOUT.left} x2={width - LAYOUT.right} y1={y(0)} y2={y(0)} />
       </svg>
-      {active !== null && <div className="tx-tooltip" role="status"
+      {active !== null && <div className="chart-tooltip" role="status"
         style={{ left: `${((LAYOUT.left + slot * active + slot / 2) / width) * 100}%` }}>
         <strong>{monthLabel(data[active].month)}</strong>
         {SERIES.map(([key, label]) => <span key={key}>{label} {formatValue(data[active][key] || 0)}</span>)}

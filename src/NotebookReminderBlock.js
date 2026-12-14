@@ -70,7 +70,7 @@ function NoteReminderBlockView({ node, deleteNode, editor }) {
   const { blockId } = node.attrs;
   if (!context) {
     return <NodeViewWrapper className="nr-note-reminders" contentEditable={false}>
-      <p className="nr-help">◷ Reminders: open this notebook in the Notebook tab to see and change them.</p>
+      <p className="help-text">◷ Reminders: open this notebook in the Notebook tab to see and change them.</p>
     </NodeViewWrapper>;
   }
   const items = blockOrder(context.reminders.filter((item) => item.block_id === blockId));
@@ -86,7 +86,7 @@ function NoteReminderBlockView({ node, deleteNode, editor }) {
         label="Add a reminder to this notebook" placeholder="Add a reminder (try “Friday 9am every month”)"
         onAdd={(fields) => context.onAdd(fields, blockId)} />}
     </ul>
-    {!items.length && !canAdd && <p className="nr-help">◷ No reminders here yet.</p>}
+    {!items.length && !canAdd && <p className="help-text">◷ No reminders here yet.</p>}
   </NodeViewWrapper>;
 }
 

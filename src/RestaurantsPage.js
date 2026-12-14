@@ -7,7 +7,7 @@ import FormDialog from './FormDialog';
 import UndoToast from './UndoToast';
 import RecentlyOpened, { useRecentlyOpened } from './RecentlyOpened';
 import ShareDialog from './Sharing';
-import { ConfirmDialog } from './MedicalDialogs';
+import ConfirmDialog from './ConfirmDialog';
 import {
   ActionIconButton, AddIcon, DocumentIcon, EditIcon, MoveIcon, RestaurantIcon, ShareIcon, StarIcon, TabIcon, TrashIcon,
 } from './icons';
@@ -188,7 +188,7 @@ function FolderGroup({ folders, restaurants, onSelect, folder, folderActions, on
     {shown.length > 0 && <section className="rf-folder-group" aria-labelledby="rf-folders-heading">
       <GroupHeader id="rf-folders-heading" count={shown.length}
         title={only ? 'Starred folders' : folder ? `Folders in ${folder.name}` : 'Folders'} />
-      <ul className="doc-folder-list" aria-label="Restaurant folders">
+      <ul className="folder-list" aria-label="Restaurant folders">
         {shown.map((item) => {
           const detail = folderDetail(item, folders, restaurants);
           return <FolderCard key={item.id} folder={item} detail={detail} label={`${folderLabel(item)}, ${detail}`}
@@ -208,7 +208,7 @@ function TagFilter({ tags, selected, onSelect }) {
       return <button type="button" key={tag} className={`tx-chip tx-chip-button${active ? ' tx-chip-on' : ''}`}
         aria-pressed={active} onClick={() => onSelect(active ? '' : tag)}>#{tag} <span className="tx-help">{count}</span></button>;
     })}
-    {selected && <button type="button" className="tx-link-button" onClick={() => onSelect('')}>Clear tag</button>}
+    {selected && <button type="button" className="link-button" onClick={() => onSelect('')}>Clear tag</button>}
   </div>;
 }
 
