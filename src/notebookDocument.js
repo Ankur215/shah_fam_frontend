@@ -5,6 +5,7 @@ import { getSchema } from '@tiptap/core';
 import { NOTE_EXTENSIONS, RICH_DOCUMENT_PREFIX, RICH_MARKDOWN_PREFIX, noteListText, richDocument } from './noteDocument';
 import { NoteReminderBlock } from './NotebookReminderBlock';
 import { noteExportText } from './noteActions';
+import { reminderDate } from './reminderDates';
 
 export const NOTEBOOK_EXTENSIONS = [...NOTE_EXTENSIONS, NoteReminderBlock];
 
@@ -40,6 +41,17 @@ export function notebookContent(editor) {
 // One line of plain text, for the list and for search.
 export function notebookText(stored) {
   return noteListText(stored || '');
+}
+
+// Whether a reminder belongs in the Notebook's Today list at `now`: open and
+// due (or snoozed until) by the end of today, or completed today.
+export function dueToday(reminder, now) {
+  const endOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
+  const due = reminderDate(reminder);
+  if (!due || due >= endOfToday) return false;
+  if (!reminder.is_completed) return true;
+  const completed = reminder.completed_at ? new Date(reminder.completed_at) : null;
+  return Boolean(completed) && completed >= new Date(now.getFullYear(), now.getMonth(), now.getDate());
 }
 
 // The notebook as plain text, for copying, exporting and sending: its title and

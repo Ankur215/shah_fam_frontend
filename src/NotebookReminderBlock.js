@@ -29,15 +29,18 @@ export function noteReminderBlockIds(node) {
 }
 
 // Open reminders first, each group in the order chosen with ↑/↓.
-function blockOrder(items) {
+export function blockOrder(items) {
   return [...items].sort((a, b) => Number(a.is_completed) - Number(b.is_completed) || a.sort_order - b.sort_order || a.id - b.id);
 }
 
-function NoteReminderLines({ items, context, onEnter }) {
+// The reminder lines of one section. Without `canReorder` (the Today list, which
+// mixes sections) there is no ↑/↓.
+export function NoteReminderLines({ items, context, onEnter, canReorder = true }) {
   const { busy, now, snoozeTime, onUpdateItem, onEditItem, onTrashItem, onSkipItem, onReorder } = context;
   // ↑/↓ swap a reminder with its neighbour when both can be edited and are
   // both open (or both completed), since completed reminders stay last.
   function neighbour(index, offset) {
+    if (!canReorder) return null;
     const item = items[index];
     const other = items[index + offset];
     return other && item.access !== 'view' && other.access !== 'view' && other.is_completed === item.is_completed ? other : null;

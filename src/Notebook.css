@@ -1,5 +1,11 @@
 /* The Notebook tab (Notebook.js) and its reminder sections (NotebookReminderBlock.js). */
 .nb-list { margin: 0; padding: 0; list-style: none; }
+/* A notebook's ⋯ menu floats over the list, so opening it does not make its
+   entry taller or push the other notebooks down. */
+.nb-list .nr-note-list-entry { position: relative; }
+/* Above the notebooks after it (each entry fades in, so each is its own layer). */
+.nb-list .nr-note-list-entry:has(> .nr-note-menu) { z-index: 5; }
+.nb-list .nr-note-menu { position: absolute; top: calc(100% - 10px); right: 4px; z-index: 20; min-width: 170px; margin: 0; }
 .nb-toolbar { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px; }
 
 .nr-note-reminders { margin: .4em 0 .8em; padding: 8px 12px; border: 1px solid var(--family-border); border-radius: 12px; background: var(--family-tint); font-size: 14px; line-height: 1.5; }
@@ -10,3 +16,8 @@
 .nr-note-reminders-head button { padding: 4px 10px; border: 1px solid var(--family-border); border-radius: 8px; background: var(--family-canvas); color: var(--family-text); font: inherit; font-size: 12px; cursor: pointer; }
 .nr-note-reminders .nr-lines { margin: 0; padding: 0; }
 .nr-note-reminders-loose { margin-top: 12px; }
+
+/* Today: reminders due across notebooks, grouped by notebook. */
+.nb-today .panel-heading { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+.nb-today-summary { color: var(--family-primary-strong); font-size: 13px; font-weight: 600; }
+.nb-today-group + .nb-today-group { margin-top: 12px; }

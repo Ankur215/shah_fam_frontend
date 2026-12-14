@@ -3,7 +3,7 @@ import Notebook from './Notebook';
 import NotesReminders from './NotesReminders';
 import { RICH_DOCUMENT_PREFIX } from './noteDocument';
 import { noteReminderBlockIds } from './NotebookReminderBlock';
-import { notebookExportText } from './notebookDocument';
+import { dueToday, notebookExportText } from './notebookDocument';
 
 function response(data, status = 200) {
   return { ok: status < 400, status, text: async () => JSON.stringify(data) };
@@ -53,6 +53,14 @@ async function openSectionsMenu() {
   return menu;
 }
 
+const notebookTab = (name) => within(screen.getByRole('navigation', { name: 'Notebook sections' })).getByRole('button', { name });
+
+// The Notebook tab opens on Today; most tests work in All notebooks.
+function renderNotebooks() {
+  render(<Notebook />);
+  fireEvent.click(notebookTab('All notebooks'));
+}
+
 afterEach(() => {
   jest.restoreAllMocks();
   jest.resetAllMocks();
@@ -68,6 +76,7 @@ test('finds the reminder block ids in a document', () => {
 test('is the first tab of the Daily Planner, loading only notebooks', async () => {
   mockApi();
   render(<NotesReminders startView="Notebook" />);
+  fireEvent.click(notebookTab('All notebooks'));
   const nav = screen.getByRole('navigation', { name: 'Notes and reminders navigation' });
   expect(within(nav).getAllByRole('button').map((button) => button.textContent))
     .toEqual(['Notebook', 'Notes', 'Reminders', 'Habits']);
@@ -77,7 +86,7 @@ test('is the first tab of the Daily Planner, loading only notebooks', async () =
 
 test('shows a notebook’s reminders in its section, and adds and completes them there', async () => {
   mockApi();
-  render(<Notebook />);
+  renderNotebooks();
   const block = await screen.findByRole('region', { name: 'Reminders in this notebook' });
   expect(within(block).getByRole('textbox', { name: 'Reminder Refill tablets' })).toBeInTheDocument();
 
@@ -96,7 +105,7 @@ test('shows a notebook’s reminders in its section, and adds and completes them
 
 test('a view-only notebook shows its reminders without letting them change', async () => {
   mockApi({ notebooks: [momNotebook({ access: 'view', is_owner: false })], reminders: [notebookReminder({ access: 'view' })] });
-  render(<Notebook />);
+  renderNotebooks();
   const block = await screen.findByRole('region', { name: 'Reminders in this notebook' });
   expect(within(block).getByRole('button', { name: 'Complete Refill tablets' })).toBeDisabled();
   expect(within(block).queryByRole('textbox', { name: 'Add a reminder to this notebook' })).not.toBeInTheDocument();
@@ -106,7 +115,7 @@ test('a view-only notebook shows its reminders without letting them change', asy
 
 test('adds a reminders section under its own heading and saves the notebook', async () => {
   mockApi({ notebooks: [momNotebook({ content: '' })], reminders: [] });
-  render(<Notebook />);
+  renderNotebooks();
   const menu = await openSectionsMenu();
   fireEvent.click(within(menu).getByRole('button', { name: 'Reminders section' }));
 
@@ -126,7 +135,7 @@ test('adds a reminders section under its own heading and saves the notebook', as
 
 test('adds a notes section: a heading to rename, with a line to write in below it', async () => {
   mockApi({ notebooks: [momNotebook({ content: 'Plain text' })], reminders: [] });
-  render(<Notebook />);
+  renderNotebooks();
   const menu = await openSectionsMenu();
   fireEvent.click(within(menu).getByRole('button', { name: 'Notes section' }));
   const editor = screen.getByRole('textbox', { name: 'Notebook content' });
@@ -140,7 +149,7 @@ test('adds a notes section: a heading to rename, with a line to write in below i
 
 test('cannot add a reminders section to a notebook the person can only view', async () => {
   mockApi({ notebooks: [momNotebook({ content: 'Plain text', access: 'view', is_owner: false })], reminders: [] });
-  render(<Notebook />);
+  renderNotebooks();
   await screen.findByRole('textbox', { name: 'Notebook content' });
   expect(within(screen.getByRole('group', { name: 'Add a section' })).getByText('Sections'))
     .toHaveAttribute('aria-disabled', 'true');
@@ -151,7 +160,7 @@ test('folding a heading hides the reminders under it', async () => {
     { type: 'heading', attrs: { level: 2 }, content: [{ type: 'text', text: 'To do' }] }, reminderBlock(),
   ] };
   mockApi({ notebooks: [momNotebook({ content: RICH_DOCUMENT_PREFIX + JSON.stringify({ document, markdown: '## To do' }) })] });
-  render(<Notebook />);
+  renderNotebooks();
   const block = await screen.findByRole('region', { name: 'Reminders in this notebook' });
   fireEvent.click(screen.getByRole('button', { name: 'Collapse section To do' }));
   await waitFor(() => expect(block.closest('.nr-folded-content')).not.toBeNull());
@@ -161,7 +170,7 @@ test('folding a heading hides the reminders under it', async () => {
 
 test('keeps reminders whose section was removed and can put it back', async () => {
   mockApi({ notebooks: [momNotebook({ content: 'Plain text' })] });
-  render(<Notebook />);
+  renderNotebooks();
   const loose = await screen.findByRole('region', { name: 'Reminders removed from the notebook text' });
   expect(within(loose).getByRole('textbox', { name: 'Reminder Refill tablets' })).toBeInTheDocument();
   fireEvent.click(within(loose).getByRole('button', { name: 'Put back in the notebook' }));
@@ -171,7 +180,7 @@ test('keeps reminders whose section was removed and can put it back', async () =
 
 test('creates a new notebook as a notebook and opens it', async () => {
   mockApi({ notebooks: [], reminders: [] });
-  render(<Notebook />);
+  renderNotebooks();
   fireEvent.click(await screen.findByRole('button', { name: 'New notebook' }));
   await waitFor(() => expect(calls('POST', '/api/notebooks')).toEqual([
     ['/api/notebooks', { title: 'New notebook', content: '' }],
@@ -180,13 +189,13 @@ test('creates a new notebook as a notebook and opens it', async () => {
 
 test('a failed load says so', async () => {
   global.fetch = jest.fn(() => Promise.resolve(response({ error: 'Offline' }, 503)));
-  render(<Notebook />);
+  renderNotebooks();
   expect(await screen.findByRole('alert')).toHaveTextContent('Could not load notebooks: Offline');
 });
 
 test('search finds a notebook by the reminders in it', async () => {
   mockApi({ notebooks: [momNotebook(), momNotebook({ id: 2, title: 'Recipes', content: 'Soup' })] });
-  render(<Notebook />);
+  renderNotebooks();
   await screen.findByRole('region', { name: 'Reminders in this notebook' });
   expect(screen.getByRole('button', { name: /^Recipes/ })).toBeInTheDocument();
   fireEvent.change(screen.getByLabelText('Search notebooks'), { target: { value: 'refill' } });
@@ -196,7 +205,7 @@ test('search finds a notebook by the reminders in it', async () => {
 
 test('Trash lists deleted notebooks and their reminders, to restore', async () => {
   mockApi({ trashNotebooks: [momNotebook({ id: 4, title: 'Old notebook' })], trashReminders: [notebookReminder({ id: 7, title: 'Old errand' })] });
-  render(<Notebook />);
+  renderNotebooks();
   await screen.findByRole('region', { name: 'Reminders in this notebook' });
   fireEvent.click(within(screen.getByRole('navigation', { name: 'Notebook sections' })).getByRole('button', { name: 'Trash' }));
   expect(await screen.findByRole('heading', { name: 'Old notebook' })).toBeInTheDocument();
@@ -212,12 +221,12 @@ test('the notebook text for copying lists its reminders after its text', () => {
   expect(notebookExportText({ title: 'Mom', content: '' })).toBe('Mom\n');
 });
 
-test('the More menu copies the notebook text and pins the notebook', async () => {
+test('the More menu copies the notebook text, and leaves pinning and copying to the ⋯ menu', async () => {
   mockApi({ notebooks: [momNotebook(), momNotebook({ id: 2, title: 'Dad', content: '' })] });
   const writeText = jest.fn(() => Promise.resolve());
   Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true });
   try {
-    render(<Notebook />);
+    renderNotebooks();
     await screen.findByRole('region', { name: 'Reminders in this notebook' });
     fireEvent.click(screen.getByText('More'));
     fireEvent.click(within(screen.getByLabelText('More notebook actions')).getByRole('button', { name: 'Copy text' }));
@@ -225,8 +234,8 @@ test('the More menu copies the notebook text and pins the notebook', async () =>
     expect(await screen.findByText('Copied the notebook text.')).toBeInTheDocument();
 
     fireEvent.click(screen.getByText('More'));
-    fireEvent.click(within(screen.getByLabelText('More notebook actions')).getByRole('button', { name: 'Pin notebook' }));
-    await waitFor(() => expect(calls('PUT', '/api/notebooks/1')).toEqual([['/api/notebooks/1', { is_pinned: true }]]));
+    const menu = within(screen.getByLabelText('More notebook actions'));
+    expect(menu.getAllByRole('button').map((button) => button.textContent)).toEqual(['Copy text', 'Export as text file']);
   } finally {
     delete navigator.clipboard;
   }
@@ -234,7 +243,7 @@ test('the More menu copies the notebook text and pins the notebook', async () =>
 
 test('pinned notebooks come first in the list', async () => {
   mockApi({ notebooks: [momNotebook(), momNotebook({ id: 2, title: 'Dad', content: '', is_pinned: true })] });
-  render(<Notebook />);
+  renderNotebooks();
   const list = await screen.findByRole('complementary', { name: 'Notebook list' });
   await waitFor(() => expect(within(list).getAllByRole('button').filter((button) => button.querySelector('strong'))
     .map((button) => button.querySelector('strong').textContent)).toEqual(['Dad', 'Mom']));
@@ -243,7 +252,7 @@ test('pinned notebooks come first in the list', async () => {
 
 test('a view-only notebook can be copied but not pinned', async () => {
   mockApi({ notebooks: [momNotebook({ access: 'view', is_owner: false })] });
-  render(<Notebook />);
+  renderNotebooks();
   await screen.findByRole('region', { name: 'Reminders in this notebook' });
   fireEvent.click(screen.getByText('More'));
   const menu = screen.getByLabelText('More notebook actions');
@@ -251,14 +260,13 @@ test('a view-only notebook can be copied but not pinned', async () => {
   expect(within(menu).queryByRole('button', { name: 'Pin notebook' })).not.toBeInTheDocument();
 });
 
-const notebookTab = (name) => within(screen.getByRole('navigation', { name: 'Notebook sections' })).getByRole('button', { name });
 
 test('the Pinned tab lists only pinned notebooks', async () => {
   mockApi({ notebooks: [momNotebook(), momNotebook({ id: 2, title: 'Dad', content: '', is_pinned: true })] });
-  render(<Notebook />);
+  renderNotebooks();
   await screen.findByRole('button', { name: 'Options for Mom' });
   expect(within(screen.getByRole('navigation', { name: 'Notebook sections' })).getAllByRole('button')
-    .map((button) => button.textContent)).toEqual(['All notebooks', 'Pinned', 'Trash']);
+    .map((button) => button.textContent)).toEqual(['Today', 'All notebooks', 'Pinned', 'Trash']);
   fireEvent.click(notebookTab('Pinned'));
   const list = await screen.findByRole('complementary', { name: 'Notebook list' });
   expect(await within(list).findByRole('heading', { name: 'Pinned notebooks' })).toBeInTheDocument();
@@ -268,7 +276,7 @@ test('the Pinned tab lists only pinned notebooks', async () => {
 
 test('the Pinned tab says how to pin when nothing is pinned', async () => {
   mockApi();
-  render(<Notebook />);
+  renderNotebooks();
   await screen.findByRole('region', { name: 'Reminders in this notebook' });
   fireEvent.click(notebookTab('Pinned'));
   expect(await screen.findByText('No pinned notebooks')).toBeInTheDocument();
@@ -277,7 +285,7 @@ test('the Pinned tab says how to pin when nothing is pinned', async () => {
 
 test('a notebook’s row menu pins it', async () => {
   mockApi({ notebooks: [momNotebook(), momNotebook({ id: 2, title: 'Dad', content: '' })] });
-  render(<Notebook />);
+  renderNotebooks();
   await screen.findByRole('region', { name: 'Reminders in this notebook' });
   fireEvent.click(screen.getByRole('button', { name: 'Options for Dad' }));
   fireEvent.click(within(screen.getByRole('group', { name: 'Options for Dad' })).getByRole('button', { name: 'Pin notebook' }));
@@ -287,7 +295,7 @@ test('a notebook’s row menu pins it', async () => {
 
 test('the row menu closes with Escape', async () => {
   mockApi();
-  render(<Notebook />);
+  renderNotebooks();
   fireEvent.click(await screen.findByRole('button', { name: 'Options for Mom' }));
   expect(screen.getByRole('group', { name: 'Options for Mom' })).toBeInTheDocument();
   fireEvent.keyDown(document, { key: 'Escape' });
@@ -300,7 +308,7 @@ test('Duplicate copies the notebook’s text and its open reminders into a new n
     notebookReminder({ id: 6, title: 'Done already', is_completed: true }),
     notebookReminder({ id: 7, title: 'Call clinic', sort_order: 0, block_id: 'b2', due_date: null }),
   ] });
-  render(<Notebook />);
+  renderNotebooks();
   await screen.findByRole('region', { name: 'Reminders in this notebook' });
   fireEvent.click(screen.getByRole('button', { name: 'Options for Mom' }));
   fireEvent.click(within(screen.getByRole('group', { name: 'Options for Mom' })).getByRole('button', { name: 'Duplicate' }));
@@ -317,14 +325,13 @@ test('Duplicate copies the notebook’s text and its open reminders into a new n
   expect(calls('POST', '/api/notebook-reminders')[0][1]).not.toHaveProperty('is_completed');
 });
 
-test('a view-only notebook can be duplicated from the More menu but not pinned from its row', async () => {
+test('a view-only notebook can be duplicated but not pinned', async () => {
   mockApi({ notebooks: [momNotebook({ access: 'view', is_owner: false })], reminders: [] });
-  render(<Notebook />);
+  renderNotebooks();
   fireEvent.click(await screen.findByRole('button', { name: 'Options for Mom' }));
   const rowMenu = screen.getByRole('group', { name: 'Options for Mom' });
   expect(within(rowMenu).queryByRole('button', { name: 'Pin notebook' })).not.toBeInTheDocument();
-  fireEvent.click(screen.getByText('More'));
-  fireEvent.click(within(screen.getByLabelText('More notebook actions')).getByRole('button', { name: 'Duplicate' }));
+  fireEvent.click(within(rowMenu).getByRole('button', { name: 'Duplicate' }));
   await waitFor(() => expect(calls('POST', '/api/notebooks')).toEqual([
     ['/api/notebooks', expect.objectContaining({ title: 'Mom copy' })],
   ]));
@@ -335,7 +342,7 @@ test('a failed duplicate says so', async () => {
   const loaded = global.fetch.getMockImplementation();
   global.fetch.mockImplementation((url, options) => (options?.method === 'POST' && url === '/api/notebooks'
     ? Promise.resolve(response({ error: 'Could not create note.' }, 503)) : loaded(url, options)));
-  render(<Notebook />);
+  renderNotebooks();
   fireEvent.click(await screen.findByRole('button', { name: 'Options for Mom' }));
   fireEvent.click(within(screen.getByRole('group', { name: 'Options for Mom' })).getByRole('button', { name: 'Duplicate' }));
   expect(await screen.findByRole('alert')).toHaveTextContent('Could not duplicate the notebook: Could not create note.');
@@ -365,6 +372,7 @@ test('the Notebook tab’s count follows changes made in the Notebook', async ()
     return loaded(url, options);
   });
   render(<NotesReminders startView="Notebook" />);
+  fireEvent.click(notebookTab('All notebooks'));
   const tab = within(screen.getByRole('navigation', { name: 'Notes and reminders navigation' }))
     .getByRole('button', { name: /^Notebook/ });
   await waitFor(() => expect(tab).toHaveTextContent('Notebook1'));
@@ -373,4 +381,87 @@ test('the Notebook tab’s count follows changes made in the Notebook', async ()
   await waitFor(() => expect(complete).toBeEnabled());
   fireEvent.click(complete);
   await waitFor(() => expect(tab).toHaveTextContent(/^Notebook$/));
+});
+
+const at = (hours, days = 0) => {
+  const date = new Date();
+  date.setDate(date.getDate() + days);
+  date.setHours(hours, 0, 0, 0);
+  return date;
+};
+const dayOf = (date) => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
+
+test('a reminder is due today when it is open and due by the end of today, or was done today', () => {
+  const now = at(12);
+  const today = dayOf(now);
+  expect(dueToday(notebookReminder({ due_date: today }), now)).toBe(true);
+  expect(dueToday(notebookReminder({ due_date: '2020-01-01' }), now)).toBe(true);
+  expect(dueToday(notebookReminder({ due_date: dayOf(at(12, 1)) }), now)).toBe(false);
+  expect(dueToday(notebookReminder({ due_date: null }), now)).toBe(false);
+  // Snoozed until tomorrow: not today.
+  expect(dueToday(notebookReminder({ due_date: today, snoozed_until: at(9, 1).toISOString() }), now)).toBe(false);
+  expect(dueToday(notebookReminder({ due_date: today, is_completed: true, completed_at: at(8).toISOString() }), now)).toBe(true);
+  expect(dueToday(notebookReminder({ due_date: '2020-01-01', is_completed: true, completed_at: at(8, -1).toISOString() }), now))
+    .toBe(false);
+});
+
+test('Today is the first tab: what is due in every notebook, grouped by notebook', async () => {
+  const today = dayOf(new Date());
+  mockApi({
+    notebooks: [momNotebook(), momNotebook({ id: 2, title: 'Dad', content: '', is_pinned: true })],
+    reminders: [
+      notebookReminder({ id: 5, due_date: '2020-01-01' }),
+      notebookReminder({ id: 6, title: 'Book eye check-up', due_date: today }),
+      notebookReminder({ id: 7, title: 'Pay insurance', notebook_id: 2, due_date: today,
+        is_completed: true, completed_at: new Date().toISOString() }),
+      notebookReminder({ id: 8, title: 'Next month', due_date: '2099-01-01' }),
+    ],
+  });
+  render(<Notebook />);
+  expect(notebookTab('Today')).toHaveAttribute('aria-current', 'page');
+  const panel = await screen.findByRole('region', { name: 'Due today' });
+  expect(within(panel).getByText('1 of 3 done')).toBeInTheDocument();
+  // Pinned notebooks first, as in the list.
+  expect(within(panel).getAllByRole('region').map((group) => group.getAttribute('aria-label')))
+    .toEqual(['Due in Dad', 'Due in Mom']);
+  const mom = within(screen.getByRole('region', { name: 'Due in Mom' }));
+  expect(mom.getByRole('textbox', { name: 'Reminder Refill tablets' })).toBeInTheDocument();
+  expect(mom.getByRole('textbox', { name: 'Reminder Book eye check-up' })).toBeInTheDocument();
+  expect(screen.queryByRole('textbox', { name: 'Reminder Next month' })).not.toBeInTheDocument();
+  // Reminders from different sections are not reordered here.
+  screen.getAllByRole('button', { name: /^Move .* (up|down)$/ }).forEach((button) => expect(button).toBeDisabled());
+
+  const complete = mom.getByRole('button', { name: 'Complete Refill tablets' });
+  await waitFor(() => expect(complete).toBeEnabled());
+  fireEvent.click(complete);
+  await waitFor(() => expect(calls('PUT', '/api/notebook-reminders/5'))
+    .toEqual([['/api/notebook-reminders/5', { is_completed: true }]]));
+
+  fireEvent.click(mom.getByRole('button', { name: 'Open Mom' }));
+  expect(notebookTab('All notebooks')).toHaveAttribute('aria-current', 'page');
+  expect(await screen.findByRole('textbox', { name: 'Notebook title' })).toHaveValue('Mom');
+});
+
+test('Today says when nothing is due, and searches what is due', async () => {
+  mockApi({ reminders: [notebookReminder({ id: 5, due_date: '2020-01-01' }), notebookReminder({ id: 6, title: 'Later', due_date: '2099-01-01' })] });
+  render(<Notebook />);
+  await screen.findByRole('region', { name: 'Due in Mom' });
+  fireEvent.change(screen.getByRole('searchbox', { name: 'Search notebooks' }), { target: { value: 'later' } });
+  expect(await screen.findByText('No reminder due today matches your search.')).toBeInTheDocument();
+  fireEvent.change(screen.getByRole('searchbox', { name: 'Search notebooks' }), { target: { value: 'refill' } });
+  expect(await screen.findByRole('region', { name: 'Due in Mom' })).toBeInTheDocument();
+});
+
+test('Today with nothing due', async () => {
+  mockApi({ reminders: [] });
+  render(<Notebook />);
+  expect(await screen.findByText('Nothing due today.')).toBeInTheDocument();
+});
+
+test('a view-only notebook’s reminders show in Today without letting them change', async () => {
+  mockApi({ notebooks: [momNotebook({ access: 'view', is_owner: false })],
+    reminders: [notebookReminder({ due_date: '2020-01-01', access: 'view' })] });
+  render(<Notebook />);
+  const mom = within(await screen.findByRole('region', { name: 'Due in Mom' }));
+  expect(mom.getByRole('button', { name: 'Complete Refill tablets' })).toBeDisabled();
 });

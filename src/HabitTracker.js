@@ -424,7 +424,8 @@ function HabitTracker({ view, onHabitsChange, searchRequest = null }) {
         <section className="nr-note-list-group">
           {groups.map((group) => {
             const { due: dueCount, done } = daySummary(group.habits, today, today, vacations);
-            return <div key={group.key} className="nr-note-list-entry">
+            // The row stretches the button across the list, as in the other lists.
+            return <div key={group.key} className="nr-note-list-entry"><div className="nr-note-list-row">
               <button type="button"
                 className={`nr-note-list-item${selectedGroup?.key === group.key ? ' nr-note-list-selected' : ''}`}
                 aria-current={selectedGroup?.key === group.key ? 'true' : undefined}
@@ -432,7 +433,7 @@ function HabitTracker({ view, onHabitsChange, searchRequest = null }) {
                 <strong>{group.label}</strong>
                 <span>{group.habits.length} {group.habits.length === 1 ? 'habit' : 'habits'} · {done} of {dueCount} done today</span>
               </button>
-            </div>;
+            </div></div>;
           })}
         </section>
       </aside>

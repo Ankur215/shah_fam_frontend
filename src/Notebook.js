@@ -5,7 +5,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import EmptyState from './EmptyState';
 import MoreMenu from './MoreMenu';
-import { NoteRemindersContext } from './NotebookReminderBlock';
+import { NoteReminderLines, NoteRemindersContext } from './NotebookReminderBlock';
 import { NotebookEditor } from './NotebookEditor';
 import { NotificationButtons, ReminderEditor } from './ReminderEditor';
 import SearchToolbar from './SearchToolbar';
@@ -16,19 +16,28 @@ import {
   addNotebookReminder, createNotebook, duplicateNotebook, loadNotebookData, reorderReminders, restoreNotebook, restoreReminder,
   saveNotebook, skipReminder, trashNotebook, trashReminder, updateReminder,
 } from './notebookApi';
-import { notebookExportText, notebookText } from './notebookDocument';
+import { dueToday, notebookExportText, notebookText } from './notebookDocument';
+import { reminderDate } from './reminderDates';
 import { readNotificationSettings } from './reminderNotifications';
 import { duplicateTitle, exportFileName, formatNoteDate } from './noteActions';
 import './Notebook.css';
 
 const EMPTY = { notebooks: [], reminders: [], trashNotebooks: [], trashReminders: [] };
 
-// The tabs under Notebook, like those under Notes: every notebook, the pinned ones, and Trash.
+// The tabs under Notebook: what is due today (first, like Habits), every
+// notebook, the pinned ones, and Trash.
 const TABS = [
+  ['today', 'Today', <TabIcon glyph="✓" color="green" />],
   ['all', 'All notebooks', <TabIcon glyph="❏" color="indigo" />],
   ['pinned', 'Pinned', <TabIcon icon={StarIcon} color="amber" />],
   ['trash', 'Trash', <TabIcon icon={TrashIcon} color="gray" />],
 ];
+
+// Open reminders first, soonest due first; those done today last.
+function todayOrder(items) {
+  return [...items].sort((a, b) => Number(a.is_completed) - Number(b.is_completed)
+    || reminderDate(a) - reminderDate(b) || a.id - b.id);
+}
 
 function matches(notebook, reminders, query) {
   return [notebook.title, notebookText(notebook.content), ...reminders.map((item) => item.title)]
@@ -42,7 +51,7 @@ export default function Notebook({ searchRequest = null, onRemindersChange }) {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
-  const [view, setView] = useState('all');
+  const [view, setView] = useState('today');
   const [selectedId, setSelectedId] = useState(null);
   const [search, setSearch] = useState('');
   const [reminderEditor, setReminderEditor] = useState(null);
@@ -224,21 +233,41 @@ export default function Notebook({ searchRequest = null, onRemindersChange }) {
   const shown = view === 'pinned' ? data.notebooks.filter((notebook) => notebook.is_pinned) : data.notebooks;
   const listed = shown.filter((notebook) => !query || matches(notebook, remindersOf(notebook.id), query))
     .sort((a, b) => Number(Boolean(b.is_pinned)) - Number(Boolean(a.is_pinned)));
-  const selected = view === 'trash' ? null : shown.find((notebook) => notebook.id === selectedId) || listed[0] || null;
+  const selected = ['today', 'trash'].includes(view) ? null : shown.find((notebook) => notebook.id === selectedId) || listed[0] || null;
   const canEdit = Boolean(selected) && selected.access !== 'view';
 
-  // What the reminder sections of the open notebook show and do (see NotebookReminderBlock.js).
-  const reminderSections = selected ? {
-    reminders: remindersOf(selected.id),
-    canEdit, busy, now, snoozeTime: readNotificationSettings().allDayTime,
-    onAdd: (fields, blockId) => change(async () => (await addNotebookReminder(selected.id, blockId, fields)).id,
-      'Could not add the reminder'),
+  // What a reminder line can do, in a notebook's sections and in Today.
+  const reminderActions = {
+    busy, now, snoozeTime: readNotificationSettings().allDayTime,
     onUpdateItem: (item, changes) => change(() => updateReminder(item.id, changes), 'Could not update the reminder'),
     onEditItem: setReminderEditor,
     onSkipItem: (item) => change(() => skipReminder(item.id), 'Could not skip the reminder'),
     onTrashItem: (item) => change(() => trashReminder(item.id), 'Could not move the reminder to Trash'),
     onReorder: (ids) => change(() => reorderReminders(ids), 'Could not reorder the reminders'),
+  };
+  // What the reminder sections of the open notebook show and do (see NotebookReminderBlock.js).
+  const reminderSections = selected ? {
+    ...reminderActions,
+    reminders: remindersOf(selected.id),
+    canEdit,
+    onAdd: (fields, blockId) => change(async () => (await addNotebookReminder(selected.id, blockId, fields)).id,
+      'Could not add the reminder'),
   } : null;
+
+  // Today: every notebook's reminders due by the end of today (or done today),
+  // grouped by notebook in the list's order.
+  const dueItems = data.reminders.filter((item) => dueToday(item, now)
+    && (!query || String(item.title).toLowerCase().includes(query)));
+  const todayGroups = [...data.notebooks].sort((a, b) => Number(Boolean(b.is_pinned)) - Number(Boolean(a.is_pinned)))
+    .map((notebook) => ({ notebook, items: todayOrder(dueItems.filter((item) => item.notebook_id === notebook.id)) }))
+    .filter((group) => group.items.length);
+  const doneToday = dueItems.filter((item) => item.is_completed).length;
+
+  function openNotebook(notebookId) {
+    setView('all');
+    setSearch('');
+    setSelectedId(notebookId);
+  }
 
   const trash = [
     ...data.trashNotebooks.map((item) => ({ ...item, type: 'notebook' })),
@@ -263,15 +292,34 @@ export default function Notebook({ searchRequest = null, onRemindersChange }) {
             setView(key);
           }}>{icon}{label}</button>)}
     </nav>
-    <SearchToolbar label="Search notebooks" placeholder={view === 'trash' ? 'Search notebooks in Trash...' : 'Search notebooks...'}
-      value={search} disabled={loading} onChange={setSearch}
-      resultCount={query && !loading ? (view === 'trash' ? trash.length : listed.length) : null}>
+    <SearchToolbar label="Search notebooks" value={search} disabled={loading} onChange={setSearch}
+      placeholder={{ today: 'Search reminders due today...', trash: 'Search notebooks in Trash...' }[view] || 'Search notebooks...'}
+      resultCount={query && !loading ? { today: dueItems.length, trash: trash.length }[view] ?? listed.length : null}>
       <NotificationButtons turnOnLabel="Turn on reminder notifications" />
       {view !== 'trash' && <button type="button" className="primary-button" disabled={loading || busy} onClick={addNotebook}
         title="New notebook"><AddIcon /><span className="button-label">Notebook</span></button>}
     </SearchToolbar>
     {error && <p className="nr-error" role="alert">{error}</p>}
-    {loading ? <p className="nr-empty">Loading notebooks...</p> : view === 'trash'
+    {loading ? <p className="nr-empty">Loading notebooks...</p> : view === 'today'
+      ? <section className="members-panel nr-section nb-today" aria-labelledby="nb-today-heading">
+        <div className="panel-heading"><h2 id="nb-today-heading">Due today</h2>
+          {dueItems.length > 0 && <span className="nb-today-summary">{doneToday} of {dueItems.length} done</span>}</div>
+        {!todayGroups.length ? (query ? <EmptyState icon="⌕" title="No reminder due today matches your search." />
+          : <EmptyState icon="✓" color="green" title="Nothing due today.">
+            Reminders in your notebooks that are due today or overdue show here, with a way to open their notebook.
+          </EmptyState>)
+          : todayGroups.map(({ notebook, items }) => <section key={notebook.id} className="nr-note-reminders nb-today-group"
+            aria-label={`Due in ${notebook.title}`}>
+            <div className="nr-note-reminders-head">
+              <span className="nr-note-reminders-title">{notebook.title}</span>
+              <button type="button" aria-label={`Open ${notebook.title}`} onClick={() => openNotebook(notebook.id)}>Open ›</button>
+            </div>
+            <ul className="nr-lines" aria-label={`Reminders due in ${notebook.title}`}>
+              <NoteReminderLines items={items} context={reminderActions} canReorder={false} />
+            </ul>
+          </section>)}
+      </section>
+      : view === 'trash'
       ? <section className="members-panel nr-section"><div className="panel-heading"><h2>Trash</h2></div>
         {!trash.length ? <EmptyState icon="✓" color="green" title="Trash is empty.">Deleted notebooks and their reminders stay here until you delete them permanently.</EmptyState>
           : <div className="nr-list">{trash.map((item) => <article className="nr-reminder" key={`${item.type}-${item.id}`}>
@@ -319,8 +367,6 @@ export default function Notebook({ searchRequest = null, onRemindersChange }) {
                   ['Export as text file', () => exportFile(selected)],
                   typeof navigator !== 'undefined' && typeof navigator.share === 'function'
                     && ['Send a copy…', () => sendCopy(selected)],
-                  canEdit && [selected.is_pinned ? 'Unpin notebook' : 'Pin notebook', () => togglePin(selected)],
-                  ['Duplicate', () => duplicate(selected)],
                 ]} />
               </div>
             </div>
