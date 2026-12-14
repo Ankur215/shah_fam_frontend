@@ -218,7 +218,7 @@ export default function GlobalSearch({ access, members, onOpen, commands = [], r
           .map((entry) => ({
             key: source.id === 'medical' ? `${entry.item.searchProfile.key}:${entry.item.id}` : entry.item.id,
             title: entry.title, detail: entry.detail, query: entry.query || entry.title,
-            profile: entry.item.searchProfile, habitId: entry.item.id, habitArchived: Boolean(entry.item.is_archived),
+            profile: entry.item.searchProfile, habitId: entry.item.id, habitInTrash: Boolean(entry.item.is_archived),
           }));
       }
       if (source.id === 'medical') {
@@ -229,9 +229,9 @@ export default function GlobalSearch({ access, members, onOpen, commands = [], r
         }));
       }
       if (source.id === 'habits') {
-        return [false, true].map((archived) => ({
-          ...source, key: `${source.id}:${archived}`, label: archived ? 'Archived habits' : source.label,
-          habitArchived: archived, items: items.filter((item) => item.habitArchived === archived),
+        return [false, true].map((inTrash) => ({
+          ...source, key: `${source.id}:${inTrash}`, label: inTrash ? 'Habits in Trash' : source.label,
+          habitInTrash: inTrash, items: items.filter((item) => item.habitInTrash === inTrash),
         }));
       }
       return [{ ...source, key: source.id, items }];
@@ -260,7 +260,7 @@ export default function GlobalSearch({ access, members, onOpen, commands = [], r
     const request = {
       section: group.id, query: item.query,
       ...(group.id === 'medical' ? { profileKey: group.profileKey } : {}),
-      ...(group.id === 'habits' ? { habitArchived: group.habitArchived, ...(item.habitId != null ? { habitId: item.habitId } : {}) } : {}),
+      ...(group.id === 'habits' ? { habitInTrash: group.habitInTrash, ...(item.habitId != null ? { habitId: item.habitId } : {}) } : {}),
     };
     if (item.title && !NOT_REMEMBERED.includes(group.id)) {
       rememberRecent({ key: `${group.key}:${item.key}`, title: item.title, detail: item.detail || '',

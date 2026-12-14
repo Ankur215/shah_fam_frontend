@@ -241,7 +241,7 @@ test('does not copy family birthdays and creates, edits, and deletes dates', asy
   window.confirm.mockRestore();
 });
 
-test.each([false, true])('preserves an existing member link when editing (archived: %s)', async (memberArchived) => {
+test.each([false, true])('preserves an existing member link when editing (in Trash: %s)', async (memberArchived) => {
   const saved = {
     id: 7, title: 'Family day', date: '2025-01-01', repeatYearly: true, isOwner: true,
     familyMemberId: 1, memberName: 'Asha Shah', memberArchived, legacyVisibility: true,
@@ -256,7 +256,7 @@ test.each([false, true])('preserves an existing member link when editing (archiv
   fireEvent.change(dialog.getByLabelText('Title'), { target: { value: 'Reunion' } });
   fireEvent.click(dialog.getByRole('button', { name: 'Save milestone' }));
   const row = (await screen.findByText('Reunion', { selector: 'strong' })).closest('article');
-  expect(row).toHaveTextContent(`Asha Shah${memberArchived ? ' (archived)' : ''}`);
+  expect(row).toHaveTextContent(`Asha Shah${memberArchived ? ' (in Trash)' : ''}`);
   expect(row).toHaveTextContent('Existing family visibility');
   expect(JSON.parse(global.fetch.mock.calls.find(([, options]) => options?.method === 'PUT')[1].body))
     .toMatchObject({ familyMemberId: 1, legacyVisibility: true });
@@ -277,7 +277,7 @@ test('shows load and save errors and prevents editing for read-only accounts', a
   expect(await within(screen.getByRole('dialog')).findByRole('alert')).toHaveTextContent('Unavailable');
 });
 
-test('shows archived names, limits view-only dates, and offers edit sharing', async () => {
+test('shows names of members in Trash, limits view-only dates, and offers edit sharing', async () => {
   const rows = [
     { id: 1, title: 'Mine', date: '2025-01-01', repeatYearly: false, isOwner: true,
       familyMemberId: 7, memberName: 'Asha Shah', memberArchived: true, legacyVisibility: true },
@@ -290,7 +290,7 @@ test('shows archived names, limits view-only dates, and offers edit sharing', as
   render(<ImportantDates members={[]} canEdit />);
   const mine = (await screen.findByText('Mine', { selector: 'strong' })).closest('article');
   const shared = screen.getByText('Shared', { selector: 'strong' }).closest('article');
-  expect(mine).toHaveTextContent('Asha Shah (archived)');
+  expect(mine).toHaveTextContent('Asha Shah (in Trash)');
   expect(shared).toHaveTextContent('Shared with you');
   expect(within(shared).queryByRole('button', { name: /edit|delete|share|move/i })).not.toBeInTheDocument();
   fireEvent.click(within(mine).getByRole('button', { name: 'Edit Mine' }));

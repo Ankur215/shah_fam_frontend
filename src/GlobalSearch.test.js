@@ -85,7 +85,7 @@ test('searches accessible medical profiles and opens the matching profile', asyn
   expect(onOpen).toHaveBeenCalledWith({ section: 'medical', query: 'Blood report', profileKey: '2:3' });
 });
 
-test('see all preserves medical profile and archived habit context', async () => {
+test('see all preserves medical profile and habit Trash context', async () => {
   const onOpen = jest.fn();
   global.fetch = jest.fn((url) => {
     if (url === '/api/medical/profiles') return respond([{ key: '2:self', ownerUserId: 2, familyMemberId: null, name: 'Shared' }]);
@@ -106,8 +106,8 @@ test('see all preserves medical profile and archived habit context', async () =>
   fireEvent.click(screen.getByRole('button', { name: /search everything/i }));
   dialog = within(screen.getByRole('dialog', { name: 'Search everything' }));
   fireEvent.change(dialog.getByRole('searchbox'), { target: { value: 'blood' } });
-  fireEvent.click(await dialog.findByRole('button', { name: /See all 6 in Archived habits/ }));
-  expect(onOpen).toHaveBeenLastCalledWith({ section: 'habits', query: 'blood', habitArchived: true });
+  fireEvent.click(await dialog.findByRole('button', { name: /See all 6 in Habits in Trash/ }));
+  expect(onOpen).toHaveBeenLastCalledWith({ section: 'habits', query: 'blood', habitInTrash: true });
 });
 
 test('keeps medical results from available profiles and reports partial failures', async () => {

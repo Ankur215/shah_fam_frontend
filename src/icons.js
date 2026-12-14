@@ -122,10 +122,6 @@ export function ListIcon() {
   return <LineIcon><path d="M6.5 4h7M6.5 8h7M6.5 12h7M2.5 4h.5M2.5 8h.5M2.5 12h.5" /></LineIcon>;
 }
 
-export function ArchiveIcon() {
-  return <LineIcon><path d="M2.5 3h11v3h-11zM3.5 6v7h9V6M6.5 8.5h3" /></LineIcon>;
-}
-
 export function OverviewIcon() {
   return <LineIcon><circle cx="8" cy="8" r="5.5" /><circle cx="8" cy="8" r="2.5" /></LineIcon>;
 }

@@ -179,7 +179,7 @@
 /* Compact day cells in the habit detail calendar. */
 .habit-month-grid button { aspect-ratio: auto; height: 36px; min-height: 0; }
 
-/* Archived and vacation cards with an icon. */
+/* Trash and vacation cards with an icon. */
 .habit-tracker .habit-card, .habit-tracker .habit-vacation-card { align-items: center; }
 .habit-card > .habit-icon, .habit-vacation-card > .habit-icon { flex: 0 0 auto; }
 .habit-card .habit-card-main, .habit-vacation-card .habit-card-main { flex: 1; }

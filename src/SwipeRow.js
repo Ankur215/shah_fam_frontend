@@ -26,7 +26,7 @@ function isEditing(target) {
 // A list row that can be swiped on a touch screen: to the right to run
 // `right.run`, to the left to run `left.run`. Each action is
 // `{ label, tone, run }`; `tone` picks the colour shown behind the row
-// (complete, favorite, archive or delete).
+// (complete, favorite or delete).
 //
 // Swiping is only a shortcut: every action also has a button in the row, so
 // mouse, keyboard and screen reader users lose nothing. That is why the colour

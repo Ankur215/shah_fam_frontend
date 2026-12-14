@@ -178,7 +178,7 @@ describe('habit reminders', () => {
     expect(habitsToNotify([habit()], new Date(2026, 4, 10, 10, 30), new Set())).toEqual([]);
   });
 
-  test('skips habits that are done, paused, not scheduled, archived, or on vacation', () => {
+  test('skips habits that are done, paused, not scheduled, in Trash, or on vacation', () => {
     const skipped = [
       habit({ id: 1, completed_dates: ['2026-05-10'] }),
       habit({ id: 2, pauses: [{ from: '2026-05-09', until: null }] }),

@@ -515,7 +515,7 @@ function App() {
 
   async function deleteMember(member) {
     const fullName = memberFullName(member);
-    if (!window.confirm(`Archive ${fullName} and remove them from the family list?`)) {
+    if (!window.confirm(`Move ${fullName} to Trash and remove them from the family list?`)) {
       return;
     }
 
@@ -540,11 +540,11 @@ function App() {
             ),
           }))
       );
-      setApiNotice(`${fullName} was archived.`);
+      setApiNotice(`${fullName} was moved to Trash.`);
     } catch (error) {
-      console.error('Could not archive family member through the API.', error);
+      console.error('Could not move family member to Trash through the API.', error);
       setApiError(
-        `Could not archive family member. ${error.message || 'Check that the API and database are available.'}`
+        `Could not move family member to Trash. ${error.message || 'Check that the API and database are available.'}`
       );
     } finally {
       setDeletingMemberId(null);
@@ -592,8 +592,8 @@ function App() {
 
   // Opens a result from the search across sections, with that section's own
   // search filled in.
-  function openSearchResult({ section, query, profileKey, habitId, habitArchived }) {
-    const request = { section, query, profileKey, habitId, habitArchived, at: Date.now() };
+  function openSearchResult({ section, query, profileKey, habitId, habitInTrash }) {
+    const request = { section, query, profileKey, habitId, habitInTrash, at: Date.now() };
     if (section === 'members') {
       setFamilyTab('members');
       setSearch(query);
@@ -1220,7 +1220,7 @@ function App() {
                         action="delete"
                         label={`Delete ${memberFullName(member)}`}
                         disabled={isReorderingMembers || deletingMemberId !== null}
-                        status={deletingMemberId === member.id ? 'Archiving…' : undefined}
+                        status={deletingMemberId === member.id ? 'Moving to Trash…' : undefined}
                         onClick={() => deleteMember(member)}
                       />
                     </div>}

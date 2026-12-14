@@ -36,7 +36,7 @@ import {
 } from './noteActions';
 import './NotesReminders.css';
 import {
-  ActionIconButton, AddIcon, ArchiveIcon, CalendarIcon, ListIcon, PlaneIcon, StarIcon, TabIcon, TrashIcon, TrendIcon,
+  ActionIconButton, AddIcon, CalendarIcon, ListIcon, PlaneIcon, StarIcon, TabIcon, TrashIcon, TrendIcon,
 } from './icons';
 import { REMINDERS_ICON_COLOR } from './sections';
 import { notesAndRemindersOn, plannerTabOn } from './plannerTabs';
@@ -68,7 +68,7 @@ const MAIN_VIEW_ICONS = {
 const SUB_VIEWS = {
   Notes: ['Notes', 'Starred', 'Notes Trash'],
   Reminders: ['Reminders', 'Reminder Calendar', 'Reminders Trash'],
-  Habits: ['Today', 'All Habits', 'Insights', 'Vacations', 'Archived'],
+  Habits: ['Today', 'All Habits', 'Insights', 'Vacations', 'Habits Trash'],
 };
 
 // Icons for each page's own tabs, like the other sections' tab bars.
@@ -76,7 +76,7 @@ const SUB_VIEW_ICONS = {
   Notes: ['✎', 'blue'], Starred: [StarIcon, 'amber'], 'Notes Trash': [TrashIcon, 'gray'],
   Reminders: ['◷', REMINDERS_ICON_COLOR], 'Reminder Calendar': [CalendarIcon, 'teal'], 'Reminders Trash': [TrashIcon, 'gray'],
   Today: ['✓', 'green'], 'All Habits': [ListIcon, 'blue'], Insights: [TrendIcon, 'teal'], Vacations: [PlaneIcon, 'indigo'],
-  Archived: [ArchiveIcon, 'gray'],
+  'Habits Trash': [TrashIcon, 'gray'],
 };
 
 // Sub-views that show the note list beside the editor.
@@ -783,7 +783,7 @@ const NotesReminders = forwardRef(function NotesReminders({
   useEffect(() => {
     if (!searchRequest) return;
     const main = searchRequest.view;
-    switchView(main === 'Habits' ? (searchRequest.habitArchived ? 'Archived' : 'All Habits') : main).then((switched) => {
+    switchView(main === 'Habits' ? (searchRequest.habitInTrash ? 'Habits Trash' : 'All Habits') : main).then((switched) => {
       if (switched && main !== 'Habits') setSearch(searchRequest.query);
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps

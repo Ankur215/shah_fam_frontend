@@ -69,12 +69,12 @@ test('changes a habit to a weekly schedule through the editor dialog', async () 
   }));
 });
 
-test('archived habits appear in Archived and can be restored', async () => {
+test('habits in Trash appear in its Trash tab and can be restored', async () => {
   global.fetch = jest.fn((url, options) => {
     if (options?.method === 'PUT') return Promise.resolve(response({ id: 7 }));
     return Promise.resolve(response([habitFixture({ is_archived: true })]));
   });
-  render(<HabitTracker view="Archived" />);
+  render(<HabitTracker view="Habits Trash" />);
 
   fireEvent.click(await screen.findByRole('button', { name: 'Restore' }));
   await waitFor(() => expect(global.fetch).toHaveBeenCalledWith(
@@ -89,7 +89,7 @@ test('see all search reveals completed matching habits in their list', async () 
   global.fetch = jest.fn((url) => Promise.resolve(response(url === '/api/habits' ? [
     habitFixture({ name: 'Drink water', group_name: 'Health', completed_dates: [today] }),
   ] : [])));
-  const { unmount } = render(<HabitTracker view="All Habits" searchRequest={{ query: 'water', habitArchived: false }} />);
+  const { unmount } = render(<HabitTracker view="All Habits" searchRequest={{ query: 'water', habitInTrash: false }} />);
   expect(await screen.findByRole('textbox', { name: 'Habit Drink water' })).toBeVisible();
   expect(screen.getByRole('list', { name: 'Health habits' })).toBeInTheDocument();
   unmount();
@@ -110,7 +110,7 @@ test('Habits is the fourth tab in the Daily Planner and shows its sub-tabs', asy
   fireEvent.click(nav.getByRole('button', { name: 'Habits' }));
   const sub = within(screen.getByRole('navigation', { name: 'Habits sections' }));
   expect(sub.getAllByRole('button').map((button) => button.textContent))
-    .toEqual(['Today', 'All Habits', 'Insights', 'Vacations', 'Archived']);
+    .toEqual(['Today', 'All Habits', 'Insights', 'Vacations', 'Trash']);
   expect(sub.getByRole('button', { name: 'Today' })).toHaveAttribute('aria-current', 'page');
   expect(await screen.findByRole('button', { name: `Complete Drink water for ${new Date().toLocaleDateString(undefined, { weekday: 'long', month: 'short', day: 'numeric' })}` })).toBeInTheDocument();
   expect(screen.queryByRole('button', { name: 'Note' })).not.toBeInTheDocument();
@@ -469,7 +469,7 @@ test('habits completed today come last in All Habits', async () => {
     .toEqual(['Walk', 'Read', 'Drink water']);
 });
 
-test('the cross on a habit entry archives it, except for view-only habits', async () => {
+test('the cross on a habit entry moves it to Trash, except for view-only habits', async () => {
   global.fetch = jest.fn((url, options) => {
     if (options?.method === 'PUT') return Promise.resolve(response({ id: 1 }));
     return Promise.resolve(response(url === '/api/habits' ? [
@@ -478,14 +478,14 @@ test('the cross on a habit entry archives it, except for view-only habits', asyn
     ] : []));
   });
   render(<HabitTracker view="All Habits" />);
-  fireEvent.click(await screen.findByRole('button', { name: 'Archive Walk' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Move Walk to Trash' }));
   await waitFor(() => expect(global.fetch).toHaveBeenCalledWith('/api/habits/1', expect.objectContaining({
     method: 'PUT', body: JSON.stringify({ is_archived: true }),
   })));
-  expect(screen.queryByRole('button', { name: 'Archive Shared run' })).not.toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: 'Move Shared run to Trash' })).not.toBeInTheDocument();
 });
 
-test('offers Undo after archiving a habit and after checking one off today', async () => {
+test('offers Undo after moving a habit to Trash and after checking one off today', async () => {
   global.fetch = jest.fn((url, options) => {
     if (options?.method) return Promise.resolve(response({ id: 1 }));
     return Promise.resolve(response(url === '/api/habits' ? [habitFixture({ id: 1, name: 'Walk', completed_dates: [], is_owner: true })] : []));
@@ -498,8 +498,8 @@ test('offers Undo after archiving a habit and after checking one off today', asy
     method: 'PUT', body: JSON.stringify({ completed: false }),
   })));
 
-  fireEvent.click(screen.getByRole('button', { name: 'Archive Walk' }));
-  expect(await screen.findByText('Archived “Walk”.')).toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button', { name: 'Move Walk to Trash' }));
+  expect(await screen.findByText('Moved “Walk” to Trash.')).toBeInTheDocument();
   fireEvent.click(screen.getByRole('button', { name: 'Undo' }));
   await waitFor(() => expect(global.fetch).toHaveBeenCalledWith('/api/habits/1', expect.objectContaining({
     method: 'PUT', body: JSON.stringify({ is_archived: false }),
@@ -593,7 +593,7 @@ test('the new habit line has a schedule choice that typed schedules override', a
   expect(posts()[1]).toEqual(expect.objectContaining({ name: 'Gym', schedule_type: 'weekly', schedule_days: [4] }));
 });
 
-test('on Today, swiping a habit right marks it done and swiping left archives it, both with Undo', async () => {
+test('on Today, swiping a habit right marks it done and swiping left moves it to Trash, both with Undo', async () => {
   global.fetch = jest.fn((url, options) => {
     if (options?.method) return Promise.resolve(response({ id: 1 }));
     return Promise.resolve(response(url === '/api/habits' ? [habitFixture({ id: 1, name: 'Walk', completed_dates: [], is_owner: true })] : []));
@@ -612,7 +612,7 @@ test('on Today, swiping a habit right marks it done and swiping left archives it
   await waitFor(() => expect(global.fetch).toHaveBeenCalledWith('/api/habits/1', expect.objectContaining({
     method: 'PUT', body: JSON.stringify({ is_archived: true }),
   })));
-  expect(await screen.findByText('Archived “Walk”.')).toBeInTheDocument();
+  expect(await screen.findByText('Moved “Walk” to Trash.')).toBeInTheDocument();
 });
 
 test('on Today, a view-only habit does not swipe', async () => {

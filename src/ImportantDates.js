@@ -221,7 +221,7 @@ function ImportantDates({ members, canEdit, searchRequest }) {
                 <div className="household-row-label">
                   <strong className="important-date-title">{item.title}</strong>
                   <span>{item.repeatYearly ? 'Yearly' : 'One-time'}
-                    {memberName && ` · ${memberName}${item.memberArchived ? ' (archived)' : ''}`}
+                    {memberName && ` · ${memberName}${item.memberArchived ? ' (in Trash)' : ''}`}
                     {!item.isOwner && ' · Shared with you'}
                   </span>
                   {item.legacyVisibility && item.isOwner && <span>Existing family visibility</span>}

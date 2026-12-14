@@ -36,7 +36,7 @@ function WeekStrip({ habits, today, vacations, selected, onSelect }) {
   </nav>;
 }
 
-function DashboardRow({ habit, day, today, vacations, busy, onUpdate, onDetails, onArchive }) {
+function DashboardRow({ habit, day, today, vacations, busy, onUpdate, onDetails, onTrash }) {
   const { current } = habitStreaks(habit, today, vacations);
   const done = isDoneOn(habit, day);
   const progress = isMeasured(habit) ? habitProgress(habit, day) : null;
@@ -45,11 +45,11 @@ function DashboardRow({ habit, day, today, vacations, busy, onUpdate, onDetails,
   // The stepper and the check are separate so on phones the check stays on the
   // habit's first line and the stepper takes a second line.
   // On a touch screen: swipe right to mark the day done (or undo it, like the
-  // check; never for a day still to come), left to archive the habit.
+  // check; never for a day still to come), left to move the habit to Trash.
   return <SwipeRow className={`habit-row-card habit-row-card-day${done ? ' habit-row-card-done' : ''}`}
     disabled={busy || locked}
     right={day <= today && { label: done ? 'Undo' : 'Done', tone: 'complete', run: () => onUpdate({ completed: !done }) }}
-    left={onArchive && { label: 'Archive', tone: 'archive', run: onArchive }}>
+    left={onTrash && { label: 'Trash', tone: 'delete', run: onTrash }}>
     <HabitIcon habit={habit} />
     <div className="habit-row-text">
       <button type="button" className="habit-row-name" onClick={onDetails} aria-label={`Details for ${habit.name}`}>{habit.name}</button>
@@ -65,7 +65,7 @@ function DashboardRow({ habit, day, today, vacations, busy, onUpdate, onDetails,
 }
 
 export default function HabitDashboard({
-  habits, today, vacations, busy, query = '', onUpdateDay, onDetails, onNewHabit, onResume, onArchive,
+  habits, today, vacations, busy, query = '', onUpdateDay, onDetails, onNewHabit, onResume, onTrash,
 }) {
   const [day, setDay] = useState(today);
   const [category, setCategory] = useState('');
@@ -116,7 +116,7 @@ export default function HabitDashboard({
         : <ul className="habit-row-list">
           {doneLast.map((habit) => <DashboardRow key={habit.id} habit={habit} day={day} today={today} vacations={vacations}
             busy={busy} onUpdate={(changes) => onUpdateDay(habit, day, changes)} onDetails={() => onDetails(habit)}
-            onArchive={onArchive && (() => onArchive(habit))} />)}
+            onTrash={onTrash && (() => onTrash(habit))} />)}
         </ul>}
     </section>
     {paused.length > 0 && <section className="content-panel habit-paused-list" aria-label="Paused habits">

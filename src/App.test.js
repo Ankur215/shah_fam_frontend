@@ -1005,22 +1005,22 @@ test('medical search opens the matching profile and Reports, but a later sidebar
 
 test.each([
   {
-    archived: false,
+    inTrash: false,
     expectHabitShown: async () => {
       expect(await screen.findByRole('textbox', { name: 'Habit Drink water' })).toBeVisible();
       expect(screen.getByRole('list', { name: 'Health habits' })).toBeInTheDocument();
     },
   },
   {
-    archived: true,
+    inTrash: true,
     expectHabitShown: async () => {
       expect(await screen.findByText('Drink water')).toBeInTheDocument();
     },
   },
-])('habit search opens the matching $archived archived view and does not hijack later Daily Planner navigation', async ({ archived, expectHabitShown }) => {
+])('habit search opens the matching view (in Trash: $inTrash) and does not hijack later Daily Planner navigation', async ({ inTrash, expectHabitShown }) => {
   const habit = {
     id: 7, name: 'Drink water', description: '', group_name: 'Health', schedule_type: 'daily',
-    schedule_days: [], start_date: '2020-01-01', is_archived: archived, completed_dates: [dateFromToday(0)],
+    schedule_days: [], start_date: '2020-01-01', is_archived: inTrash, completed_dates: [dateFromToday(0)],
   };
   window.localStorage.setItem('shahFamily.habits.showCompleted', JSON.stringify(false));
   window.localStorage.setItem('shahFamily.habits.selectedList', JSON.stringify('Personal'));
@@ -1036,7 +1036,7 @@ test.each([
   fireEvent.change(dialog.getByRole('searchbox'), { target: { value: 'water' } });
   fireEvent.click(await dialog.findByRole('button', { name: /Drink water/ }));
   const tabs = within(await screen.findByRole('navigation', { name: 'Habits sections' }));
-  expect(tabs.getByRole('button', { name: archived ? 'Archived' : 'All Habits' })).toHaveAttribute('aria-current', 'page');
+  expect(tabs.getByRole('button', { name: inTrash ? 'Trash' : 'All Habits' })).toHaveAttribute('aria-current', 'page');
   expect(await screen.findByLabelText('Search habits')).toHaveValue('Drink water');
   await expectHabitShown();
   fireEvent.click(sidebarButton('Family'));
@@ -1811,7 +1811,7 @@ test('edits an existing family member through the API', async () => {
   expect(dateBlocks[2]).toBeEmptyDOMElement();
 });
 
-test('archives a family member through the API after confirmation', async () => {
+test('moves a family member to Trash through the API after confirmation', async () => {
   const member = { ...savedMember };
   global.fetch
     .mockResolvedValueOnce(authenticatedResponse())
@@ -1825,9 +1825,9 @@ test('archives a family member through the API after confirmation', async () => 
   expect(
     await screen.findByText(/your family story starts here/i)
   ).toBeInTheDocument();
-  expect(screen.getByRole('status')).toHaveTextContent('Asha Shah was archived.');
+  expect(screen.getByRole('status')).toHaveTextContent('Asha Shah was moved to Trash.');
   expect(window.confirm).toHaveBeenCalledWith(
-    'Archive Asha Shah and remove them from the family list?'
+    'Move Asha Shah to Trash and remove them from the family list?'
   );
   expect(global.fetch).toHaveBeenLastCalledWith('/api/family-members/1', {
     method: 'DELETE',

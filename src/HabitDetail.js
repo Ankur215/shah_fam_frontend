@@ -93,7 +93,7 @@ export function PauseDialog({ habit, today, busy, onSave, onClose }) {
 }
 
 export function HabitDetail({
-  habit, today, vacations = [], busy, onUpdateDay, onEdit, onArchive, onDelete, onShare, onPause, onResume, onClose,
+  habit, today, vacations = [], busy, onUpdateDay, onEdit, onTrash, onDelete, onShare, onPause, onResume, onClose,
 }) {
   const [month, setMonth] = useState(today);
   const [selected, setSelected] = useState(today >= habit.start_date ? today : null);
@@ -131,8 +131,8 @@ export function HabitDetail({
         {editable && !habit.is_archived && (pause
           ? <button type="button" className="form-button form-button-secondary" disabled={busy} onClick={onResume}>Resume</button>
           : <button type="button" className="form-button form-button-secondary" disabled={busy} onClick={onPause}>Pause…</button>)}
-        {editable && <button type="button" className="form-button form-button-secondary" disabled={busy} onClick={onArchive}>
-          {habit.is_archived ? 'Restore' : 'Archive'}
+        {editable && <button type="button" className="form-button form-button-secondary" disabled={busy} onClick={onTrash}>
+          {habit.is_archived ? 'Restore' : 'Move to Trash'}
         </button>}
         {habit.is_owner && <ActionIconButton action="share" label="Share habit" disabled={busy} onClick={onShare} />}
         {habit.is_owner && <ActionIconButton action="delete" label="Delete habit" disabled={busy} onClick={onDelete} />}

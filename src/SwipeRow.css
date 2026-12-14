@@ -39,7 +39,6 @@
 
 .swipe-hint-complete { background: var(--family-primary); }
 .swipe-hint-favorite { background: #c98a0c; }
-.swipe-hint-archive { background: #5b6675; }
 .swipe-hint-delete { background: #a3412f; }
 
 @media (prefers-reduced-motion: reduce) {

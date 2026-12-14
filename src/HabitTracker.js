@@ -103,7 +103,7 @@ function HabitTracker({ view, onHabitsChange, searchRequest = null }) {
 
   const today = localDate();
   const query = search.trim().toLowerCase();
-  const searchable = ['Today', 'All Habits', 'Archived', 'Vacations'].includes(view);
+  const searchable = ['Today', 'All Habits', 'Habits Trash', 'Vacations'].includes(view);
   const matches = (habit) => !searchable || matchesHabitSearch(habit, query);
   // Manual order (sort_order); new habits get the lowest value, so they start at the top.
   const activeHabits = habits.filter((habit) => !habit.is_archived)
@@ -111,7 +111,7 @@ function HabitTracker({ view, onHabitsChange, searchRequest = null }) {
   const groupNames = [...new Set([DEFAULT_HABIT_LIST, ...ownLists.map((list) => list.name), ...activeHabits.map(habitListName)])]
     .sort((a, b) => (b === DEFAULT_HABIT_LIST) - (a === DEFAULT_HABIT_LIST) || a.localeCompare(b));
   const habitsInList = (name) => activeHabits.filter((habit) => habitListName(habit) === name && matches(habit));
-  const archivedHabits = habits.filter((habit) => habit.is_archived && matches(habit));
+  const trashedHabits = habits.filter((habit) => habit.is_archived && matches(habit));
   const detailHabit = habits.find((habit) => habit.id === detailId) || null;
 
   const loadHabits = useCallback(async () => {
@@ -140,7 +140,7 @@ function HabitTracker({ view, onHabitsChange, searchRequest = null }) {
   // Like Notes and Reminders, switching tabs starts with an empty search.
   useEffect(() => { setSearch(''); setSearchTargetId(null); }, [view]);
   useEffect(() => {
-    const targetView = searchRequest?.habitArchived ? 'Archived' : 'All Habits';
+    const targetView = searchRequest?.habitInTrash ? 'Habits Trash' : 'All Habits';
     if (!searchRequest || view !== targetView || appliedSearch.current === searchRequest) return;
     appliedSearch.current = searchRequest;
     setSearch(searchRequest.query);
@@ -323,9 +323,9 @@ function HabitTracker({ view, onHabitsChange, searchRequest = null }) {
     }
   }
 
-  async function archiveHabit(habit) {
+  async function trashHabit(habit) {
     if (await changeHabit(habit, { is_archived: true })) {
-      offerUndo(`Archived “${habit.name}”.`, () => changeHabit(habit, { is_archived: false }));
+      offerUndo(`Moved “${habit.name}” to Trash.`, () => changeHabit(habit, { is_archived: false }));
     }
   }
 
@@ -479,7 +479,7 @@ function HabitTracker({ view, onHabitsChange, searchRequest = null }) {
                 onMove={() => setGroupDialog(habit)}
                 onMoveUp={above ? () => reorderHabits([habit.id, above.id]) : null}
                 onMoveDown={below ? () => reorderHabits([below.id, habit.id]) : null}
-                onArchive={() => archiveHabit(habit)}
+                onTrash={() => trashHabit(habit)}
                 onEnter={() => (habit.access === 'view' ? newHabitInput.current?.focus() : setInsertAfterHabit(habit.id))} />
                 {insertAfterHabit === habit.id && <NewHabitLine key={`after-${habit.id}`} autoFocus busy={busy}
                   label={`New habit after ${habit.name}`} onCancel={() => setInsertAfterHabit(null)}
@@ -504,15 +504,15 @@ function HabitTracker({ view, onHabitsChange, searchRequest = null }) {
     </div></>;
   }
 
-  function renderArchived() {
-    return <section className="content-panel nr-section" aria-labelledby="habit-archived-heading">
-      <div className="panel-heading"><h2 id="habit-archived-heading">Archived habits</h2>
-        <span className="item-count">{archivedHabits.length}</span></div>
-      <p className="help-text">Archived habits keep their history and stop appearing in Today.</p>
-      {archivedHabits.length === 0
+  function renderTrash() {
+    return <section className="content-panel nr-section" aria-labelledby="habit-trash-heading">
+      <div className="panel-heading"><h2 id="habit-trash-heading">Habits in Trash</h2>
+        <span className="item-count">{trashedHabits.length}</span></div>
+      <p className="help-text">Habits in Trash keep their history and stop appearing in Today. Restore one to bring it back.</p>
+      {trashedHabits.length === 0
         ? (query ? <EmptyState icon="⌕" title="No matching habits." />
-          : <EmptyState icon="▣" title="No archived habits.">Archive a habit you have finished; its history is kept here.</EmptyState>)
-        : <div className="nr-list">{archivedHabits.map((habit) => renderHabitCard(habit, <>
+          : <EmptyState icon="▣" title="Trash is empty.">Move a habit you have finished to Trash; its history is kept here.</EmptyState>)
+        : <div className="nr-list">{trashedHabits.map((habit) => renderHabitCard(habit, <>
           <button type="button" onClick={() => changeHabit(habit, { is_archived: false })}>Restore</button>
           <ActionIconButton action="delete" label={`Delete ${habit.name} permanently`} onClick={() => deleteHabit(habit)} />
         </>))}</div>}
@@ -554,16 +554,16 @@ function HabitTracker({ view, onHabitsChange, searchRequest = null }) {
 
   const shownVacations = sortVacations(vacations, today).filter((vacation) => matchesVacationSearch(vacation, query, today));
   const resultCount = view === 'Vacations' ? shownVacations.length
-    : view === 'Archived' ? archivedHabits.length : activeHabits.filter(matches).length;
+    : view === 'Habits Trash' ? trashedHabits.length : activeHabits.filter(matches).length;
 
   let content;
   if (view === 'Today') {
     content = <HabitDashboard habits={habits} today={today} vacations={vacations} busy={busy} query={query}
       onUpdateDay={recordDay} onDetails={(habit) => setDetailId(habit.id)} onResume={resumeHabit}
-      onNewHabit={openNewHabit} onArchive={archiveHabit} />;
+      onNewHabit={openNewHabit} onTrash={trashHabit} />;
   } else if (view === 'Vacations') content = renderVacations();
   else if (view === 'Insights') content = <HabitInsights habits={habits} today={today} vacations={vacations} />;
-  else if (view === 'Archived') content = renderArchived();
+  else if (view === 'Habits Trash') content = renderTrash();
   else content = renderAll();
 
   if (loading) return <p className="nr-empty">Loading habits...</p>;
@@ -590,10 +590,10 @@ function HabitTracker({ view, onHabitsChange, searchRequest = null }) {
       onUpdateDay={(day, changes) => recordDay(detailHabit, day, changes)}
       onPause={() => setPausing(detailHabit)} onResume={() => resumeHabit(detailHabit)}
       onEdit={() => { setDetailId(null); setFormError(''); setEditor(detailHabit); }}
-      onArchive={() => {
+      onTrash={() => {
         setDetailId(null);
         if (detailHabit.is_archived) changeHabit(detailHabit, { is_archived: false });
-        else archiveHabit(detailHabit);
+        else trashHabit(detailHabit);
       }}
       onDelete={() => deleteHabit(detailHabit)}
       onShare={() => { setDetailId(null); setSharing({ module: 'habit', itemType: 'item', item: detailHabit, title: `Share ${detailHabit.name}` }); }}
@@ -660,7 +660,7 @@ function VacationEditor({ vacation, today, busy, error, onSave, onClose }) {
 // One habit as an editable line, like a reminder. Enter or leaving the line
 // saves the name (Enter then moves to the new-habit line); Escape restores it.
 function HabitLine({
-  habit, done, disabled, busy, check, icon, meta, onRename, onDetails, onMove, onMoveUp, onMoveDown, onArchive, onEnter,
+  habit, done, disabled, busy, check, icon, meta, onRename, onDetails, onMove, onMoveUp, onMoveDown, onTrash, onEnter,
 }) {
   const [draft, setDraft] = useState(habit.name);
   const cancelled = useRef(false);
@@ -703,8 +703,8 @@ function HabitLine({
       <button type="button" aria-label={`Details for ${habit.name}`} title="Details" onClick={onDetails}>ⓘ</button>
       {!disabled && <button type="button" aria-label={`Move ${habit.name} to another list`}
         title="Move to another list" onClick={onMove}>⇄</button>}
-      {!disabled && <button type="button" aria-label={`Archive ${habit.name}`}
-        title="Archive (restore it from Archived)" disabled={busy} onClick={onArchive}>×</button>}
+      {!disabled && <button type="button" aria-label={`Move ${habit.name} to Trash`}
+        title="Move to Trash (restore it from Trash)" disabled={busy} onClick={onTrash}>×</button>}
     </div>
   </li>;
 }
