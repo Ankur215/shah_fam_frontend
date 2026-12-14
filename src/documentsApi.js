@@ -48,6 +48,11 @@ export async function deleteDocument(documentId) {
   return apiJsonMutation(`${DOCUMENTS_API}/${documentId}`, 'DELETE', {});
 }
 
+// Brings back a document its owner just deleted (the Undo after a delete).
+export async function restoreDocument(documentId) {
+  return apiJsonMutation(`${DOCUMENTS_API}/${documentId}/restore`, 'POST', {});
+}
+
 export async function toggleStarDocument(documentId) {
   return apiJsonMutation(`${DOCUMENTS_API}/${documentId}/star`, 'POST', {});
 }

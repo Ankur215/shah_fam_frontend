@@ -46,7 +46,7 @@ test('create a folder, move a document, and upload directly into that folder', a
   // All still lists the document, now labelled with its folder.
   expect(screen.getByRole('button', { name: 'Passport' })).toBeVisible();
   expect(screen.getByText(/in Personal$/)).toBeVisible();
-  expect(screen.getByRole('button', { name: 'Personal' })).toHaveTextContent('1 item');
+  expect(screen.getByRole('button', { name: 'Personal' })).toHaveTextContent('1 file');
 
   fireEvent.click(screen.getByRole('button', { name: 'Personal' }));
   expect(screen.getByRole('button', { name: 'Passport' })).toBeVisible();
@@ -367,4 +367,180 @@ test('All lists every document across folders, and clicking All leaves the open 
   expect(screen.queryByRole('navigation', { name: 'Folder path' })).toBeNull();
   expect(screen.getByRole('button', { name: 'Passport' })).toBeVisible();
   expect(screen.getByRole('button', { name: 'Lab report' })).toBeVisible();
+});
+
+const folder = (id, name, extra = {}) => ({ id, name, parentFolderId: null, isOwner: true, ...extra });
+const rowOf = (name) => screen.getByRole('button', { name }).closest('li');
+
+test('deleting a document asks nothing and offers Undo, which brings it back', async () => {
+  const confirm = jest.spyOn(window, 'confirm');
+  api.deleteDocument.mockResolvedValue({});
+  api.restoreDocument.mockResolvedValue({ folderId: null });
+  render(<DocumentsVault />);
+  fireEvent.click(await screen.findByRole('button', { name: 'Delete Passport' }));
+
+  expect(await screen.findByText('Deleted “Passport”.')).toBeInTheDocument();
+  expect(confirm).not.toHaveBeenCalled();
+  expect(screen.queryByRole('button', { name: 'Passport' })).toBeNull();
+  fireEvent.click(screen.getByRole('button', { name: 'Undo' }));
+  expect(await screen.findByRole('button', { name: 'Passport' })).toBeVisible();
+  expect(api.restoreDocument).toHaveBeenCalledWith(1);
+  confirm.mockRestore();
+});
+
+test('a failed delete or restore is shown and changes nothing', async () => {
+  api.deleteDocument.mockRejectedValueOnce(new Error('Server down'));
+  render(<DocumentsVault />);
+  fireEvent.click(await screen.findByRole('button', { name: 'Delete Passport' }));
+  expect(await screen.findByRole('alert')).toHaveTextContent('Could not delete the document: Server down');
+  expect(screen.getByRole('button', { name: 'Passport' })).toBeVisible();
+
+  api.deleteDocument.mockResolvedValue({});
+  api.restoreDocument.mockRejectedValue(new Error('Document not found.'));
+  fireEvent.click(screen.getByRole('button', { name: 'Delete Passport' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Undo' }));
+  expect(await screen.findByRole('alert')).toHaveTextContent('Could not bring back the document: Document not found.');
+  expect(screen.queryByRole('button', { name: 'Passport' })).toBeNull();
+});
+
+test('a folder can be moved into another of your folders, never into itself or someone else’s', async () => {
+  api.fetchFolders.mockResolvedValue({ folders: [
+    folder(1, 'Home'), folder(2, 'Bills'), folder(3, 'Old bills', { parentFolderId: 2 }),
+    folder(4, 'Shared', { isOwner: false, ownerName: 'Asha', access: 'edit' }),
+  ] });
+  api.updateFolder.mockResolvedValue({ id: 2, parentFolderId: 1 });
+  render(<DocumentsVault />);
+  expect(screen.queryByRole('button', { name: 'Move folder Shared' })).toBeNull();
+  fireEvent.click(await screen.findByRole('button', { name: 'Move folder Bills' }));
+  const dialog = within(screen.getByRole('dialog', { name: 'Move “Bills”' }));
+  const select = dialog.getByLabelText('Move folder Bills into');
+  expect(within(select).getAllByRole('option').map((option) => option.textContent))
+    .toEqual(['All documents (top level)', 'Home']);
+  fireEvent.change(select, { target: { value: '1' } });
+  fireEvent.click(dialog.getByRole('button', { name: 'Move' }));
+
+  await waitFor(() => expect(api.updateFolder).toHaveBeenCalledWith(2, { parentFolderId: 1 }));
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  expect(screen.queryByRole('button', { name: 'Bills' })).toBeNull();
+  expect(screen.getByRole('button', { name: 'Home' })).toHaveTextContent('1 folder');
+});
+
+test('a folder that cannot be moved keeps its place and shows why', async () => {
+  api.fetchFolders.mockResolvedValue({ folders: [folder(1, 'Home'), folder(2, 'Bills')] });
+  api.updateFolder.mockRejectedValue(new Error('Parent folder not found.'));
+  render(<DocumentsVault />);
+  fireEvent.click(await screen.findByRole('button', { name: 'Move folder Bills' }));
+  const dialog = within(screen.getByRole('dialog', { name: 'Move “Bills”' }));
+  fireEvent.change(dialog.getByLabelText('Move folder Bills into'), { target: { value: '1' } });
+  fireEvent.click(dialog.getByRole('button', { name: 'Move' }));
+  expect(await dialog.findByRole('alert')).toHaveTextContent('Could not move the folder: Parent folder not found.');
+  fireEvent.click(dialog.getByRole('button', { name: 'Cancel' }));
+  expect(screen.getByRole('button', { name: 'Bills' })).toBeVisible();
+});
+
+test('a folder counts the files in its subfolders too', async () => {
+  api.fetchFolders.mockResolvedValue({ folders: [folder(1, 'Home'), folder(2, 'Bills', { parentFolderId: 1 }), folder(3, 'Empty one')] });
+  api.fetchDocuments.mockResolvedValue({ documents: [
+    { ...existingDocument, folderId: 1 }, { ...existingDocument, id: 5, name: 'Water bill', folderId: 2 },
+  ], pagination: { pages: 1 } });
+  render(<DocumentsVault />);
+  expect(await screen.findByRole('button', { name: 'Home' })).toHaveTextContent('2 files · 1 folder');
+  expect(screen.getByRole('button', { name: 'Empty one' })).toHaveTextContent('Empty');
+});
+
+test('search also finds documents by their notes, category and tags', async () => {
+  api.fetchDocuments.mockResolvedValue({ documents: [
+    { ...existingDocument, description: 'Renew in March' },
+    { ...existingDocument, id: 5, name: 'Policy', category: 'Insurance', tags: 'car,yearly' },
+  ], pagination: { pages: 1 } });
+  render(<DocumentsVault />);
+  const search = await screen.findByRole('searchbox', { name: 'Search documents and folders' });
+  const files = () => within(screen.getByRole('list', { name: 'Files' })).getAllByRole('listitem')
+    .map((item) => within(item).getAllByRole('button')[0].textContent);
+  fireEvent.change(search, { target: { value: 'renew' } });
+  expect(files()).toEqual(['Passport']);
+  fireEvent.change(search, { target: { value: 'insurance' } });
+  expect(files()).toEqual(['Policy']);
+  fireEvent.change(search, { target: { value: 'YEARLY' } });
+  expect(files()).toEqual(['Policy']);
+  fireEvent.change(search, { target: { value: 'nothing like this' } });
+  expect(screen.getByText('Nothing matches “nothing like this”')).toBeInTheDocument();
+});
+
+test('files can be sorted, and the choice is remembered', async () => {
+  window.localStorage.clear();
+  api.fetchDocuments.mockResolvedValue({ documents: [
+    { ...existingDocument, id: 1, name: 'Bravo', fileSize: 10, createdAt: '2026-03-01T10:00:00Z' },
+    { ...existingDocument, id: 2, name: 'Alpha', fileSize: 30, createdAt: '2026-01-01T10:00:00Z' },
+    { ...existingDocument, id: 3, name: 'Charlie', fileSize: 20, createdAt: '2026-02-01T10:00:00Z' },
+  ], pagination: { pages: 1 } });
+  const { unmount } = render(<DocumentsVault />);
+  await screen.findByRole('button', { name: 'Alpha' });
+  const names = () => within(screen.getByRole('list', { name: 'Files' })).getAllByRole('listitem')
+    .map((item) => within(item).getAllByRole('button')[0].textContent);
+  expect(names()).toEqual(['Bravo', 'Charlie', 'Alpha']);
+  const sort = screen.getByRole('combobox', { name: 'Sort' });
+  fireEvent.change(sort, { target: { value: 'oldest' } });
+  expect(names()).toEqual(['Alpha', 'Charlie', 'Bravo']);
+  fireEvent.change(sort, { target: { value: 'largest' } });
+  expect(names()).toEqual(['Alpha', 'Charlie', 'Bravo']);
+  fireEvent.change(sort, { target: { value: 'name' } });
+  expect(names()).toEqual(['Alpha', 'Bravo', 'Charlie']);
+  unmount();
+
+  render(<DocumentsVault />);
+  await screen.findByRole('button', { name: 'Alpha' });
+  expect(screen.getByRole('combobox', { name: 'Sort' })).toHaveValue('name');
+});
+
+test('a file dragged onto a folder moves there, with Undo', async () => {
+  api.fetchFolders.mockResolvedValue({ folders: [folder(1, 'Home')] });
+  api.updateDocument.mockResolvedValue({ id: 1 });
+  render(<DocumentsVault />);
+  const file = await screen.findByRole('button', { name: 'Passport' });
+  const home = rowOf('Home');
+  fireEvent.dragStart(file.closest('li'), { dataTransfer: { setData: jest.fn() } });
+  fireEvent.dragOver(home);
+  expect(home).toHaveClass('doc-drop-target');
+  fireEvent.drop(home);
+
+  await waitFor(() => expect(api.updateDocument).toHaveBeenCalledWith(1, { folder_id: 1 }));
+  expect(await screen.findByText('Moved “Passport” to Home.')).toBeInTheDocument();
+  expect(home).not.toHaveClass('doc-drop-target');
+  expect(screen.getByRole('button', { name: 'Home' })).toHaveTextContent('1 file');
+  fireEvent.click(screen.getByRole('button', { name: 'Undo' }));
+  await waitFor(() => expect(api.updateDocument).toHaveBeenLastCalledWith(1, { folder_id: null }));
+  await waitFor(() => expect(screen.getByRole('button', { name: 'Home' })).toHaveTextContent('Empty'));
+});
+
+test('a folder dragged onto another moves into it, but not into itself or someone else’s folder', async () => {
+  api.fetchFolders.mockResolvedValue({ folders: [
+    folder(1, 'Home'), folder(2, 'Bills'), folder(4, 'Shared', { isOwner: false, ownerName: 'Asha', access: 'edit' }),
+  ] });
+  api.updateFolder.mockResolvedValue({ id: 2, parentFolderId: 1 });
+  render(<DocumentsVault />);
+  const bills = (await screen.findByRole('button', { name: 'Bills' })).closest('li');
+  expect(rowOf('Shared')).not.toHaveAttribute('draggable');
+
+  fireEvent.dragStart(bills);
+  fireEvent.drop(bills);
+  fireEvent.dragStart(bills);
+  fireEvent.drop(rowOf('Shared'));
+  expect(api.updateFolder).not.toHaveBeenCalled();
+
+  fireEvent.dragStart(bills);
+  fireEvent.drop(rowOf('Home'));
+  await waitFor(() => expect(api.updateFolder).toHaveBeenCalledWith(2, { parentFolderId: 1 }));
+  expect(await screen.findByText('Moved “Bills” to Home.')).toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: 'Bills' })).toBeNull();
+});
+
+test('a document can be moved only into your own folders', async () => {
+  api.fetchFolders.mockResolvedValue({ folders: [
+    folder(1, 'Home'), folder(4, 'Shared', { isOwner: false, ownerName: 'Asha', access: 'edit' }),
+  ] });
+  render(<DocumentsVault />);
+  fireEvent.click(await screen.findByRole('button', { name: 'Move Passport' }));
+  const select = within(screen.getByRole('dialog', { name: 'Move “Passport”' })).getByLabelText('Move Passport to folder');
+  expect(within(select).getAllByRole('option').map((option) => option.textContent)).toEqual(['No folder', 'Home']);
 });

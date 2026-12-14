@@ -172,3 +172,7 @@
     padding: 0 6px 6px;
   }
 }
+
+/* A folder card something is being dragged over: drop to move it in. */
+.doc-folder-item.doc-drop-target { border-color: var(--family-primary); background: var(--family-tint); box-shadow: 0 0 0 2px var(--family-focus); }
+.doc-folder-item[draggable="true"], .doc-list-item[draggable="true"], .doc-card[draggable="true"] { cursor: grab; }

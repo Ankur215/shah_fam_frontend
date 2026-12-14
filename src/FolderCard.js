@@ -26,8 +26,10 @@ export function StarFolderButton({ folder, onToggle }) {
 }
 
 // `label` names the open button for screen readers; `detail` says what is inside.
-export default function FolderCard({ folder, label, detail, onOpen, children }) {
-  return <li className="doc-folder-item">
+// `itemProps` go on the card itself, e.g. to drag it or drop things on it, and
+// `isDropTarget` highlights it while something is dragged over it.
+export default function FolderCard({ folder, label, detail, onOpen, itemProps, isDropTarget = false, children }) {
+  return <li className={`doc-folder-item${isDropTarget ? ' doc-drop-target' : ''}`} {...itemProps}>
     <button type="button" className="doc-folder-open" aria-label={label || folder.name} onClick={onOpen}>
       <span className="doc-folder-icon" aria-hidden="true"><FolderIcon /></span>
       {/* The shared tag sits under the name, so it never squeezes it on narrow cards. */}
