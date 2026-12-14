@@ -21,3 +21,5 @@
 .nb-today .panel-heading { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
 .nb-today-summary { color: var(--family-primary-strong); font-size: 13px; font-weight: 600; }
 .nb-today-group + .nb-today-group { margin-top: 12px; }
+.nb-soon { margin-top: 16px; }
+.nb-soon > summary { cursor: pointer; font-weight: 600; margin-bottom: 8px; }

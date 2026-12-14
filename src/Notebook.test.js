@@ -3,7 +3,9 @@ import Notebook from './Notebook';
 import NotesReminders from './NotesReminders';
 import { RICH_DOCUMENT_PREFIX } from './noteDocument';
 import { noteReminderBlockIds } from './NotebookReminderBlock';
-import { dueToday, notebookExportText } from './notebookDocument';
+import {
+  NOTEBOOK_TEMPLATES, dueSoon, dueToday, newNotebookContent, notebookEditorContent, notebookExportText,
+} from './notebookDocument';
 
 function response(data, status = 200) {
   return { ok: status < 400, status, text: async () => JSON.stringify(data) };
@@ -182,9 +184,79 @@ test('creates a new notebook as a notebook and opens it', async () => {
   mockApi({ notebooks: [], reminders: [] });
   renderNotebooks();
   fireEvent.click(await screen.findByRole('button', { name: 'New notebook' }));
-  await waitFor(() => expect(calls('POST', '/api/notebooks')).toEqual([
-    ['/api/notebooks', { title: 'New notebook', content: '' }],
-  ]));
+  await waitFor(() => expect(calls('POST', '/api/notebooks')).toHaveLength(1));
+  const [[, created]] = calls('POST', '/api/notebooks');
+  expect(created.title).toBe('New notebook');
+  // It starts with a Notes section and a Reminders section.
+  const { document } = JSON.parse(created.content.slice(RICH_DOCUMENT_PREFIX.length));
+  expect(document.content.filter((node) => node.type === 'heading').map((node) => node.content[0].text))
+    .toEqual(['Notes', 'Reminders']);
+  expect(noteReminderBlockIds(document)).toHaveLength(1);
+});
+
+test('a template starts a notebook with its sections', async () => {
+  mockApi({ notebooks: [], reminders: [] });
+  renderNotebooks();
+  fireEvent.click(await screen.findByLabelText('New notebook from template'));
+  const templates = screen.getByLabelText('Notebook templates');
+  expect(within(templates).getAllByRole('button').map((button) => button.textContent))
+    .toEqual(NOTEBOOK_TEMPLATES.map((template) => template.label));
+  fireEvent.click(within(templates).getByRole('button', { name: 'Trip' }));
+  await waitFor(() => expect(calls('POST', '/api/notebooks')).toHaveLength(1));
+  const [[, created]] = calls('POST', '/api/notebooks');
+  expect(created.title).toBe('New trip');
+  const { document, markdown } = JSON.parse(created.content.slice(RICH_DOCUMENT_PREFIX.length));
+  expect(markdown).toBe('## Plan\n\n## Packing\n\n## To do');
+  expect(noteReminderBlockIds(document)).toHaveLength(1);
+});
+
+test('the starting text of every template is a valid notebook', () => {
+  NOTEBOOK_TEMPLATES.forEach((template) => {
+    expect(notebookEditorContent(newNotebookContent(template.sections))).not.toBeNull();
+  });
+});
+
+test('moving a notebook to Trash can be undone', async () => {
+  mockApi();
+  renderNotebooks();
+  await screen.findByRole('region', { name: 'Reminders in this notebook' });
+  fireEvent.click(screen.getByRole('button', { name: 'Move notebook to Trash' }));
+  await waitFor(() => expect(calls('DELETE', '/api/notebooks/1')).toHaveLength(1));
+  expect(await screen.findByText('Moved "Mom" to Trash.')).toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button', { name: 'Undo' }));
+  await waitFor(() => expect(calls('POST', '/api/notebooks/1/restore')).toHaveLength(1));
+});
+
+test('moving a reminder to Trash can be undone', async () => {
+  mockApi();
+  renderNotebooks();
+  const block = await screen.findByRole('region', { name: 'Reminders in this notebook' });
+  const trash = within(block).getByRole('button', { name: 'Trash Refill tablets' });
+  await waitFor(() => expect(trash).toBeEnabled());
+  fireEvent.click(trash);
+  await waitFor(() => expect(calls('DELETE', '/api/notebook-reminders/5')).toHaveLength(1));
+  fireEvent.click(await screen.findByRole('button', { name: 'Undo' }));
+  await waitFor(() => expect(calls('POST', '/api/notebook-reminders/5/restore')).toHaveLength(1));
+});
+
+test('saving a notebook updates the list without loading everything again', async () => {
+  mockApi();
+  renderNotebooks();
+  const title = await screen.findByRole('textbox', { name: 'Notebook title' });
+  await screen.findByRole('region', { name: 'Reminders in this notebook' });
+  const loads = () => global.fetch.mock.calls.filter(([, options]) => !options?.method).length;
+  const before = loads();
+  fireEvent.change(title, { target: { value: 'Mother' } });
+  await waitFor(() => expect(calls('PUT', '/api/notebooks/1')).toEqual([['/api/notebooks/1', { title: 'Mother' }]]),
+    { timeout: 3000 });
+  expect(await screen.findByRole('button', { name: /^Mother/ })).toBeInTheDocument();
+  expect(loads()).toBe(before);
+});
+
+test('a notebook shared with you is marked in the list', async () => {
+  mockApi({ notebooks: [momNotebook({ is_owner: false })] });
+  renderNotebooks();
+  expect(await screen.findByRole('button', { name: /^Mom.*Shared with you/ })).toBeInTheDocument();
 });
 
 test('a failed load says so', async () => {
@@ -212,6 +284,20 @@ test('Trash lists deleted notebooks and their reminders, to restore', async () =
   expect(screen.getByRole('heading', { name: 'Old errand' })).toBeInTheDocument();
   fireEvent.click(screen.getAllByRole('button', { name: 'Restore' })[1]);
   await waitFor(() => expect(calls('POST', '/api/notebook-reminders/7/restore')).toHaveLength(1));
+});
+
+test('Trash names a reminder’s notebook, and warns that a notebook goes with its reminders', async () => {
+  mockApi({ trashNotebooks: [momNotebook({ id: 4, title: 'Old notebook' })],
+    trashReminders: [notebookReminder({ id: 7, title: 'Old errand' }), notebookReminder({ id: 8, title: 'Lost one', notebook_id: 99 })] });
+  const confirm = jest.spyOn(window, 'confirm').mockReturnValue(false);
+  renderNotebooks();
+  await screen.findByRole('region', { name: 'Reminders in this notebook' });
+  fireEvent.click(notebookTab('Trash'));
+  expect(await screen.findByText('Reminder in Mom')).toBeInTheDocument();
+  expect(screen.getByText('Reminder in a notebook')).toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button', { name: 'Delete Old notebook permanently' }));
+  expect(confirm).toHaveBeenCalledWith('Permanently delete "Old notebook" and its reminders? This cannot be undone.');
+  expect(calls('DELETE', '/api/notebooks/4')).toEqual([]);
 });
 
 test('the notebook text for copying lists its reminders after its text', () => {
@@ -464,4 +550,40 @@ test('a view-only notebook’s reminders show in Today without letting them chan
   render(<Notebook />);
   const mom = within(await screen.findByRole('region', { name: 'Due in Mom' }));
   expect(mom.getByRole('button', { name: 'Complete Refill tablets' })).toBeDisabled();
+});
+
+test('on a phone, opening a notebook shows it, and ‹ Notebooks goes back to the list', async () => {
+  mockApi({ notebooks: [momNotebook(), momNotebook({ id: 2, title: 'Dad', content: '' })] });
+  renderNotebooks();
+  const list = await screen.findByRole('complementary', { name: 'Notebook list' });
+  // The workspace marks when the open notebook takes the screen (NotesReminders.css hides the list then).
+  const workspace = list.parentElement;
+  expect(workspace).not.toHaveClass('nr-note-detail-open');
+  fireEvent.click(within(list).getByRole('button', { name: /^Dad/ }));
+  await waitFor(() => expect(workspace).toHaveClass('nr-note-detail-open'));
+  expect(await screen.findByRole('textbox', { name: 'Notebook title' })).toHaveValue('Dad');
+  fireEvent.click(screen.getByRole('button', { name: '‹ Notebooks' }));
+  await waitFor(() => expect(workspace).not.toHaveClass('nr-note-detail-open'));
+});
+
+test('a reminder is coming up when it is open and due after today, within 7 days', () => {
+  const now = new Date(2026, 5, 10, 9, 0);
+  expect(dueSoon(notebookReminder({ due_date: '2026-06-11' }), now)).toBe(true);
+  expect(dueSoon(notebookReminder({ due_date: '2026-06-17' }), now)).toBe(true);
+  expect(dueSoon(notebookReminder({ due_date: '2026-06-18' }), now)).toBe(false);
+  expect(dueSoon(notebookReminder({ due_date: '2026-06-10' }), now)).toBe(false);
+  expect(dueSoon(notebookReminder({ due_date: '2026-06-12', is_completed: true }), now)).toBe(false);
+  expect(dueSoon(notebookReminder({ due_date: null }), now)).toBe(false);
+});
+
+test('Today lists the next 7 days under a fold', async () => {
+  const soon = new Date();
+  soon.setDate(soon.getDate() + 3);
+  mockApi({ reminders: [notebookReminder({ id: 6, title: 'Book eye check-up', due_date: dayOf(soon) }),
+    notebookReminder({ id: 8, title: 'Next month', due_date: '2099-01-01' })] });
+  render(<Notebook />);
+  fireEvent.click(await screen.findByText('Next 7 days (1)'));
+  const group = within(screen.getByRole('region', { name: 'Coming up in Mom' }));
+  expect(group.getByRole('textbox', { name: 'Reminder Book eye check-up' })).toBeInTheDocument();
+  expect(screen.queryByRole('textbox', { name: 'Reminder Next month' })).not.toBeInTheDocument();
 });

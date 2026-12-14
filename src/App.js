@@ -118,7 +118,8 @@ function App() {
   const hasAnyModuleAccess = accessPages.length > 0;
   // Reminder notifications work on every page, not only Notes, Reminders, Habits.
   useReminderNotifications(Boolean(authUser) && hasNotesPageAccess,
-    ({ title, body }) => setReminderAlert({ id: Date.now(), message: `⏰ ${title}${body ? ` — ${body}` : ''}`, duration: 12000 }));
+    ({ title, body }) => setReminderAlert({ id: Date.now(), message: `⏰ ${title}${body ? ` — ${body}` : ''}`, duration: 12000 }),
+    (tab) => openNotesView(tab));
   const firstAccessiblePage = hasFamilyPageAccess
     ? 'members'
     : hasMedicalPageAccess

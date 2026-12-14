@@ -37,6 +37,11 @@ const NOTIFIED_KEY = 'shahFamily.reminders.notified';
 const SUMMARY_KEY = 'shahFamily.reminders.lastMissedSummary';
 const KEEP_NOTIFIED_MS = 3 * 86400000;
 
+// The Daily Planner tab a loaded reminder is in (notebook ids are prefixed above).
+function reminderTab(reminder) {
+  return String(reminder.id).startsWith('notebook-') ? 'Notebook' : 'Reminders';
+}
+
 export const DEFAULT_NOTIFICATION_SETTINGS = {
   enabled: true,
   // All-day reminders (a date without a time) alert at this time on their day.
@@ -165,9 +170,13 @@ function loadNotifiedKeys() {
 // Notified reminders are remembered in this browser, so reloading or having two
 // tabs open does not alert twice. `onInAppAlert({ title, body })` is called
 // instead of a system notification when those are blocked or unsupported.
-export default function useReminderNotifications(enabled, onInAppAlert) {
+// Clicking a system notification calls `onOpen(tab)` with the Daily Planner tab
+// it is about: 'Notebook', 'Reminders' or 'Habits'.
+export default function useReminderNotifications(enabled, onInAppAlert, onOpen) {
   const inApp = useRef(onInAppAlert);
   inApp.current = onInAppAlert;
+  const openTab = useRef(onOpen);
+  openTab.current = onOpen;
 
   useEffect(() => {
     if (!enabled) return undefined;
@@ -178,10 +187,13 @@ export default function useReminderNotifications(enabled, onInAppAlert) {
     let lastRefresh = 0;
     let summaryChecked = false;
 
-    function deliver(title, body, tag, settings) {
+    function deliver(title, body, tag, settings, tab) {
       if (notificationPermission() === 'granted') {
         const notification = new Notification(title, { body, tag, silent: settings.silent });
-        notification.onclick = () => window.focus();
+        notification.onclick = () => {
+          window.focus();
+          openTab.current?.(tab);
+        };
       } else if (settings.inApp && inApp.current) {
         inApp.current({ title, body });
       }
@@ -211,12 +223,12 @@ export default function useReminderNotifications(enabled, onInAppAlert) {
       const due = remindersToNotify(reminders, now, notified, settings);
       due.forEach(({ reminder, key }) => {
         notified.set(key, now.getTime());
-        deliver(reminder.title, reminder.description || 'Reminder due now.', key, settings);
+        deliver(reminder.title, reminder.description || 'Reminder due now.', key, settings, reminderTab(reminder));
       });
       if (Array.isArray(habits)) {
         habitsToNotify(habits, now, notified, Array.isArray(vacations) ? vacations : []).forEach(({ habit, key }) => {
           notified.set(key, now.getTime());
-          deliver(habit.name, 'Time for your habit.', key, settings);
+          deliver(habit.name, 'Time for your habit.', key, settings, 'Habits');
         });
       }
 
@@ -231,7 +243,7 @@ export default function useReminderNotifications(enabled, onInAppAlert) {
           deliver(
             `${missed.length} ${missed.length === 1 ? 'reminder' : 'reminders'} came due while you were away`,
             missed.length > 3 ? `${names}, and ${missed.length - 3} more` : names,
-            `missed-${today}`, settings,
+            `missed-${today}`, settings, reminderTab(missed[0]),
           );
         }
         missed.forEach((reminder) => notified.set(`${reminder.id}-${alertMoment(reminder, settings).getTime()}`, now.getTime()));

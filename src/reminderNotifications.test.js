@@ -233,3 +233,34 @@ test('reminders in notebooks alert too, kept apart from list reminders with the 
     delete global.Notification;
   }
 });
+
+test('clicking a notification opens the tab its reminder is in', async () => {
+  window.localStorage.setItem('shahFamily.reminders.notificationSettings', JSON.stringify({ missedSummary: false }));
+  const shown = [];
+  global.Notification = jest.fn(function Notification(title) { shown.push({ title, notification: this }); });
+  global.Notification.permission = 'granted';
+  const dueNow = new Date(Date.now() - 30000);
+  const dueTime = `${String(dueNow.getHours()).padStart(2, '0')}:${String(dueNow.getMinutes()).padStart(2, '0')}:00`;
+  global.fetch = inListsOnly(
+    [reminder({ id: 3, title: 'Call home', due_date: localDateString(dueNow), due_time: dueTime })],
+    [reminder({ id: 4, title: 'Refill tablets', notebook_id: 1, block_id: 'b1', due_date: localDateString(dueNow), due_time: dueTime })],
+  );
+  const opened = [];
+  function OpeningNotifier() {
+    useReminderNotifications(true, undefined, (tab) => opened.push(tab));
+    return null;
+  }
+  const focus = jest.spyOn(window, 'focus').mockImplementation(() => {});
+  try {
+    const { unmount } = render(<OpeningNotifier />);
+    await waitFor(() => expect(shown).toHaveLength(2));
+    shown.find((item) => item.title === 'Refill tablets').notification.onclick();
+    shown.find((item) => item.title === 'Call home').notification.onclick();
+    expect(opened).toEqual(['Notebook', 'Reminders']);
+    expect(focus).toHaveBeenCalledTimes(2);
+    unmount();
+  } finally {
+    delete global.Notification;
+    window.localStorage.removeItem('shahFamily.reminders.notificationSettings');
+  }
+});

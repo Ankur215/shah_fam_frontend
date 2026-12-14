@@ -16,7 +16,9 @@ import {
   addNotebookReminder, createNotebook, duplicateNotebook, loadNotebookData, reorderReminders, restoreNotebook, restoreReminder,
   saveNotebook, skipReminder, trashNotebook, trashReminder, updateReminder,
 } from './notebookApi';
-import { dueToday, notebookExportText, notebookText } from './notebookDocument';
+import {
+  NOTEBOOK_TEMPLATES, dueSoon, dueToday, newNotebookContent, notebookExportText, notebookText,
+} from './notebookDocument';
 import { reminderDate } from './reminderDates';
 import { readNotificationSettings } from './reminderNotifications';
 import { duplicateTitle, exportFileName, formatNoteDate } from './noteActions';
@@ -53,6 +55,8 @@ export default function Notebook({ searchRequest = null, onRemindersChange }) {
   const [busy, setBusy] = useState(false);
   const [view, setView] = useState('today');
   const [selectedId, setSelectedId] = useState(null);
+  // On a phone the list and the open notebook take turns (see NotesReminders.css).
+  const [showDetail, setShowDetail] = useState(false);
   const [search, setSearch] = useState('');
   const [reminderEditor, setReminderEditor] = useState(null);
   const [sharing, setSharing] = useState(null);
@@ -61,6 +65,7 @@ export default function Notebook({ searchRequest = null, onRemindersChange }) {
   // The notebook whose row menu (Pin, Duplicate) is open.
   const [menuId, setMenuId] = useState(null);
   const menuRef = useRef(null);
+  const templatesRef = useRef(null);
   const editorRef = useRef(null);
   const noticeCounter = useRef(0);
 
@@ -136,20 +141,36 @@ export default function Notebook({ searchRequest = null, onRemindersChange }) {
   async function open(notebookId) {
     if (editorRef.current && !(await editorRef.current.flush())) return;
     setSelectedId(notebookId);
+    setShowDetail(true);
   }
 
-  async function addNotebook() {
+  // A new notebook from a template (by default a Notes and a Reminders section).
+  async function addNotebook(template = NOTEBOOK_TEMPLATES[0]) {
+    if (templatesRef.current) templatesRef.current.open = false;
     if (editorRef.current && !(await editorRef.current.flush())) return;
-    const created = await change(() => createNotebook('New notebook'), 'Could not create the notebook');
+    const created = await change(() => createNotebook(template.title, newNotebookContent(template.sections)),
+      'Could not create the notebook');
     if (created) {
       setView('all');
       setSearch('');
       setSelectedId(created.id);
+      setShowDetail(true);
     }
   }
 
-  function showNotice(message) {
-    setNotice({ id: ++noticeCounter.current, message });
+  // A short message; with `onUndo`, it has an Undo button.
+  function showNotice(message, onUndo) {
+    setNotice({ id: ++noticeCounter.current, message, onUndo });
+  }
+
+  // Saved text and title go straight into the list, without loading everything again.
+  function savedLocally(notebookId, changes) {
+    const updatedAt = new Date().toISOString();
+    setData((current) => ({
+      ...current,
+      notebooks: current.notebooks.map((notebook) => (notebook.id === notebookId
+        ? { ...notebook, ...changes, updated_at: updatedAt } : notebook)),
+    }));
   }
 
   // The notebook as plain text, with any changes still being saved.
@@ -210,6 +231,7 @@ export default function Notebook({ searchRequest = null, onRemindersChange }) {
       if (view === 'pinned') setView('all');
       setSearch('');
       setSelectedId(created.id);
+      setShowDetail(true);
     }
   }
 
@@ -224,7 +246,13 @@ export default function Notebook({ searchRequest = null, onRemindersChange }) {
   }
 
   async function moveToTrash(notebook) {
-    if (await change(() => trashNotebook(notebook.id), 'Could not move the notebook to Trash')) setSelectedId(null);
+    if (await change(() => trashNotebook(notebook.id), 'Could not move the notebook to Trash')) {
+      setSelectedId(null);
+      setShowDetail(false);
+      showNotice(`Moved "${notebook.title}" to Trash.`, async () => {
+        if (await change(() => restoreNotebook(notebook.id), 'Could not restore the notebook')) setSelectedId(notebook.id);
+      });
+    }
   }
 
   const query = search.trim().toLowerCase();
@@ -242,7 +270,12 @@ export default function Notebook({ searchRequest = null, onRemindersChange }) {
     onUpdateItem: (item, changes) => change(() => updateReminder(item.id, changes), 'Could not update the reminder'),
     onEditItem: setReminderEditor,
     onSkipItem: (item) => change(() => skipReminder(item.id), 'Could not skip the reminder'),
-    onTrashItem: (item) => change(() => trashReminder(item.id), 'Could not move the reminder to Trash'),
+    onTrashItem: async (item) => {
+      if (await change(() => trashReminder(item.id), 'Could not move the reminder to Trash')) {
+        showNotice(`Moved "${item.title}" to Trash.`,
+          () => change(() => restoreReminder(item.id), 'Could not restore the reminder'));
+      }
+    },
     onReorder: (ids) => change(() => reorderReminders(ids), 'Could not reorder the reminders'),
   };
   // What the reminder sections of the open notebook show and do (see NotebookReminderBlock.js).
@@ -262,13 +295,20 @@ export default function Notebook({ searchRequest = null, onRemindersChange }) {
     .map((notebook) => ({ notebook, items: todayOrder(dueItems.filter((item) => item.notebook_id === notebook.id)) }))
     .filter((group) => group.items.length);
   const doneToday = dueItems.filter((item) => item.is_completed).length;
+  const soonItems = data.reminders.filter((item) => dueSoon(item, now)
+    && (!query || String(item.title).toLowerCase().includes(query)));
+  const soonGroups = [...data.notebooks].sort((a, b) => Number(Boolean(b.is_pinned)) - Number(Boolean(a.is_pinned)))
+    .map((notebook) => ({ notebook, items: todayOrder(soonItems.filter((item) => item.notebook_id === notebook.id)) }))
+    .filter((group) => group.items.length);
 
   function openNotebook(notebookId) {
     setView('all');
     setSearch('');
     setSelectedId(notebookId);
+    setShowDetail(true);
   }
 
+  const notebookTitles = new Map([...data.notebooks, ...data.trashNotebooks].map((item) => [item.id, item.title]));
   const trash = [
     ...data.trashNotebooks.map((item) => ({ ...item, type: 'notebook' })),
     ...data.trashReminders.map((item) => ({ ...item, type: 'reminder' })),
@@ -279,7 +319,8 @@ export default function Notebook({ searchRequest = null, onRemindersChange }) {
   }
 
   function deleteForever(item) {
-    if (!window.confirm(`Permanently delete "${item.title}"? This cannot be undone.`)) return;
+    const what = item.type === 'notebook' ? `"${item.title}" and its reminders` : `"${item.title}"`;
+    if (!window.confirm(`Permanently delete ${what}? This cannot be undone.`)) return;
     change(() => (item.type === 'notebook' ? trashNotebook(item.id, true) : trashReminder(item.id, true)),
       'Could not permanently delete');
   }
@@ -296,7 +337,15 @@ export default function Notebook({ searchRequest = null, onRemindersChange }) {
       placeholder={{ today: 'Search reminders due today...', trash: 'Search notebooks in Trash...' }[view] || 'Search notebooks...'}
       resultCount={query && !loading ? { today: dueItems.length, trash: trash.length }[view] ?? listed.length : null}>
       <NotificationButtons turnOnLabel="Turn on reminder notifications" />
-      {view !== 'trash' && <button type="button" className="primary-button" disabled={loading || busy} onClick={addNotebook}
+      {view !== 'trash' && <details className="nr-format-menu nr-template-menu" ref={templatesRef}>
+        <summary aria-disabled={loading || busy} aria-label="New notebook from template" title="New notebook from template"
+          onClick={(event) => { if (loading || busy) event.preventDefault(); }}><AddIcon />Template</summary>
+        <div className="nr-format-options" aria-label="Notebook templates">
+          {NOTEBOOK_TEMPLATES.map((template) => <button type="button" key={template.key} disabled={loading || busy}
+            onClick={() => addNotebook(template)}>{template.label}</button>)}
+        </div>
+      </details>}
+      {view !== 'trash' && <button type="button" className="primary-button" disabled={loading || busy} onClick={() => addNotebook()}
         title="New notebook"><AddIcon /><span className="button-label">Notebook</span></button>}
     </SearchToolbar>
     {error && <p className="nr-error" role="alert">{error}</p>}
@@ -318,18 +367,32 @@ export default function Notebook({ searchRequest = null, onRemindersChange }) {
               <NoteReminderLines items={items} context={reminderActions} canReorder={false} />
             </ul>
           </section>)}
+        {soonGroups.length > 0 && <details className="nb-soon">
+          <summary>Next 7 days ({soonItems.length})</summary>
+          {soonGroups.map(({ notebook, items }) => <section key={notebook.id} className="nr-note-reminders nb-today-group"
+            aria-label={`Coming up in ${notebook.title}`}>
+            <div className="nr-note-reminders-head">
+              <span className="nr-note-reminders-title">{notebook.title}</span>
+              <button type="button" aria-label={`Open ${notebook.title}`} onClick={() => openNotebook(notebook.id)}>Open ›</button>
+            </div>
+            <ul className="nr-lines" aria-label={`Reminders coming up in ${notebook.title}`}>
+              <NoteReminderLines items={items} context={reminderActions} canReorder={false} />
+            </ul>
+          </section>)}
+        </details>}
       </section>
       : view === 'trash'
       ? <section className="members-panel nr-section"><div className="panel-heading"><h2>Trash</h2></div>
         {!trash.length ? <EmptyState icon="✓" color="green" title="Trash is empty.">Deleted notebooks and their reminders stay here until you delete them permanently.</EmptyState>
           : <div className="nr-list">{trash.map((item) => <article className="nr-reminder" key={`${item.type}-${item.id}`}>
-            <div><h3>{item.title}</h3><span className="nr-help">{item.type === 'notebook' ? 'Notebook' : 'Reminder in a notebook'}</span></div>
+            <div><h3>{item.title}</h3><span className="nr-help">{item.type === 'notebook' ? 'Notebook'
+              : notebookTitles.has(item.notebook_id) ? `Reminder in ${notebookTitles.get(item.notebook_id)}` : 'Reminder in a notebook'}</span></div>
             <div className="nr-actions"><button type="button" disabled={busy} onClick={() => restore(item)}>Restore</button>
               <ActionIconButton action="delete" label={`Delete ${item.title} permanently`} disabled={busy}
                 onClick={() => deleteForever(item)} /></div>
           </article>)}</div>}
       </section>
-      : <div className="nr-note-workspace nb-workspace">
+      : <div className={`nr-note-workspace nb-workspace${showDetail && selected ? ' nr-note-detail-open' : ''}`}>
         <aside className="nr-note-sidebar" aria-label="Notebook list">
           <div className="nr-note-sidebar-heading"><h2>{view === 'pinned' ? 'Pinned notebooks' : 'Notebooks'}</h2>
             <span>{shown.length}</span></div>
@@ -342,7 +405,8 @@ export default function Notebook({ searchRequest = null, onRemindersChange }) {
               aria-current={selected?.id === notebook.id ? 'true' : undefined} onClick={() => open(notebook.id)}>
               <strong>{notebook.title}</strong>
               <span>{notebookText(notebook.content) || 'No additional text'}</span>
-              <small>{formatNoteDate(notebook.updated_at, now)}{notebook.is_pinned ? ' · Pinned' : ''}</small>
+              <small>{formatNoteDate(notebook.updated_at, now)}{notebook.is_pinned ? ' · Pinned' : ''}
+                {notebook.is_owner === false ? ' · Shared with you' : ''}</small>
             </button>
             <button type="button" className="nr-note-menu-trigger" aria-label={`Options for ${notebook.title}`}
               aria-expanded={menuId === notebook.id}
@@ -357,6 +421,9 @@ export default function Notebook({ searchRequest = null, onRemindersChange }) {
         <section className="nr-note-detail" aria-label="Notebook editor">
           {selected ? <>
             <div className="nr-note-detail-toolbar">
+              <button type="button" className="nr-note-back" onClick={async () => {
+                if (!editorRef.current || await editorRef.current.flush()) setShowDetail(false);
+              }}>‹ Notebooks</button>
               <div className="nr-actions">
                 {selected.is_owner !== false && <ActionIconButton action="share" label="Share notebook" disabled={busy}
                   onClick={() => setSharing(selected)} />}
@@ -373,14 +440,14 @@ export default function Notebook({ searchRequest = null, onRemindersChange }) {
             {selected.is_owner === false && <p className="nr-help">Shared with you{canEdit ? '' : ' (view only)'}.</p>}
             <NoteRemindersContext.Provider value={reminderSections}>
               <NotebookEditor key={selected.id} ref={editorRef} notebook={selected} canEdit={canEdit}
-                onSave={(changes) => saveNotebook(selected.id, changes).then(reload)} />
+                onSave={(changes) => saveNotebook(selected.id, changes).then(() => savedLocally(selected.id, changes))} />
             </NoteRemindersContext.Provider>
           </> : <div className="nr-note-detail-empty">
             {query && data.notebooks.length ? <EmptyState icon="⌕" title="No notebook matches your search." />
               : view === 'pinned' && data.notebooks.length ? <EmptyState icon="★" color="amber" title="No pinned notebooks">
                 Pin a notebook from its ⋯ menu to keep it here.</EmptyState>
               : <EmptyState icon="❏" color="indigo" title="Start your first notebook"
-                action={<button type="button" className="primary-button" disabled={busy} onClick={addNotebook}>
+                action={<button type="button" className="primary-button" disabled={busy} onClick={() => addNotebook()}>
                   <AddIcon />New notebook</button>}>
                 One per person or topic, with text sections and reminder sections you can fold.
               </EmptyState>}
@@ -392,7 +459,7 @@ export default function Notebook({ searchRequest = null, onRemindersChange }) {
         if (await change(() => updateReminder(id, changes), 'Could not save the reminder')) setReminderEditor(null);
       }}
       onClose={() => setReminderEditor(null)} />}
-    {notice && <UndoToast key={notice.id} message={notice.message} onDismiss={() => setNotice(null)} />}
+    {notice && <UndoToast key={notice.id} message={notice.message} onUndo={notice.onUndo} onDismiss={() => setNotice(null)} />}
     {sharing && <ShareDialog module="notebook" itemType="item" item={sharing} title={`Share ${sharing.title}`}
       onClose={() => { setSharing(null); reload().catch((err) => setError(`Could not refresh notebooks: ${err.message}`)); }} />}
   </div>;

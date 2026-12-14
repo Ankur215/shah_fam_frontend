@@ -89,7 +89,7 @@ test('Help describes Notebook but not Notes or Reminders', () => {
   expect(screen.queryByRole('button', { name: 'Open Reminders' })).not.toBeInTheDocument();
   // Questions answered for notebooks, not for the tabs that are off.
   expect(screen.getAllByText('How do I add a reminder?')).toHaveLength(1);
-  expect(screen.getByText(/Choose Sections › Reminders section/)).toBeInTheDocument();
+  expect(screen.getByText(/it has a Reminders section\). To add another, choose Sections › Reminders section/)).toBeInTheDocument();
   expect(screen.queryByText(/choose \+ Reminder List/)).not.toBeInTheDocument();
   expect(screen.getByText('Where did a deleted notebook or reminder go?')).toBeInTheDocument();
   expect(screen.queryByText('Where did a deleted note or reminder go?')).not.toBeInTheDocument();

@@ -22,7 +22,9 @@ which sections your account can open.
 The Daily Planner opens on **Notebook**: notebooks made of foldable sections,
 some for text and some for reminders (with due dates, repeats and
 notifications). It opens on **Today**: the reminders due or overdue in every
-notebook, grouped by notebook. Notebooks can be pinned (the **Pinned** tab), duplicated, shared
+notebook, grouped by notebook, with the next 7 days folded below. A new
+notebook starts with a Notes and a Reminders section, or from a template
+(person, trip, project). Clicking a reminder notification opens its tab. Notebooks can be pinned (the **Pinned** tab), duplicated, shared
 with chosen people (their reminders are shared with them) and restored from
 **Trash**.
 
