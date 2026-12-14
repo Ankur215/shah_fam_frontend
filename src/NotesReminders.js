@@ -66,28 +66,28 @@ const MAIN_VIEW_ICONS = {
 };
 
 const SUB_VIEWS = {
-  Notes: ['Notes', 'Pinned', 'Notes Trash'],
+  Notes: ['Notes', 'Starred', 'Notes Trash'],
   Reminders: ['Reminders', 'Reminder Calendar', 'Reminders Trash'],
   Habits: ['Today', 'All Habits', 'Insights', 'Vacations', 'Archived'],
 };
 
 // Icons for each page's own tabs, like the other sections' tab bars.
 const SUB_VIEW_ICONS = {
-  Notes: ['✎', 'blue'], Pinned: [StarIcon, 'amber'], 'Notes Trash': [TrashIcon, 'gray'],
+  Notes: ['✎', 'blue'], Starred: [StarIcon, 'amber'], 'Notes Trash': [TrashIcon, 'gray'],
   Reminders: ['◷', REMINDERS_ICON_COLOR], 'Reminder Calendar': [CalendarIcon, 'teal'], 'Reminders Trash': [TrashIcon, 'gray'],
   Today: ['✓', 'green'], 'All Habits': [ListIcon, 'blue'], Insights: [TrendIcon, 'teal'], Vacations: [PlaneIcon, 'indigo'],
   Archived: [ArchiveIcon, 'gray'],
 };
 
 // Sub-views that show the note list beside the editor.
-const NOTE_LIST_VIEWS = ['Notes', 'Pinned'];
-const NOTE_LIST_HEADINGS = { Notes: 'Notes', Pinned: 'Pinned notes' };
+const NOTE_LIST_VIEWS = ['Notes', 'Starred'];
+const NOTE_LIST_HEADINGS = { Notes: 'Notes', Starred: 'Starred notes' };
 const NOTE_LIST_EMPTY = {
   Notes: 'No notes yet. Create one to get started!',
-  Pinned: 'Pin a note to keep it close.',
+  Starred: 'Star a note to keep it close.',
 };
 
-// The main tab a tab belongs to: 'Pinned' is part of Notes, for example.
+// The main tab a tab belongs to: 'Starred' is part of Notes, for example.
 function mainViewOf(view) {
   return Object.keys(SUB_VIEWS).find((main) => SUB_VIEWS[main].includes(view)) || view;
 }
@@ -264,7 +264,7 @@ const NotesReminders = forwardRef(function NotesReminders({
     setSwitchingNote(true);
     try {
       if (inlineEditor.current && !(await inlineEditor.current.flush())) return false;
-      if (nextView === 'Pinned' && selection &&
+      if (nextView === 'Starred' && selection &&
           !notes.find((note) => note.id === selection.note.id)?.is_pinned) {
         setSelection(null);
         setShowNoteDetail(false);
@@ -505,7 +505,7 @@ const NotesReminders = forwardRef(function NotesReminders({
     });
   }
 
-  function togglePin(note) {
+  function toggleStar(note) {
     return mutate(`${NOTES_ENDPOINT}/${note.id}`, {
       method: 'PUT', body: JSON.stringify({ is_pinned: !note.is_pinned }),
     }, 'Could not update note');
@@ -712,7 +712,7 @@ const NotesReminders = forwardRef(function NotesReminders({
     note.title, note.is_locked ? '' : notePreview(note.content), note.group_name,
     ...(note.tags || []), ...(note.tags || []).map((tag) => `#${tag}`),
   ], query));
-  const pinnedNotes = notes.filter((note) => note.is_pinned);
+  const starredNotes = notes.filter((note) => note.is_pinned);
 
   // The Reminder Calendar's day list: read-only, completed reminders last.
   const calendarList = (items, empty) => items.length
@@ -742,7 +742,7 @@ const NotesReminders = forwardRef(function NotesReminders({
   notesRef.current = notes;
   const selectedLockedNote = notesById.get(selection?.note.id);
   const selectedLocked = isNoteLocked(selectedLockedNote);
-  const listedNotes = sortNotes(view === 'Pinned' ? pinnedNotes : notes, noteSort, view !== 'Pinned');
+  const listedNotes = sortNotes(view === 'Starred' ? starredNotes : notes, noteSort, view !== 'Starred');
   // Searching from a note list narrows the list in place instead of opening a results page.
   const searchingNoteList = Boolean(query) && isNoteListView;
   const matchingNoteIds = new Set(matchingNotes.map((note) => note.id));
@@ -955,7 +955,7 @@ const NotesReminders = forwardRef(function NotesReminders({
         groupTab={noteGroupTab} onGroupTab={setNoteGroupTab}
         tagFilter={noteTagFilter} onTagFilter={setNoteTagFilter}
         onSelect={(note) => changeSelection({ ...note })}
-        onTogglePin={togglePin} onDuplicate={duplicateNote} onTrashMany={trashSelectedNotes}
+        onToggleStar={toggleStar} onDuplicate={duplicateNote} onTrashMany={trashSelectedNotes}
         onCreateFromTemplate={createFromTemplate} />}
       <section className="nr-note-detail" aria-label="Note editor">
         {selection && <div className="nr-note-detail-toolbar">

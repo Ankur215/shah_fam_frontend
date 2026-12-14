@@ -9,6 +9,7 @@ import { NoteReminderLines, NoteRemindersContext } from './NotebookReminderBlock
 import { NotebookEditor } from './NotebookEditor';
 import { NotificationButtons, ReminderEditor } from './ReminderEditor';
 import SearchToolbar from './SearchToolbar';
+import SwipeRow from './SwipeRow';
 import UndoToast from './UndoToast';
 import ShareDialog from './Sharing';
 import { ActionIconButton, AddIcon, StarIcon, TabIcon, TrashIcon } from './icons';
@@ -27,11 +28,11 @@ import './Notebook.css';
 const EMPTY = { notebooks: [], reminders: [], trashNotebooks: [], trashReminders: [] };
 
 // The tabs under Notebook: what is due today (first, like Habits), every
-// notebook, the pinned ones, and Trash.
+// notebook, the starred ones, and Trash.
 const TABS = [
   ['today', 'Today', <TabIcon glyph="✓" color="green" />],
   ['all', 'All notebooks', <TabIcon glyph="❏" color="indigo" />],
-  ['pinned', 'Pinned', <TabIcon icon={StarIcon} color="amber" />],
+  ['starred', 'Starred', <TabIcon icon={StarIcon} color="amber" />],
   ['trash', 'Trash', <TabIcon icon={TrashIcon} color="gray" />],
 ];
 
@@ -62,7 +63,7 @@ export default function Notebook({ searchRequest = null, createRequest = null, o
   const [sharing, setSharing] = useState(null);
   const [now, setNow] = useState(() => new Date());
   const [notice, setNotice] = useState(null);
-  // The notebook whose row menu (Pin, Duplicate) is open.
+  // The notebook whose row menu (Star, Duplicate) is open.
   const [menuId, setMenuId] = useState(null);
   const menuRef = useRef(null);
   const templatesRef = useRef(null);
@@ -237,7 +238,7 @@ export default function Notebook({ searchRequest = null, createRequest = null, o
     const created = await change(() => duplicateNotebook(latest, title, remindersOf(notebook.id)),
       'Could not duplicate the notebook');
     if (created) {
-      if (view === 'pinned') setView('all');
+      if (view === 'starred') setView('all');
       setSearch('');
       setSelectedId(created.id);
       setShowDetail(true);
@@ -250,24 +251,34 @@ export default function Notebook({ searchRequest = null, createRequest = null, o
     action();
   }
 
-  function togglePin(notebook) {
+  function toggleStar(notebook) {
     return change(() => saveNotebook(notebook.id, { is_pinned: !notebook.is_pinned }), 'Could not update the notebook');
   }
 
   async function moveToTrash(notebook) {
     if (await change(() => trashNotebook(notebook.id), 'Could not move the notebook to Trash')) {
-      setSelectedId(null);
-      setShowDetail(false);
+      // A swipe can trash a notebook that is not the open one; that one stays open.
+      if (notebook.id === selected?.id) {
+        setSelectedId(null);
+        setShowDetail(false);
+      }
       showNotice(`Moved "${notebook.title}" to Trash.`, async () => {
         if (await change(() => restoreNotebook(notebook.id), 'Could not restore the notebook')) setSelectedId(notebook.id);
       });
     }
   }
 
+  // Swiping a notebook to Trash may change which notebook is open, so the open
+  // one's unsaved typing is saved first, as when picking another notebook.
+  async function swipeToTrash(notebook) {
+    if (editorRef.current && !(await editorRef.current.flush())) return;
+    moveToTrash(notebook);
+  }
+
   const query = search.trim().toLowerCase();
   const remindersOf = (notebookId) => data.reminders.filter((item) => item.notebook_id === notebookId);
-  // Pinned notebooks first, then the most recently changed.
-  const shown = view === 'pinned' ? data.notebooks.filter((notebook) => notebook.is_pinned) : data.notebooks;
+  // Starred notebooks first, then the most recently changed.
+  const shown = view === 'starred' ? data.notebooks.filter((notebook) => notebook.is_pinned) : data.notebooks;
   const listed = shown.filter((notebook) => !query || matches(notebook, remindersOf(notebook.id), query))
     .sort((a, b) => Number(Boolean(b.is_pinned)) - Number(Boolean(a.is_pinned)));
   const selected = ['today', 'trash'].includes(view) ? null : shown.find((notebook) => notebook.id === selectedId) || listed[0] || null;
@@ -403,26 +414,29 @@ export default function Notebook({ searchRequest = null, createRequest = null, o
       </section>
       : <div className={`nr-note-workspace nb-workspace${showDetail && selected ? ' nr-note-detail-open' : ''}`}>
         <aside className="nr-note-sidebar" aria-label="Notebook list">
-          <div className="nr-note-sidebar-heading"><h2>{view === 'pinned' ? 'Pinned notebooks' : 'Notebooks'}</h2>
+          <div className="nr-note-sidebar-heading"><h2>{view === 'starred' ? 'Starred notebooks' : 'Notebooks'}</h2>
             <span>{shown.length}</span></div>
           {!listed.length && <p className="nr-note-list-empty">{query ? 'No matching notebooks.'
-            : view === 'pinned' ? 'Pin a notebook to keep it close.'
+            : view === 'starred' ? 'Star a notebook to keep it close.'
               : 'No notebooks yet. Create one to keep notes and reminders together.'}</p>}
           <ul className="nb-list">{listed.map((notebook) => <li key={notebook.id} className="nr-note-list-entry"
             ref={menuId === notebook.id ? menuRef : undefined}>
-            <div className="nr-note-list-row"><button type="button" className={`nr-note-list-item${selected?.id === notebook.id ? ' nr-note-list-selected' : ''}`}
+            {/* On a touch screen: swipe right to star or unstar, left to move to Trash. */}
+            <SwipeRow as="div" className="nr-note-list-row" disabled={busy || notebook.access === 'view'}
+              right={{ label: notebook.is_pinned ? 'Unstar' : 'Star', tone: 'favorite', run: () => toggleStar(notebook) }}
+              left={{ label: 'Trash', tone: 'delete', run: () => swipeToTrash(notebook) }}><button type="button" className={`nr-note-list-item${selected?.id === notebook.id ? ' nr-note-list-selected' : ''}`}
               aria-current={selected?.id === notebook.id ? 'true' : undefined} onClick={() => open(notebook.id)}>
               <strong>{notebook.title}</strong>
               <span>{notebookText(notebook.content) || 'No additional text'}</span>
-              <small>{formatNoteDate(notebook.updated_at, now)}{notebook.is_pinned ? ' · Pinned' : ''}
+              <small>{formatNoteDate(notebook.updated_at, now)}{notebook.is_pinned ? ' · Starred' : ''}
                 {notebook.is_owner === false ? ' · Shared with you' : ''}</small>
             </button>
             <button type="button" className="nr-note-menu-trigger" aria-label={`Options for ${notebook.title}`}
               aria-expanded={menuId === notebook.id}
-              onClick={() => setMenuId(menuId === notebook.id ? null : notebook.id)}>⋯</button></div>
+              onClick={() => setMenuId(menuId === notebook.id ? null : notebook.id)}>⋯</button></SwipeRow>
             {menuId === notebook.id && <div className="nr-note-menu" role="group" aria-label={`Options for ${notebook.title}`}>
-              {notebook.access !== 'view' && <button type="button" disabled={busy} onClick={() => fromMenu(() => togglePin(notebook))}>
-                {notebook.is_pinned ? 'Unpin notebook' : 'Pin notebook'}</button>}
+              {notebook.access !== 'view' && <button type="button" disabled={busy} onClick={() => fromMenu(() => toggleStar(notebook))}>
+                {notebook.is_pinned ? 'Unstar notebook' : 'Star notebook'}</button>}
               <button type="button" disabled={busy} onClick={() => fromMenu(() => duplicate(notebook))}>Duplicate</button>
             </div>}
           </li>)}</ul>
@@ -453,8 +467,8 @@ export default function Notebook({ searchRequest = null, createRequest = null, o
             </NoteRemindersContext.Provider>
           </> : <div className="nr-note-detail-empty">
             {query && data.notebooks.length ? <EmptyState icon="⌕" title="No notebook matches your search." />
-              : view === 'pinned' && data.notebooks.length ? <EmptyState icon="★" color="amber" title="No pinned notebooks">
-                Pin a notebook from its ⋯ menu to keep it here.</EmptyState>
+              : view === 'starred' && data.notebooks.length ? <EmptyState icon="★" color="amber" title="No starred notebooks">
+                Star a notebook from its ⋯ menu to keep it here.</EmptyState>
               : <EmptyState icon="❏" color="indigo" title="Start your first notebook"
                 action={<button type="button" className="primary-button" disabled={busy} onClick={() => addNotebook()}>
                   <AddIcon />New notebook</button>}>

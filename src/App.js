@@ -739,7 +739,7 @@ function App() {
     { key: 'open-access', group: 'Go to', label: 'Your access', icon: '✓', color: 'teal', run: () => setShowAccess(true) },
     { key: 'open-sharing', group: 'Go to', label: 'Sharing', icon: '⇄', color: 'teal', run: () => setShowSharing(true) },
     favoriteCandidate && {
-      key: 'toggle-favorite', group: 'Layout', icon: '★', color: 'amber', keywords: ['pin', 'favorite', 'favourite'],
+      key: 'toggle-favorite', group: 'Layout', icon: '★', color: 'amber', keywords: ['star', 'favorite', 'favourite'],
       label: isCurrentFavorite ? `Remove ${favoriteCandidate.label} from favorites` : `Add ${favoriteCandidate.label} to favorites`,
       run: () => toggleSectionFavorite(favoriteCandidate.id),
     },
@@ -807,7 +807,7 @@ function App() {
           <span className="visually-hidden">Collapse sidebar</span>
         </button>
         <nav id="main-navigation" aria-label="Main navigation">
-          {/* Pinned sections come first; the rest keep the usual order. */}
+          {/* Favorite sections come first; the rest keep the usual order. */}
           {favorites.length > 0 && <div className="sidebar-label">FAVORITES</div>}
           {favorites.map(renderSectionButton)}
           {favorites.length > 0 && others.length > 0 && <div className="sidebar-label">SECTIONS</div>}
@@ -885,7 +885,7 @@ function App() {
             </ol>
           </nav>
           {favoriteCandidate && <button type="button" className="favorite-toggle" aria-pressed={isCurrentFavorite}
-            title={isCurrentFavorite ? `Remove ${favoriteCandidate.label} from favorites` : `Pin ${favoriteCandidate.label} to the top of the sidebar`}
+            title={isCurrentFavorite ? `Remove ${favoriteCandidate.label} from favorites` : `Add ${favoriteCandidate.label} to favorites`}
             onClick={() => toggleSectionFavorite(favoriteCandidate.id)}>
             <span aria-hidden="true">{isCurrentFavorite ? '★' : '☆'}</span>
             <span className="favorite-toggle-text">Favorite</span>

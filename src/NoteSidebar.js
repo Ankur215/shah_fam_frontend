@@ -27,7 +27,7 @@ function groupTabs(notes) {
 export default function NoteSidebar({
   heading, notes, emptyMessage, selectedId, switching, busy, now,
   sort, onSortChange, groupTab, onGroupTab, tagFilter, onTagFilter,
-  onSelect, onTogglePin, onDuplicate, onTrashMany, onCreateFromTemplate,
+  onSelect, onToggleStar, onDuplicate, onTrashMany, onCreateFromTemplate,
 }) {
   const [menuId, setMenuId] = useState(null);
   const [selecting, setSelecting] = useState(false);
@@ -160,7 +160,7 @@ export default function NoteSidebar({
                 <strong>{note.is_locked && <span className="nr-note-lock-mark" aria-hidden="true">🔒 </span>}{note.title}</strong>
                 <span>{note.is_locked ? 'Locked' : noteListText(note.content) || 'No additional text'}</span>
                 <small>
-                  {formatNoteDate(note.updated_at, now)}{note.is_pinned ? ' · Pinned' : ''}
+                  {formatNoteDate(note.updated_at, now)}{note.is_pinned ? ' · Starred' : ''}
                   {note.tags?.length > 0 && <span className="nr-note-tag-mark"> · {note.tags.map((tag) => `#${tag}`).join(' ')}</span>}
                 </small>
               </button>
@@ -171,7 +171,7 @@ export default function NoteSidebar({
             </div>
             {menuId === note.id && <div className="nr-note-menu" role="group" aria-label={`Options for ${note.title}`}>
               {note.access !== 'view' && <button type="button" disabled={busy}
-                onClick={() => runMenuAction(() => onTogglePin(note))}>{note.is_pinned ? 'Unpin note' : 'Pin note'}</button>}
+                onClick={() => runMenuAction(() => onToggleStar(note))}>{note.is_pinned ? 'Unstar note' : 'Star note'}</button>}
               <button type="button" disabled={busy} onClick={() => runMenuAction(() => onDuplicate(note))}>Duplicate</button>
             </div>}
           </div>;

@@ -1,6 +1,7 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import DocumentsVault from './DocumentsVault';
 import * as api from './documentsApi';
+import { swipe } from './swipeTestHelpers';
 
 jest.mock('./documentsApi');
 jest.mock('./Sharing', () => ({ __esModule: true, default: ({ module, item, title, onClose }) => (
@@ -647,4 +648,42 @@ test('files you open show under Recently opened, which can be cleared', async ()
   fireEvent.click(screen.getByRole('button', { name: 'Close preview' }));
   fireEvent.click(recent().getByRole('button', { name: 'Clear' }));
   expect(screen.queryByRole('heading', { name: 'Recently opened' })).toBeNull();
+});
+
+// Swiping on a touch screen.
+const fileRow = (name) => screen.getByRole('button', { name }).closest('li');
+
+test('swiping your file right stars it, and left deletes it with Undo like the Delete button', async () => {
+  api.toggleStarDocument.mockResolvedValue({ isStarred: true });
+  api.deleteDocument.mockResolvedValue({});
+  api.restoreDocument.mockResolvedValue({ folderId: null });
+  render(<DocumentsVault />);
+  await screen.findByRole('button', { name: 'Delete Passport' });
+  swipe(fileRow('Passport'), 100);
+  expect(await screen.findByRole('button', { name: 'Unstar Passport' })).toBeInTheDocument();
+  expect(api.toggleStarDocument).toHaveBeenCalledWith(1);
+
+  swipe(fileRow('Passport'), -100);
+  expect(await screen.findByText('Deleted “Passport”.')).toBeInTheDocument();
+  expect(api.deleteDocument).toHaveBeenCalledWith(1);
+  fireEvent.click(screen.getByRole('button', { name: 'Undo' }));
+  expect(await screen.findByRole('button', { name: 'Passport' })).toBeVisible();
+});
+
+test('a file shared with you, or any file while picking, does not swipe', async () => {
+  api.fetchDocuments.mockResolvedValue({ documents: [
+    existingDocument,
+    { ...existingDocument, id: 5, name: 'Lease', isOwner: false, ownerName: 'Asha', access: 'edit' },
+  ], pagination: { pages: 1 } });
+  render(<DocumentsVault />);
+  await screen.findByRole('button', { name: 'Edit Lease' });
+  swipe(fileRow('Lease'), 100);
+  swipe(fileRow('Lease'), -100);
+
+  fireEvent.click(screen.getByRole('button', { name: 'Select' }));
+  swipe(fileRow('Passport'), 100);
+  swipe(fileRow('Passport'), -100);
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  expect(api.toggleStarDocument).not.toHaveBeenCalled();
+  expect(api.deleteDocument).not.toHaveBeenCalled();
 });

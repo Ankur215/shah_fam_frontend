@@ -270,9 +270,9 @@
 .med-spark-empty { font-size: 12px; }
 .med-gauge { position: relative; display: block; width: 104px; height: 6px; margin-top: 6px; border-radius: 3px; background: #edf0ed; }
 .med-gauge-zone { position: absolute; top: 0; bottom: 0; border-radius: 3px; background: #cfe3d3; }
-.med-gauge-pin { position: absolute; top: -3px; width: 4px; height: 12px; margin-left: -2px; border-radius: 2px; background: var(--family-text); }
-.med-gauge-high .med-gauge-pin { background: #c0392b; }
-.med-gauge-low .med-gauge-pin { background: #2f6db5; }
+.med-gauge-star { position: absolute; top: -3px; width: 4px; height: 12px; margin-left: -2px; border-radius: 2px; background: var(--family-text); }
+.med-gauge-high .med-gauge-star { background: #c0392b; }
+.med-gauge-low .med-gauge-star { background: #2f6db5; }
 .med-gauge-off { width: 0; height: 0; top: -2px; margin-left: -5px; background: none !important;
   border-top: 5px solid transparent; border-bottom: 5px solid transparent; }
 .med-gauge-high .med-gauge-off { border-left: 7px solid #c0392b; margin-left: -7px; }
@@ -343,7 +343,7 @@
   font: inherit; font-weight: 600; text-align: left; overflow-wrap: anywhere; cursor: pointer;
 }
 .med-report-title:hover { text-decoration: underline; }
-.med-pin { margin-left: 6px; font-size: 13px; }
+.med-star { margin-left: 6px; font-size: 13px; }
 .med-report-meta { margin: 4px 0 0; color: #66706a; font-size: 13px; line-height: 1.5; overflow-wrap: anywhere; }
 .med-compare-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-bottom: 12px; padding: 9px 12px; border-radius: 8px; background: var(--family-tint); font-size: 13px; }
 

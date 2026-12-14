@@ -2,19 +2,19 @@ import { isFavoritesByUser, splitFavorites, toggleFavorite } from './favoriteSec
 
 const SECTIONS = [{ id: 'family' }, { id: 'notes' }, { id: 'travel' }, { id: 'medical' }];
 
-test('favorites come first in the order they were pinned, the rest keep their order', () => {
+test('favorites come first in the order they were starred, the rest keep their order', () => {
   const { favorites, others } = splitFavorites(SECTIONS, ['travel', 'family']);
   expect(favorites.map((section) => section.id)).toEqual(['travel', 'family']);
   expect(others.map((section) => section.id)).toEqual(['notes', 'medical']);
 });
 
-test('a pinned section the person can no longer open is skipped', () => {
+test('a starred section the person can no longer open is skipped', () => {
   const { favorites, others } = splitFavorites(SECTIONS.filter((section) => section.id !== 'medical'), ['medical', 'notes']);
   expect(favorites.map((section) => section.id)).toEqual(['notes']);
   expect(others.map((section) => section.id)).toEqual(['family', 'travel']);
 });
 
-test('toggling pins a section at the end and unpins it again', () => {
+test('toggling stars a section at the end and unstars it again', () => {
   expect(toggleFavorite(['family'], 'travel')).toEqual(['family', 'travel']);
   expect(toggleFavorite(['family', 'travel'], 'family')).toEqual(['travel']);
 });

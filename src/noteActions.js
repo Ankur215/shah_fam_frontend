@@ -14,12 +14,12 @@ function time(value) {
   return Number.isNaN(parsed) ? 0 : parsed;
 }
 
-// Pinned notes come first (like a "Pinned" shelf), then the chosen order.
-export function sortNotes(notes, sort = 'edited', pinnedFirst = true) {
+// Starred notes come first (like a "Starred" shelf), then the chosen order.
+export function sortNotes(notes, sort = 'edited', starredFirst = true) {
   const compare = sort === 'title'
     ? (a, b) => a.title.localeCompare(b.title, undefined, { sensitivity: 'base', numeric: true })
     : (a, b) => time(sort === 'created' ? b.created_at : b.updated_at) - time(sort === 'created' ? a.created_at : a.updated_at);
-  return [...notes].sort((a, b) => (pinnedFirst ? Number(b.is_pinned) - Number(a.is_pinned) : 0) || compare(a, b));
+  return [...notes].sort((a, b) => (starredFirst ? Number(b.is_pinned) - Number(a.is_pinned) : 0) || compare(a, b));
 }
 
 // Short date for the note list: a time today, "Yesterday", a weekday this week, else the date.

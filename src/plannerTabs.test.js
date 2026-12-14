@@ -50,7 +50,7 @@ test('the Daily Planner loads nothing for the tabs that are off', async () => {
 });
 
 test('a remembered Notes tab opens Notebook instead', async () => {
-  window.localStorage.setItem('shahFamily.notes.view', JSON.stringify('Pinned'));
+  window.localStorage.setItem('shahFamily.notes.view', JSON.stringify('Starred'));
   render(<NotesReminders />);
   expect(within(screen.getByRole('navigation', { name: 'Notes and reminders navigation' }))
     .getByRole('button', { name: 'Notebook' })).toHaveAttribute('aria-current', 'page');

@@ -14,6 +14,7 @@ import {
   restoreDocument, toggleStarDocument, updateDocument, updateFolder,
 } from './documentsApi';
 import EmptyState from './EmptyState';
+import SwipeRow from './SwipeRow';
 import GroupHeader from './GroupHeader';
 import ViewToggle from './ViewToggle';
 import FileDropzone from './FileDropzone';
@@ -193,6 +194,13 @@ function DocumentLibrary({ documents, folders, showFolder, viewMode, onDocumentC
   const tick = (doc) => picking && doc.isOwner !== false && <SelectBox label={`Select ${doc.name}`}
     checked={selection.isSelected(doc)} onChange={() => selection.toggle(doc)} />;
   const picked = (doc) => (picking && selection.isSelected(doc) ? ' is-selected' : '');
+  // On a touch screen, your own files can be swiped: right to star or unstar,
+  // left to delete (with Undo, like the Delete button). Not while picking.
+  const swipe = (doc) => ({
+    disabled: picking || doc.isOwner === false,
+    right: { label: doc.isStarred ? 'Unstar' : 'Star', tone: 'favorite', run: () => actions.onStar(doc.id) },
+    left: { label: 'Delete', tone: 'delete', run: () => actions.onDelete(doc) },
+  });
   const folderName = (doc) => {
     if (!showFolder || !doc.folderId) return '';
     const folder = folders.find((item) => item.id === doc.folderId);
@@ -202,7 +210,7 @@ function DocumentLibrary({ documents, folders, showFolder, viewMode, onDocumentC
   if (viewMode === 'grid') {
     return <ul className="doc-grid-view" aria-label="Files">
       {documents.map((doc) => (
-        <li key={doc.id} className={`doc-card${picked(doc)}`} {...drag(doc)}>
+        <SwipeRow key={doc.id} className={`doc-card${picked(doc)}`} {...drag(doc)} {...swipe(doc)}>
           {tick(doc)}
           <button type="button" className="doc-card-open" onClick={() => onDocumentClick(doc)} aria-label={doc.name}>
             <FileBadge doc={doc} large />
@@ -215,14 +223,14 @@ function DocumentLibrary({ documents, folders, showFolder, viewMode, onDocumentC
             <SharedTag item={doc} />
           </div>
           <DocumentActions doc={doc} {...actions} />
-        </li>
+        </SwipeRow>
       ))}
     </ul>;
   }
 
   return <ul className="doc-list-view" aria-label="Files">
     {documents.map((doc) => (
-      <li key={doc.id} className={`doc-list-item${picked(doc)}`} {...drag(doc)}>
+      <SwipeRow key={doc.id} className={`doc-list-item${picked(doc)}`} {...drag(doc)} {...swipe(doc)}>
         {tick(doc)}
         <FileBadge doc={doc} />
         <div className="doc-item-text">
@@ -235,7 +243,7 @@ function DocumentLibrary({ documents, folders, showFolder, viewMode, onDocumentC
           <span className="doc-item-details">{documentDetails(doc, folderName(doc))}</span>
         </div>
         <DocumentActions doc={doc} {...actions} />
-      </li>
+      </SwipeRow>
     ))}
   </ul>;
 }

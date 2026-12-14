@@ -3,6 +3,7 @@ import HabitTracker from './HabitTracker';
 import NotesReminders from './NotesReminders';
 import { localDateString } from './dates';
 import { addDays, formatHabitDay } from './habits';
+import { swipe } from './swipeTestHelpers';
 
 function response(data, status = 200) {
   return { ok: status < 400, status, text: async () => JSON.stringify(data) };
@@ -590,4 +591,37 @@ test('the new habit line has a schedule choice that typed schedules override', a
   fireEvent.keyDown(line, { key: 'Enter' });
   await waitFor(() => expect(posts()).toHaveLength(2));
   expect(posts()[1]).toEqual(expect.objectContaining({ name: 'Gym', schedule_type: 'weekly', schedule_days: [4] }));
+});
+
+test('on Today, swiping a habit right marks it done and swiping left archives it, both with Undo', async () => {
+  global.fetch = jest.fn((url, options) => {
+    if (options?.method) return Promise.resolve(response({ id: 1 }));
+    return Promise.resolve(response(url === '/api/habits' ? [habitFixture({ id: 1, name: 'Walk', completed_dates: [], is_owner: true })] : []));
+  });
+  render(<HabitTracker view="Today" />);
+  const row = () => screen.getByRole('button', { name: 'Details for Walk' }).closest('li');
+  await screen.findByRole('button', { name: 'Details for Walk' });
+  swipe(row(), 100);
+  await waitFor(() => expect(global.fetch).toHaveBeenCalledWith(`/api/habits/1/completions/${today}`, expect.objectContaining({
+    method: 'PUT', body: JSON.stringify({ completed: true }),
+  })));
+  expect(await screen.findByText('Marked “Walk” done.')).toBeInTheDocument();
+
+  await waitFor(() => expect(screen.getByRole('button', { name: /^(Complete|Undo) Walk for/ })).toBeEnabled());
+  swipe(row(), -100);
+  await waitFor(() => expect(global.fetch).toHaveBeenCalledWith('/api/habits/1', expect.objectContaining({
+    method: 'PUT', body: JSON.stringify({ is_archived: true }),
+  })));
+  expect(await screen.findByText('Archived “Walk”.')).toBeInTheDocument();
+});
+
+test('on Today, a view-only habit does not swipe', async () => {
+  global.fetch = jest.fn((url, options) => Promise.resolve(response(url === '/api/habits' && !options?.method
+    ? [habitFixture({ id: 2, name: 'Shared run', completed_dates: [], access: 'view', is_owner: false })] : [])));
+  render(<HabitTracker view="Today" />);
+  const row = (await screen.findByRole('button', { name: 'Details for Shared run' })).closest('li');
+  swipe(row, 100);
+  swipe(row, -100);
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  expect(global.fetch.mock.calls.filter(([, options]) => options?.method)).toEqual([]);
 });

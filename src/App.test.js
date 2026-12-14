@@ -2036,10 +2036,10 @@ test('Gifts and Charity are sub-tabs of the Expenses tab', async () => {
 });
 
 describe('workspace shortcuts', () => {
-  test('pins the open section to the top of the sidebar, per account, and unpins it', async () => {
+  test('stars the open section to the top of the sidebar, per account, and unstars it', async () => {
     render(<App />);
     await screen.findByRole('heading', { name: 'Today', level: 1 });
-    // Home is not a section, so it cannot be pinned.
+    // Home is not a section, so it cannot be starred.
     expect(screen.queryByRole('button', { name: 'Favorite' })).not.toBeInTheDocument();
     fireEvent.click(sidebarButton('Daily Planner'));
     const star = await screen.findByRole('button', { name: 'Favorite', pressed: false });

@@ -124,7 +124,7 @@ test('shows only the relevant creation action in notes and reminder sections', a
   expect(screen.queryByRole('button', { name: 'Reminder' })).not.toBeInTheDocument();
 
   fireEvent.click(nav.getByRole('button', { name: 'Notes' }));
-  fireEvent.click(screen.getByRole('button', { name: 'Pinned' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Starred' }));
   expect(screen.getByRole('button', { name: 'Note' })).toBeInTheDocument();
   expect(screen.queryByRole('button', { name: 'Reminder' })).not.toBeInTheDocument();
 
@@ -1700,7 +1700,7 @@ test('restores trashed items and confirms permanent deletion', async () => {
   await waitFor(() => expect(global.fetch).toHaveBeenCalledWith('/api/notes/1/restore', { method: 'POST' }));
 });
 
-test('shows pinned notes, completed reminders at the end of their list, and sends reminder actions', async () => {
+test('shows starred notes, completed reminders at the end of their list, and sends reminder actions', async () => {
   const completed = { ...reminder, id: 3, title: 'Finished call', is_completed: true };
   global.fetch = jest.fn((url, options) => {
     if (options?.method) return Promise.resolve(response({ id: 2 }));
@@ -1712,7 +1712,7 @@ test('shows pinned notes, completed reminders at the end of their list, and send
   render(<NotesReminders />);
   await screen.findByText('Family recipes');
   fireEvent.click(mainTab('Notes'));
-  fireEvent.click(screen.getByRole('button', { name: 'Pinned' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Starred' }));
   expect(await within(screen.getByLabelText('Note list')).findByText('Family recipes')).toBeInTheDocument();
   fireEvent.click(mainTab('Reminders'));
   const lines = within(await screen.findByRole('list', { name: 'Reminders reminders' }));
@@ -1739,9 +1739,9 @@ test('organizes notes and reminders under their main tabs with separate trash vi
 
   fireEvent.click(main.getByRole('button', { name: 'Notes' }));
   const notesNav = within(screen.getByRole('navigation', { name: 'Notes sections' }));
-  expect(notesNav.getAllByRole('button').map((button) => button.textContent)).toEqual(['All notes', 'Pinned', 'Trash']);
-  fireEvent.click(notesNav.getByRole('button', { name: 'Pinned' }));
-  expect(await screen.findByText('Pin a note to keep it close.')).toBeInTheDocument();
+  expect(notesNav.getAllByRole('button').map((button) => button.textContent)).toEqual(['All notes', 'Starred', 'Trash']);
+  fireEvent.click(notesNav.getByRole('button', { name: 'Starred' }));
+  expect(await screen.findByText('Star a note to keep it close.')).toBeInTheDocument();
   expect(main.getByRole('button', { name: 'Notes' })).toHaveAttribute('aria-current', 'page');
   fireEvent.click(notesNav.getByRole('button', { name: 'All notes' }));
   expect(notesNav.getByRole('button', { name: 'All notes' })).toHaveAttribute('aria-current', 'page');
@@ -1962,7 +1962,7 @@ test('the note options menu no longer offers rename', async () => {
   const menu = screen.getByRole('group', { name: 'Options for Family recipes' });
   expect(within(menu).queryByRole('button', { name: 'Rename note' })).not.toBeInTheDocument();
   // Group and tags are edited from the open note's More menu instead.
-  expect(within(menu).getAllByRole('button').map((button) => button.textContent)).toEqual(['Unpin note', 'Duplicate']);
+  expect(within(menu).getAllByRole('button').map((button) => button.textContent)).toEqual(['Unstar note', 'Duplicate']);
 });
 
 test('note group tabs filter the list and the list shows plain-text previews', async () => {

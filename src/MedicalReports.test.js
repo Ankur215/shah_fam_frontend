@@ -424,3 +424,18 @@ test('trend chart points can be stepped through with the keyboard', async () => 
   expect(document.querySelector('.med-chart-selected')).toHaveTextContent('12.9 g/dL on Jan 5, 2023');
   expect(document.activeElement).toHaveAttribute('aria-label', '12.9 g/dL on Jan 5, 2023');
 });
+
+test('the owner stars a report from its page, and starred reports lead the overview', async () => {
+  const calls = mockApi({
+    '/api/medical/reports': (url) => (url.includes('trash=true') || url.includes('owner=7') ? [] : [{ ...REPORT, isPinned: true }, OLDER]),
+    '/api/medical/reports/10': (url, options) => (options.method === 'GET' || !options.method
+      ? { ...REPORT, readings: [], versions: [REPORT.document], profileName: 'Me' } : { ...REPORT, isPinned: true }),
+  });
+  render(<MedicalReports />);
+  expect(await screen.findByRole('heading', { name: 'Starred & recent' })).toBeInTheDocument();
+
+  fireEvent.click(screen.getAllByRole('button', { name: 'March blood work' })[0]);
+  fireEvent.click(await screen.findByRole('button', { name: 'Star' }));
+  await waitFor(() => expect(calls.some((call) => call.url === '/api/medical/reports/10' && call.method !== 'GET'
+    && JSON.parse(call.body).isPinned === true)).toBe(true));
+});

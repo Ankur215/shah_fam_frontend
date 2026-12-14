@@ -293,7 +293,7 @@ export default function MedicalReportViewer({
       <div className="med-toolbar">
         {isOwner && <ActionIconButton action="edit" label="Edit details" onClick={() => setIsEditingDetails(true)} />}
         {isOwner && <button type="button" className="secondary-button" aria-pressed={report.isPinned}
-          onClick={() => run(() => medicalApi.updateReport(report.id, { isPinned: !report.isPinned }))}>{report.isPinned ? 'Unpin' : 'Pin'}</button>}
+          onClick={() => run(() => medicalApi.updateReport(report.id, { isPinned: !report.isPinned }))}>{report.isPinned ? 'Unstar' : 'Star'}</button>}
         {isOwner && report.document && report.sourceType !== 'manual' && <button type="button" className="secondary-button" disabled={isBusy}
           onClick={() => {
             // Reading again replaces what was read from the file before — also

@@ -2502,7 +2502,7 @@ body .form-dialog-backdrop, body .modal-backdrop, body .tx-lightbox { z-index: 4
   .sidebar-collapsed .sidebar .sign-out-button { margin: 0; padding: 5px 2px; font-size: 11px; text-align: center; }
 }
 
-/* Favorite: pins the open section to the top of the sidebar. */
+/* Favorite: stars the open section to the top of the sidebar. */
 .favorite-toggle {
   display: inline-flex; align-items: center; gap: 5px; margin-left: 10px; padding: 4px 9px;
   border: 1px solid var(--family-border); border-radius: 999px; background: #fff;

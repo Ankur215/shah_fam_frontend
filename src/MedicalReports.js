@@ -52,7 +52,7 @@ function Overview({
   const summaries = useMemo(() => panelSummaries(series), [series]);
   const latest = [...series].sort((a, b) => (b.latest.date || '').localeCompare(a.latest.date || '')).slice(0, 6);
   const needsReview = reports.filter((report) => ['review_required', 'failed', 'uploaded'].includes(report.status));
-  const pinned = reports.filter((report) => report.isPinned);
+  const starred = reports.filter((report) => report.isPinned);
   const recent = [...reports].sort((a, b) => (b.uploadedAt || '').localeCompare(a.uploadedAt || '')).slice(0, 4);
   const categoryCounts = reports.reduce((counts, report) => {
     const key = report.category || 'Uncategorized';
@@ -109,11 +109,11 @@ function Overview({
       </section>
 
       <section className="med-panel" aria-labelledby="med-recent-heading">
-        <div className="panel-heading"><div><h2 id="med-recent-heading">{pinned.length ? 'Pinned & recent' : 'Recently added'}</h2>
+        <div className="panel-heading"><div><h2 id="med-recent-heading">{starred.length ? 'Starred & recent' : 'Recently added'}</h2>
           <p>Open a report to see the original next to its readings.</p></div></div>
         <ul className="med-plain-list med-recent-list">
-          {[...pinned, ...recent.filter((report) => !report.isPinned)].slice(0, 6).map((report) => <li key={report.id}>
-            <span aria-hidden="true">{report.isPinned ? '📌' : categoryIcon(report.category)}</span>
+          {[...starred, ...recent.filter((report) => !report.isPinned)].slice(0, 6).map((report) => <li key={report.id}>
+            <span aria-hidden="true">{report.isPinned ? '★' : categoryIcon(report.category)}</span>
             <button type="button" className="med-link-button" onClick={() => onOpen(report.id)}>{report.title}</button>
             <span className="med-help">{report.reportDate ? formatDate(report.reportDate) : 'No date'}</span>
           </li>)}

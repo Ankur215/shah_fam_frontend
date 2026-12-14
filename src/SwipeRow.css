@@ -1,0 +1,47 @@
+/* Rows that can be swiped sideways on a touch screen (SwipeRow.js). */
+
+/* The browser still scrolls the page up and down, but leaves sideways moves
+   to the row. */
+.swipe-row { touch-action: pan-y; }
+
+/* Letting go short of the threshold slides the row back into place; while the
+   finger is down it follows without delay. */
+.swipe-row:not(.swipe-row-active) { transition: transform 150ms ease; }
+
+/* While moving, the row is lifted above its neighbours so the colour behind
+   it (drawn just outside its edge) is not covered. */
+.swipe-row-active {
+  position: relative;
+  z-index: 1;
+  user-select: none;
+}
+
+.swipe-hint {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  border-radius: 8px;
+  color: #fff;
+  font-size: 13px;
+  font-weight: 700;
+  white-space: nowrap;
+  opacity: 0.55;
+  pointer-events: none;
+  transition: opacity 120ms ease;
+}
+
+/* Past this point, letting go runs the action. */
+.swipe-hint-ready { opacity: 1; }
+
+.swipe-hint-complete { background: var(--family-primary); }
+.swipe-hint-favorite { background: #c98a0c; }
+.swipe-hint-archive { background: #5b6675; }
+.swipe-hint-delete { background: #a3412f; }
+
+@media (prefers-reduced-motion: reduce) {
+  .swipe-hint, .swipe-row:not(.swipe-row-active) { transition: none; }
+}

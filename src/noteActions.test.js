@@ -12,7 +12,7 @@ const notes = [
   { id: 4, title: 'cherry 9', is_pinned: false, created_at: '2026-01-04T00:00:00Z', updated_at: '2026-01-04T00:00:00Z' },
 ];
 
-test('sorts notes with pinned notes first', () => {
+test('sorts notes with starred notes first', () => {
   expect(sortNotes(notes, 'edited').map((note) => note.id)).toEqual([2, 3, 4, 1]);
   expect(sortNotes(notes, 'created').map((note) => note.id)).toEqual([2, 4, 1, 3]);
   expect(sortNotes(notes, 'title').map((note) => note.id)).toEqual([2, 1, 4, 3]);

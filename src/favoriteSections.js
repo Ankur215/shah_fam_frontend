@@ -1,4 +1,4 @@
-// Favorites: sections a person pins to the top of the sidebar (and of the
+// Favorites: sections a person stars to keep at the top of the sidebar (and of the
 // phone navigation bar). They are a display preference, remembered in this
 // browser for each account: { [userId]: [sectionId, ...] }.
 
@@ -6,7 +6,7 @@ export const isFavoritesByUser = (value) => Boolean(value) && typeof value === '
   && Object.values(value).every((ids) => Array.isArray(ids) && ids.every((id) => typeof id === 'string'));
 
 // Splits the sections the person can open into their favorites (in the order
-// they were pinned) and the rest (in the usual order). A pinned section the
+// they were starred) and the rest (in the usual order). A starred section the
 // person can no longer open is skipped.
 export function splitFavorites(sections, favoriteIds) {
   const favorites = favoriteIds.map((id) => sections.find((section) => section.id === id)).filter(Boolean);

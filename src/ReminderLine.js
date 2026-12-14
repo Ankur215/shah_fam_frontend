@@ -2,6 +2,7 @@
 // for adding a new reminder. Used by list views and smart lists alike.
 import { useEffect, useId, useRef, useState } from 'react';
 import { ActionIconButton } from './icons';
+import SwipeRow from './SwipeRow';
 import { describeReminderQuickAdd, parseReminderText } from './quickAdd';
 import {
   PRIORITY_MARKS, dateShortcuts, describeRepeat, dueLabel, isReminderOverdue, reminderDate, snoozeOptions, subtaskProgress,
@@ -107,7 +108,11 @@ export function ReminderLine({
   const progress = subtaskProgress(item);
   const mark = PRIORITY_MARKS[item.priority];
   const hasChips = mark || item.is_flagged || item.tags?.length || progress;
-  return <li className={`nr-line${item.is_completed ? ' nr-line-done' : ''}${overdue ? ' nr-line-overdue' : ''}${item.is_flagged ? ' nr-line-flagged' : ''}`}>
+  // On a touch screen: swipe right to complete (or reopen), left to trash.
+  return <SwipeRow className={`nr-line${item.is_completed ? ' nr-line-done' : ''}${overdue ? ' nr-line-overdue' : ''}${item.is_flagged ? ' nr-line-flagged' : ''}`}
+    disabled={busy || disabled}
+    right={{ label: item.is_completed ? 'Reopen' : 'Complete', tone: 'complete', run: onToggle }}
+    left={onTrash && { label: 'Trash', tone: 'delete', run: onTrash }}>
     <button type="button" className="nr-check" disabled={busy || disabled} aria-pressed={item.is_completed}
       aria-label={`${item.is_completed ? 'Reopen' : 'Complete'} ${item.title}`} onClick={onToggle}>
       {item.is_completed ? '✓' : ''}
@@ -159,7 +164,7 @@ export function ReminderLine({
         onUpdate={onUpdate} onSkip={onSkip} />
       <ActionIconButton action="delete" label={`Trash ${item.title}`} disabled={busy} onClick={onTrash} />
     </div>}
-  </li>;
+  </SwipeRow>;
 }
 
 // A line for adding a reminder: typing a title (dates, repeats, and #tags typed

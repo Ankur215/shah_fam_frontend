@@ -560,7 +560,7 @@ function HabitTracker({ view, onHabitsChange, searchRequest = null }) {
   if (view === 'Today') {
     content = <HabitDashboard habits={habits} today={today} vacations={vacations} busy={busy} query={query}
       onUpdateDay={recordDay} onDetails={(habit) => setDetailId(habit.id)} onResume={resumeHabit}
-      onNewHabit={openNewHabit} />;
+      onNewHabit={openNewHabit} onArchive={archiveHabit} />;
   } else if (view === 'Vacations') content = renderVacations();
   else if (view === 'Insights') content = <HabitInsights habits={habits} today={today} vacations={vacations} />;
   else if (view === 'Archived') content = renderArchived();

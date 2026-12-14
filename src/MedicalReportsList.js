@@ -34,7 +34,7 @@ export function ReportCard({ report, onOpen, selectable, selected, onSelect, act
       <div className="med-report-top">
         <h3>
           <button type="button" className="med-report-title" onClick={() => onOpen(report.id)}>{report.title}</button>
-          {report.isPinned && <span className="med-pin" title="Pinned" aria-label="Pinned">📌</span>}
+          {report.isPinned && <span className="med-star" title="Starred" aria-label="Starred">★</span>}
         </h3>
         <StatusBadge status={report.status} />
       </div>

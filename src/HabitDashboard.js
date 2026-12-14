@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { HabitCheck, HabitIcon, HabitStepper, ProgressRing } from './HabitControls';
 import EmptyState from './EmptyState';
+import SwipeRow from './SwipeRow';
 import {
   addDays, daySummary, describeGoal, describeSchedule, formatHabitDay, habitProgress, habitStreaks,
   isDoneOn, isMeasured, matchesHabitSearch, pauseOn, percent, vacationOn, weekStart,
@@ -35,7 +36,7 @@ function WeekStrip({ habits, today, vacations, selected, onSelect }) {
   </nav>;
 }
 
-function DashboardRow({ habit, day, today, vacations, busy, onUpdate, onDetails }) {
+function DashboardRow({ habit, day, today, vacations, busy, onUpdate, onDetails, onArchive }) {
   const { current } = habitStreaks(habit, today, vacations);
   const done = isDoneOn(habit, day);
   const progress = isMeasured(habit) ? habitProgress(habit, day) : null;
@@ -43,7 +44,12 @@ function DashboardRow({ habit, day, today, vacations, busy, onUpdate, onDetails 
   const locked = habit.access === 'view';
   // The stepper and the check are separate so on phones the check stays on the
   // habit's first line and the stepper takes a second line.
-  return <li className={`habit-row-card habit-row-card-day${done ? ' habit-row-card-done' : ''}`}>
+  // On a touch screen: swipe right to mark the day done (or undo it, like the
+  // check; never for a day still to come), left to archive the habit.
+  return <SwipeRow className={`habit-row-card habit-row-card-day${done ? ' habit-row-card-done' : ''}`}
+    disabled={busy || locked}
+    right={day <= today && { label: done ? 'Undo' : 'Done', tone: 'complete', run: () => onUpdate({ completed: !done }) }}
+    left={onArchive && { label: 'Archive', tone: 'archive', run: onArchive }}>
     <HabitIcon habit={habit} />
     <div className="habit-row-text">
       <button type="button" className="habit-row-name" onClick={onDetails} aria-label={`Details for ${habit.name}`}>{habit.name}</button>
@@ -55,10 +61,12 @@ function DashboardRow({ habit, day, today, vacations, busy, onUpdate, onDetails 
       onSetValue={(value) => onUpdate({ value })} />}
     <HabitCheck habit={habit} day={day} today={today} busy={busy} disabled={locked}
       onToggle={(completed) => onUpdate({ completed })} />
-  </li>;
+  </SwipeRow>;
 }
 
-export default function HabitDashboard({ habits, today, vacations, busy, query = '', onUpdateDay, onDetails, onNewHabit, onResume }) {
+export default function HabitDashboard({
+  habits, today, vacations, busy, query = '', onUpdateDay, onDetails, onNewHabit, onResume, onArchive,
+}) {
   const [day, setDay] = useState(today);
   const [category, setCategory] = useState('');
   const active = habits.filter((habit) => !habit.is_archived);
@@ -107,7 +115,8 @@ export default function HabitDashboard({ habits, today, vacations, busy, query =
             title={vacation ? 'Enjoy your break.' : 'Nothing scheduled for this day.'} />)
         : <ul className="habit-row-list">
           {doneLast.map((habit) => <DashboardRow key={habit.id} habit={habit} day={day} today={today} vacations={vacations}
-            busy={busy} onUpdate={(changes) => onUpdateDay(habit, day, changes)} onDetails={() => onDetails(habit)} />)}
+            busy={busy} onUpdate={(changes) => onUpdateDay(habit, day, changes)} onDetails={() => onDetails(habit)}
+            onArchive={onArchive && (() => onArchive(habit))} />)}
         </ul>}
     </section>
     {paused.length > 0 && <section className="content-panel habit-paused-list" aria-label="Paused habits">
