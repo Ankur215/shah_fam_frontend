@@ -36,8 +36,12 @@ import { ACCOUNTS_ICON_COLOR, REMINDERS_ICON_COLOR, SECTIONS, hasSectionAccess }
 import usePersistentState, { forgetPersistentStates } from './persistentState';
 import { isFavoritesByUser, splitFavorites, toggleFavorite } from './favoriteSections';
 import MoreMenu from './MoreMenu';
+import NavigationDrawer from './NavigationDrawer';
 
 // Loaded on first visit: it carries the map library, which other pages don't need.
+// How many sections the phone's bottom bar shows; the ☰ menu has them all.
+const PHONE_BAR_SECTIONS = 4;
+
 const TravelExperiences = lazy(() => import('./TravelExperiences'));
 const RestaurantsPage = lazy(() => import('./RestaurantsPage'));
 
@@ -79,6 +83,9 @@ function App() {
   const [favoritesByUser, setFavoritesByUser] = usePersistentState('favoriteSections', {}, isFavoritesByUser);
   const [showAccess, setShowAccess] = useState(false);
   const [showSharing, setShowSharing] = useState(false);
+  const [isMenuOpen, setIsMenuOpen] = useState(false);
+  // The ☰ or More button that opened the menu gets focus back when it closes.
+  const menuTriggerRef = useRef(null);
   // An in-app reminder alert, shown when browser notifications are off.
   const [reminderAlert, setReminderAlert] = useState(null);
   const accountModuleRef = useRef(null);
@@ -740,11 +747,24 @@ function App() {
       label: isSidebarCollapsed ? 'Expand sidebar' : 'Collapse sidebar', run: () => setIsSidebarCollapsed((value) => !value) },
     { key: 'sign-out', group: 'Account', label: 'Sign out', icon: '⎋', color: 'gray', keywords: ['log out'], run: signOut },
   ].filter(Boolean);
+  // Phones show only a few sections in the bottom bar (favorites, or the first
+  // ones, plus the open one); the rest are in the ☰ menu.
+  const phoneBarSections = (favorites.length ? favorites : navSections).slice(0, PHONE_BAR_SECTIONS);
+  const isInPhoneBar = (section) => phoneBarSections.includes(section) || section.pages.includes(activePage);
+  const openMenu = (event) => {
+    menuTriggerRef.current = event.currentTarget;
+    setIsMenuOpen(true);
+  };
+  const roleLabel = authUser.role === 'super_admin' ? 'Super admin' : authUser.role === 'admin' ? 'Admin' : 'Normal user';
+  const openAccounts = () => {
+    if (activePage === 'accounts') accountModuleRef.current?.openFirstTab();
+    else navigateTo('accounts');
+  };
   const renderSectionButton = (section) => (
     <button
       key={section.id}
       title={section.label}
-      className={`nav-item ${section.pages.includes(activePage) ? 'nav-item-active' : ''}`}
+      className={`nav-item ${section.pages.includes(activePage) ? 'nav-item-active' : ''}${isInPhoneBar(section) ? '' : ' nav-item-overflow'}`}
       type="button"
       aria-current={section.pages.includes(activePage) ? 'page' : undefined}
       onClick={() => openSection(section)}
@@ -759,6 +779,11 @@ function App() {
     <div className={`app-shell${isSidebarCollapsed ? ' sidebar-collapsed' : ''}`}
       data-theme={(activePage === 'accounts' && previewTheme) || authUser.theme || 'sage'}>
       <aside className="sidebar">
+        <button type="button" className="menu-button" aria-haspopup="dialog" aria-expanded={isMenuOpen}
+          onClick={openMenu}>
+          <span aria-hidden="true">☰</span>
+          <span className="visually-hidden">Menu</span>
+        </button>
         <a
           className="brand"
           href="/"
@@ -778,7 +803,7 @@ function App() {
         </a>
         <button type="button" className="sidebar-toggle" aria-controls="main-navigation" aria-pressed={isSidebarCollapsed}
           title={isSidebarCollapsed ? 'Expand sidebar' : 'Collapse sidebar'} onClick={() => setIsSidebarCollapsed((value) => !value)}>
-          <span aria-hidden="true">{isSidebarCollapsed ? '›' : '‹'}</span>
+          <span aria-hidden="true">☰</span>
           <span className="visually-hidden">Collapse sidebar</span>
         </button>
         <nav id="main-navigation" aria-label="Main navigation">
@@ -791,13 +816,10 @@ function App() {
             <div className="sidebar-label">ADMIN</div>
             <button
               title="User accounts"
-              className={`nav-item ${activePage === 'accounts' ? 'nav-item-active' : ''}`}
+              className={`nav-item ${activePage === 'accounts' ? 'nav-item-active' : ' nav-item-overflow'}`}
               type="button"
               aria-current={activePage === 'accounts' ? 'page' : undefined}
-              onClick={() => {
-                if (activePage === 'accounts') accountModuleRef.current?.openFirstTab();
-                else navigateTo('accounts');
-              }}
+              onClick={openAccounts}
             >
               <span className={`nav-icon icon-badge icon-badge-${ACCOUNTS_ICON_COLOR}`} aria-hidden="true">♙</span>
               <span className="nav-label">User accounts</span>
@@ -805,6 +827,11 @@ function App() {
             </button>
           </>}
         </nav>
+        <button type="button" className="nav-more" aria-haspopup="dialog" aria-expanded={isMenuOpen}
+          onClick={openMenu}>
+          <span className="nav-more-icon" aria-hidden="true">☰</span>
+          <span>More</span>
+        </button>
 
         {/* Who is signed in, at the foot of the sidebar (on phones, at the end
             of the top row). */}
@@ -816,13 +843,7 @@ function App() {
           </span>
           <span className="account-session-details">
             <span className="privacy-label" title={authUser.email}>{authUser.email}</span>
-            <span className={`account-role-label account-role-label-${authUser.role}`}>
-              {authUser.role === 'super_admin'
-                ? 'Super admin'
-                : authUser.role === 'admin'
-                  ? 'Admin'
-                  : 'Normal user'}
-            </span>
+            <span className={`account-role-label account-role-label-${authUser.role}`}>{roleLabel}</span>
             <span className="account-session-link">Your access ›</span>
           </span>
           </button>
@@ -843,6 +864,12 @@ function App() {
         onOpenSharing={() => { setShowAccess(false); setShowSharing(true); }}
         onOpenHelp={() => { setShowAccess(false); navigateTo('help'); }} />}
       {showSharing && <SectionSharing onClose={() => setShowSharing(false)} />}
+      {isMenuOpen && <NavigationDrawer favorites={favorites} others={others} activePage={activePage}
+        adminItem={isAdmin ? { label: 'User accounts', icon: '♙', color: ACCOUNTS_ICON_COLOR, page: 'accounts', open: openAccounts } : null}
+        account={{ email: authUser.email, roleLabel }}
+        onOpenSection={openSection} onOpenAccess={() => setShowAccess(true)} onOpenSharing={() => setShowSharing(true)}
+        onOpenHelp={() => navigateTo('help')} onSignOut={signOut} onClose={() => setIsMenuOpen(false)}
+        returnFocus={() => menuTriggerRef.current} />}
 
       <main className="main-content" id={activePage}>
         <header className="topbar">

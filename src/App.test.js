@@ -2118,3 +2118,92 @@ describe('workspace shortcuts', () => {
     expect(window.localStorage.getItem('shahFamily.sidebarCollapsed')).toBe('true');
   });
 });
+
+describe('☰ menu', () => {
+  const openMenu = async (name = 'Menu') => {
+    fireEvent.click(await screen.findByRole('button', { name, exact: true }));
+    return within(screen.getByRole('dialog', { name: 'Menu' }));
+  };
+
+  test('lists every section and the account links, focuses Close, and closes with Escape', async () => {
+    render(<App />);
+    await screen.findByRole('heading', { name: 'Today', level: 1 });
+    const trigger = screen.getByRole('button', { name: 'Menu', exact: true });
+    expect(trigger).toHaveAttribute('aria-expanded', 'false');
+    const menu = await openMenu();
+    expect(trigger).toHaveAttribute('aria-expanded', 'true');
+    expect(menu.getByRole('button', { name: 'Close menu' })).toHaveFocus();
+    const sections = within(menu.getByRole('navigation', { name: 'Sections' })).getAllByRole('button').map((button) => button.lastChild.textContent);
+    expect(sections).toEqual(mainNav().getAllByRole('button').map((button) => button.getAttribute('title'))
+      .filter((title) => title !== 'User accounts'));
+    expect(within(menu.getByRole('navigation', { name: 'Admin' })).getByRole('button', { name: 'User accounts' })).toBeInTheDocument();
+    const account = within(menu.getByRole('region', { name: 'Account' }));
+    expect(account.getByText('admin@example.com')).toBeInTheDocument();
+    ['Your access', 'Sharing', 'Help', 'Sign out'].forEach((name) => expect(account.getByRole('button', { name })).toBeInTheDocument());
+
+    fireEvent.keyDown(document.activeElement, { key: 'Escape' });
+    expect(screen.queryByRole('dialog', { name: 'Menu' })).not.toBeInTheDocument();
+    expect(trigger).toHaveFocus();
+  });
+
+  test('keeps Tab inside the menu', async () => {
+    render(<App />);
+    const menu = await openMenu();
+    const close = menu.getByRole('button', { name: 'Close menu' });
+    fireEvent.keyDown(close, { key: 'Tab', shiftKey: true });
+    expect(menu.getByRole('button', { name: 'Sign out' })).toHaveFocus();
+    fireEvent.keyDown(document.activeElement, { key: 'Tab' });
+    expect(close).toHaveFocus();
+  });
+
+  test('opens a section, marks the open one, and closes', async () => {
+    render(<App />);
+    let menu = await openMenu('More');
+    fireEvent.click(menu.getByRole('button', { name: 'Daily Planner' }));
+    expect(screen.queryByRole('dialog', { name: 'Menu' })).not.toBeInTheDocument();
+    expect(sidebarButton('Daily Planner')).toHaveAttribute('aria-current', 'page');
+    menu = await openMenu();
+    expect(menu.getByRole('button', { name: 'Daily Planner' })).toHaveAttribute('aria-current', 'page');
+    fireEvent.click(menu.getByRole('button', { name: 'Help' }));
+    expect(await screen.findByRole('heading', { name: /how this site works/i, level: 1 })).toBeInTheDocument();
+  });
+
+  test('opens Sharing from the account links', async () => {
+    global.fetch = jest.fn((url) => Promise.resolve(
+      url === '/api/auth/me' ? authenticatedResponse()
+        : url === '/api/section-shares' ? apiResponse({ sections: [], given: [], received: [], sectionInfo: {} })
+          : apiResponse([])
+    ));
+    render(<App />);
+    const menu = await openMenu();
+    fireEvent.click(menu.getByRole('button', { name: 'Sharing' }));
+    expect(await screen.findByRole('dialog', { name: 'Sharing' })).toBeInTheDocument();
+    expect(screen.queryByRole('dialog', { name: 'Menu' })).not.toBeInTheDocument();
+  });
+
+  test('shows favorites first, and only the sections the account can open', async () => {
+    const user = { id: 2, email: 'family@example.com', role: 'user', accessPages: ['medical', 'notes'] };
+    window.localStorage.setItem('shahFamily.favoriteSections', JSON.stringify({ 2: ['medical'] }));
+    global.fetch = jest.fn((url) => Promise.resolve(url === '/api/auth/me' ? apiResponse({ user }) : apiResponse([])));
+    render(<App />);
+    const menu = await openMenu();
+    expect(within(menu.getByRole('navigation', { name: 'Favorite sections' })).getAllByRole('button').map((b) => b.lastChild.textContent))
+      .toEqual(['Medical']);
+    expect(within(menu.getByRole('navigation', { name: 'Other sections' })).getAllByRole('button').map((b) => b.lastChild.textContent))
+      .toEqual(['Household', 'Daily Planner']);
+    expect(menu.queryByRole('navigation', { name: 'Admin' })).not.toBeInTheDocument();
+    expect(menu.getByText('Normal user')).toBeInTheDocument();
+  });
+
+  test('the phone bar keeps the first sections (or favorites) and the open one; the rest are in the menu', async () => {
+    render(<App />);
+    await screen.findByRole('heading', { name: 'Today', level: 1 });
+    const inBar = () => mainNav().getAllByRole('button')
+      .filter((button) => !button.classList.contains('nav-item-overflow')).map((button) => button.getAttribute('title'));
+    expect(inBar()).toEqual(['Family', 'Household', 'Daily Planner', 'Documents Vault']);
+    fireEvent.click(sidebarButton('Travel & Experiences'));
+    expect(inBar()).toEqual(['Family', 'Household', 'Daily Planner', 'Documents Vault', 'Travel & Experiences']);
+    fireEvent.click(screen.getByRole('button', { name: 'Favorite' }));
+    expect(inBar()).toEqual(['Travel & Experiences']);
+  });
+});

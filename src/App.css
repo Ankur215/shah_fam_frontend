@@ -2556,3 +2556,54 @@ body .form-dialog-backdrop, body .modal-backdrop, body .tx-lightbox { z-index: 4
 @media (max-width: 600px) {
   .card-panel { padding: 18px 16px; }
 }
+
+/* ☰ menu: the phone's way to every section and the account links. The ☰ and
+   "More" buttons only show on phones; on desktop the sidebar shows everything. */
+.menu-button, .nav-more { display: none; }
+.sidebar-toggle span[aria-hidden] { font-size: 13px; }
+.nav-drawer-backdrop { position: fixed; z-index: 70; inset: 0; background: rgb(31 43 35 / 42%); }
+.nav-drawer {
+  position: fixed; top: 0; bottom: 0; left: 0; display: flex; flex-direction: column; gap: 14px;
+  width: min(86vw, 320px); overflow-y: auto; padding: 16px 14px calc(16px + env(safe-area-inset-bottom));
+  background: #fff; box-shadow: 8px 0 30px rgb(24 43 29 / 18%); animation: nav-drawer-in 180ms ease-out;
+}
+.nav-drawer:focus { outline: none; }
+@keyframes nav-drawer-in { from { transform: translateX(-100%); } to { transform: none; } }
+@media (prefers-reduced-motion: reduce) { .nav-drawer { animation: none; } }
+.nav-drawer-head { display: flex; align-items: center; justify-content: space-between; }
+.nav-drawer-head h2 { margin: 0; color: var(--family-heading); font-size: 17px; }
+.nav-drawer-close {
+  width: 36px; height: 36px; border: 1px solid var(--family-border); border-radius: 50%; background: #fff;
+  color: #526357; font-size: 20px; line-height: 1; cursor: pointer;
+}
+.nav-drawer-close:focus-visible, .nav-drawer-item:focus-visible { outline: 2px solid var(--family-focus); outline-offset: 2px; }
+.nav-drawer-label { margin: 0 0 6px 10px; color: var(--muted-text); font-size: 11px; font-weight: 700; letter-spacing: 1.25px; text-transform: uppercase; }
+.nav-drawer ul { display: grid; gap: 2px; margin: 0; padding: 0; list-style: none; }
+.nav-drawer-item {
+  display: flex; width: 100%; min-height: 44px; align-items: center; gap: 11px; padding: 0 10px; border: 0; border-radius: 8px;
+  background: transparent; color: #4f5c54; font: inherit; font-size: 14px; font-weight: 600; text-align: left; cursor: pointer;
+}
+.nav-drawer-item:hover { background: var(--family-tint); }
+.nav-drawer-item-active { background: var(--family-tint); color: var(--family-primary-strong); }
+.nav-drawer-icon { --icon-badge-size: 28px; }
+.nav-drawer-account { padding-top: 12px; border-top: 1px solid var(--family-border); }
+.nav-drawer-who { display: grid; gap: 2px; margin: 0 10px 8px; color: var(--muted-text); font-size: 12px; }
+.nav-drawer-email { color: var(--family-text); font-size: 13px; font-weight: 600; overflow-wrap: anywhere; }
+
+@media (max-width: 740px) {
+  .sidebar { justify-content: flex-start; gap: 10px; }
+  .menu-button {
+    display: grid; flex: 0 0 auto; width: 38px; height: 38px; place-items: center; padding: 0;
+    border: 1px solid var(--family-border); border-radius: 10px; background: #fff; color: #526357; font-size: 18px; cursor: pointer;
+  }
+  .menu-button:focus-visible, .nav-more:focus-visible { outline: 2px solid var(--family-focus); outline-offset: -2px; }
+  /* The bottom bar keeps a few sections; "More" opens the ☰ menu with the rest. */
+  .sidebar nav { right: 64px; }
+  .sidebar nav .nav-item-overflow { display: none; }
+  .nav-more {
+    position: fixed; z-index: 30; right: 0; bottom: 0; display: flex; flex-direction: column; align-items: center; justify-content: center;
+    gap: 3px; width: 64px; height: calc(67px + env(safe-area-inset-bottom)); padding: 6px 0 calc(6px + env(safe-area-inset-bottom));
+    border: 0; border-top: 1px solid var(--family-border); background: rgb(255 255 255 / 97%); color: #606d65; font-size: 11px; font-weight: 600; cursor: pointer;
+  }
+  .nav-more-icon { display: grid; width: 26px; height: 26px; place-items: center; border-radius: 8px; background: var(--family-tint); font-size: 15px; }
+}
