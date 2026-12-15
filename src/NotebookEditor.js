@@ -1,6 +1,8 @@
 // The open notebook: its title, the formatting toolbar shared with notes, the
 // Sections menu (a notes section or a reminders section, each under its own
 // heading so it folds), and the text. Changes save after a short pause.
+// toolbarStart and toolbarEnd (the page's back button and notebook actions)
+// share the toolbar's row, so everything fits on one line.
 import { forwardRef, useCallback, useEffect, useImperativeHandle, useRef, useState } from 'react';
 import { EditorContent, useEditor } from '@tiptap/react';
 import { NoteFormatting } from './NoteEditor';
@@ -41,7 +43,9 @@ function NotebookSectionsMenu({ editor, canAddReminders }) {
   </div>;
 }
 
-export const NotebookEditor = forwardRef(function NotebookEditor({ notebook, canEdit, onSave }, ref) {
+export const NotebookEditor = forwardRef(function NotebookEditor({
+  notebook, canEdit, onSave, toolbarStart = null, toolbarEnd = null,
+}, ref) {
   // Read once: the editor is keyed by notebook, and keeps its own text after that.
   const [loaded] = useState(() => notebookEditorContent(notebook.content || ''));
   const [title, setTitle] = useState(notebook.title || '');
@@ -119,8 +123,10 @@ export const NotebookEditor = forwardRef(function NotebookEditor({ notebook, can
 
   return <div className="nr-form nr-inline-editor nb-editor">
     <div className="nb-toolbar">
+      {toolbarStart}
       <NotebookSectionsMenu editor={editor} canAddReminders={canEdit && Boolean(loaded)} />
       <NoteFormatting editor={editor} disabled={!canEdit || !loaded} />
+      {toolbarEnd}
     </div>
     <input className="nr-note-title-input" aria-label="Notebook title" placeholder="Add a title" maxLength={255}
       value={title} readOnly={!canEdit}

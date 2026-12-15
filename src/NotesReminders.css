@@ -503,11 +503,7 @@
 .nr-note-detail-toolbar .nr-note-back { order: 0; }
 .nr-note-detail-toolbar > .nr-actions { order: 1; margin-left: auto; }
 .nr-note-detail-toolbar > .nr-format { order: 2; flex-basis: 100%; }
-.nr-format-glyph { display: none; }
 @media (max-width: 700px) {
-  /* Outdent and Indent shrink to arrows so formatting fits on one row. */
-  .nr-format-glyph { display: inline; font-size: 15px; }
-  .nr-format-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
   .nr-note-detail-toolbar > .nr-format { gap: 4px; }
   .nr-note-detail-toolbar .nr-format-menu summary { padding: 5px 8px; }
 }

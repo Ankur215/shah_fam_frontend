@@ -6,7 +6,15 @@
 /* Above the notebooks after it (each entry fades in, so each is its own layer). */
 .nb-list .nr-note-list-entry:has(> .nr-note-menu) { z-index: 5; }
 .nb-list .nr-note-menu { position: absolute; top: calc(100% - 10px); right: 4px; z-index: 20; min-width: 170px; margin: 0; }
-.nb-toolbar { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px; }
+.nb-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-bottom: 12px; }
+/* The notebook actions (Share, Trash, More) sit at the end of the toolbar row. */
+.nb-toolbar > .nr-actions { margin-left: auto; }
+/* Phones: back button and actions on the first line, formatting below (the
+   empty ::before is the line break). */
+@media (max-width: 700px) {
+  .nb-toolbar::before { content: ''; order: 1; flex-basis: 100%; }
+  .nb-toolbar > .nr-format { order: 2; }
+}
 
 .nr-note-reminders { margin: .4em 0 .8em; padding: 8px 12px; border: 1px solid var(--family-border); border-radius: 12px; background: var(--family-tint); font-size: 14px; line-height: 1.5; }
 .nr-rich-editor .tiptap .nr-note-reminders.ProseMirror-selectednode,
@@ -23,3 +31,27 @@
 .nb-today-group + .nb-today-group { margin-top: 12px; }
 .nb-soon { margin-top: 16px; }
 .nb-soon > summary { cursor: pointer; font-weight: 600; margin-bottom: 8px; }
+
+/* Roomier Notebook on tablets and computers (phones keep the compact layout in
+   NotesReminders.css). Scoped to .nb-page so the Notes tab does not change. */
+@media (min-width: 701px) {
+  .nb-page .nb-workspace { min-height: max(560px, calc(100vh - 240px)); }
+  .nb-page .nr-note-sidebar { padding: 26px 16px; }
+  .nb-page .nr-note-sidebar-heading { padding-bottom: 20px; }
+  .nb-page .nb-list { display: grid; gap: 2px; }
+  .nb-page .nr-note-list-item { gap: 6px; padding: 14px; }
+  .nb-page .nr-note-list-item strong { font-size: 14px; }
+  .nb-page .nr-note-list-item span, .nb-page .nr-note-list-item small { font-size: 13px; }
+  /* The open notebook reads like a page: a centred column of comfortable width. */
+  .nb-page .nr-note-detail { padding: 32px 48px; }
+  .nb-page .nr-note-detail > * { max-width: 780px; margin-inline: auto; }
+  .nb-page .nb-toolbar { gap: 8px; margin-bottom: 24px; }
+  .nb-page .nr-form .nr-note-title-input { margin-bottom: 16px; font-size: 30px; }
+  .nb-page .nb-editor .nr-rich-editor .tiptap { padding: 8px 4px; border-color: transparent; font-size: 16px; line-height: 1.8; }
+  .nb-page .nb-editor .nr-rich-editor .tiptap p { margin-bottom: .75em; }
+  .nb-page .nr-note-reminders { margin: .8em 0 1.2em; padding: 14px 18px; }
+  .nb-page .nr-note-reminders-head { margin-bottom: 8px; }
+  .nb-page .nr-note-reminders .nr-line { gap: 12px; padding: 10px 6px; }
+  .nb-page .nb-today-group + .nb-today-group { margin-top: 16px; }
+  .nb-page .nb-soon { margin-top: 22px; }
+}

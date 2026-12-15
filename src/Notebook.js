@@ -446,27 +446,25 @@ export default function Notebook({ searchRequest = null, createRequest = null, o
         </aside>
         <section className="nr-note-detail" aria-label="Notebook editor">
           {selected ? <>
-            <div className="nr-note-detail-toolbar">
-              <button type="button" className="nr-note-back" onClick={async () => {
-                if (!editorRef.current || await editorRef.current.flush()) setShowDetail(false);
-              }}>‹ Notebooks</button>
-              <div className="nr-actions">
-                {selected.is_owner !== false && <ActionIconButton action="share" label="Share notebook" disabled={busy}
-                  onClick={() => setSharing(selected)} />}
-                {canEdit && <ActionIconButton action="delete" label="Move notebook to Trash" disabled={busy}
-                  onClick={() => moveToTrash(selected)} />}
-                <MoreMenu disabled={busy} label="More notebook actions" items={[
-                  ['Copy text', () => copyText(selected)],
-                  ['Export as text file', () => exportFile(selected)],
-                  typeof navigator !== 'undefined' && typeof navigator.share === 'function'
-                    && ['Send a copy…', () => sendCopy(selected)],
-                ]} />
-              </div>
-            </div>
             {selected.is_owner === false && <p className="help-text">Shared with you{canEdit ? '' : ' (view only)'}.</p>}
             <NoteRemindersContext.Provider value={reminderSections}>
               <NotebookEditor key={selected.id} ref={editorRef} notebook={selected} canEdit={canEdit}
-                onSave={(changes) => saveNotebook(selected.id, changes).then(() => savedLocally(selected.id, changes))} />
+                onSave={(changes) => saveNotebook(selected.id, changes).then(() => savedLocally(selected.id, changes))}
+                toolbarStart={<button type="button" className="nr-note-back" onClick={async () => {
+                  if (!editorRef.current || await editorRef.current.flush()) setShowDetail(false);
+                }}>‹ Notebooks</button>}
+                toolbarEnd={<div className="nr-actions">
+                  {selected.is_owner !== false && <ActionIconButton action="share" label="Share notebook" disabled={busy}
+                    onClick={() => setSharing(selected)} />}
+                  {canEdit && <ActionIconButton action="delete" label="Move notebook to Trash" disabled={busy}
+                    onClick={() => moveToTrash(selected)} />}
+                  <MoreMenu disabled={busy} label="More notebook actions" items={[
+                    ['Copy text', () => copyText(selected)],
+                    ['Export as text file', () => exportFile(selected)],
+                    typeof navigator !== 'undefined' && typeof navigator.share === 'function'
+                      && ['Send a copy…', () => sendCopy(selected)],
+                  ]} />
+                </div>} />
             </NoteRemindersContext.Provider>
           </> : <div className="nr-note-detail-empty">
             {query && data.notebooks.length ? <EmptyState icon="⌕" title="No notebook matches your search." />

@@ -503,7 +503,9 @@ test('groups headings, lists, and text styles into separate menus', async () => 
   fireEvent.click(within(toolbar).getByText('Lists'));
   await waitFor(() => expect(headingMenu).not.toHaveAttribute('open'));
   expect(within(listMenu).getAllByRole('button').map((button) => button.textContent))
-    .toEqual(['Bullets', 'Numbers', 'Checklist', 'Move checked to bottom', 'Convert checklist to bullets']);
+    .toEqual(['Bullets', 'Numbers', 'Checklist', 'Indent', 'Outdent', 'Move checked to bottom', 'Convert checklist to bullets']);
+  // Indent and Outdent are only in the Lists menu, not loose in the toolbar.
+  expect(within(toolbar).getAllByRole('button', { name: /^(Indent|Outdent)$/ })).toHaveLength(2);
   fireEvent.click(within(toolbar).getByText('Text styles'));
   await waitFor(() => expect(listMenu).not.toHaveAttribute('open'));
   expect(within(styleMenu).getByRole('button', { name: 'Bold' })).toBeInTheDocument();

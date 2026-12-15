@@ -568,6 +568,19 @@ test('on a phone, opening a notebook shows it, and ‹ Notebooks goes back to th
   await waitFor(() => expect(workspace).not.toHaveClass('nr-note-detail-open'));
 });
 
+test('the back button, Sections, formatting and the notebook actions share one toolbar', async () => {
+  mockApi({ notebooks: [momNotebook()] });
+  renderNotebooks();
+  const list = await screen.findByRole('complementary', { name: 'Notebook list' });
+  fireEvent.click(within(list).getByRole('button', { name: /^Mom/ }));
+  const editor = await screen.findByRole('region', { name: 'Notebook editor' });
+  const toolbar = within(editor).getByRole('group', { name: 'Add a section' }).parentElement;
+  for (const name of ['‹ Notebooks', 'Share notebook', 'Move notebook to Trash', 'Indent']) {
+    expect(within(toolbar).getByRole('button', { name })).toBeInTheDocument();
+  }
+  expect(within(toolbar).getByLabelText('More notebook actions')).toBeInTheDocument();
+});
+
 test('a reminder is coming up when it is open and due after today, within 7 days', () => {
   const now = new Date(2026, 5, 10, 9, 0);
   expect(dueSoon(notebookReminder({ due_date: '2026-06-11' }), now)).toBe(true);

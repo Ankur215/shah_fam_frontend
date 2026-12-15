@@ -364,14 +364,23 @@ export function NoteFormatting({ editor, disabled }) {
     ['Code block', () => editor.chain().focus().toggleCodeBlock().run(), 'codeBlock'],
     ['Divider', () => editor.chain().focus().setHorizontalRule().run()],
   ];
+  // Indent and Outdent live here, with the lists they apply to. Tab and
+  // Shift+Tab do the same; the menu is for phones, which have no Tab key.
+  const changeLevel = (indent) => {
+    const type = currentList(editor)?.type.name === 'taskList' ? 'taskItem' : 'listItem';
+    if (indent) indentList(editor, type);
+    else outdentList(editor, type);
+  };
   const lists = [
     ['Bullets', () => editor.chain().focus().toggleBulletList().run(), 'bulletList'],
     ['Numbers', () => editor.chain().focus().toggleOrderedList().run(), 'orderedList'],
     ['Checklist', () => editor.chain().focus().toggleTaskList().run(), 'taskList'],
+    ['Indent', () => changeLevel(true), undefined, { group: 'List level', needs: 'canIndent', keys: 'Tab' }],
+    ['Outdent', () => changeLevel(false), undefined, { needs: 'canOutdent', keys: 'Shift+Tab' }],
     ['Move checked to bottom', () => transformNoteDocument(editor, moveCheckedToBottom), undefined,
-      { group: 'Checklist actions', needsChecklist: true }],
+      { group: 'Checklist actions', needs: 'hasChecklist' }],
     ['Convert checklist to bullets', () => transformNoteDocument(editor, checklistToBullets), undefined,
-      { needsChecklist: true }],
+      { needs: 'hasChecklist' }],
   ];
   const styles = [
     ['Bold', () => editor.chain().focus().toggleBold().run(), 'bold'],
@@ -400,9 +409,10 @@ export function NoteFormatting({ editor, disabled }) {
           {options.map(([option, action, activeKey, extra = {}]) => <span key={option}>
             {option === 'Blockquote' && <span className="nr-format-group-label">Other blocks</span>}
             {extra.group && <span className="nr-format-group-label">{extra.group}</span>}
-            <button type="button" disabled={unavailable || (extra.needsChecklist && !active?.hasChecklist)}
+            <button type="button" disabled={unavailable || (extra.needs && !active?.[extra.needs])}
               aria-pressed={activeKey ? Boolean(active?.[activeKey]) : undefined}
-              title={SHORTCUTS[option] ? `${option.replace('…', '')} (${SHORTCUT_KEY}${SHORTCUTS[option]})` : undefined}
+              title={SHORTCUTS[option] ? `${option.replace('…', '')} (${SHORTCUT_KEY}${SHORTCUTS[option]})`
+                : extra.keys && `${option} list item (${extra.keys})`}
               onMouseDown={(event) => event.preventDefault()} onClick={(event) => {
                 action();
                 event.currentTarget.closest('details').open = false;
@@ -410,15 +420,6 @@ export function NoteFormatting({ editor, disabled }) {
           </span>)}
         </div>
       </details>)}
-    {['Outdent', 'Indent'].map((label) => <button key={label} type="button"
-      title={`${label} list item (${label === 'Indent' ? 'Tab' : 'Shift+Tab'})`}
-      disabled={unavailable || !(label === 'Indent' ? active?.canIndent : active?.canOutdent)}
-      onMouseDown={(event) => event.preventDefault()} onClick={() => {
-        const type = currentList(editor)?.type.name === 'taskList' ? 'taskItem' : 'listItem';
-        if (label === 'Indent') indentList(editor, type);
-        else outdentList(editor, type);
-      }}><span className="nr-format-glyph" aria-hidden="true">{label === 'Indent' ? '⇥' : '⇤'}</span>
-      <span className="nr-format-label">{label}</span></button>)}
     {linkDraft !== null && editor && <div className="nr-link-editor" role="group" aria-label="Edit link">
       <input autoFocus type="text" inputMode="url" aria-label="Link address" placeholder="example.com"
         value={linkDraft} onChange={(event) => { setLinkDraft(event.target.value); setLinkError(''); }}
