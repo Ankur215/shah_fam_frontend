@@ -8,8 +8,8 @@ import { plannerTabOn } from './plannerTabs';
 const SECTIONS = [
   { id: 'family', access: 'family', title: 'Family', icon: '⌂', color: 'teal',
     text: 'Everyone in the family, their birthdays and anniversaries, and the family hierarchy. Only the super admin adds or changes family members.' },
-  { id: 'milestones', access: 'milestones', title: 'Household', icon: '🛋', color: 'purple',
-    text: 'Keep important dates private or share them with selected family accounts for viewing or editing. Only the creator can delete or share a milestone. Older milestones retain their previous family visibility until their owner turns it off. The Go-to Contacts tab keeps the phone numbers your home relies on, like the plumber, electrician or family doctor. They work the same way, and you can tap a number to call it. The Subscriptions tab tracks the services the family pays for, what each costs, when it renews and which login to use. Share one, or the whole tab, so family members can use it too. Keep passwords in a password manager, not here.' },
+  { id: 'milestones', access: 'milestones', title: 'Milestones, contacts & subscriptions', icon: '⚑', color: 'purple',
+    text: 'Tabs of Family, open to every account. Keep important dates private or share them with selected family accounts for viewing or editing. Only the creator can delete or share a milestone. Older milestones retain their previous family visibility until their owner turns it off. The Go-to Contacts tab keeps the phone numbers your home relies on, like the plumber, electrician or family doctor. They work the same way, and you can tap a number to call it. The Subscriptions tab tracks the services the family pays for, what each costs, when it renews and which login to use. Share one, or the whole tab, so family members can use it too. Keep passwords in a password manager, not here.' },
   { id: 'Notebook', access: 'notes', title: 'Notebook', icon: '❏', color: 'indigo',
     text: 'Keep one notebook per person or topic, made of sections. Use Sections to add a notes section for text or a reminders section for tasks with due dates, repeats and notifications; fold a section with the arrow beside its heading. A new notebook starts with a Notes and a Reminders section; Template starts one for a person, a trip or a project. Today lists the reminders due or overdue in every notebook, to tick off or open their notebook, with the next 7 days below; All notebooks, Starred and Trash help you find them. Use ⋯ beside a notebook in the list to star or duplicate it. Share a notebook with the people you choose: they see its reminders too.' },
   { id: 'Notes', access: 'notes', title: 'Notes', icon: '✎', color: 'blue',
@@ -96,7 +96,7 @@ export default function HelpPage({ accessPages, onOpenSection, onOpenAccess, onO
         <div><dt>Today</dt><dd>The home page. What needs attention today: birthdays and milestones coming up, reminders due, habits to do, and more. Click the family name at the top of the menu to come back to it.</dd></div>
         <div><dt>The menu</dt><dd>Every section you can open, on the left. On a phone it is the bar at the bottom of the screen.</dd></div>
         <div><dt>Search everything</dt><dd>At the top right. Enter at least two characters to find items in sections you can open, then choose a result.</dd></div>
-        <div><dt>The path at the top</dt><dd>Shows where you are, like Home › Household. Click an earlier step to go back.</dd></div>
+        <div><dt>The path at the top</dt><dd>Shows where you are, like Home › Family › Milestones. Click an earlier step to go back.</dd></div>
         <div><dt>Your name</dt><dd>At the bottom of the menu (at the top on a phone). Open Your access to see which sections you can open, Sharing to share whole sections, or sign out.</dd></div>
         <div><dt>Tabs</dt><dd>Some sections have tabs along the top, like Family members and Family hierarchy.</dd></div>
       </dl>

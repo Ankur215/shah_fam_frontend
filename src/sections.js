@@ -20,41 +20,31 @@ import { plannerDescription, plannerTabOn } from './plannerTabs';
 //                 Travel); Your access says so
 export const REMINDERS_ICON_COLOR = 'amber';
 export const ACCOUNTS_ICON_COLOR = 'slate';
-// Tabs of the Household page besides Milestones. Kept here, not in their page
-// files, so the app shell can draw the tabs without loading those pages.
+// Household tabs of the Family page. Kept here, not in their page files, so
+// the app shell can draw the tabs without loading those pages.
 export const CONTACTS_TAB = { label: 'Go-to Contacts', icon: '☎', color: 'cyan' };
 export const SUBSCRIPTIONS_TAB = { label: 'Subscriptions', icon: '↻', color: 'slate' };
 
 export const SECTIONS = [
   {
+    // Everyone can open Family: Milestones, Go-to Contacts and Subscriptions
+    // are for every account, while the members and the hierarchy need Family
+    // access.
     id: 'family',
     label: 'Family',
     shortLabel: 'Family',
-    title: 'Family members & tree',
-    description: 'View family profiles and family relationships.',
+    title: 'Family',
+    description: 'View family profiles and relationships, and keep milestones, the phone numbers your home relies on and the subscriptions you pay for.',
     icon: '⌂',
     color: 'teal',
-    accessPages: ['family'],
+    accessPages: ['family', 'milestones'],
     pages: ['members'],
     parts: [
       { access: 'family', label: 'Family members' },
       { access: 'family', label: 'Family hierarchy' },
-    ],
-  },
-  {
-    id: 'milestones',
-    label: 'Household',
-    shortLabel: 'Household',
-    title: 'Household',
-    description: 'Keep milestones, the phone numbers your home relies on and the subscriptions you pay for, and share them with the people you choose.',
-    icon: '🛋',
-    color: 'purple',
-    accessPages: ['milestones'],
-    pages: ['milestones'],
-    parts: [
       { access: 'milestones', label: 'Milestones' },
-      { access: 'milestones', label: 'Go-to Contacts' },
-      { access: 'milestones', label: 'Subscriptions' },
+      { access: 'milestones', label: CONTACTS_TAB.label },
+      { access: 'milestones', label: SUBSCRIPTIONS_TAB.label },
     ],
     shares: ['milestones', 'contacts', 'subscriptions'],
   },

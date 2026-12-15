@@ -182,12 +182,6 @@ export function ChartIcon() {
   return <LineIcon><path d="M2.5 13.5h11M4.5 13.5V9M8 13.5V4M11.5 13.5V7" /></LineIcon>;
 }
 
-// A sofa: Household (the home's milestones, contacts and subscriptions).
-export function SofaIcon() {
-  return <LineIcon><path d="M3.6 8.4V5.6A1.6 1.6 0 0 1 5.2 4h5.6a1.6 1.6 0 0 1 1.6 1.6v2.8" />
-    <path d="M1.9 8.6a1.3 1.3 0 0 1 2.6 0V10h7V8.6a1.3 1.3 0 0 1 2.6 0v3.6H1.9Z" /><path d="M3.3 12.2v1.6M12.7 12.2v1.6" /></LineIcon>;
-}
-
 export function FlagIcon() {
   return <LineIcon><path d="M4.2 14V2.4" /><path d="M4.2 3h8l-2 2.7 2 2.7h-8" /></LineIcon>;
 }
@@ -231,7 +225,7 @@ const DRAWN_GLYPHS = {
   '📚': VaultIcon, '🍽': RestaurantIcon, 'Ψ': RestaurantIcon, '📄': DocumentIcon, '📁': FolderIcon,
   '📅': CalendarIcon, '📊': ChartIcon, '🧳': SuitcaseIcon, '🗺': MapIcon, '🔒': LockIcon,
   '💝': HeartIcon, '📦': BoxIcon, '🤝': PeopleIcon, '📣': MegaphoneIcon, '✨': SparkleIcon,
-  '🛋': SofaIcon, '⚑': FlagIcon,
+  '⚑': FlagIcon,
 };
 export function BadgeGlyph({ glyph }) {
   const Drawn = DRAWN_GLYPHS[glyph];

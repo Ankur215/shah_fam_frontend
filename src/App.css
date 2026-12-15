@@ -1410,7 +1410,7 @@ button {
 .medical-reports-page > .section-tabs,
 .travel-page > .section-tabs,
 .doc-vault-container > .section-tabs,
-.milestone-tabs {
+.family-tabs {
   min-width: 0;
   flex-wrap: wrap;
   overflow-x: visible;
@@ -2145,7 +2145,7 @@ nav.section-tabs.section-subtabs::-webkit-scrollbar { display: none; }
   .medical-reports-page > .section-tabs,
   .travel-page > .section-tabs,
   .doc-vault-container > .section-tabs,
-  .milestone-tabs {
+  .family-tabs {
     padding-right: 3px;
     -webkit-mask-image: none;
     mask-image: none;

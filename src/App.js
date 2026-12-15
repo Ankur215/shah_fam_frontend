@@ -55,6 +55,26 @@ const TravelExperiences = lazy(() => import('./TravelExperiences'));
 const TAB_LOADING = <p className="tab-loading" role="status">Loading…</p>;
 
 const FAMILY_MEMBERS_ENDPOINT = `${API_URL}/api/family-members`;
+
+// The Family page's tabs. The members and the hierarchy need Family access;
+// the household tabs (milestones, contacts, subscriptions) are for everyone.
+const FAMILY_TABS = [
+  { id: 'members', label: 'Family members', icon: HomeIcon, color: 'teal', needsFamilyAccess: true },
+  { id: 'graph', label: 'Family hierarchy', icon: FamilyTreeIcon, color: 'blue', needsFamilyAccess: true },
+  { id: 'milestones', label: 'Milestones', glyph: '⚑', color: 'purple' },
+  { id: 'contacts', label: CONTACTS_TAB.label, glyph: CONTACTS_TAB.icon, color: CONTACTS_TAB.color },
+  { id: 'subscriptions', label: SUBSCRIPTIONS_TAB.label, glyph: SUBSCRIPTIONS_TAB.icon, color: SUBSCRIPTIONS_TAB.color },
+];
+// The household tabs were once their own page at /milestones; old links open
+// the Milestones tab of Family.
+const LEGACY_HOUSEHOLD_PAGE = 'milestones';
+
+// The page named by the address, such as /documents.
+function pageFromPath() {
+  const page = window.location.pathname.substring(1).split('/')[0] || 'intro';
+  return page === LEGACY_HOUSEHOLD_PAGE ? 'members' : page;
+}
+
 function getInitials(firstName, lastName) {
   return `${firstName?.[0] || ''}${lastName?.[0] || ''}`.toUpperCase();
 }
@@ -73,8 +93,9 @@ function App() {
   const [authError, setAuthError] = useState('');
   const [logoutError, setLogoutError] = useState('');
   const [activePage, setActivePage] = useState('intro');
-  const [familyTab, setFamilyTab] = useState('members');
-  const [milestoneTab, setMilestoneTab] = useState('milestones');
+  const [familyTab, setFamilyTab] = useState(
+    () => (window.location.pathname.startsWith(`/${LEGACY_HOUSEHOLD_PAGE}`) ? 'milestones' : 'members'),
+  );
   const notesModuleRef = useRef(null);
   const medicalModuleRef = useRef(null);
   const travelModuleRef = useRef(null);
@@ -118,21 +139,15 @@ function App() {
   const [graphFocus, setGraphFocus] = useState(null);
   
   // Parse the requested page from the URL path on initial load
-  const getInitialPage = () => {
-    const path = window.location.pathname;
-    if (path === '/' || path === '') return 'intro';
-    // Extract page from path: /documents -> 'documents', /members -> 'members', etc.
-    const page = path.substring(1).split('/')[0];
-    return page || 'intro';
-  };
-  
-  const [requestedPage] = useState(getInitialPage);
+  const [requestedPage] = useState(pageFromPath);
   
   const configuredAccessPages = authUser?.role === 'super_admin'
     ? ['family', 'medical', 'gifts', 'charity', 'notes', 'travel', ...STANDALONE_MODULES.map((module) => module.page)]
     : authUser?.accessPages || ['family', 'medical'];
   const accessPages = [...configuredAccessPages, 'milestones'];
   const hasFamilyPageAccess = accessPages.includes('family');
+  const familyTabs = FAMILY_TABS.filter((tab) => hasFamilyPageAccess || !tab.needsFamilyAccess);
+  const shownFamilyTab = familyTabs.some((tab) => tab.id === familyTab) ? familyTab : familyTabs[0].id;
   const hasMedicalPageAccess = accessPages.includes('medical');
   const hasGiftsPageAccess = accessPages.includes('gifts');
   const hasCharityPageAccess = accessPages.includes('charity');
@@ -158,7 +173,7 @@ function App() {
             ? 'notes'
             : hasTravelPageAccess
               ? 'travel'
-              : STANDALONE_MODULES.find((module) => accessPages.includes(module.page))?.page || 'milestones';
+              : STANDALONE_MODULES.find((module) => accessPages.includes(module.page))?.page || 'members';
 
   useEffect(() => {
     let isCurrent = true;
@@ -208,8 +223,8 @@ function App() {
   useEffect(() => {
     if (!authUser) return;
     const pageAccess = {
-      members: hasFamilyPageAccess,
-      milestones: true,
+      // Everyone can open Family: its household tabs need no access.
+      members: true,
       medical: hasMedicalPageAccess,
       gifts: hasGiftsPageAccess,
       charity: hasCharityPageAccess,
@@ -557,6 +572,11 @@ function App() {
     navigateTo('notes');
   }
 
+  function openFamilyTab(tab) {
+    setFamilyTab(tab);
+    navigateTo('members');
+  }
+
   // Opens a section from the sidebar at its first tab.
   function openSection(section) {
     if (section.id === 'family') navigateTo('members', { resetFamily: true });
@@ -592,9 +612,9 @@ function App() {
       setSearch(query);
       navigateTo('members');
     } else if (['milestones', 'contacts', 'subscriptions'].includes(section)) {
-      // Milestones, contacts and subscriptions share the Household page, each in its own tab.
-      setMilestoneTab(section);
-      navigateTo('milestones', { searchRequest: request });
+      // Milestones, contacts and subscriptions are tabs of the Family page.
+      setFamilyTab(section);
+      navigateTo('members', { searchRequest: request });
     } else if (['notebook', 'notes', 'reminders', 'habits'].includes(section)) {
       const view = section.charAt(0).toUpperCase() + section.slice(1);
       if (activePage !== 'notes') setNotesStartView(view);
@@ -607,10 +627,8 @@ function App() {
   // Opens the place an item on the Today page lives.
   function openFromToday(target, query) {
     if (target === 'members') navigateTo('members', { resetFamily: true });
-    else if (target === 'milestones') {
-      setMilestoneTab('milestones');
-      navigateTo('milestones');
-    } else if (['Notebook', 'Notes', 'Reminders', 'Habits'].includes(target)) {
+    else if (target === 'milestones') openFamilyTab('milestones');
+    else if (['Notebook', 'Notes', 'Reminders', 'Habits'].includes(target)) {
       if (query) openSearchResult({ section: target.toLowerCase(), query });
       else openNotesView(target);
     } else if (target === 'medical' || target === 'travel') {
@@ -690,9 +708,7 @@ function App() {
     : activePage === 'help' ? { id: 'help', label: 'Help' }
     : SECTIONS.find((section) => section.pages.includes(activePage)) || null;
   const currentTab = activePage === 'members'
-    ? { members: 'Family members', graph: 'Family hierarchy' }[familyTab]
-    : activePage === 'milestones'
-      ? { milestones: 'Milestones', contacts: CONTACTS_TAB.label, subscriptions: SUBSCRIPTIONS_TAB.label }[milestoneTab]
+    ? FAMILY_TABS.find((tab) => tab.id === shownFamilyTab).label
     : activePage === 'notes' ? notesView
     : activePage === 'gifts' ? 'Gifts'
       : activePage === 'charity' ? 'Charity'
@@ -920,6 +936,7 @@ function App() {
             accessPages={accessPages}
             onOpenSection={(id) => {
               if (id === 'family') navigateTo('members', { resetFamily: true });
+              else if (id === 'milestones') openFamilyTab('milestones');
               else if (id === 'giving') navigateTo(hasGiftsPageAccess ? 'gifts' : 'charity');
               else if (MAIN_VIEWS.includes(id)) openNotesView(id);
               else if (id === 'medical' || id === 'travel') openSection({ id });
@@ -957,48 +974,48 @@ function App() {
             <RestaurantsPage key={authUser.currentWorkspaceId || authUser.workspaceId}
               onOpenTrip={(tripId) => navigateTo('travel', { searchRequest: { section: 'travel', tripId, at: Date.now() } })} />
           </Suspense>
-        ) : activePage === 'milestones' ? (
-          <section className="page-content">
-            <h1 className="visually-hidden">Household</h1>
-            <nav className="section-tabs milestone-tabs" aria-label="Household sections">
-              <button type="button" className={milestoneTab === 'milestones' ? 'active' : ''}
-                aria-current={milestoneTab === 'milestones' ? 'page' : undefined}
-                onClick={() => setMilestoneTab('milestones')}><TabIcon glyph="⚑" color="purple" />Milestones</button>
-              <button type="button" className={milestoneTab === 'contacts' ? 'active' : ''}
-                aria-current={milestoneTab === 'contacts' ? 'page' : undefined}
-                onClick={() => setMilestoneTab('contacts')}><TabIcon glyph={CONTACTS_TAB.icon} color={CONTACTS_TAB.color} />{CONTACTS_TAB.label}</button>
-              <button type="button" className={milestoneTab === 'subscriptions' ? 'active' : ''}
-                aria-current={milestoneTab === 'subscriptions' ? 'page' : undefined}
-                onClick={() => setMilestoneTab('subscriptions')}><TabIcon glyph={SUBSCRIPTIONS_TAB.icon} color={SUBSCRIPTIONS_TAB.color} />{SUBSCRIPTIONS_TAB.label}</button>
-            </nav>
-            <Suspense fallback={TAB_LOADING}>
-            {milestoneTab === 'contacts' ? <HouseholdContacts
-              key={authUser.currentWorkspaceId || authUser.workspaceId}
-              searchRequest={searchRequest?.section === 'contacts' ? searchRequest : null}
-            /> : milestoneTab === 'subscriptions' ? <Subscriptions
-              key={authUser.currentWorkspaceId || authUser.workspaceId}
-              searchRequest={searchRequest?.section === 'subscriptions' ? searchRequest : null}
-            /> : <ImportantDates
-              key={authUser.currentWorkspaceId || authUser.workspaceId}
-              members={members}
-              searchRequest={searchRequest?.section === 'milestones' ? searchRequest : null}
-              canEdit
-            />}
-            </Suspense>
-          </section>
         ) : activePage === 'no-access' || !hasAnyModuleAccess ? (
           <section className="page-content">
             <h1>No pages are enabled for this account</h1>
             <p>Ask your family administrator to grant access.</p>
           </section>
-        ) : activePage === 'members' && hasFamilyPageAccess ? (
+        ) : activePage === 'members' ? (
         <section className="page-content">
           <h1 className="visually-hidden">Family</h1>
-          <nav className="section-tabs" aria-label="Family sections">
-            <button type="button" className={familyTab === 'members' ? 'active' : ''} aria-pressed={familyTab === 'members'} onClick={() => setFamilyTab('members')}><TabIcon icon={HomeIcon} color="teal" />Family members</button>
-            <button type="button" className={familyTab === 'graph' ? 'active' : ''} aria-pressed={familyTab === 'graph'} onClick={() => { setGraphFocus(null); setFamilyTab('graph'); }}><TabIcon icon={FamilyTreeIcon} color="blue" />Family hierarchy</button>
+          <nav className="section-tabs family-tabs" aria-label="Family sections">
+            {familyTabs.map((tab) => <button key={tab.id} type="button" className={shownFamilyTab === tab.id ? 'active' : ''}
+              aria-pressed={shownFamilyTab === tab.id}
+              onClick={() => {
+                if (tab.id === 'graph') setGraphFocus(null);
+                // A search from "Search everything" fills its tab once; changing tab ends it.
+                setSearchRequest(null);
+                setFamilyTab(tab.id);
+              }}><TabIcon icon={tab.icon} glyph={tab.glyph} color={tab.color} />{tab.label}</button>)}
           </nav>
-          {familyTab === 'graph' ? (
+          {shownFamilyTab === 'contacts' ? (
+            <Suspense fallback={TAB_LOADING}>
+              <HouseholdContacts
+                key={authUser.currentWorkspaceId || authUser.workspaceId}
+                searchRequest={searchRequest?.section === 'contacts' ? searchRequest : null}
+              />
+            </Suspense>
+          ) : shownFamilyTab === 'subscriptions' ? (
+            <Suspense fallback={TAB_LOADING}>
+              <Subscriptions
+                key={authUser.currentWorkspaceId || authUser.workspaceId}
+                searchRequest={searchRequest?.section === 'subscriptions' ? searchRequest : null}
+              />
+            </Suspense>
+          ) : shownFamilyTab === 'milestones' ? (
+            <Suspense fallback={TAB_LOADING}>
+              <ImportantDates
+                key={authUser.currentWorkspaceId || authUser.workspaceId}
+                members={members}
+                searchRequest={searchRequest?.section === 'milestones' ? searchRequest : null}
+                canEdit
+              />
+            </Suspense>
+          ) : shownFamilyTab === 'graph' ? (
             <FamilyGraph
               members={members}
               isLoading={isLoading}
