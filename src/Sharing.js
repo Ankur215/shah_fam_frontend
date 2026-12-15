@@ -75,10 +75,59 @@ export function sectionShareApi(section) {
   };
 }
 
+// Who has a whole sidebar section (every tab in `sectionIds`) shared, from
+// GET /api/section-shares' `given`. `tabsFor(userId)` names the tabs that person
+// can open; they count once they have all of those. Each entry keeps the tab
+// share ids so the whole section can be stopped in one step. Mixed access
+// reads as "view", the most they have everywhere.
+export function wholeSectionShares(given, sectionIds, tabsFor) {
+  const byPerson = new Map();
+  for (const share of given) {
+    if (!sectionIds.includes(share.section)) continue;
+    if (!byPerson.has(share.userId)) byPerson.set(share.userId, []);
+    byPerson.get(share.userId).push(share);
+  }
+  return [...byPerson.entries()].flatMap(([userId, shares]) => {
+    const tabs = tabsFor(userId);
+    if (!tabs.length || !tabs.every((tab) => shares.some((share) => share.section === tab))) return [];
+    return [{
+      id: `whole:${userId}`, user_id: userId, name: shares[0].name, ids: shares.map((share) => share.id),
+      permission: shares.every((share) => share.permission === 'edit') ? 'edit' : 'view',
+    }];
+  });
+}
+
+// Sharing a whole sidebar section (FinTrack: expenses, gifts and charity) in one
+// step: each person gets every tab of it they can open.
+export function wholeSectionShareApi(sectionIds) {
+  const peopleByTab = () => Promise.all(sectionIds.map((id) => apiJson(`${MEMBERS_ENDPOINT}?section=${id}`)));
+  const tabsFor = (lists) => (userId) => sectionIds.filter((_, index) => lists[index].some((person) => person.id === userId));
+  return {
+    key: `sections:${sectionIds.join(',')}`,
+    people: async () => {
+      const byId = new Map((await peopleByTab()).flat().map((person) => [person.id, person]));
+      return [...byId.values()].sort((a, b) => a.name.localeCompare(b.name));
+    },
+    list: async () => {
+      const [lists, shares] = await Promise.all([peopleByTab(), apiJson(SECTION_SHARES_ENDPOINT)]);
+      return wholeSectionShares(shares.given, sectionIds, tabsFor(lists));
+    },
+    grant: async (userId, permission) => {
+      const tabs = tabsFor(await peopleByTab())(userId);
+      await Promise.all(tabs.map((section) => apiJson(SECTION_SHARES_ENDPOINT, {
+        method: 'POST', body: JSON.stringify({ section, userId, permission }),
+      })));
+    },
+    revoke: (share) => Promise.all(share.ids.map((id) => apiJson(`${SECTION_SHARES_ENDPOINT}/${id}`, { method: 'DELETE' }))),
+  };
+}
+
 // Share sheet: people you add can view or edit, and you can change or stop each
 // person's access. Pass `api` to share something other than a single item.
 // For a single item it also lists everyone who sees it without its own share:
-// through the folder or list it is in, or the owner's whole section.
+// through the folder or list it is in, or the owner's whole section. People
+// who see the owner's whole section are not offered a share of their own:
+// they already see everything in it.
 function ShareDialog({
   module, itemType, item, api: customApi, title, onClose, privateText = 'Only you can see this.', viewOnly = false, notice,
 }) {
@@ -99,7 +148,8 @@ function ShareDialog({
     try {
       const [nextPeople, nextShares, nextFolderShares] = await Promise.all([
         // Only people who can open this section are offered.
-        apiJson(api.peopleUrl || (module ? `${MEMBERS_ENDPOINT}?module=${module}` : MEMBERS_ENDPOINT)),
+        api.people ? api.people()
+          : apiJson(api.peopleUrl || (module ? `${MEMBERS_ENDPOINT}?module=${module}` : MEMBERS_ENDPOINT)),
         api.list(),
         customApi ? [] : inheritedShares(module, itemType, item.id),
       ]);
@@ -155,7 +205,8 @@ function ShareDialog({
   }
 
   const sharedIds = new Set(shares.map((share) => share.user_id));
-  const available = people.filter((person) => !sharedIds.has(person.id));
+  const wholeSectionIds = new Set(folderShares.filter((share) => share.whole_section).map((share) => share.user_id));
+  const available = people.filter((person) => !sharedIds.has(person.id) && !wholeSectionIds.has(person.id));
   const everyone = new Set([...sharedIds, ...folderShares.map((share) => share.user_id)]);
 
   return <FormDialog title={title} description={loaded
@@ -203,7 +254,9 @@ function ShareDialog({
         {people.length === 0
           ? <p className="help-text">{viewOnly ? 'No other family accounts are available yet.' : 'No one else in your family can open this section yet. Your super admin can turn it on for them in User accounts.'}</p>
           : available.length === 0
-            ? <p className="help-text">All available accounts already have access.</p>
+            ? <p className="help-text">{wholeSectionIds.size
+              ? 'Everyone else already sees all of these through your whole-section sharing.'
+              : 'All available accounts already have access.'}</p>
             : <>
               <fieldset className="share-field" disabled={busy}>
                 <legend>Available accounts</legend>

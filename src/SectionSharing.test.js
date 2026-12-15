@@ -37,7 +37,7 @@ test('lists your sections, what others share with you, and shares a whole sectio
   expect(yours.getAllByRole('group').map((group) => group.getAttribute('aria-label')))
     .toEqual(['Daily Planner', 'FinTrack']);
   expect(within(yours.getByRole('group', { name: 'Daily Planner' })).getAllByRole('listitem')
-    .map((item) => item.querySelector('strong').textContent)).toEqual(['Notes', 'Reminders', 'Habits']);
+    .map((item) => item.querySelector('strong').textContent)).toEqual(['Everything in Daily Planner', 'Notes', 'Reminders', 'Habits']);
   expect(within(screen.getByRole('region', { name: 'Shared with you' })).getByText(/In FinTrack/)).toBeInTheDocument();
 
   // Share all gifts with Boss, who can open Gifts.
@@ -133,4 +133,74 @@ test('Travel, Restaurants and Medical are each shared from their own row, Medica
   const dialog = await screen.findByRole('dialog', { name: 'Share all your Medical reports' });
   expect(within(dialog).getByText(/never change or download them/)).toBeInTheDocument();
   expect(within(dialog).queryByRole('button', { name: 'Can Edit' })).toBeNull();
+});
+
+const FINTRACK = {
+  sections: ['expenses', 'gifts', 'charity', 'travel'],
+  sectionInfo: {
+    expenses: { label: 'Earnings, Savings & Expenses', icon: '👛', color: 'yellow', noun: 'earnings, savings and expenses', viewOnly: false },
+    gifts: { label: 'Gifts', icon: '🎁', color: 'fuchsia', noun: 'gifts', viewOnly: false },
+    charity: { label: 'Charity', icon: '🤲', color: 'rose', noun: 'charity records', viewOnly: false },
+    travel: { label: 'Travel & Experiences', icon: '✈', color: 'indigo', noun: 'trips and wishlist', viewOnly: false },
+  },
+};
+
+test('shares everything in a section with tabs in one step, and stops it in one step', async () => {
+  const state = { ...FINTRACK, given: [], received: [] };
+  let nextId = 1;
+  global.fetch = jest.fn((url, options = {}) => {
+    if (url === '/api/section-shares' && options.method === 'POST') {
+      const body = JSON.parse(options.body);
+      state.given.push({ id: nextId, section: body.section, userId: body.userId, name: 'Mira', permission: body.permission });
+      nextId += 1;
+      return respond({ id: nextId - 1 }, 201);
+    }
+    if (options.method === 'DELETE') {
+      const id = Number(url.split('/').pop());
+      state.given = state.given.filter((share) => share.id !== id);
+      return respond({ id });
+    }
+    if (url === '/api/section-shares') return respond(state);
+    // Mira can open Expenses and Gifts, not Charity.
+    if (url === '/api/workspace-members?section=charity') return respond([]);
+    if (url.startsWith('/api/workspace-members')) return respond([{ id: 3, name: 'Mira', email: 'mira@example.com' }]);
+    return respond([]);
+  });
+  render(<SectionSharing onClose={jest.fn()} />);
+  const yours = within(await screen.findByRole('region', { name: 'Your sections' }));
+  // Only sections with several tabs get an "Everything in" row.
+  expect(yours.queryByRole('button', { name: 'Share everything in Travel & Experiences' })).toBeNull();
+  fireEvent.click(yours.getByRole('button', { name: 'Share everything in FinTrack' }));
+
+  const dialog = await screen.findByRole('dialog', { name: 'Share everything in FinTrack' });
+  expect(within(dialog).getByText(/Earnings, Savings & Expenses, Gifts, Charity/)).toBeInTheDocument();
+  fireEvent.click(await within(dialog).findByRole('checkbox', { name: /Mira/ }));
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Add' }));
+  expect(await within(dialog).findByRole('group', { name: 'Access for Mira' })).toBeInTheDocument();
+  expect(state.given.map((share) => share.section)).toEqual(['expenses', 'gifts']);
+
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Stop sharing with Mira' }));
+  await waitFor(() => expect(state.given).toEqual([]));
+  expect(await within(dialog).findByRole('checkbox', { name: /Mira/ })).toBeInTheDocument();
+});
+
+test('opened for one section, shows only that section and can show all sharing', async () => {
+  global.fetch = jest.fn((url) => {
+    if (url === '/api/section-shares') {
+      return respond({ ...FINTRACK, given: [],
+        received: [{ id: 2, section: 'travel', userId: 4, name: 'Ravi', permission: 'view' }] });
+    }
+    return respond([]);
+  });
+  const onShowAll = jest.fn();
+  render(<SectionSharing sectionId="expenses" onClose={jest.fn()} onShowAll={onShowAll} />);
+  const dialog = await screen.findByRole('dialog', { name: 'Share FinTrack' });
+  const yours = within(await within(dialog).findByRole('region', { name: 'Your sections' }));
+  expect(yours.getAllByRole('group').map((group) => group.getAttribute('aria-label'))).toEqual(['FinTrack']);
+  expect(yours.getByRole('button', { name: 'Share everything in FinTrack' })).toBeInTheDocument();
+  expect(yours.getByRole('button', { name: 'Share all your Gifts' })).toBeInTheDocument();
+  // Travel shared with you belongs to another section.
+  expect(within(dialog).getByText('No one has shared a whole section with you yet.')).toBeInTheDocument();
+  fireEvent.click(within(dialog).getByRole('button', { name: 'See all your sharing' }));
+  expect(onShowAll).toHaveBeenCalled();
 });

@@ -1,13 +1,16 @@
 // "Sharing": share everything you add in a section with the people you
-// choose, in one place, and see what others share with you. Folders, lists
+// choose, in one place, and see what others share with you. A section with
+// tabs (FinTrack…) is shared whole in one step or tab by tab. Folders, lists
 // and single items are shared from each section (the Share button on a
 // folder, note, trip, gift…).
+// With `sectionId` it shows only that sidebar section: the top bar's Share
+// button opens it for the section you are in.
 // Sections are grouped and ordered as in the sidebar (sections.js `shares`);
 // any the sidebar does not list come last, under "Other".
 import { useCallback, useEffect, useState } from 'react';
 import { API_URL, apiJson } from './api';
 import FormDialog from './FormDialog';
-import ShareDialog, { sectionShareApi } from './Sharing';
+import ShareDialog, { sectionShareApi, wholeSectionShareApi } from './Sharing';
 import { ActionIconButton, BadgeGlyph } from './icons';
 import { SECTIONS } from './sections';
 import { plannerSharing } from './plannerTabs';
@@ -54,9 +57,12 @@ function coverage(section) {
   return `${section.noun[0].toUpperCase()}${section.noun.slice(1)} · `;
 }
 
-export default function SectionSharing({ onClose }) {
+const EVERYTHING_NOTICE = (labels) => `People you add get every tab they can open (${labels}), including what you add later. Remove someone here to stop sharing all of it with them.`;
+
+export default function SectionSharing({ onClose, sectionId, onShowAll }) {
   const [data, setData] = useState(null);
   const [error, setError] = useState('');
+  // { tab: id } for one tab, or { group } for a whole sidebar section.
   const [sharing, setSharing] = useState(null);
 
   // isCurrent is false once the dialog closed, so a late answer is ignored.
@@ -86,32 +92,55 @@ export default function SectionSharing({ onClose }) {
     return () => { isActive = false; };
   }, [load]);
 
+  const closeShare = () => { setSharing(null); load(); };
+  if (sharing?.group) {
+    const { group } = sharing;
+    const labels = group.ids.map((id) => data.sectionInfo[id].label).join(', ');
+    return <ShareDialog api={wholeSectionShareApi(group.ids)} title={`Share everything in ${group.label}`}
+      privateText={`Not shared as a whole. Tabs you share on their own are listed in Sharing.`}
+      notice={EVERYTHING_NOTICE(labels)}
+      onClose={closeShare} />;
+  }
   if (sharing) {
-    const section = data.sectionInfo[sharing];
-    return <ShareDialog api={sectionShareApi(sharing)} title={`Share all your ${section.label}`}
-      privateText={sharing === 'milestones'
+    const section = data.sectionInfo[sharing.tab];
+    return <ShareDialog api={sectionShareApi(sharing.tab)} title={`Share all your ${section.label}`}
+      privateText={sharing.tab === 'milestones'
         ? 'No whole-section sharing yet; individual shares and previous family visibility may still apply.'
         : `Only you can see your ${section.noun}, unless you share single items.`}
-      notice={SECTION_NOTICES[sharing]}
+      notice={SECTION_NOTICES[sharing.tab]}
       viewOnly={section.viewOnly}
-      onClose={() => { setSharing(null); load(); }} />;
+      onClose={closeShare} />;
   }
 
-  return <FormDialog title="Sharing" onClose={onClose}
-    description="Nothing you add is shared until you share it. Share a whole section with the people you choose, including what you add later. From each section you can also share one folder or list (with everything in it) or a single item.">
+  const scope = sectionId ? SECTIONS.find((section) => section.id === sectionId) : null;
+  const inScope = (id) => !scope || scope.shares?.includes(id);
+  return <FormDialog title={scope ? `Share ${scope.label}` : 'Sharing'} onClose={onClose}
+    description={scope
+      ? 'Share all of it, or one tab, with the people you choose, including what you add later. To share a single item, use its Share button.'
+      : 'Nothing you add is shared until you share it. Share a whole section, or one of its tabs, with the people you choose, including what you add later. From each section you can also share one folder or list (with everything in it) or a single item.'}>
     <div className="section-sharing">
       {error && <p className="error-message" role="alert">{error}</p>}
       {!data && !error && <p className="help-text" role="status">Loading…</p>}
       {data && <>
         <section aria-label="Your sections">
           <h3 className="section-sharing-heading">Your sections</h3>
-          {groupBySidebar(data.sections).map((group) => {
+          {!data.sections.some(inScope) && <p className="help-text">There is nothing here you can share.</p>}
+          {groupBySidebar(data.sections.filter(inScope)).map((group) => {
             const { single } = group;
             return <div key={group.id} className="section-sharing-group" role="group" aria-label={group.label}>
               <h4 className="section-sharing-group-heading">
                 <span className={`section-sharing-group-icon icon-badge icon-badge-${group.color}`} aria-hidden="true">
                   <BadgeGlyph glyph={group.icon} /></span>{group.label}</h4>
               <ul className="section-sharing-list">
+                {group.ids.length > 1 && <li className="section-sharing-everything">
+                  <span className={`section-sharing-icon icon-badge icon-badge-${group.color}`} aria-hidden="true"><BadgeGlyph glyph={group.icon} /></span>
+                  <span className="section-sharing-text">
+                    <strong>Everything in {group.label}</strong>
+                    <small>Every tab at once, including what you add later</small>
+                  </span>
+                  <ActionIconButton action="share" onClick={() => setSharing({ group })}
+                    label={`Share everything in ${group.label}`} />
+                </li>}
                 {group.ids.map((id) => {
                   const section = data.sectionInfo[id];
                   const shares = data.given.filter((share) => share.section === id);
@@ -121,7 +150,7 @@ export default function SectionSharing({ onClose }) {
                       <strong>{single ? `All your ${section.noun}` : section.label}</strong>
                       <small>{single ? '' : coverage(section)}{shares.length ? `Shared with ${listPeople(shares)}` : 'Not shared'}</small>
                     </span>
-                    <ActionIconButton action="share" onClick={() => setSharing(id)}
+                    <ActionIconButton action="share" onClick={() => setSharing({ tab: id })}
                       label={`${shares.length ? 'Manage sharing for' : 'Share'} all your ${section.label}`} />
                   </li>;
                 })}
@@ -131,10 +160,10 @@ export default function SectionSharing({ onClose }) {
         </section>
         <section aria-label="Shared with you">
           <h3 className="section-sharing-heading">Shared with you</h3>
-          {data.received.length === 0
+          {data.received.filter((share) => inScope(share.section)).length === 0
             ? <p className="help-text">No one has shared a whole section with you yet.</p>
             : <ul className="section-sharing-list">
-              {[...data.received].sort((a, b) => sidebarOrder(a.section) - sidebarOrder(b.section)).map((share) => {
+              {data.received.filter((share) => inScope(share.section)).sort((a, b) => sidebarOrder(a.section) - sidebarOrder(b.section)).map((share) => {
                 const section = data.sectionInfo[share.section];
                 const place = sidebarSection(share.section);
                 const within = place && place.shares.length > 1 ? `In ${place.label}. ` : '';
@@ -148,6 +177,8 @@ export default function SectionSharing({ onClose }) {
               })}
             </ul>}
         </section>
+        {scope && onShowAll && <button type="button" className="form-button" onClick={onShowAll}>
+          See all your sharing</button>}
       </>}
     </div>
   </FormDialog>;

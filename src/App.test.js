@@ -2068,6 +2068,16 @@ describe('workspace shortcuts', () => {
     expect(mainNav().getAllByRole('button')[0]).toHaveAccessibleName('Family');
   });
 
+  test('the top bar Share button opens sharing for the section you are in', async () => {
+    render(<App />);
+    await screen.findByRole('heading', { name: 'Today', level: 1 });
+    // Home is not a section, so there is nothing to share from here.
+    expect(screen.queryByRole('button', { name: /^Share / })).not.toBeInTheDocument();
+    fireEvent.click(sidebarButton('Daily Planner'));
+    fireEvent.click(await screen.findByRole('button', { name: 'Share Daily Planner' }));
+    expect(await screen.findByRole('dialog', { name: 'Share Daily Planner' })).toBeInTheDocument();
+  });
+
   test('another account on the same browser does not get someone else\'s favorites', async () => {
     window.localStorage.setItem('shahFamily.favoriteSections', JSON.stringify({ 7: ['notes'] }));
     render(<App />);

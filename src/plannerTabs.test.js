@@ -127,7 +127,7 @@ test('Sharing offers notebooks and hides notes and reminder lists', async () => 
   const planner = within(within(await screen.findByRole('region', { name: 'Your sections' }))
     .getByRole('group', { name: 'Daily Planner' }));
   expect(planner.getAllByRole('listitem').map((item) => item.querySelector('strong').textContent))
-    .toEqual(['Notebooks', 'Habits']);
+    .toEqual(['Everything in Daily Planner', 'Notebooks', 'Habits']);
   expect(planner.getByText('Notebooks and the reminders in them · Shared with Mira (can view)')).toBeInTheDocument();
   const received = within(screen.getByRole('region', { name: 'Shared with you' }));
   expect(received.getByText('Ravi’s Notebooks')).toBeInTheDocument();

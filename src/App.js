@@ -114,6 +114,8 @@ function App() {
   const [favoritesByUser, setFavoritesByUser] = usePersistentState('favoriteSections', {}, isFavoritesByUser);
   const [showAccess, setShowAccess] = useState(false);
   const [showSharing, setShowSharing] = useState(false);
+  // The section the top bar's Share button opened Sharing for.
+  const [sharingSectionId, setSharingSectionId] = useState(null);
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   // The ☰ or More button that opened the menu gets focus back when it closes.
   const menuTriggerRef = useRef(null);
@@ -870,6 +872,8 @@ function App() {
         onOpenSharing={() => { setShowAccess(false); setShowSharing(true); }}
         onOpenHelp={() => { setShowAccess(false); navigateTo('help'); }} />}
       {showSharing && <SectionSharing onClose={() => setShowSharing(false)} />}
+      {sharingSectionId && <SectionSharing sectionId={sharingSectionId} onClose={() => setSharingSectionId(null)}
+        onShowAll={() => { setSharingSectionId(null); setShowSharing(true); }} />}
       {isMenuOpen && <NavigationDrawer favorites={favorites} others={others} activePage={activePage}
         adminItem={isAdmin ? { label: 'User accounts', icon: '♙', color: ACCOUNTS_ICON_COLOR, page: 'accounts', open: openAccounts } : null}
         account={{ email: authUser.email, roleLabel }}
@@ -895,6 +899,12 @@ function App() {
             onClick={() => toggleSectionFavorite(favoriteCandidate.id)}>
             <span aria-hidden="true">{isCurrentFavorite ? '★' : '☆'}</span>
             <span className="favorite-toggle-text">Favorite</span>
+          </button>}
+          {currentSection?.shares && <button type="button" className="favorite-toggle"
+            aria-label={`Share ${currentSection.label}`} title={`Share ${currentSection.label} or one of its tabs`}
+            onClick={() => setSharingSectionId(currentSection.id)}>
+            <span aria-hidden="true">⇄</span>
+            <span className="favorite-toggle-text">Share</span>
           </button>}
           <MoreMenu className="quick-add" label="Quick add" items={createActions.map((action) => [action.label, () => startCreate(action.kind)])}
             summary={<><AddIcon /><span className="quick-add-text">New</span></>} />
