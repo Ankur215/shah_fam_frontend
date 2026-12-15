@@ -1,6 +1,7 @@
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import App from './App';
 import UpcomingCelebration from './UpcomingCelebration';
+import { answerConfirmation } from './confirmTestHelpers';
 
 // The Today page loads data from every section as soon as the app opens; it
 // has its own tests (TodayPage.test.js). Here a stand-in keeps each test's
@@ -1817,18 +1818,16 @@ test('moves a family member to Trash through the API after confirmation', async 
     .mockResolvedValueOnce(authenticatedResponse())
     .mockResolvedValueOnce(apiResponse([member]))
     .mockResolvedValueOnce(apiResponse({ id: member.id }));
-  jest.spyOn(window, 'confirm').mockReturnValue(true);
 
   await renderOnFamilyMembers();
   fireEvent.click(await screen.findByRole('button', { name: 'Delete Asha Shah' }));
+  const question = await answerConfirmation('Move Asha Shah to Trash?', 'Move to Trash');
+  expect(question).toHaveTextContent('They will be removed from the family list.');
 
   expect(
     await screen.findByText(/your family story starts here/i)
   ).toBeInTheDocument();
   expect(screen.getByRole('status')).toHaveTextContent('Asha Shah was moved to Trash.');
-  expect(window.confirm).toHaveBeenCalledWith(
-    'Move Asha Shah to Trash and remove them from the family list?'
-  );
   expect(global.fetch).toHaveBeenLastCalledWith('/api/family-members/1', {
     method: 'DELETE',
   });

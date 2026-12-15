@@ -510,6 +510,13 @@ button {
   box-shadow: 0 0 0 3px var(--family-tint);
 }
 
+.tab-loading {
+  margin: 0;
+  padding: 24px 4px;
+  color: #66706a;
+  font-size: 13px;
+}
+
 .page-content {
   width: calc(100% - 2 * var(--page-gutter));
   margin: 12px auto 52px;

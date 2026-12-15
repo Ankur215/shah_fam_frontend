@@ -1,5 +1,6 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import GiftLog from './GiftLog';
+import { answerConfirmation } from './confirmTestHelpers';
 
 function apiResponse(data, status = 200) {
   return {
@@ -411,7 +412,6 @@ test('confirms and deletes a gift from its recipient history', async () => {
     currency: 'USD',
     notes: '',
   };
-  const confirmSpy = jest.spyOn(window, 'confirm').mockReturnValue(true);
   global.fetch = jest.fn()
     .mockResolvedValueOnce(apiResponse([gift]))
     .mockResolvedValueOnce(apiResponse({ id: gift.id }));
@@ -423,10 +423,9 @@ test('confirms and deletes a gift from its recipient history', async () => {
     name: 'Delete Birthday gift for Maya Patel',
   }));
 
+  const question = await answerConfirmation('Delete “Birthday — Photo album” for Maya Patel?', 'Delete');
+  expect(question).toHaveTextContent('This cannot be undone.');
   await waitFor(() => expect(global.fetch).toHaveBeenCalledTimes(2));
-  expect(confirmSpy).toHaveBeenCalledWith(
-    'Delete “Birthday — Photo album” for Maya Patel? This cannot be undone.'
-  );
   expect(global.fetch).toHaveBeenLastCalledWith('/api/gifts/31', {
     method: 'DELETE',
   });
@@ -446,7 +445,6 @@ test('keeps a gift when deletion is canceled', async () => {
     currency: '',
     notes: '',
   };
-  jest.spyOn(window, 'confirm').mockReturnValue(false);
   global.fetch = jest.fn().mockResolvedValue(apiResponse([gift]));
 
   render(<GiftLog />);
@@ -455,7 +453,9 @@ test('keeps a gift when deletion is canceled', async () => {
   fireEvent.click(screen.getByRole('button', {
     name: 'Delete Thank you gift for Maya Patel',
   }));
+  await answerConfirmation('Delete “Thank you — Flowers” for Maya Patel?', 'Cancel');
 
+  expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   expect(global.fetch).toHaveBeenCalledTimes(1);
   expect(await screen.findByText(/Flowers/)).toBeInTheDocument();
 });
@@ -466,7 +466,6 @@ test('shows deletion errors when the gift form is closed', async () => {
     direction: 'Received', giftName: 'Flowers', occasion: '',
     dateGiven: '2025-11-12', access: 'edit', isOwner: true, isPrivate: true, amount: '', currency: '', notes: '',
   };
-  jest.spyOn(window, 'confirm').mockReturnValue(true);
   jest.spyOn(console, 'error').mockImplementation(() => {});
   global.fetch = jest.fn()
     .mockResolvedValueOnce(apiResponse([gift]))
@@ -474,6 +473,7 @@ test('shows deletion errors when the gift form is closed', async () => {
   render(<GiftLog />);
   fireEvent.click(await screen.findByRole('button', { name: /Maya Patel/ }));
   fireEvent.click(screen.getByRole('button', { name: 'Delete Flowers gift for Maya Patel' }));
+  await answerConfirmation(/^Delete “.*Flowers” for Maya Patel\?$/, 'Delete');
   expect(await screen.findByRole('alert')).toHaveTextContent('Could not delete gift.');
   expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
 });

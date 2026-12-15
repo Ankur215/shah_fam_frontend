@@ -7,10 +7,11 @@ import { API_URL, apiJson } from './api';
 import { ActionIconButton, AddIcon } from './icons';
 import EmptyState from './EmptyState';
 import ShareDialog from './Sharing';
+import useConfirm from './useConfirm';
+import { CONTACTS_TAB } from './sections';
 
 const endpoint = `${API_URL}/api/household-contacts`;
 
-export const CONTACTS_TAB = { label: 'Go-to Contacts', icon: '☎', color: 'cyan' };
 
 // The usual categories. "Custom category…" lets the person name their own;
 // categories they have used before are offered again after these.
@@ -56,6 +57,7 @@ function PhoneLink({ phone, name, label }) {
 }
 
 export default function HouseholdContacts({ canEdit = true, searchRequest }) {
+  const [confirm, confirmDialog] = useConfirm();
   const [contacts, setContacts] = useState([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState(false);
@@ -120,7 +122,7 @@ export default function HouseholdContacts({ canEdit = true, searchRequest }) {
   }
 
   async function remove(item) {
-    if (!window.confirm(`Delete "${item.name}"?`)) return;
+    if (!(await confirm({ title: `Delete "${item.name}"?`, confirmLabel: 'Delete' }))) return;
     setBusy(true);
     setError('');
     try {
@@ -267,5 +269,6 @@ export default function HouseholdContacts({ canEdit = true, searchRequest }) {
     {sharing && <ShareDialog module="contact" itemType="item" item={sharing}
       title={`Share ${sharing.name}`} onClose={() => setSharing(null)}
       privateText="Only you can see this." notice="Only you can delete or share this contact." />}
+    {confirmDialog}
   </section>;
 }

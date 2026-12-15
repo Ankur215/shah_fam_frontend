@@ -59,9 +59,11 @@ export default function SectionSharing({ onClose }) {
   const [error, setError] = useState('');
   const [sharing, setSharing] = useState(null);
 
-  const load = useCallback(async () => {
+  // isCurrent is false once the dialog closed, so a late answer is ignored.
+  const load = useCallback(async (isCurrent = () => true) => {
     try {
       const result = await apiJson(`${API_URL}/api/section-shares`);
+      if (!isCurrent()) return;
       if (!Array.isArray(result.sections) || !Array.isArray(result.given) ||
           !Array.isArray(result.received) || !result.sectionInfo ||
           ![...result.sections, ...result.given.map((share) => share.section),
@@ -74,11 +76,15 @@ export default function SectionSharing({ onClose }) {
       }
       setData(plannerSharing(result));
       setError('');
-    } catch (err) {
-      setError(`Could not load sharing. ${err.message}`);
+    } catch (loadError) {
+      if (isCurrent()) setError(`Could not load sharing. ${loadError.message}`);
     }
   }, []);
-  useEffect(() => { load(); }, [load]);
+  useEffect(() => {
+    let isActive = true;
+    load(() => isActive);
+    return () => { isActive = false; };
+  }, [load]);
 
   if (sharing) {
     const section = data.sectionInfo[sharing];

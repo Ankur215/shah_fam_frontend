@@ -126,7 +126,7 @@ export default function ExpenseDashboard({
 }) {
   const [repeating, setRepeating] = useState(null);
   const [currency, setCurrency] = useState('');
-  const [data, setData] = useState(null);
+  const [summary, setSummary] = useState(null);
   const [error, setError] = useState('');
   const [attempt, setAttempt] = useState(0);
   const range = periodRange(period);
@@ -134,42 +134,42 @@ export default function ExpenseDashboard({
   useEffect(() => {
     let current = true;
     setError('');
-    fetchSummary({ ...range, view, currency }).then((summary) => { if (current) setData(summary); })
+    fetchSummary({ ...range, view, currency }).then((nextSummary) => { if (current) setSummary(nextSummary); })
       .catch((loadError) => { if (current) setError(`Could not load the overview. ${loadError.message}`); });
     return () => { current = false; };
     // range is derived from period; listing its parts keeps the effect stable.
   }, [range.from, range.to, view, currency, refreshKey, attempt]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const money = (value) => formatMoney(value, data?.currency);
+  const money = (value) => formatMoney(value, summary?.currency);
   // The lists already show the chosen period; only the currency carries over.
-  const periodFilters = { currency: data?.currency };
+  const periodFilters = { currency: summary?.currency };
   if (error) return <div className="error-message" role="alert"><span>{error}</span>
     <button type="button" className="retry-button" onClick={() => setAttempt((value) => value + 1)}>Retry</button></div>;
-  if (!data) return <div className="exp-skeleton" role="status" aria-label="Loading overview">
+  if (!summary) return <div className="exp-skeleton" role="status" aria-label="Loading overview">
     {Array.from({ length: 4 }, (_, index) => <span key={index} />)}</div>;
-  const nothing = !data.currencies.length;
+  const nothing = !summary.currencies.length;
   if (nothing) return <EmptyState icon={EXPENSES_ICON} color={EXPENSES_COLOR} title="No transactions yet"
     action={<button type="button" className="primary-button" onClick={() => onAdd('expense')}>Add your first expense</button>}>
     {view === 'personal' ? 'Your personal earnings, savings and expenses will be summarized here.'
       : 'Record earnings, savings and expenses to see where the money goes each month.'}
   </EmptyState>;
 
-  const { cards } = data;
-  const others = Object.entries(data.otherCurrencies);
+  const { cards } = summary;
+  const others = Object.entries(summary.otherCurrencies);
   const net = Number(cards.net);
-  const budgets = data.budgets || [];
-  const repeat = data.repeat || [];
-  const previous = data.previous;
+  const budgets = summary.budgets || [];
+  const repeat = summary.repeat || [];
+  const previous = summary.previous;
   const before = period.type === 'month' ? monthLabel(shiftMonth(period.month, -1), 'short') : 'the period before';
   const change = (key, upIsGood) => previous && compareWith(cards[key], previous[key], before, upIsGood);
   return <div className="exp-dashboard">
-    {data.currencies.length > 1 && <div className="exp-dashboard-bar">
+    {summary.currencies.length > 1 && <div className="exp-dashboard-bar">
       <label className="exp-currency">Currency
-        <select value={data.currency} onChange={(event) => setCurrency(event.target.value)}>
-          {data.currencies.map((code) => <option key={code} value={code}>{code || 'No currency'}</option>)}
+        <select value={summary.currency} onChange={(event) => setCurrency(event.target.value)}>
+          {summary.currencies.map((code) => <option key={code} value={code}>{code || 'No currency'}</option>)}
         </select></label>
     </div>}
-    {others.length > 0 && <p className="exp-help">Showing {data.currency || 'amounts without a currency'} only.
+    {others.length > 0 && <p className="exp-help">Showing {summary.currency || 'amounts without a currency'} only.
       {' '}{others.map(([code, count]) => `${count} in ${code || 'no currency'}`).join(', ')} not included; amounts are never converted.</p>}
 
     <div className="exp-cards" role="group" aria-label="Summary">
@@ -187,11 +187,11 @@ export default function ExpenseDashboard({
 
     <div className="exp-grid">
       <section className="card-panel exp-wide" aria-label="Earnings, savings and expenses">
-        <IncomeExpenseChart data={data.monthly} formatValue={money} />
+        <IncomeExpenseChart data={summary.monthly} formatValue={money} />
       </section>
       <section className="card-panel" aria-label="Spending by category">
-        {data.byCategory.length ? <RankBars title="Spending by category" valueLabel="spent"
-          items={data.byCategory.map((row) => ({ ...row, label: `${row.icon ? `${row.icon} ` : ''}${row.name}`,
+        {summary.byCategory.length ? <RankBars title="Spending by category" valueLabel="spent"
+          items={summary.byCategory.map((row) => ({ ...row, label: `${row.icon ? `${row.icon} ` : ''}${row.name}`,
             value: Number(row.amount), detail: `${row.count} ${row.source === 'gifts' ? (row.count === 1 ? 'gift' : 'gifts')
               : row.source === 'charity' ? (row.count === 1 ? 'donation' : 'donations')
                 : row.count === 1 ? 'expense' : 'expenses'}` }))}
@@ -206,7 +206,7 @@ export default function ExpenseDashboard({
       </section> : onSetBudgets && <section className="card-panel exp-budget-hint" aria-labelledby="exp-budgets">
         <h3 id="exp-budgets">Budgets</h3>
         <p className="exp-help">{hasBudgets
-          ? `No budgets in ${data.currency || 'this currency'}. Each budget counts spending in the currency it is set in.`
+          ? `No budgets in ${summary.currency || 'this currency'}. Each budget counts spending in the currency it is set in.`
           : 'Give a category a monthly budget to see how much of it is left here.'}</p>
         <button type="button" className="secondary-button" onClick={onSetBudgets}>Set budgets in Categories</button>
       </section>}
@@ -220,11 +220,11 @@ export default function ExpenseDashboard({
       </section>}
       <section className="card-panel" aria-labelledby="exp-recent">
         <h3 id="exp-recent">Recent</h3>
-        <MiniList items={data.recent} empty="Nothing recorded in this period." onOpen={(item) => onOpenTransaction(item.id)} />
+        <MiniList items={summary.recent} empty="Nothing recorded in this period." onOpen={(item) => onOpenTransaction(item.id)} />
       </section>
-      {data.upcoming.length > 0 && <section className="card-panel exp-wide" aria-labelledby="exp-upcoming">
+      {summary.upcoming.length > 0 && <section className="card-panel exp-wide" aria-labelledby="exp-upcoming">
         <h3 id="exp-upcoming">Coming up</h3>
-        <MiniList items={data.upcoming} onOpen={(item) => onOpenTransaction(item.id)} />
+        <MiniList items={summary.upcoming} onOpen={(item) => onOpenTransaction(item.id)} />
       </section>}
     </div>
   </div>;

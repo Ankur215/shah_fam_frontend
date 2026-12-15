@@ -1,6 +1,7 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import Expenses from './Expenses';
 import { flattenCategories, monthLabel, monthRange, queryString, shiftMonth, thisMonth } from './expensesApi';
+import { answerConfirmation } from './confirmTestHelpers';
 
 const response = (data, status = 200) => ({ ok: status < 400, status, text: async () => JSON.stringify(data) });
 
@@ -313,7 +314,6 @@ test('details show history and run quick actions, duplicate and delete', async (
     'POST /api/expenses/1/duplicate': () => response({ ...SHOP, id: 5, status: 'paid' }, 201),
     'DELETE /api/expenses/1': () => response({ id: 1 }),
   });
-  jest.spyOn(window, 'confirm').mockReturnValue(true);
   render(<Expenses />);
   openTab('expense');
   fireEvent.click(await screen.findByRole('button', { name: 'Weekly shop' }));
@@ -336,6 +336,7 @@ test('details show history and run quick actions, duplicate and delete', async (
   fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
 
   fireEvent.click(screen.getByRole('button', { name: 'Delete Weekly shop' }));
+  await answerConfirmation('Delete “Weekly shop”?', 'Delete');
   await screen.findByText('Deleted “Weekly shop”.');
   expect(calls.some((call) => call.method === 'DELETE' && call.url === '/api/expenses/1')).toBe(true);
 });
@@ -346,7 +347,6 @@ test('shows a receipt preview and removes it after confirming', async () => {
     'GET /api/expenses/1': () => response(withReceipt),
     'DELETE /api/expenses/1/receipt': () => response({ ...SHOP, receipt: null }),
   });
-  const confirm = jest.spyOn(window, 'confirm').mockReturnValueOnce(false).mockReturnValue(true);
   render(<Expenses />);
   openTab('expense');
   fireEvent.click(await screen.findByRole('button', { name: 'Weekly shop' }));
@@ -354,10 +354,13 @@ test('shows a receipt preview and removes it after confirming', async () => {
   await within(receipt).findByRole('img', { name: 'Receipt for Weekly shop' });
   expect(within(receipt).getByRole('link', { name: 'Download' })).toHaveAttribute('href', '/api/expenses/1/receipt?download=1');
   fireEvent.click(within(receipt).getByRole('button', { name: 'Remove' }));
+  await answerConfirmation('Remove this receipt?', 'Cancel');
   expect(calls.some((call) => call.method === 'DELETE')).toBe(false);
+  // The question closed alone: the transaction stays open behind it.
+  expect(screen.getByRole('dialog', { name: 'Weekly shop' })).toBeInTheDocument();
   fireEvent.click(within(receipt).getByRole('button', { name: 'Remove' }));
+  await answerConfirmation('Remove this receipt?', 'Remove');
   await waitFor(() => expect(calls.some((call) => call.method === 'DELETE' && call.url.endsWith('/receipt'))).toBe(true));
-  expect(confirm).toHaveBeenCalledTimes(2);
 });
 
 test('administrators manage categories; deleting a used one asks where its transactions go', async () => {
@@ -596,4 +599,34 @@ test('Quick Add does not open a form when expenses are read-only', async () => {
   render(<Expenses canEdit={false} createRequest={{ kind: 'expense', at: 1 }} />);
   await screen.findByLabelText('Summary');
   expect(screen.queryByRole('dialog')).toBeNull();
+});
+
+test('an export that reaches the row limit says how much was left out', async () => {
+  URL.createObjectURL = jest.fn(() => 'blob:export');
+  URL.revokeObjectURL = jest.fn();
+  const calls = mockApi({
+    'GET /api/expenses?': () => response({
+      transactions: Array.from({ length: 200 }, (_, index) => ({ ...SHOP, id: index + 1 })), total: 12000, page: 1, perPage: 200,
+      totals: { expense: {}, income: {}, saving: {} } }),
+  });
+  render(<Expenses />);
+  openTab('expense');
+  await screen.findAllByText('Weekly shop');
+  const before = listCalls(calls).length;
+  fireEvent.click(screen.getByRole('button', { name: 'Export expenses as CSV' }));
+  expect(await screen.findByText(/Exported the first 10,000 of 12,000 expenses\./)).toBeInTheDocument();
+  expect(listCalls(calls).length - before).toBe(50);
+  expect(URL.createObjectURL).toHaveBeenCalled();
+});
+
+test('an export of every match shows no limit notice', async () => {
+  URL.createObjectURL = jest.fn(() => 'blob:export');
+  URL.revokeObjectURL = jest.fn();
+  mockApi();
+  render(<Expenses />);
+  openTab('expense');
+  await screen.findByText('Weekly shop');
+  fireEvent.click(screen.getByRole('button', { name: 'Export expenses as CSV' }));
+  await waitFor(() => expect(URL.createObjectURL).toHaveBeenCalled());
+  expect(screen.queryByText(/Exported the first/)).toBeNull();
 });

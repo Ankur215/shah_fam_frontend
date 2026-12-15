@@ -1,6 +1,6 @@
-import { fireEvent, render, screen, within } from '@testing-library/react';
-import TripJournal from './TripJournal';
-import { TRIP } from './travelTestFixtures';
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
+import TripJournal, { TripDetail } from './TripJournal';
+import { TRIP, mockApi, respond } from './travelTestFixtures';
 
 const TRIPS = [
   { ...TRIP, counts: { ...TRIP.counts, places: 3, restaurants: 2 } },
@@ -46,4 +46,25 @@ test('trips switch between cards and a list, and the choice is remembered', () =
   unmount();
   renderJournal();
   expect(screen.getByRole('button', { name: 'List view' })).toHaveAttribute('aria-pressed', 'true');
+});
+
+test('a slow answer for the previous trip does not replace the trip now open', async () => {
+  const tripDetail = (trip) => ({ ...trip, days: [], places: [], hotels: [], restaurants: [] });
+  mockApi((url) => (url === '/api/travel/trips/2' ? { data: tripDetail(TRIPS[1]) } : undefined));
+  // The first trip answers only when the test says so, after the second one.
+  let answerFirstTrip;
+  const routedFetch = global.fetch;
+  global.fetch = jest.fn((url, options) => (url === '/api/travel/trips/1'
+    ? new Promise((resolve) => { answerFirstTrip = () => resolve(respond(tripDetail(TRIP))); })
+    : routedFetch(url, options)));
+  const props = { trips: TRIPS, restaurants: [], companions: [], onBack: jest.fn(), onChanged: jest.fn(),
+    onDeleted: jest.fn(), onOpenRestaurant: jest.fn(), notify: jest.fn() };
+
+  const { rerender } = render(<TripDetail tripId={1} {...props} />);
+  rerender(<TripDetail tripId={2} {...props} />);
+  expect(await screen.findByRole('heading', { name: 'Goa beaches' })).toBeInTheDocument();
+
+  await act(async () => { answerFirstTrip(); });
+  expect(screen.getByRole('heading', { name: 'Goa beaches' })).toBeInTheDocument();
+  expect(screen.queryByRole('heading', { name: TRIP.name })).toBeNull();
 });

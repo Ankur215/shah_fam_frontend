@@ -21,6 +21,7 @@ import {
   fetchTransactions, flattenCategories, thisMonth,
 } from './expensesApi';
 import './Expenses.css';
+import useConfirm from './useConfirm';
 
 export { EXPENSES_COLOR, EXPENSES_ICON };
 
@@ -41,6 +42,7 @@ const VIEWS = ['list', 'calendar', 'category'];
 export default function Expenses({
   canEdit = true, searchRequest, createRequest = null, canUseExpenses = true, extraTabs = [], activeExtra = null, onExtraTab = () => {},
 }) {
+  const [confirm, confirmDialog] = useConfirm();
   // Always opens on the overview; a search from Search everything can open a list tab.
   const [tab, setTab] = useState('overview');
   const [listView, setListView] = usePersistentState('expenses.listView', 'list', (value) => VIEWS.includes(value));
@@ -66,11 +68,14 @@ export default function Expenses({
   }, [loadCategories, canUseExpenses]);
 
   // A search from "Search everything" opens the tab of the first match.
+  // Only a new search request should open a list; openList and the access
+  // flags are read as they are at that moment.
   useEffect(() => {
     if (!searchRequest || !canUseExpenses) return;
-    const q = searchRequest.query;
-    fetchTransactions({ q, per_page: 1 }).then((data) => data.transactions[0]?.kind).catch(() => null)
-      .then((kind) => openList({ kind: KINDS[kind] ? kind : 'expense', q }));
+    const query = searchRequest.query;
+    // Without the first match, the search still opens on the Expenses tab.
+    fetchTransactions({ q: query, per_page: 1 }).then((page) => page.transactions[0]?.kind).catch(() => null)
+      .then((kind) => openList({ kind: KINDS[kind] ? kind : 'expense', q: query }));
   }, [searchRequest]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Quick Add: open the new-expense form, as the "+ Expense" button does.
@@ -96,7 +101,7 @@ export default function Expenses({
   }
 
   async function remove(item) {
-    if (!window.confirm(`Delete “${item.title}”? This cannot be undone.`)) return;
+    if (!(await confirm({ title: `Delete “${item.title}”?`, message: 'This cannot be undone.', confirmLabel: 'Delete' }))) return;
     try {
       await deleteTransaction(item.id);
       setDetailId(null);
@@ -215,5 +220,6 @@ export default function Expenses({
       title={`Share ${sharing.title}`} onClose={() => setSharing(null)}
       privateText="Only you can see this." notice="Only you can delete or share this transaction." />}
     {toast && <UndoToast key={toast.key} message={toast.message} onUndo={toast.onUndo} onDismiss={() => setToast(null)} />}
+    {confirmDialog}
   </section>;
 }

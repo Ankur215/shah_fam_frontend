@@ -12,15 +12,22 @@ export const STARRED = 'starred';
 export function useRestaurantFolders() {
   const [folders, setFolders] = useState([]);
   const [error, setError] = useState('');
-  const reload = useCallback(async () => {
+  // isCurrent is false once the component using the folders closed.
+  const reload = useCallback(async (isCurrent = () => true) => {
     try {
-      setFolders(await travelApi.restaurantFolders());
+      const nextFolders = await travelApi.restaurantFolders();
+      if (!isCurrent()) return;
+      setFolders(nextFolders);
       setError('');
-    } catch (err) {
-      setError(err.message);
+    } catch (loadError) {
+      if (isCurrent()) setError(loadError.message);
     }
   }, []);
-  useEffect(() => { reload(); }, [reload]);
+  useEffect(() => {
+    let isActive = true;
+    reload(() => isActive);
+    return () => { isActive = false; };
+  }, [reload]);
   return { folders, error, reload };
 }
 

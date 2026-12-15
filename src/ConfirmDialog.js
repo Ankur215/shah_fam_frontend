@@ -1,6 +1,7 @@
 // A yes/no confirmation shown before a destructive action (delete, stop
-// sharing). Used by Medical reports, Travel and Restaurants. If onConfirm
-// throws, its message is shown and the dialog stays open.
+// sharing). Used directly by Medical reports and Travel, and everywhere else
+// through useConfirm. If onConfirm throws, its message is shown and the
+// dialog stays open.
 import { useState } from 'react';
 import FormDialog from './FormDialog';
 import './ConfirmDialog.css';

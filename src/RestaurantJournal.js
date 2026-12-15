@@ -372,15 +372,23 @@ export function RestaurantDetail({
   const [loadError, setLoadError] = useState('');
   const [dialog, setDialog] = useState(null);
 
-  const load = useCallback(async () => {
+  // isCurrent is false once the page closed or moved to another restaurant,
+  // so a late answer does not replace what is on screen.
+  const load = useCallback(async (isCurrent = () => true) => {
     try {
-      setRestaurant(await travelApi.restaurant(restaurantId));
+      const nextRestaurant = await travelApi.restaurant(restaurantId);
+      if (!isCurrent()) return;
+      setRestaurant(nextRestaurant);
       setLoadError('');
     } catch (error) {
-      setLoadError(error.message);
+      if (isCurrent()) setLoadError(error.message);
     }
   }, [restaurantId]);
-  useEffect(() => { load(); }, [load]);
+  useEffect(() => {
+    let isActive = true;
+    load(() => isActive);
+    return () => { isActive = false; };
+  }, [load]);
 
   async function saved(next, message) {
     setDialog(null);

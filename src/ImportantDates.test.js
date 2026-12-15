@@ -1,5 +1,7 @@
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import ImportantDates, { nextDate } from './ImportantDates';
+import ImportantDates from './ImportantDates';
+import { nextDate } from './dates';
+import { answerConfirmation } from './confirmTestHelpers';
 
 const response = (data, status = 200) => ({
   ok: status < 400, status, text: async () => JSON.stringify(data),
@@ -216,7 +218,6 @@ test('does not copy family birthdays and creates, edits, and deletes dates', asy
     }
     return Promise.resolve(response([]));
   });
-  jest.spyOn(window, 'confirm').mockReturnValue(true);
   render(<ImportantDates members={members} canEdit />);
   const dateList = screen.getByRole('region', { name: 'Milestones' });
   expect(await within(dateList).findByText('No milestones yet')).toBeInTheDocument();
@@ -236,9 +237,9 @@ test('does not copy family birthdays and creates, edits, and deletes dates', asy
   fireEvent.click(screen.getByRole('button', { name: 'Save milestone' }));
   expect(await within(dateList).findByText('Reunion')).toBeInTheDocument();
   fireEvent.click(screen.getByRole('button', { name: 'Delete Reunion' }));
+  await answerConfirmation('Delete "Reunion"?', 'Delete');
   await waitFor(() => expect(screen.queryByText('Reunion')).not.toBeInTheDocument());
   expect(global.fetch).toHaveBeenCalledWith('/api/important-dates/2', { method: 'DELETE' });
-  window.confirm.mockRestore();
 });
 
 test.each([false, true])('preserves an existing member link when editing (in Trash: %s)', async (memberArchived) => {

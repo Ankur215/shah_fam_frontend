@@ -13,6 +13,7 @@ import { StatusBadge } from './MedicalReportsList';
 import { ReportDetailsDialog } from './MedicalDialogs';
 import { ActionIconButton, AddIcon, BellIcon, DownloadIcon } from './icons';
 import ReminderListPicker from './ReminderListPicker';
+import useConfirm from './useConfirm';
 
 function DocumentPreview({ document }) {
   const [url, setUrl] = useState(null);
@@ -79,6 +80,7 @@ function ReadingEditor({ reading, onSave, onCancel }) {
 }
 
 function ReadingItem({ reading, trend, isOwner, onUpdate, onDelete }) {
+  const [confirm, confirmDialog] = useConfirm();
   const [isEditing, setIsEditing] = useState(false);
   const [showSource, setShowSource] = useState(false);
   if (isEditing) {
@@ -122,8 +124,12 @@ function ReadingItem({ reading, trend, isOwner, onUpdate, onDelete }) {
       {isOwner && <button type="button" className="med-link-button" aria-label={`Correct ${reading.testName}`}
         onClick={() => setIsEditing(true)}>Correct</button>}
       {isOwner && <ActionIconButton action="delete" label={`Remove ${reading.testName}`}
-        onClick={() => window.confirm(`Remove the ${reading.testName} reading from this report? The file is not changed.`) && onDelete(reading.id)} />}
+        onClick={async () => {
+          if (await confirm({ title: `Remove the ${reading.testName} reading from this report?`,
+            message: 'The file is not changed.', confirmLabel: 'Remove' })) onDelete(reading.id);
+        }} />}
     </div>
+    {confirmDialog}
   </li>;
 }
 
@@ -184,6 +190,7 @@ export default function MedicalReportViewer({
   reportId, categories, familyMembers, canUseReminders, onBack, onChanged, onShare, onTrash, onOpenReadings, onOpenReport,
   events = [],
 }) {
+  const [confirm, confirmDialog] = useConfirm();
   const [report, setReport] = useState(null);
   const [error, setError] = useState('');
   const [mobilePane, setMobilePane] = useState('readings');
@@ -295,13 +302,15 @@ export default function MedicalReportViewer({
         {isOwner && <button type="button" className="secondary-button" aria-pressed={report.isPinned}
           onClick={() => run(() => medicalApi.updateReport(report.id, { isPinned: !report.isPinned }))}>{report.isPinned ? 'Unstar' : 'Star'}</button>}
         {isOwner && report.document && report.sourceType !== 'manual' && <button type="button" className="secondary-button" disabled={isBusy}
-          onClick={() => {
+          onClick={async () => {
             // Reading again replaces what was read from the file before — also
             // confirmed readings, which would otherwise stay beside the new read
             // (the reader may have improved since). Typed-in readings are kept.
             const confirmed = report.readings.filter((item) => item.source === 'extracted' && item.isVerified).length;
-            if (confirmed > 0 && !window.confirm(`Read the file again and replace all ${extractedCount} readings read from it before`
-              + ` — including ${confirmed} you confirmed? Readings you typed in are kept.`)) return;
+            if (confirmed > 0 && !(await confirm({ title: 'Read the file again?',
+              message: `This replaces all ${extractedCount} readings read from it before — including ${confirmed} you confirmed.`
+                + ' Readings you typed in are kept.',
+              confirmLabel: 'Read again' }))) return;
             run(async () => { setReport({ ...report, status: 'processing' }); await medicalApi.processReport(report.id, extractedCount > 0); });
           }}>
           {report.status === 'failed' ? 'Try reading again' : report.status === 'uploaded' ? 'Read results' : 'Read again'}</button>}
@@ -341,8 +350,12 @@ export default function MedicalReportViewer({
           <div className="med-side-heading">
             <h3 id="med-viewer-readings">Readings</h3>
             {isOwner && unverified > 0 && uncertain === 0 && <button type="button" className="primary-button" disabled={isBusy}
-              onClick={() => window.confirm(`Have you compared all ${unverified} readings with the original report? They will be marked as checked.`)
-                && run(() => medicalApi.updateReport(report.id, { status: 'ready' }))}>Confirm all {unverified}</button>}
+              onClick={async () => {
+                if (await confirm({ title: `Have you compared all ${unverified} readings with the original report?`,
+                  message: 'They will be marked as checked.', confirmLabel: 'Mark as checked', danger: false })) {
+                  run(() => medicalApi.updateReport(report.id, { status: 'ready' }));
+                }
+              }}>Confirm all {unverified}</button>}
           </div>
           {unverified > 0 && <p className="med-help">Readings found automatically are unverified until you check them against the report.</p>}
           {isOwner && uncertain > 0 && <p className="med-help med-text-warn">{uncertain} uncertain reading{uncertain === 1 ? '' : 's'} must be
@@ -361,8 +374,14 @@ export default function MedicalReportViewer({
           {isOwner && report.status === 'review_required' && report.readings.length === 0 && <button type="button" className="med-link-button"
             onClick={() => run(() => medicalApi.updateReport(report.id, { status: 'ready' }))}>This report has no readings — mark as reviewed</button>}
           {isOwner && extractedCount > 0 && report.document && <button type="button" className="med-link-button" disabled={isBusy}
-            onClick={() => window.confirm(`Discard all ${extractedCount} readings read from this file — including ones you confirmed or corrected — and read it again? Readings you typed in are kept.`)
-              && run(async () => { setReport({ ...report, status: 'processing' }); await medicalApi.processReport(report.id, true); })}>
+            onClick={async () => {
+              if (!(await confirm({
+                title: `Discard all ${extractedCount} readings read from this file and read it again?`,
+                message: 'This includes ones you confirmed or corrected. Readings you typed in are kept.',
+                confirmLabel: 'Discard and read again',
+              }))) return;
+              run(async () => { setReport({ ...report, status: 'processing' }); await medicalApi.processReport(report.id, true); });
+            }}>
             Readings look wrong? Discard them and read the file again</button>}
           {report.readings.length > 0 && <button type="button" className="med-link-button" onClick={onOpenReadings}>See these tests over time →</button>}
         </section>
@@ -407,5 +426,6 @@ export default function MedicalReportViewer({
         setIsEditingDetails(false);
         await reload();
       }} />}
+    {confirmDialog}
   </section>;
 }

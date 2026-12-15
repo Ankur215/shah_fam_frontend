@@ -1,5 +1,8 @@
-import DocumentsVault from './DocumentsVault';
-import Expenses from './Expenses';
+import { lazy } from 'react';
+
+// Loaded the first time the page is opened (App renders them inside Suspense).
+const DocumentsVault = lazy(() => import('./DocumentsVault'));
+const Expenses = lazy(() => import('./Expenses'));
 
 // Self-contained modules: a page component that needs no props from App.
 // To add one:

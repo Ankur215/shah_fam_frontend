@@ -7,6 +7,7 @@ import { swipe } from './swipeTestHelpers';
 import {
   NOTEBOOK_TEMPLATES, dueSoon, dueToday, newNotebookContent, notebookEditorContent, notebookExportText,
 } from './notebookDocument';
+import { answerConfirmation } from './confirmTestHelpers';
 
 function response(data, status = 200) {
   return { ok: status < 400, status, text: async () => JSON.stringify(data) };
@@ -290,14 +291,14 @@ test('Trash lists deleted notebooks and their reminders, to restore', async () =
 test('Trash names a reminder’s notebook, and warns that a notebook goes with its reminders', async () => {
   mockApi({ trashNotebooks: [momNotebook({ id: 4, title: 'Old notebook' })],
     trashReminders: [notebookReminder({ id: 7, title: 'Old errand' }), notebookReminder({ id: 8, title: 'Lost one', notebook_id: 99 })] });
-  const confirm = jest.spyOn(window, 'confirm').mockReturnValue(false);
   renderNotebooks();
   await screen.findByRole('region', { name: 'Reminders in this notebook' });
   fireEvent.click(notebookTab('Trash'));
   expect(await screen.findByText('Reminder in Mom')).toBeInTheDocument();
   expect(screen.getByText('Reminder in a notebook')).toBeInTheDocument();
   fireEvent.click(screen.getByRole('button', { name: 'Delete Old notebook permanently' }));
-  expect(confirm).toHaveBeenCalledWith('Permanently delete "Old notebook" and its reminders? This cannot be undone.');
+  const question = await answerConfirmation('Permanently delete "Old notebook" and its reminders?', 'Cancel');
+  expect(question).toHaveTextContent('This cannot be undone.');
   expect(calls('DELETE', '/api/notebooks/4')).toEqual([]);
 });
 

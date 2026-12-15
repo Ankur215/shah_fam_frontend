@@ -18,6 +18,7 @@ import {
   sharedReferenceRange,
   trendPoints,
 } from './medicalReadings';
+import useConfirm from './useConfirm';
 
 const DAY = 24 * 3600 * 1000;
 const WINDOWS = [{ id: 1, label: '1 yr' }, { id: 3, label: '3 yrs' }, { id: 5, label: '5 yrs' }, { id: 'all', label: 'All' }];
@@ -54,6 +55,7 @@ function timeTicks(firstTime, lastTime) {
 const CHART = { width: 640, height: 250, left: 52, right: 22, top: 18, bottom: 34 };
 
 export function TrendChart({ series, onOpenReport, events = [], onEditEvent, onDeleteEvent }) {
+  const [confirm, confirmDialog] = useConfirm();
   const all = useMemo(() => trendPoints(series), [series]);
   const spanYears = all.points.length > 1
     ? (all.points[all.points.length - 1].time - all.points[0].time) / (365.25 * DAY) : 0;
@@ -197,10 +199,13 @@ export function TrendChart({ series, onOpenReport, events = [], onEditEvent, onD
           {event.isOwner && onEditEvent && <ActionIconButton action="edit" label={`Edit note: ${event.text}`}
             onClick={() => onEditEvent(event)} />}
           {event.isOwner && onDeleteEvent && <ActionIconButton action="delete" label={`Remove note: ${event.text}`}
-            onClick={() => window.confirm('Remove this note?') && onDeleteEvent(event.id)} />}
+            onClick={async () => {
+              if (await confirm({ title: 'Remove this note?', confirmLabel: 'Remove' })) onDeleteEvent(event.id);
+            }} />}
         </li>)}
       </ol>}
     </figcaption>
+    {confirmDialog}
   </figure>;
 }
 

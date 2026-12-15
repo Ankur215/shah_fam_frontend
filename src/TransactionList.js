@@ -22,6 +22,10 @@ import {
 } from './expensesApi';
 
 const PAGE_SIZE = 50;
+// A CSV export asks for at most 50 pages of 200 (10,000 rows), so one click
+// cannot load an unbounded amount into the browser.
+const EXPORT_PAGE_SIZE = 200;
+const EXPORT_MAX_PAGES = 50;
 // The badge for each kind, as on the Expenses tabs.
 const KIND_BADGES = {
   income: { glyph: '＋', color: 'blue' },
@@ -63,10 +67,13 @@ export default function TransactionList({
   const [error, setError] = useState('');
   const [attempt, setAttempt] = useState(0);
   const [exporting, setExporting] = useState(false);
+  const [exportNotice, setExportNotice] = useState('');
   const meta = KINDS[kind];
   const plural = meta.plural.toLowerCase();
 
   useEffect(() => setSearch(filters.q || ''), [filters.q]);
+  // Pass the typed search up only when it changes; listing filters too would
+  // send it back up every time the parent changes another filter.
   useEffect(() => {
     if ((filters.q || '') !== query) onFiltersChange({ ...filters, q: query });
   }, [query]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -85,13 +92,15 @@ export default function TransactionList({
     let current = true;
     setLoading(true);
     setError('');
-    fetchTransactions({ ...params, page }).then((data) => {
+    fetchTransactions({ ...params, page }).then((transactionPage) => {
       if (!current) return;
       setResult((previous) => (page > 1 && previous
-        ? { ...data, transactions: [...previous.transactions, ...data.transactions] } : data));
+        ? { ...transactionPage, transactions: [...previous.transactions, ...transactionPage.transactions] }
+        : transactionPage));
     }).catch((loadError) => { if (current) setError(`Could not load transactions. ${loadError.message}`); })
       .finally(() => { if (current) setLoading(false); });
     return () => { current = false; };
+    // params is rebuilt every render; key is its JSON, so it reloads only when a filter really changes.
   }, [key, page, refreshKey, attempt]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const set = (name, value) => onFiltersChange({ ...filters, [name]: value,
@@ -111,12 +120,19 @@ export default function TransactionList({
 
   async function exportCsv() {
     setExporting(true);
+    setExportNotice('');
     try {
       const rows = [];
-      for (let next = 1; next <= 50; next += 1) {
-        const data = await fetchTransactions({ ...dated, kind, sort, per_page: 200, page: next });
-        rows.push(...data.transactions);
-        if (rows.length >= data.total || !data.transactions.length) break;
+      let matchCount = 0;
+      for (let pageNumber = 1; pageNumber <= EXPORT_MAX_PAGES; pageNumber += 1) {
+        const exportPage = await fetchTransactions({ ...dated, kind, sort, per_page: EXPORT_PAGE_SIZE, page: pageNumber });
+        rows.push(...exportPage.transactions);
+        matchCount = exportPage.total;
+        if (rows.length >= exportPage.total || !exportPage.transactions.length) break;
+      }
+      if (rows.length < matchCount) {
+        setExportNotice(`Exported the first ${rows.length.toLocaleString()} of ${matchCount.toLocaleString()} ${plural}. `
+          + 'Choose a shorter period or add filters to export the rest.');
       }
       downloadCsv(`${plural}-${localDateString()}.csv`,
         ['Date', 'Type', 'Title', 'Amount', 'Currency', 'Category', 'Subcategory', 'Paid / received by', 'Belongs to',
@@ -229,6 +245,7 @@ export default function TransactionList({
     </ul>}
     </div>
 
+    {exportNotice && <p className="tx-help" role="status">{exportNotice}</p>}
     {error && <div className="error-message" role="alert"><span>{error}</span>
       <button type="button" className="retry-button" onClick={() => setAttempt((value) => value + 1)}>Reload</button></div>}
 

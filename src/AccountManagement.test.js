@@ -1,5 +1,6 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import AccountManagement from './AccountManagement';
+import { answerConfirmation } from './confirmTestHelpers';
 
 function apiResponse(data, status = 200) {
   return {
@@ -460,8 +461,6 @@ test('lets an admin become a super admin with a copied family workspace', async 
       user: updatedUser,
       workspace: { id: 3, name: 'Family (copy)' },
     }));
-  jest.spyOn(window, 'confirm').mockReturnValue(true);
-
   render(
     <AccountManagement
       authUser={{ id: 7, email: 'admin@example.com', role: 'admin' }}
@@ -471,11 +470,12 @@ test('lets an admin become a super admin with a copied family workspace', async 
   await screen.findByText('admin@example.com');
   const accounts = screen.getByRole('region', { name: 'Existing accounts' });
   fireEvent.click(within(accounts).getByRole('button', { name: 'Become a super admin' }));
+  const question = await answerConfirmation('Become a super admin?', 'Become a super admin');
+  expect(question).toHaveTextContent(
+    'Your family workspace will be copied into a separate tree, and the original workspace will remain unchanged.'
+  );
 
   await waitFor(() => expect(onUserUpdated).toHaveBeenCalledWith(updatedUser));
-  expect(window.confirm).toHaveBeenCalledWith(
-    'Become a super admin? Your family workspace will be copied into a separate tree, and the original workspace will remain unchanged.'
-  );
   expect(global.fetch).toHaveBeenLastCalledWith(
     '/api/super-admin/users/7/promote',
     { method: 'POST' }
@@ -561,19 +561,29 @@ test('lets an administrator delete a normal user account after confirmation', as
     ]))
     .mockResolvedValueOnce(apiResponse([]))
     .mockResolvedValueOnce(apiResponse({ message: 'Normal user account deleted.' }));
-  jest.spyOn(window, 'confirm').mockReturnValue(true);
-
   render(<AccountManagement />);
   const accountRow = await screen.findByText('family@example.com');
   fireEvent.click(
     within(accountRow.closest('li')).getByRole('button', { name: 'Delete family@example.com' })
   );
+  const question = await answerConfirmation('Delete the normal user account for family@example.com?', 'Delete account');
+  expect(question).toHaveTextContent('It will be deactivated and retained.');
 
   expect(await screen.findByText('No accounts found.')).toBeInTheDocument();
-  expect(window.confirm).toHaveBeenCalledWith(
-    'Delete the normal user account for family@example.com? It will be deactivated and retained.'
-  );
   expect(global.fetch).toHaveBeenLastCalledWith('/api/auth/users/2', {
     method: 'DELETE',
   });
+});
+
+test('accounts still show when the family member list cannot load', async () => {
+  global.fetch = jest.fn((url) => Promise.resolve(url.endsWith('/api/auth/family-members')
+    ? apiResponse({ error: 'Family members are unavailable.' }, 503)
+    : apiResponse([{ id: 2, email: 'member@example.com', role: 'user' }])));
+
+  render(<AccountManagement authUser={{ id: 1, role: 'admin', workspaceId: 1, currentWorkspaceId: 1 }} />);
+
+  expect(await screen.findByText('Family members are unavailable.')).toBeInTheDocument();
+  expect(screen.getByText('member@example.com')).toBeInTheDocument();
+  // An administrator does not manage workspaces, so that list is not requested.
+  expect(global.fetch.mock.calls.map(([url]) => url)).not.toContain('/api/super-admin/workspaces');
 });

@@ -1,5 +1,6 @@
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import MedicalReports from './MedicalReports';
+import { answerConfirmation } from './confirmTestHelpers';
 
 function respond(data, status = 200) {
   return Promise.resolve({
@@ -360,11 +361,12 @@ test('visit summary lists recent results by panel', async () => {
 test('reports titled from their file name can be renamed from their results', async () => {
   const fileNamed = { ...REPORT, title: 'cbc' };
   const calls = mockApi({ '/api/medical/reports': (url) => (url.includes('trash=true') ? [] : [fileNamed, OLDER]) });
-  window.confirm = jest.fn(() => true);
   render(<MedicalReports />);
   await screen.findByRole('list', { name: 'Summary' });
   fireEvent.click(screen.getByRole('button', { name: 'Reports' }));
   fireEvent.click(screen.getByRole('button', { name: 'Tidy titles & categories' }));
+  const question = await answerConfirmation('Rename and categorize from the results read in each report?', 'Tidy reports');
+  expect(question).toHaveTextContent('“cbc” → “Blood count (CBC), Thyroid · Mar 12, 2024”');
   await waitFor(() => expect(calls.some((call) => call.url.endsWith('/api/medical/reports/10') && call.method === 'PUT')).toBe(true));
   const put = calls.find((call) => call.url.endsWith('/api/medical/reports/10') && call.method === 'PUT');
   expect(JSON.parse(put.body)).toEqual({ title: 'Blood count (CBC), Thyroid · Mar 12, 2024' });
@@ -372,7 +374,6 @@ test('reports titled from their file name can be renamed from their results', as
 
 test('reading a file again replaces confirmed readings only after asking', async () => {
   const calls = mockApi({ '/api/medical/reports/10/process': { ...REPORT, status: 'review_required' } });
-  window.confirm = jest.fn(() => false);
   render(<MedicalReports />);
   await screen.findByRole('list', { name: 'Summary' });
   fireEvent.click(screen.getByRole('button', { name: 'Reports' }));
@@ -381,11 +382,12 @@ test('reading a file again replaces confirmed readings only after asking', async
   const processCalls = () => calls.filter((call) => call.url.includes('/process'));
 
   fireEvent.click(screen.getByRole('button', { name: 'Read again' }));
-  expect(window.confirm).toHaveBeenCalledWith(expect.stringMatching(/replace all 2 readings .* including 1 you confirmed/));
+  const question = await answerConfirmation('Read the file again?', 'Cancel');
+  expect(question).toHaveTextContent(/replaces all 2 readings .* including 1 you confirmed/);
   expect(processCalls()).toHaveLength(0);
 
-  window.confirm = jest.fn(() => true);
   fireEvent.click(screen.getByRole('button', { name: 'Read again' }));
+  await answerConfirmation('Read the file again?', 'Read again');
   await waitFor(() => expect(processCalls()).toHaveLength(1));
   expect(processCalls()[0].url).toMatch(/\/reports\/10\/process\?replace=1$/);
 });

@@ -9,6 +9,12 @@ export function notesAndRemindersOn() {
 
 const SWITCHED_TABS = ['Notes', 'Reminders'];
 
+// The Daily Planner's tabs, in order. They live here rather than in
+// NotesReminders.js so the app shell can name them without loading that page.
+// The Notebook tab is its own module (Notebook.js); the planner only shows it.
+export const MAIN_VIEWS = ['Notebook', 'Notes', 'Reminders', 'Habits'];
+export const FIRST_MAIN_VIEW = MAIN_VIEWS[0];
+
 // What the Daily Planner is for, as Your access describes it.
 export function plannerDescription() {
   return notesAndRemindersOn()

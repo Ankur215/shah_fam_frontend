@@ -1,6 +1,7 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import Subscriptions, { monthlyAmounts, nextRenewal } from './Subscriptions';
 import { localDateString } from './dates';
+import { answerConfirmation } from './confirmTestHelpers';
 
 const response = (data, status = 200) => ({
   ok: status < 400, status, text: async () => JSON.stringify(data),
@@ -73,7 +74,6 @@ test('adds, edits, shares and deletes subscriptions', async () => {
     if (options.method === 'DELETE') return Promise.resolve(response({ id: 2 }));
     return Promise.resolve(response([NETFLIX, CLOUD]));
   });
-  jest.spyOn(window, 'confirm').mockReturnValue(true);
   render(<Subscriptions />);
   const list = screen.getByRole('region', { name: 'Subscriptions' });
   await within(list).findByText('Netflix');
@@ -101,6 +101,7 @@ test('adds, edits, shares and deletes subscriptions', async () => {
   expect(await within(list).findByText('Netflix Family')).toBeInTheDocument();
 
   fireEvent.click(screen.getByRole('button', { name: 'Delete Cloud storage' }));
+  await answerConfirmation('Delete "Cloud storage"?', 'Delete');
   await waitFor(() => expect(within(list).queryByText('Cloud storage')).toBeNull());
   expect(global.fetch).toHaveBeenCalledWith('/api/subscriptions/2', { method: 'DELETE' });
 

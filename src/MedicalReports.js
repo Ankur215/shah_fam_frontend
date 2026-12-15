@@ -152,8 +152,7 @@ const MedicalReports = forwardRef(function MedicalReports({ canUseReminders = fa
     setShowTrash(false);
     setOpenReportId(null);
     setShowSummary(false);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [searchRequest]);
+  }, [searchRequest, setProfileKey, setTab]);
   const [showTrash, setShowTrash] = useState(false);
   const [categoryFilter, setCategoryFilter] = useState('');
   const [dialog, setDialog] = useState(null);

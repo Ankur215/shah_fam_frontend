@@ -1,5 +1,6 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import HouseholdContacts, { dialable } from './HouseholdContacts';
+import { answerConfirmation } from './confirmTestHelpers';
 
 const response = (data, status = 200) => ({
   ok: status < 400, status, text: async () => JSON.stringify(data),
@@ -55,7 +56,6 @@ test('adds, edits, reorders and deletes contacts', async () => {
     if (options.method === 'DELETE') return Promise.resolve(response({ id: 2 }));
     return Promise.resolve(response([DOCTOR, PLUMBER]));
   });
-  jest.spyOn(window, 'confirm').mockReturnValue(true);
   render(<HouseholdContacts />);
   const list = screen.getByRole('region', { name: 'Go-to Contacts' });
   await within(list).findByText('Sunil');
@@ -84,6 +84,7 @@ test('adds, edits, reorders and deletes contacts', async () => {
   expect(await within(list).findByText('Sunil Kumar')).toBeInTheDocument();
 
   fireEvent.click(screen.getByRole('button', { name: 'Delete Dr. Mehta' }));
+  await answerConfirmation('Delete "Dr. Mehta"?', 'Delete');
   await waitFor(() => expect(within(list).queryByText('Dr. Mehta')).toBeNull());
   expect(global.fetch).toHaveBeenCalledWith('/api/household-contacts/2', { method: 'DELETE' });
 });

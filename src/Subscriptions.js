@@ -11,10 +11,11 @@ import { ActionIconButton, AddIcon, BadgeGlyph } from './icons';
 import { CurrencyField, formatMoney, formatTotals, lastUsedCurrency, rememberCurrency } from './money';
 import EmptyState from './EmptyState';
 import ShareDialog from './Sharing';
+import useConfirm from './useConfirm';
+import { SUBSCRIPTIONS_TAB } from './sections';
 
 const endpoint = `${API_URL}/api/subscriptions`;
 
-export const SUBSCRIPTIONS_TAB = { label: 'Subscriptions', icon: '↻', color: 'slate' };
 
 export const SUBSCRIPTION_CATEGORIES = [
   'Streaming', 'Music', 'Cloud storage', 'Software', 'News', 'Fitness', 'Gaming', 'Shopping',
@@ -87,6 +88,7 @@ function CategoryField({ initial }) {
 }
 
 export default function Subscriptions({ canEdit = true, searchRequest }) {
+  const [confirm, confirmDialog] = useConfirm();
   const [items, setItems] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -148,7 +150,7 @@ export default function Subscriptions({ canEdit = true, searchRequest }) {
   }
 
   async function remove(item) {
-    if (!window.confirm(`Delete "${item.name}"?`)) return;
+    if (!(await confirm({ title: `Delete "${item.name}"?`, confirmLabel: 'Delete' }))) return;
     setBusy(true);
     setError('');
     try {
@@ -271,5 +273,6 @@ export default function Subscriptions({ canEdit = true, searchRequest }) {
     {sharing && <ShareDialog module="subscription" itemType="item" item={sharing}
       title={`Share ${sharing.name}`} onClose={() => setSharing(null)}
       privateText="Only you can see this." notice="Only you can delete or share this subscription." />}
+    {confirmDialog}
   </section>;
 }

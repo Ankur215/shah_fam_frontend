@@ -7,11 +7,13 @@ import FormDialog from './FormDialog';
 import { apiJson, apiJsonMutation } from './api';
 import { CATEGORIES_URL, KINDS, KIND_ORDER } from './expensesApi';
 import { CurrencyField, formatMoney, lastUsedCurrency } from './money';
+import useConfirm from './useConfirm';
 
 // Budgets are set on top-level expense categories (subcategories count towards their parent's).
 const canBudget = (row, kind) => kind === 'expense' && !row.parentId;
 
 export default function CategoryManager({ categories, onChanged, notify }) {
+  const [confirm, confirmDialog] = useConfirm();
   const [kind, setKind] = useState('expense');
   const [editing, setEditing] = useState(null);
   const [deleting, setDeleting] = useState(null);
@@ -91,8 +93,11 @@ export default function CategoryManager({ categories, onChanged, notify }) {
             row.isActive ? `“${row.name}” is no longer offered for new transactions.` : `“${row.name}” is active again.`)}>
           {row.isActive ? 'Deactivate' : 'Activate'}</button>
         <button type="button" className="link-button exp-danger" disabled={busy}
-          onClick={() => (row.transactionCount ? setDeleting(row)
-            : window.confirm(`Delete “${row.name}”${row.subcategories?.length ? ' and its subcategories' : ''}?`) && remove(row))}>
+          onClick={async () => {
+            if (row.transactionCount) setDeleting(row);
+            else if (await confirm({ title: `Delete “${row.name}”${row.subcategories?.length ? ' and its subcategories' : ''}?`,
+              confirmLabel: 'Delete' })) remove(row);
+          }}>
           Delete</button>
       </span>
     </div>;
@@ -159,5 +164,6 @@ export default function CategoryManager({ categories, onChanged, notify }) {
         </div>
       </form>
     </FormDialog>}
+    {confirmDialog}
   </section>;
 }

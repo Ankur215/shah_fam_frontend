@@ -39,14 +39,12 @@ import {
   ActionIconButton, AddIcon, CalendarIcon, ListIcon, PlaneIcon, StarIcon, TabIcon, TrashIcon, TrendIcon,
 } from './icons';
 import { REMINDERS_ICON_COLOR } from './sections';
-import { notesAndRemindersOn, plannerTabOn } from './plannerTabs';
+import { FIRST_MAIN_VIEW, MAIN_VIEWS, notesAndRemindersOn, plannerTabOn } from './plannerTabs';
+import useConfirm from './useConfirm';
 
 // Unlocked notes lock again after this long without being opened or edited.
 const NOTE_AUTO_LOCK_MS = 10 * 60000;
 
-// The Notebook tab is its own module (Notebook.js); this page only shows it.
-const MAIN_VIEWS = ['Notebook', 'Notes', 'Reminders', 'Habits'];
-export const FIRST_MAIN_VIEW = MAIN_VIEWS[0];
 
 // One-line definition shown under the tabs so the three sections are easy to tell apart.
 const MAIN_VIEW_DESCRIPTIONS = {
@@ -107,6 +105,7 @@ function matchesSearch(values, search) {
 const NotesReminders = forwardRef(function NotesReminders({
   startOnFirstTab = false, startView = null, onMainViewChange, searchRequest = null, createRequest = null,
 }, ref) {
+  const [confirm, confirmDialog] = useConfirm();
   const [view, setView] = usePersistentState('notes.view', startView === 'Habits' ? SUB_VIEWS.Habits[0] : openableView(startView || 'Notes'),
     (value) => (MAIN_VIEWS.includes(value) || Object.values(SUB_VIEWS).some((views) => views.includes(value)))
       && plannerTabOn(mainViewOf(value)),
@@ -199,24 +198,27 @@ const NotesReminders = forwardRef(function NotesReminders({
     return () => clearInterval(timer);
   }, []);
 
-  // Unlocked notes lock again after a while without use.
+  // Unlocked notes lock again after a while without use. Only the minute
+  // tick should trigger the check; lockNotes is rebuilt on every render.
   useEffect(() => {
     if (unlockedNotes.current.size && now - lastLockActivity.current > NOTE_AUTO_LOCK_MS) lockNotes();
   }, [now]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  // The counts on the Habits and Notebook tabs are extra: without them the
+  // tabs still work, so a failure is only logged.
   useEffect(() => {
     let active = true;
+    const logBadgeError = (error) => console.error('Could not load a tab count.', error);
     apiJson(HABITS_ENDPOINT).then((habits) => {
       if (active && Array.isArray(habits)) setBadgeHabits(habits);
-    }).catch(() => {});
-    // The count on the Notebook tab is extra: without it the tab still works.
-    loadNotebookReminders().then((items) => {
-      if (active && Array.isArray(items)) setBadgeNotebookReminders(items);
-    }).catch(() => {});
+    }).catch(logBadgeError);
+    loadNotebookReminders().then((reminders) => {
+      if (active && Array.isArray(reminders)) setBadgeNotebookReminders(reminders);
+    }).catch(logBadgeError);
     // Vacation days excuse every habit, so they do not count as left to do.
     apiJson(HABIT_VACATIONS_ENDPOINT).then((vacations) => {
       if (active && Array.isArray(vacations)) setBadgeVacations(vacations);
-    }).catch(() => {});
+    }).catch(logBadgeError);
     return () => { active = false; };
   }, []);
 
@@ -614,9 +616,10 @@ const NotesReminders = forwardRef(function NotesReminders({
     return mutate(`${endpoint}/${item.id}/restore`, { method: 'POST' }, 'Could not restore item');
   }
 
-  function permanentlyDelete(type, item) {
+  async function permanentlyDelete(type, item) {
     const contents = type === 'list' ? ' and all its items' : '';
-    if (!window.confirm(`Permanently delete "${item.title}"${contents}? This cannot be undone.`)) return;
+    if (!(await confirm({ title: `Permanently delete "${item.title}"${contents}?`, message: 'This cannot be undone.',
+      confirmLabel: 'Delete forever' }))) return;
     const endpoint = type === 'note' ? NOTES_ENDPOINT : type === 'list' ? REMINDER_LISTS_ENDPOINT : REMINDERS_ENDPOINT;
     mutate(`${endpoint}/${item.id}?permanent=true`, { method: 'DELETE' }, 'Could not permanently delete item');
   }
@@ -1028,6 +1031,7 @@ const NotesReminders = forwardRef(function NotesReminders({
       title={`Share ${noteShare.title}`} onClose={() => { setNoteShare(null); refreshAfterChange(); }} />}
     {listEditor && <ReminderListEditor list={listEditor} busy={busy} error={error} onSave={saveReminderList} onClose={() => setListEditor(null)} />}
     {undo && <UndoToast key={undo.id} message={undo.message} onUndo={undo.action} onDismiss={() => setUndo(null)} />}
+    {confirmDialog}
   </div>;
 });
 

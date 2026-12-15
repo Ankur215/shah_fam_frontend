@@ -4,6 +4,7 @@ import NotesReminders from './NotesReminders';
 import { localDateString } from './dates';
 import { addDays, formatHabitDay } from './habits';
 import { swipe } from './swipeTestHelpers';
+import { answerConfirmation } from './confirmTestHelpers';
 
 function response(data, status = 200) {
   return { ok: status < 400, status, text: async () => JSON.stringify(data) };
@@ -388,7 +389,6 @@ test('renames and deletes your own habit lists', async () => {
     }
     return Promise.resolve(response(url === '/api/habits' ? habits : url === '/api/habit-lists' ? lists : []));
   });
-  const confirm = jest.spyOn(window, 'confirm').mockReturnValue(true);
   render(<HabitTracker view="All Habits" />);
   fireEvent.click(await screen.findByRole('button', { name: /^Health 1 habit/ }));
   const detail = within(screen.getByLabelText('Habit list detail'));
@@ -401,10 +401,10 @@ test('renames and deletes your own habit lists', async () => {
   expect(await screen.findByRole('button', { name: /^Fitness 1 habit/ })).toHaveAttribute('aria-current', 'true');
 
   fireEvent.click(within(screen.getByLabelText('Habit list detail')).getByRole('button', { name: 'Delete list Fitness' }));
-  expect(confirm).toHaveBeenCalledWith('Delete the list “Fitness”? Its habits move to Personal.');
+  const question = await answerConfirmation('Delete the list “Fitness”?', 'Delete list');
+  expect(question).toHaveTextContent('Its habits move to Personal.');
   expect(await screen.findByRole('button', { name: /^Personal 1 habit/ })).toHaveAttribute('aria-current', 'true');
   expect(screen.queryByRole('button', { name: /^Fitness/ })).not.toBeInTheDocument();
-  confirm.mockRestore();
 });
 
 test('Personal and lists shared with you cannot be renamed or deleted', async () => {

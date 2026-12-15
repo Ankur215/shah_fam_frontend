@@ -313,20 +313,6 @@
   text-align: center;
 }
 
-.charity-empty-state h3 {
-  margin: 3px 0 5px;
-  color: var(--family-text);
-  font-family: Georgia, 'Times New Roman', serif;
-  font-size: 16px;
-  font-weight: 500;
-}
-
-.charity-empty-state p {
-  margin: 0;
-  color: #66706a;
-  font-size: 12px;
-}
-
 @media (max-width: 1000px) {
   .charity-layout {
     grid-template-columns: 1fr;
@@ -354,6 +340,3 @@
     font-size: 12px;
   }
 }
-
-/* Icon badges (see .icon-badge in index.css). */
-.charity-empty-icon { --icon-badge-size: 40px; margin-bottom: 6px; }

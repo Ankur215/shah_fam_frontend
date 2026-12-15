@@ -465,26 +465,6 @@
   text-align: center;
 }
 
-.gift-empty-icon {
-  margin-bottom: 6px;
-  color: #d3b27e;
-  font-size: 22px;
-}
-
-.gift-empty-state h3 {
-  margin: 3px 0 5px;
-  color: var(--family-text);
-  font-family: Georgia, 'Times New Roman', serif;
-  font-size: 16px;
-  font-weight: 500;
-}
-
-.gift-empty-state p {
-  margin: 0;
-  color: #66706a;
-  font-size: 12px;
-}
-
 @media (max-width: 1000px) {
   .gift-layout {
     grid-template-columns: 1fr;
@@ -513,5 +493,3 @@
   }
 }
 
-/* Icon badge sizes (see .icon-badge in index.css). */
-.gift-empty-icon { --icon-badge-size: 40px; }

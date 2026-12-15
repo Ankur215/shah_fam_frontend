@@ -1,11 +1,12 @@
 import { forwardRef, useCallback, useEffect, useImperativeHandle, useState } from 'react';
 import './AccountManagement.css';
-import { API_URL, apiFetch, readApiResponse } from './api';
+import { API_URL, apiJson, apiJsonMutation } from './api';
 import FAMILY_THEMES from './familyThemes';
 import FormDialog from './FormDialog';
 import { ActionIconButton, AddIcon, SettingsIcon, TabIcon } from './icons';
 import EmptyState from './EmptyState';
 import { ACCOUNTS_ICON_COLOR, SECTIONS } from './sections';
+import useConfirm from './useConfirm';
 
 const ACCESS_MODULES = {
   family: 'Family members and family tree',
@@ -78,11 +79,18 @@ function FamilyMemberAccessFieldset({ familyMembers, selectedIds, onChange }) {
   );
 }
 
+// The value of a Promise.allSettled result, or its error thrown.
+function settledValue(result) {
+  if (result.status === 'rejected') throw result.reason;
+  return result.value;
+}
+
 const AccountManagement = forwardRef(function AccountManagement({
   authUser = { role: 'admin' },
   onUserUpdated = () => {},
   onThemePreview = noThemePreview,
 }, ref) {
+  const [confirm, confirmDialog] = useConfirm();
   const isSuperAdmin = authUser.role === 'super_admin';
   const isPrimaryWorkspace = Boolean(authUser.workspaceId)
     && Number(authUser.workspaceId) === Number(authUser.currentWorkspaceId);
@@ -119,29 +127,32 @@ const AccountManagement = forwardRef(function AccountManagement({
     openFirstTab: () => setAccountSection('accounts'),
   }), []);
 
-  const loadUsers = useCallback(async () => {
+  // isCurrent is false once the page closed, so a late answer is ignored.
+  const loadUsers = useCallback(async (isCurrent = () => true) => {
     setIsLoading(true);
     setError('');
     try {
-      const response = await apiFetch(`${API_URL}/api/auth/users`);
-      const data = await readApiResponse(response);
-      if (!Array.isArray(data)) {
+      // The three lists load together. They are applied in order and the first
+      // failure stops there, so the accounts still show if a later list fails.
+      const [usersResult, workspacesResult, familyMembersResult] = await Promise.allSettled([
+        apiJson(`${API_URL}/api/auth/users`),
+        isSuperAdmin ? apiJson(`${API_URL}/api/super-admin/workspaces`) : null,
+        apiJson(`${API_URL}/api/auth/family-members`),
+      ]);
+      if (!isCurrent()) return;
+      const userRows = settledValue(usersResult);
+      if (!Array.isArray(userRows)) {
         throw new Error('The server returned an invalid account list.');
       }
-      setUsers(data);
-      if (isSuperAdmin) {
-        const workspaceResponse = await apiFetch(`${API_URL}/api/super-admin/workspaces`);
-        const workspaceData = await readApiResponse(workspaceResponse);
-        setWorkspaces(workspaceData);
-      }
-      const familyMembersResponse = await apiFetch(`${API_URL}/api/auth/family-members`);
-      const familyMemberData = await readApiResponse(familyMembersResponse);
-      if (!Array.isArray(familyMemberData)) {
+      setUsers(userRows);
+      if (isSuperAdmin) setWorkspaces(settledValue(workspacesResult));
+      const familyMemberRows = settledValue(familyMembersResult);
+      if (!Array.isArray(familyMemberRows)) {
         throw new Error('The server returned an invalid family member list.');
       }
-      setFamilyMembers(familyMemberData);
+      setFamilyMembers(familyMemberRows);
       setFamilyMemberIds(
-        familyMemberData
+        familyMemberRows
           .filter((member) =>
             !isSuperAdmin
             || Number(member.workspaceId) === Number(authUser.currentWorkspaceId)
@@ -149,14 +160,16 @@ const AccountManagement = forwardRef(function AccountManagement({
           .map((member) => member.id)
       );
     } catch (loadError) {
-      setError(loadError.message || 'Could not load user accounts.');
+      if (isCurrent()) setError(loadError.message || 'Could not load user accounts.');
     } finally {
-      setIsLoading(false);
+      if (isCurrent()) setIsLoading(false);
     }
   }, [authUser.currentWorkspaceId, isSuperAdmin]);
 
   useEffect(() => {
-    loadUsers();
+    let isActive = true;
+    loadUsers(() => isActive);
+    return () => { isActive = false; };
   }, [loadUsers]);
 
   useEffect(() => {
@@ -187,18 +200,13 @@ const AccountManagement = forwardRef(function AccountManagement({
     setError('');
     setNotice('');
     try {
-      const response = await apiFetch(`${API_URL}/api/auth/users`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          email,
-          password,
-          role: accountRole,
-          accessPages,
-          familyMemberIds,
-        }),
+      const user = await apiJsonMutation(`${API_URL}/api/auth/users`, 'POST', {
+        email,
+        password,
+        role: accountRole,
+        accessPages,
+        familyMemberIds,
       });
-      const user = await readApiResponse(response);
       setUsers((currentUsers) =>
         [...currentUsers, user].sort((first, second) =>
           first.email.localeCompare(second.email)
@@ -216,8 +224,7 @@ const AccountManagement = forwardRef(function AccountManagement({
           .map((member) => member.id)
       );
       if (user.role === 'admin') {
-        const response = await apiFetch(`${API_URL}/api/super-admin/workspaces`);
-        setWorkspaces(await readApiResponse(response));
+        setWorkspaces(await apiJson(`${API_URL}/api/super-admin/workspaces`));
       }
       setNotice(
         `${user.role === 'admin' ? 'Admin' : 'Normal user'} account created for ${user.email}. Share the temporary password securely.`
@@ -236,15 +243,11 @@ const AccountManagement = forwardRef(function AccountManagement({
     setAppearanceError('');
     setAppearanceNotice('');
     try {
-      const response = await apiFetch(
+      const workspace = await apiJsonMutation(
         `${API_URL}/api/super-admin/workspaces/${authUser.workspaceId}`,
-        {
-          method: 'PUT',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ familyName, theme: familyTheme }),
-        }
+        'PUT',
+        { familyName, theme: familyTheme },
       );
-      const workspace = await readApiResponse(response);
       setFamilyName(workspace.familyName);
       setFamilyTheme(workspace.theme);
       setWorkspaces((current) =>
@@ -314,12 +317,7 @@ const AccountManagement = forwardRef(function AccountManagement({
     if (editPassword) updatedAccount.password = editPassword;
 
     try {
-      const response = await apiFetch(`${API_URL}/api/auth/users/${user.id}`, {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(updatedAccount),
-      });
-      const updatedUser = await readApiResponse(response);
+      const updatedUser = await apiJsonMutation(`${API_URL}/api/auth/users/${user.id}`, 'PUT', updatedAccount);
       setUsers((currentUsers) =>
         currentUsers
           .map((currentUser) =>
@@ -342,21 +340,18 @@ const AccountManagement = forwardRef(function AccountManagement({
       : user.role === 'super_admin'
         ? 'super admin'
         : 'admin';
-    if (
-      !window.confirm(
-        `Delete the ${accountType} account for ${user.email}? It will be deactivated and retained.`
-      )
-    ) {
+    if (!(await confirm({
+      title: `Delete the ${accountType} account for ${user.email}?`,
+      message: 'It will be deactivated and retained.',
+      confirmLabel: 'Delete account',
+    }))) {
       return;
     }
     setDeletingUserId(user.id);
     setError('');
     setNotice('');
     try {
-      const response = await apiFetch(`${API_URL}/api/auth/users/${user.id}`, {
-        method: 'DELETE',
-      });
-      await readApiResponse(response);
+      await apiJson(`${API_URL}/api/auth/users/${user.id}`, { method: 'DELETE' });
       setUsers((currentUsers) =>
         currentUsers.filter((currentUser) => currentUser.id !== user.id)
       );
@@ -370,19 +365,18 @@ const AccountManagement = forwardRef(function AccountManagement({
   }
 
   async function handleSelfPromotion() {
-    if (!window.confirm(
-      'Become a super admin? Your family workspace will be copied into a separate tree, and the original workspace will remain unchanged.'
-    )) return;
+    if (!(await confirm({
+      title: 'Become a super admin?',
+      message: 'Your family workspace will be copied into a separate tree, and the original workspace will remain unchanged.',
+      confirmLabel: 'Become a super admin',
+      danger: false,
+    }))) return;
     setIsPromoting(true);
     setError('');
     setNotice('');
     try {
-      const response = await apiFetch(
-        `${API_URL}/api/super-admin/users/${authUser.id}/promote`,
-        { method: 'POST' }
-      );
-      const result = await readApiResponse(response);
-      onUserUpdated(result.user);
+      const promotion = await apiJson(`${API_URL}/api/super-admin/users/${authUser.id}/promote`, { method: 'POST' });
+      onUserUpdated(promotion.user);
       setNotice('You are now a super admin. Your family tree is an independent copy.');
     } catch (promoteError) {
       setError(promoteError.message || 'Could not promote your account.');
@@ -767,6 +761,7 @@ const AccountManagement = forwardRef(function AccountManagement({
         </div>
         </section>
       )}
+      {confirmDialog}
     </section>
   );
 });

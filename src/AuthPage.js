@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import './AuthPage.css';
-import { API_URL, apiFetch, readApiResponse } from './api';
+import { API_URL, apiJsonMutation } from './api';
 
 function AuthPage({ onAuthenticated, initialError = '' }) {
   const [resetToken, setResetToken] = useState(() => (
@@ -38,25 +38,19 @@ function AuthPage({ onAuthenticated, initialError = '' }) {
           : isResetPassword
             ? 'reset-password'
             : 'login';
-      const response = await apiFetch(
+      const authResult = await apiJsonMutation(
         `${API_URL}/api/auth/${endpoint}`,
-        {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(
-            isAdminSignup
-            ? { email, password, firstName: firstName.trim(), lastName: lastName.trim() }
-              : isForgotPassword
-                ? { email }
-                : isResetPassword
-                  ? { token: resetToken, password }
-                  : { email, password }
-          ),
-        }
+        'POST',
+        isAdminSignup
+          ? { email, password, firstName: firstName.trim(), lastName: lastName.trim() }
+          : isForgotPassword
+            ? { email }
+            : isResetPassword
+              ? { token: resetToken, password }
+              : { email, password },
       );
-      const data = await readApiResponse(response);
       if (isForgotPassword) {
-        setNotice(data.message);
+        setNotice(authResult.message);
         return;
       }
       if (isResetPassword) {
@@ -65,13 +59,13 @@ function AuthPage({ onAuthenticated, initialError = '' }) {
         setResetToken('');
         window.history.replaceState({}, '', window.location.pathname);
         changeMode('login');
-        setNotice(data.message);
+        setNotice(authResult.message);
         return;
       }
-      if (!data.user || !['super_admin', 'admin', 'user'].includes(data.user.role)) {
+      if (!authResult.user || !['super_admin', 'admin', 'user'].includes(authResult.user.role)) {
         throw new Error('The server returned an invalid account response.');
       }
-      onAuthenticated(data.user);
+      onAuthenticated(authResult.user);
     } catch (submitError) {
       setError(submitError.message || 'Could not sign in. Please try again.');
     } finally {

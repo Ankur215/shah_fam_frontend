@@ -10,8 +10,10 @@ import { RECIPIENT_TYPES, currentYear, occasionIcon, recipientColor, searchText 
 import { memberFullName } from './members';
 import { CurrencyField, formatMoney, formatTotals, lastUsedCurrency, rememberCurrency } from './money';
 import { ActionIconButton, AddIcon, DownloadIcon, BadgeGlyph } from './icons';
+import EmptyState from './EmptyState';
 import ShareDialog from './Sharing';
 import { VisibilityTag } from './GivingSharing';
+import useConfirm from './useConfirm';
 
 const GIFTS_ENDPOINT = `${API_URL}/api/gifts`;
 
@@ -112,6 +114,7 @@ function GiftEntry({
 function GiftLog({
   familyMembers = [], loadFamilyMembers = false, hidden = false, searchRequest = null,
 }) {
+  const [confirm, confirmDialog] = useConfirm();
   const [gifts, setGifts] = useState([]);
   const [assignedFamilyMembers, familyMemberError] = useGivingFamilyMembers(
     `${GIFTS_ENDPOINT}/family-members`, loadFamilyMembers, 'gift records'
@@ -242,7 +245,8 @@ function GiftLog({
 
   async function deleteGift(gift) {
     const description = [gift.occasion, gift.giftName].filter(Boolean).join(' — ');
-    if (!window.confirm(`Delete “${description}” for ${gift.recipientName}? This cannot be undone.`)) {
+    if (!(await confirm({ title: `Delete “${description}” for ${gift.recipientName}?`,
+      message: 'This cannot be undone.', confirmLabel: 'Delete' }))) {
       return;
     }
 
@@ -752,19 +756,15 @@ function GiftLog({
                   })}
                 </div>
               ) : (
-                <div className="gift-empty-state">
-                  <span className="gift-empty-icon icon-badge icon-badge-gray" aria-hidden="true">⌕</span>
-                  <h3>No gifts found</h3>
-                  <p>Try another name, gift, or occasion, or clear the filters.</p>
-                </div>
+                <EmptyState icon="⌕" title="No gifts found">
+                  Try another name, gift, or occasion, or clear the filters.
+                </EmptyState>
               )}
             </>
           ) : (
-            <div className="gift-empty-state">
-              <span className="gift-empty-icon icon-badge icon-badge-fuchsia" aria-hidden="true"><BadgeGlyph glyph="🎁" /></span>
-              <h3>No gifts logged yet</h3>
-              <p>Your thoughtful moments will be kept here.</p>
-            </div>
+            <EmptyState icon="🎁" color="fuchsia" title="No gifts logged yet">
+              Your thoughtful moments will be kept here.
+            </EmptyState>
           )}
           </div>
         </section>
@@ -775,6 +775,7 @@ function GiftLog({
         notice={`People may also have access through Gifts section sharing.${sharingGift.isPrivate === false
           ? ' This gift also has existing family visibility; you can stop it when editing the gift.' : ''}`}
         onClose={() => { setSharingGift(null); setLoadAttempt((attempt) => attempt + 1); }} />}
+      {confirmDialog}
     </section>
   );
 }

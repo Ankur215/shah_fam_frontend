@@ -1,5 +1,6 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import CharityLog from './CharityLog';
+import { answerConfirmation } from './confirmTestHelpers';
 
 function apiResponse(data, status = 200) {
   return {
@@ -319,7 +320,6 @@ test('edits and deletes an existing charity record', async () => {
     notes: '',
   };
   const updatedRecord = { ...record, activity: 'Donated fresh produce' };
-  const confirmSpy = jest.spyOn(window, 'confirm').mockReturnValue(true);
   global.fetch = jest.fn()
     .mockResolvedValueOnce(apiResponse([record]))
     .mockResolvedValueOnce(apiResponse(updatedRecord))
@@ -357,8 +357,9 @@ test('edits and deletes an existing charity record', async () => {
       name: 'Delete Donated fresh produce at Community Food Bank',
     })
   );
+  const question = await answerConfirmation('Delete “Donated fresh produce” for Community Food Bank?', 'Delete');
+  expect(question).toHaveTextContent('This cannot be undone.');
   await waitFor(() => expect(global.fetch).toHaveBeenCalledTimes(3));
-  expect(confirmSpy).toHaveBeenCalled();
   expect(global.fetch).toHaveBeenLastCalledWith('/api/charity-records/12', {
     method: 'DELETE',
   });

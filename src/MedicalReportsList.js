@@ -18,6 +18,7 @@ import {
   suggestTitle,
   timelineGroups,
 } from './medicalReadings';
+import useConfirm from './useConfirm';
 
 export function StatusBadge({ status }) {
   const info = REPORT_STATUSES[status] || REPORT_STATUSES.uploaded;
@@ -85,6 +86,7 @@ export default function MedicalReportsList({
   reports, trashReports, readings, categories, isOwn, hidden, initialCategory, onOpen, onRestore, onDeleteForever,
   onShowTrash, showTrash, onTidy, searchRequest = null,
 }) {
+  const [confirm, confirmDialog] = useConfirm();
   const [search, setSearch] = useState('');
   useEffect(() => {
     if (typeof searchRequest?.query !== 'string') return;
@@ -185,10 +187,13 @@ export default function MedicalReportsList({
     </div>
     {tidyChanges.length > 0 && onTidy && <p className="med-note">
       {tidyChanges.length} report{tidyChanges.length === 1 ? ' is' : 's are'} titled from the file name or have no category.{' '}
-      <button type="button" className="secondary-button" onClick={() => {
-        const list = tidyChanges.map(({ report, changes }) => `• ${changes.title ? `“${report.title}” → “${changes.title}”` : report.title}`
-          + `${changes.category ? ` (category: ${changes.category})` : ''}`).join('\n');
-        if (window.confirm(`Rename and categorize from the results read in each report?\n\n${list}`)) onTidy(tidyChanges);
+      <button type="button" className="secondary-button" onClick={async () => {
+        const changeList = <ul>{tidyChanges.map(({ report, changes }) => <li key={report.id}>
+          {changes.title ? `“${report.title}” → “${changes.title}”` : report.title}
+          {changes.category ? ` (category: ${changes.category})` : ''}
+        </li>)}</ul>;
+        if (await confirm({ title: 'Rename and categorize from the results read in each report?', message: changeList,
+          confirmLabel: 'Tidy reports', danger: false })) onTidy(tidyChanges);
       }}>Tidy titles & categories</button>
     </p>}
     {compareMode && <div className="med-compare-bar" role="status">
@@ -205,6 +210,7 @@ export default function MedicalReportsList({
     {isComparing && selected.length === 2 && <CompareDialog
       reports={reports.filter((report) => selected.includes(report.id))} readings={readings}
       onClose={() => setIsComparing(false)} />}
+    {confirmDialog}
   </section>;
 }
 

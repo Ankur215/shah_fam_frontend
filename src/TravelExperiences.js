@@ -59,7 +59,10 @@ function SettingsDialog({ onClose, notify, onImported }) {
   const [error, setError] = useState('');
   const fileInput = useRef(null);
   useEffect(() => {
-    travelApi.settings().then((settings) => setHomeCountry(settings.homeCountry)).catch((err) => setError(err.message));
+    let isActive = true;
+    travelApi.settings().then((settings) => { if (isActive) setHomeCountry(settings.homeCountry); })
+      .catch((loadError) => { if (isActive) setError(loadError.message); });
+    return () => { isActive = false; };
   }, []);
 
   async function run(action) {
@@ -176,19 +179,21 @@ const TravelExperiences = forwardRef(function TravelExperiences({
 
   const notify = useCallback((message, onUndo) => setNotice({ id: Date.now(), message, onUndo }), []);
 
-  const loadAll = useCallback(async () => {
+  // isCurrent is false once the page closed, so a late answer is ignored.
+  const loadAll = useCallback(async (isCurrent = () => true) => {
     try {
       const [tripRows, restaurantRows, wishlistRows] = await Promise.all([
         travelApi.trips(), travelApi.restaurants(), travelApi.wishlist(),
       ]);
+      if (!isCurrent()) return;
       setTrips(tripRows);
       setRestaurants(restaurantRows);
       setWishlist(wishlistRows);
       setLoadError('');
     } catch (error) {
-      setLoadError(error.message);
+      if (isCurrent()) setLoadError(error.message);
     } finally {
-      setLoading(false);
+      if (isCurrent()) setLoading(false);
     }
   }, []);
 
@@ -198,8 +203,12 @@ const TravelExperiences = forwardRef(function TravelExperiences({
   }, [loadAll]);
 
   useEffect(() => {
-    loadAll();
-    travelApi.aiStatus().then((status) => setAiEnabled(Boolean(status.enabled))).catch(() => setAiEnabled(false));
+    let isActive = true;
+    loadAll(() => isActive);
+    // Without an answer, the AI features stay hidden; the rest of Travel works.
+    travelApi.aiStatus().then((status) => { if (isActive) setAiEnabled(Boolean(status.enabled)); })
+      .catch(() => { if (isActive) setAiEnabled(false); });
+    return () => { isActive = false; };
   }, [loadAll]);
 
   // Search everything the family wrote, a moment after typing stops.

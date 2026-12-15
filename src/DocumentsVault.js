@@ -23,6 +23,7 @@ import { fileRules, formatFileSize, isCancelled, nameFromFile } from './uploads'
 import ModuleToolbar from './ModuleToolbar';
 import ShareDialog from './Sharing';
 import FolderCard, { FolderActionButton, FolderPath, SharedTag, StarFolderButton } from './FolderCard';
+import useConfirm from './useConfirm';
 
 // People see these on anything shared: "Shared" for the owner, "Shared by X" for everyone else.
 
@@ -532,6 +533,7 @@ function DocumentPreview({ document, onClose, onReplaced, onOpenExisting }) {
 
 // Main component
 export default function DocumentsVault({ searchRequest = null }) {
+  const [confirm, confirmDialog] = useConfirm();
   const [documents, setDocuments] = useState([]);
   const [folders, setFolders] = useState([]);
   const [isLoading, setIsLoading] = useState(true);
@@ -773,7 +775,8 @@ export default function DocumentsVault({ searchRequest = null }) {
   const handleFolderDelete = async (folder) => {
     const parentId = folder.parentFolderId ?? null;
     const parentName = folders.find((item) => item.id === parentId)?.name || 'All documents';
-    if (!window.confirm(`Delete the folder “${folder.name}”? Anything inside it moves to ${parentName}.`)) return;
+    if (!(await confirm({ title: `Delete the folder “${folder.name}”?`, message: `Anything inside it moves to ${parentName}.`,
+      confirmLabel: 'Delete folder' }))) return;
     try {
       setActionError('');
       await deleteFolder(folder.id);
@@ -1039,6 +1042,7 @@ export default function DocumentsVault({ searchRequest = null }) {
           </form>
         </FormDialog>
       )}
+      {confirmDialog}
     </section>
   );
 }

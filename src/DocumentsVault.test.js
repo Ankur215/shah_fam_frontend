@@ -2,6 +2,7 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/rea
 import DocumentsVault from './DocumentsVault';
 import * as api from './documentsApi';
 import { swipe } from './swipeTestHelpers';
+import { answerConfirmation } from './confirmTestHelpers';
 
 jest.mock('./documentsApi');
 jest.mock('./Sharing', () => ({ __esModule: true, default: ({ module, item, title, onClose }) => (
@@ -319,7 +320,6 @@ test('a folder can be renamed, and deleting it keeps what was inside', async () 
   ] });
   api.updateFolder.mockResolvedValue({ id: 2, name: 'House' });
   api.deleteFolder.mockResolvedValue({ parentFolderId: 2 });
-  const confirm = jest.spyOn(window, 'confirm').mockReturnValue(true);
   render(<DocumentsVault />);
 
   fireEvent.click(await screen.findByRole('button', { name: 'Rename folder Home' }));
@@ -330,22 +330,22 @@ test('a folder can be renamed, and deleting it keeps what was inside', async () 
   fireEvent.click(await screen.findByRole('button', { name: 'House' }));
 
   fireEvent.click(screen.getByRole('button', { name: 'Delete folder Old' }));
-  expect(confirm).toHaveBeenCalledWith('Delete the folder “Old”? Anything inside it moves to House.');
+  const question = await answerConfirmation('Delete the folder “Old”?', 'Delete folder');
+  expect(question).toHaveTextContent('Anything inside it moves to House.');
   await waitFor(() => expect(api.deleteFolder).toHaveBeenCalledWith(3));
   expect(await screen.findByRole('button', { name: 'Receipts' })).toBeVisible();
   expect(screen.getByRole('button', { name: 'Passport' })).toBeVisible();
   expect(screen.queryByRole('button', { name: 'Old' })).toBeNull();
-  confirm.mockRestore();
 });
 
 test('a folder is not deleted when the confirmation is cancelled', async () => {
   api.fetchFolders.mockResolvedValue({ folders: [{ id: 2, name: 'Home', parentFolderId: null }] });
-  const confirm = jest.spyOn(window, 'confirm').mockReturnValue(false);
   render(<DocumentsVault />);
   fireEvent.click(await screen.findByRole('button', { name: 'Delete folder Home' }));
+  await answerConfirmation('Delete the folder “Home”?', 'Cancel');
+  expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   expect(api.deleteFolder).not.toHaveBeenCalled();
   expect(screen.getByRole('button', { name: 'Home' })).toBeVisible();
-  confirm.mockRestore();
 });
 
 test('a document shows only where it was put: in its folder, not also on the main list', async () => {
@@ -398,19 +398,17 @@ const folder = (id, name, extra = {}) => ({ id, name, parentFolderId: null, isOw
 const rowOf = (name) => screen.getByRole('button', { name }).closest('li');
 
 test('deleting a document asks nothing and offers Undo, which brings it back', async () => {
-  const confirm = jest.spyOn(window, 'confirm');
   api.deleteDocument.mockResolvedValue({});
   api.restoreDocument.mockResolvedValue({ folderId: null });
   render(<DocumentsVault />);
   fireEvent.click(await screen.findByRole('button', { name: 'Delete Passport' }));
 
   expect(await screen.findByText('Deleted “Passport”.')).toBeInTheDocument();
-  expect(confirm).not.toHaveBeenCalled();
+  expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   expect(screen.queryByRole('button', { name: 'Passport' })).toBeNull();
   fireEvent.click(screen.getByRole('button', { name: 'Undo' }));
   expect(await screen.findByRole('button', { name: 'Passport' })).toBeVisible();
   expect(api.restoreDocument).toHaveBeenCalledWith(1);
-  confirm.mockRestore();
 });
 
 test('a failed delete or restore is shown and changes nothing', async () => {

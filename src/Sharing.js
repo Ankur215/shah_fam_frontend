@@ -38,7 +38,10 @@ async function inheritedShares(module, itemType, itemId) {
   try {
     const rows = await apiJson(`${SHARES_ENDPOINT}/inherited?module=${module}&item_type=${itemType}&item_id=${itemId}`);
     return Array.isArray(rows) ? rows : [];
-  } catch {
+  } catch (error) {
+    // This list only explains who else already sees the item; the sheet can
+    // still add and remove shares without it.
+    console.error('Could not load inherited shares.', error);
     return [];
   }
 }
@@ -91,27 +94,34 @@ function ShareDialog({
   const api = customApi || itemShareApi(module, itemType, item.id);
   const accessOptions = viewOnly ? ACCESS_OPTIONS.filter((option) => option.value === 'view') : ACCESS_OPTIONS;
 
-  async function load() {
+  // isCurrent is false once the sheet closed, so a late answer is ignored.
+  async function load(isCurrent = () => true) {
     try {
-      const [nextPeople, nextShares] = await Promise.all([
+      const [nextPeople, nextShares, nextFolderShares] = await Promise.all([
         // Only people who can open this section are offered.
         apiJson(api.peopleUrl || (module ? `${MEMBERS_ENDPOINT}?module=${module}` : MEMBERS_ENDPOINT)),
         api.list(),
+        customApi ? [] : inheritedShares(module, itemType, item.id),
       ]);
+      if (!isCurrent()) return;
       setPeople(nextPeople);
       setShares(nextShares);
-      setFolderShares(customApi ? [] : await inheritedShares(module, itemType, item.id));
+      setFolderShares(nextFolderShares);
       setLoaded(true);
       setError('');
-    } catch (err) {
-      setError(`Could not load sharing. ${err.message}`);
+    } catch (loadError) {
+      if (isCurrent()) setError(`Could not load sharing. ${loadError.message}`);
     } finally {
-      setLoading(false);
+      if (isCurrent()) setLoading(false);
     }
   }
 
   useEffect(() => {
-    load();
+    let isActive = true;
+    load(() => isActive);
+    return () => { isActive = false; };
+    // `api` is rebuilt on every render; api.key names what is shared, so it
+    // reloads only when the sheet is for something else.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [api.key]);
 

@@ -7,6 +7,7 @@ import { ActionIconButton } from './icons';
 import { localDateString } from './dates';
 import FileDropzone from './FileDropzone';
 import { ACCEPTED_FILE_TYPES, fileProblem } from './medicalReadings';
+import useConfirm from './useConfirm';
 
 function PersonField({ value, onChange, familyMembers }) {
   if (!familyMembers.length) return null;
@@ -228,6 +229,7 @@ export function ReportDetailsDialog({ report, categories, familyMembers, onSave,
 }
 
 export function CategoriesDialog({ defaults, custom, onCreate, onRename, onDelete, onClose }) {
+  const [confirm, confirmDialog] = useConfirm();
   const [name, setName] = useState('');
   const [editing, setEditing] = useState(null);
   const [error, setError] = useState('');
@@ -265,7 +267,10 @@ export function CategoriesDialog({ defaults, custom, onCreate, onRename, onDelet
               <span>
                 <button type="button" className="med-link-button" onClick={() => setEditing({ id: item.id, name: item.name })}>Rename</button>
                 <ActionIconButton action="delete" label={`Delete ${item.name}`}
-                  onClick={() => window.confirm(`Delete “${item.name}”? Reports in it stay, without a category.`) && run(() => onDelete(item.id))} />
+                  onClick={async () => {
+                    if (await confirm({ title: `Delete “${item.name}”?`, message: 'Reports in it stay, without a category.',
+                      confirmLabel: 'Delete' })) run(() => onDelete(item.id));
+                  }} />
               </span>
             </>}
         </li>)}
@@ -280,5 +285,6 @@ export function CategoriesDialog({ defaults, custom, onCreate, onRename, onDelet
       </form>
       {error && <p className="med-error" role="alert">{error}</p>}
     </div>
+    {confirmDialog}
   </FormDialog>;
 }

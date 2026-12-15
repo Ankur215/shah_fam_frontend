@@ -10,8 +10,10 @@ import { WORK_TYPES, searchText, workType, yearsOf } from './giving';
 import { memberFullName } from './members';
 import { CurrencyField, formatMoney, formatTotals, lastUsedCurrency, rememberCurrency } from './money';
 import { ActionIconButton, AddIcon, BadgeGlyph, DownloadIcon } from './icons';
+import EmptyState from './EmptyState';
 import ShareDialog from './Sharing';
 import { VisibilityTag } from './GivingSharing';
+import useConfirm from './useConfirm';
 
 const CHARITY_ENDPOINT = `${API_URL}/api/charity-records`;
 
@@ -141,6 +143,7 @@ function CharityRecordEntry({
 function CharityLog({
   familyMembers = [], loadFamilyMembers = false, hidden = false, searchRequest = null,
 }) {
+  const [confirm, confirmDialog] = useConfirm();
   const [records, setRecords] = useState([]);
   const [assignedFamilyMembers, familyMemberError] = useGivingFamilyMembers(
     `${CHARITY_ENDPOINT}/family-members`, loadFamilyMembers, 'charity records'
@@ -260,11 +263,11 @@ function CharityLog({
   }
 
   async function deleteRecord(record) {
-    if (
-      !window.confirm(
-        `Delete “${record.activity}” for ${record.organization}? This cannot be undone.`
-      )
-    ) {
+    if (!(await confirm({
+      title: `Delete “${record.activity}” for ${record.organization}?`,
+      message: 'This cannot be undone.',
+      confirmLabel: 'Delete',
+    }))) {
       return;
     }
 
@@ -599,11 +602,9 @@ function CharityLog({
           ) : isLoadError ? (
             <div className="charity-empty-state">Charity records are unavailable right now.</div>
           ) : records.length === 0 ? (
-            <div className="charity-empty-state">
-              <span className="charity-empty-icon icon-badge icon-badge-rose" aria-hidden="true"><BadgeGlyph glyph="🤲" /></span>
-              <h3>No charity recorded yet</h3>
-              <p>Your family’s contributions will be saved here.</p>
-            </div>
+            <EmptyState icon="🤲" color="rose" title="No charity recorded yet">
+              Your family’s contributions will be saved here.
+            </EmptyState>
           ) : (
             <div className="fin-record-list">
               {visibleRecords.length > 0 ? (
@@ -628,11 +629,9 @@ function CharityLog({
                   />
                 ))
               ) : (
-                <div className="charity-empty-state">
-                  <span className="charity-empty-icon icon-badge icon-badge-gray" aria-hidden="true">⌕</span>
-                  <h3>No matching records</h3>
-                  <p>Try a different search, or clear the filters.</p>
-                </div>
+                <EmptyState icon="⌕" title="No matching records">
+                  Try a different search, or clear the filters.
+                </EmptyState>
               )}
             </div>
           )}
@@ -645,6 +644,7 @@ function CharityLog({
         notice={`People may also have access through Charity section sharing.${sharingRecord.isPrivate === false
           ? ' This record also has existing family visibility; you can stop it when editing the record.' : ''}`}
         onClose={() => { setSharingRecord(null); setLoadAttempt((attempt) => attempt + 1); }} />}
+      {confirmDialog}
     </section>
   );
 }

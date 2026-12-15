@@ -1,20 +1,11 @@
 import { Suspense, lazy, useEffect, useMemo, useRef, useState } from 'react';
 import './App.css';
-import CharityLog from './CharityLog';
-import Expenses from './Expenses';
 import { STANDALONE_MODULES, standaloneModule } from './modules';
 import FamilyGraph from './FamilyGraph';
-import GiftLog from './GiftLog';
 import UpcomingCelebration from './UpcomingCelebration';
-import ImportantDates from './ImportantDates';
-import HouseholdContacts, { CONTACTS_TAB } from './HouseholdContacts';
-import Subscriptions, { SUBSCRIPTIONS_TAB } from './Subscriptions';
-import NotesReminders, { FIRST_MAIN_VIEW } from './NotesReminders';
-import { plannerTabOn } from './plannerTabs';
-import MedicalReports from './MedicalReports';
-import AccountManagement from './AccountManagement';
+import { FIRST_MAIN_VIEW, MAIN_VIEWS, plannerTabOn } from './plannerTabs';
 import AuthPage from './AuthPage';
-import { API_URL, apiFetch, readApiResponse } from './api';
+import { API_URL, apiFetch, apiJson, apiJsonMutation, readApiResponse } from './api';
 import { formatElapsedYears } from './elapsedYears';
 import MemberFormDialog from './MemberFormDialog';
 import { COUNTRIES, validateMember } from './memberForm';
@@ -32,18 +23,36 @@ import YourAccess from './YourAccess';
 import TodayPage from './TodayPage';
 import HelpPage from './HelpPage';
 import SectionSharing from './SectionSharing';
-import { ACCOUNTS_ICON_COLOR, REMINDERS_ICON_COLOR, SECTIONS, hasSectionAccess } from './sections';
+import {
+  ACCOUNTS_ICON_COLOR, CONTACTS_TAB, REMINDERS_ICON_COLOR, SECTIONS, SUBSCRIPTIONS_TAB, hasSectionAccess,
+} from './sections';
 import usePersistentState, { forgetPersistentStates } from './persistentState';
 import { isFavoritesByUser, splitFavorites, toggleFavorite } from './favoriteSections';
 import MoreMenu from './MoreMenu';
 import NavigationDrawer from './NavigationDrawer';
+import useConfirm from './useConfirm';
 
 // Loaded on first visit: it carries the map library, which other pages don't need.
 // How many sections the phone's bottom bar shows; the ☰ menu has them all.
 const PHONE_BAR_SECTIONS = 4;
 
-const TravelExperiences = lazy(() => import('./TravelExperiences'));
+// Feature pages load the first time they are opened, so signing in only
+// downloads the shell, Today and the family pages.
+const AccountManagement = lazy(() => import('./AccountManagement'));
+const CharityLog = lazy(() => import('./CharityLog'));
+const Expenses = lazy(() => import('./Expenses'));
+const GiftLog = lazy(() => import('./GiftLog'));
+const HouseholdContacts = lazy(() => import('./HouseholdContacts'));
+const ImportantDates = lazy(() => import('./ImportantDates'));
+const MedicalReports = lazy(() => import('./MedicalReports'));
+const NotesReminders = lazy(() => import('./NotesReminders'));
 const RestaurantsPage = lazy(() => import('./RestaurantsPage'));
+const Subscriptions = lazy(() => import('./Subscriptions'));
+const TravelExperiences = lazy(() => import('./TravelExperiences'));
+
+// Shown while a lazily loaded tab arrives. Pages with tabs wrap only the tab's
+// content in Suspense, so their tabs stay on screen meanwhile.
+const TAB_LOADING = <p className="tab-loading" role="status">Loading…</p>;
 
 const FAMILY_MEMBERS_ENDPOINT = `${API_URL}/api/family-members`;
 function getInitials(firstName, lastName) {
@@ -56,6 +65,7 @@ function formatDate(date) {
 }
 
 function App() {
+  const [confirm, confirmDialog] = useConfirm();
   const [members, setMembers] = useState([]);
   const [authUser, setAuthUser] = useState(null);
   const [previewTheme, setPreviewTheme] = useState(null);
@@ -157,13 +167,13 @@ function App() {
       try {
         const response = await apiFetch(`${API_URL}/api/auth/me`);
         if (response.status === 401) return;
-        const data = await readApiResponse(response);
-        if (!data.user) return;
-        if (!['super_admin', 'admin', 'user'].includes(data.user.role)) {
+        const session = await readApiResponse(response);
+        if (!session.user) return;
+        if (!['super_admin', 'admin', 'user'].includes(session.user.role)) {
           throw new Error('The server returned an invalid session response.');
         }
         if (isCurrent) {
-          setAuthUser(data.user);
+          setAuthUser(session.user);
         }
       } catch (error) {
         console.error('Could not restore the signed-in session.', error);
@@ -260,12 +270,11 @@ function App() {
       setApiError('');
       setIsLoadError(false);
       try {
-        const response = await apiFetch(FAMILY_MEMBERS_ENDPOINT);
-        const data = await readApiResponse(response);
-        if (!Array.isArray(data)) {
+        const memberRows = await apiJson(FAMILY_MEMBERS_ENDPOINT);
+        if (!Array.isArray(memberRows)) {
           throw new Error('The server returned an unexpected family-members response.');
         }
-        if (isCurrent) setMembers(data);
+        if (isCurrent) setMembers(memberRows);
       } catch (error) {
         console.error('Could not load family members from the API.', error);
         if (isCurrent) {
@@ -306,14 +315,9 @@ function App() {
   // One parent/spouse link change through the API. The response holds every
   // member, so both sides of the link update at once.
   async function changeFamilyLink(method, link) {
-    const response = await apiFetch(`${FAMILY_MEMBERS_ENDPOINT}/links`, {
-      method,
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(link),
-    });
-    const data = await readApiResponse(response);
-    if (Array.isArray(data?.members)) setMembers(data.members);
-    return data?.links || [];
+    const linkResult = await apiJsonMutation(`${FAMILY_MEMBERS_ENDPOINT}/links`, method, link);
+    if (Array.isArray(linkResult?.members)) setMembers(linkResult.members);
+    return linkResult?.links || [];
   }
 
   function memberName(id) {
@@ -416,17 +420,11 @@ function App() {
     setIsSaving(true);
     setApiError('');
     try {
-      const response = await apiFetch(
-        editingMember
-          ? `${FAMILY_MEMBERS_ENDPOINT}/${editingMember.id}`
-          : FAMILY_MEMBERS_ENDPOINT,
-        {
-          method: editingMember ? 'PUT' : 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(member),
-        }
+      const savedMember = await apiJsonMutation(
+        editingMember ? `${FAMILY_MEMBERS_ENDPOINT}/${editingMember.id}` : FAMILY_MEMBERS_ENDPOINT,
+        editingMember ? 'PUT' : 'POST',
+        member,
       );
-      const savedMember = await readApiResponse(response);
       const previousSpouseIds = new Set(editingMember?.spouseIds || []);
       const nextSpouseIds = new Set(savedMember.spouseIds || []);
       setMembers((currentMembers) => {
@@ -492,12 +490,9 @@ function App() {
     setApiError('');
 
     try {
-      const response = await apiFetch(`${FAMILY_MEMBERS_ENDPOINT}/order`, {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ memberIds: reorderedMembers.map((member) => member.id) }),
+      const savedMembers = await apiJsonMutation(`${FAMILY_MEMBERS_ENDPOINT}/order`, 'PUT', {
+        memberIds: reorderedMembers.map((member) => member.id),
       });
-      const savedMembers = await readApiResponse(response);
       if (!Array.isArray(savedMembers)) {
         throw new Error('The server returned an unexpected family-members order response.');
       }
@@ -515,7 +510,8 @@ function App() {
 
   async function deleteMember(member) {
     const fullName = memberFullName(member);
-    if (!window.confirm(`Move ${fullName} to Trash and remove them from the family list?`)) {
+    if (!(await confirm({ title: `Move ${fullName} to Trash?`, message: 'They will be removed from the family list.',
+      confirmLabel: 'Move to Trash' }))) {
       return;
     }
 
@@ -523,10 +519,7 @@ function App() {
     setApiError('');
     setApiNotice('');
     try {
-      const response = await apiFetch(`${FAMILY_MEMBERS_ENDPOINT}/${member.id}`, {
-        method: 'DELETE',
-      });
-      await readApiResponse(response);
+      await apiJson(`${FAMILY_MEMBERS_ENDPOINT}/${member.id}`, { method: 'DELETE' });
       setMembers((currentMembers) =>
         currentMembers
           .filter((currentMember) => currentMember.id !== member.id)
@@ -657,10 +650,7 @@ function App() {
         !(await notesModuleRef.current.flush())) return;
     setLogoutError('');
     try {
-      const response = await apiFetch(`${API_URL}/api/auth/logout`, {
-        method: 'POST',
-      });
-      await readApiResponse(response);
+      await apiJson(`${API_URL}/api/auth/logout`, { method: 'POST' });
       // Recently viewed lists record titles: they leave with the person.
       forgetPersistentStates('recentlyViewed.');
       setAuthUser(null);
@@ -912,6 +902,7 @@ function App() {
           </p>
         )}
 
+        <Suspense fallback={<p className="page-content" role="status">Loading…</p>}>
         {activePage === 'intro' ? (
           <TodayPage
             familyName={familyName}
@@ -930,7 +921,7 @@ function App() {
             onOpenSection={(id) => {
               if (id === 'family') navigateTo('members', { resetFamily: true });
               else if (id === 'giving') navigateTo(hasGiftsPageAccess ? 'gifts' : 'charity');
-              else if (['Notebook', 'Notes', 'Reminders', 'Habits'].includes(id)) openNotesView(id);
+              else if (MAIN_VIEWS.includes(id)) openNotesView(id);
               else if (id === 'medical' || id === 'travel') openSection({ id });
               else navigateTo(id);
             }}
@@ -980,6 +971,7 @@ function App() {
                 aria-current={milestoneTab === 'subscriptions' ? 'page' : undefined}
                 onClick={() => setMilestoneTab('subscriptions')}><TabIcon glyph={SUBSCRIPTIONS_TAB.icon} color={SUBSCRIPTIONS_TAB.color} />{SUBSCRIPTIONS_TAB.label}</button>
             </nav>
+            <Suspense fallback={TAB_LOADING}>
             {milestoneTab === 'contacts' ? <HouseholdContacts
               key={authUser.currentWorkspaceId || authUser.workspaceId}
               searchRequest={searchRequest?.section === 'contacts' ? searchRequest : null}
@@ -992,6 +984,7 @@ function App() {
               searchRequest={searchRequest?.section === 'milestones' ? searchRequest : null}
               canEdit
             />}
+            </Suspense>
           </section>
         ) : activePage === 'no-access' || !hasAnyModuleAccess ? (
           <section className="page-content">
@@ -1265,6 +1258,8 @@ function App() {
             onExtraTab={(id) => navigateTo(id || 'expenses')}
             extraTabs={[
               hasGiftsPageAccess && { id: 'gifts', label: 'Gifts', glyph: '🎁', color: 'fuchsia', content: (
+                // Both tabs stay mounted; only the one on screen says it is loading.
+                <Suspense fallback={activePage === 'gifts' ? TAB_LOADING : null}>
                 <GiftLog
                   familyMembers={members}
                   searchRequest={searchRequest?.section === 'gifts' ? searchRequest : null}
@@ -1272,8 +1267,10 @@ function App() {
                   loadFamilyMembers={!hasFamilyPageAccess}
                   hidden={activePage !== 'gifts'}
                 />
+                </Suspense>
               ) },
               hasCharityPageAccess && { id: 'charity', label: 'Charity', glyph: '🤲', color: 'rose', content: (
+                <Suspense fallback={activePage === 'charity' ? TAB_LOADING : null}>
                 <CharityLog
                   familyMembers={members}
                   searchRequest={searchRequest?.section === 'charity' ? searchRequest : null}
@@ -1281,6 +1278,7 @@ function App() {
                   loadFamilyMembers={!hasFamilyPageAccess}
                   hidden={activePage !== 'charity'}
                 />
+                </Suspense>
               ) },
             ].filter(Boolean)}
           />
@@ -1304,6 +1302,7 @@ function App() {
             <h1>This page is not available</h1>
           </section>
         )}
+        </Suspense>
       </main>
 
       {reminderAlert && (
@@ -1327,6 +1326,7 @@ function App() {
           onClose={() => setIsFormOpen(false)}
         />
       )}
+      {confirmDialog}
     </div>
   );
 }

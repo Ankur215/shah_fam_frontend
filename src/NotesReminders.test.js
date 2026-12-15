@@ -1,6 +1,7 @@
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import NotesReminders from './NotesReminders';
+import { answerConfirmation } from './confirmTestHelpers';
 
 // Main Notes / Reminders / Habits tab. Matching by role alone is ambiguous
 // because the Notes section also has a "Notes" sub-tab.
@@ -1688,13 +1689,12 @@ test('restores trashed items and confirms permanent deletion', async () => {
   global.fetch = jest.fn((url) => Promise.resolve(response(
     url === '/api/notes?trash=true' ? [note] : []
   )));
-  const confirm = jest.spyOn(window, 'confirm').mockReturnValue(false);
   render(<NotesReminders />);
   await waitForLoad();
   fireEvent.click(mainTab('Notes'));
   fireEvent.click(within(screen.getByRole('navigation', { name: 'Notes sections' })).getByRole('button', { name: 'Trash' }));
   fireEvent.click(screen.getByRole('button', { name: 'Delete Family recipes permanently' }));
-  expect(confirm).toHaveBeenCalled();
+  await answerConfirmation('Permanently delete "Family recipes"?', 'Cancel');
   expect(global.fetch).not.toHaveBeenCalledWith('/api/notes/1?permanent=true', expect.anything());
   fireEvent.click(screen.getByRole('button', { name: 'Restore' }));
   await waitFor(() => expect(global.fetch).toHaveBeenCalledWith('/api/notes/1/restore', { method: 'POST' }));
@@ -1892,7 +1892,6 @@ test('trashes and restores a reminder list and confirms permanent deletion', asy
         : url === '/api/reminders' ? (trashed ? [] : [item]) : [];
     return Promise.resolve(response(data));
   });
-  const confirm = jest.spyOn(window, 'confirm').mockReturnValue(false);
   render(<NotesReminders />);
   await waitForLoad();
   fireEvent.click(mainTab('Reminders'));
@@ -1903,7 +1902,8 @@ test('trashes and restores a reminder list and confirms permanent deletion', asy
   fireEvent.click(screen.getByRole('button', { name: 'Trash', exact: true }));
   expect(await screen.findByText('Reminder list and its items')).toBeInTheDocument();
   fireEvent.click(screen.getByRole('button', { name: 'Delete Family permanently' }));
-  expect(confirm).toHaveBeenCalledWith('Permanently delete "Family" and all its items? This cannot be undone.');
+  const question = await answerConfirmation('Permanently delete "Family" and all its items?', 'Cancel');
+  expect(question).toHaveTextContent('This cannot be undone.');
   expect(global.fetch).not.toHaveBeenCalledWith('/api/reminder-lists/11?permanent=true', expect.anything());
   fireEvent.click(screen.getByRole('button', { name: 'Restore' }));
   await waitFor(() => expect(global.fetch).toHaveBeenCalledWith('/api/reminder-lists/11/restore', { method: 'POST' }));

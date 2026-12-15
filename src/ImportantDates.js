@@ -4,26 +4,16 @@ import { API_URL, apiJson } from './api';
 import UpcomingEventCard, { useCurrentTime } from './UpcomingEventCard';
 import { formatElapsedYears } from './elapsedYears';
 import { memberFullName } from './members';
-import { formatDate as displayDate, localDateString } from './dates';
+import { formatDate as displayDate, localDateString, nextDate } from './dates';
 import { ActionIconButton, AddIcon } from './icons';
 import EmptyState from './EmptyState';
 import ShareDialog from './Sharing';
+import useConfirm from './useConfirm';
 
 const endpoint = `${API_URL}/api/important-dates`;
 
-export function nextDate(date, yearly, today = localDateString(new Date())) {
-  if (!yearly || date > today) return date;
-  const [, month, day] = date.split('-').map(Number);
-  const occurrence = (year) => {
-    const lastDay = new Date(year, month, 0).getDate();
-    return `${year}-${String(month).padStart(2, '0')}-${String(Math.min(day, lastDay)).padStart(2, '0')}`;
-  };
-  const year = Number(today.slice(0, 4));
-  const thisYear = occurrence(year);
-  return thisYear < today ? occurrence(year + 1) : thisYear;
-}
-
 function ImportantDates({ members, canEdit, searchRequest }) {
+  const [confirm, confirmDialog] = useConfirm();
   const [dates, setDates] = useState([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState(false);
@@ -99,7 +89,7 @@ function ImportantDates({ members, canEdit, searchRequest }) {
   }
 
   async function remove(item) {
-    if (!window.confirm(`Delete "${item.title}"?`)) return;
+    if (!(await confirm({ title: `Delete "${item.title}"?`, confirmLabel: 'Delete' }))) return;
     setBusy(true);
     setError('');
     try {
@@ -274,6 +264,7 @@ function ImportantDates({ members, canEdit, searchRequest }) {
         privateText={sharing.legacyVisibility ? 'No additional people selected.' : 'Only you can see this.'}
         notice={`Only you can delete or share this milestone.${sharing.legacyVisibility ? ' Previous family visibility still applies until changed in Edit.' : ''}`} />}
     </section>
+    {confirmDialog}
     </>
   );
 }

@@ -230,15 +230,23 @@ export function TripDetail({ tripId, trips, restaurants, companions, aiEnabled, 
   const [loadError, setLoadError] = useState('');
   const [dialog, setDialog] = useState(null);
 
-  const load = useCallback(async () => {
+  // isCurrent is false once the page closed or moved to another trip, so a
+  // late answer does not replace what is on screen.
+  const load = useCallback(async (isCurrent = () => true) => {
     try {
-      setTrip(await travelApi.trip(tripId));
+      const nextTrip = await travelApi.trip(tripId);
+      if (!isCurrent()) return;
+      setTrip(nextTrip);
       setLoadError('');
     } catch (error) {
-      setLoadError(error.message);
+      if (isCurrent()) setLoadError(error.message);
     }
   }, [tripId]);
-  useEffect(() => { load(); }, [load]);
+  useEffect(() => {
+    let isActive = true;
+    load(() => isActive);
+    return () => { isActive = false; };
+  }, [load]);
 
   const timeline = useMemo(() => buildTimeline(trip), [trip]);
   const stops = useMemo(() => routeStops(timeline), [timeline]);

@@ -36,6 +36,7 @@ import usePersistentState from './persistentState';
 import { describeHabitQuickAdd, parseHabitText } from './quickAdd';
 import './HabitTracker.css';
 import { ActionIconButton, AddIcon } from './icons';
+import useConfirm from './useConfirm';
 
 const HABITS_ENDPOINT = `${API_URL}/api/habits`;
 const VACATIONS_ENDPOINT = `${API_URL}/api/habit-vacations`;
@@ -67,6 +68,7 @@ function completedLast(habits, day) {
 }
 
 function HabitTracker({ view, onHabitsChange, searchRequest = null }) {
+  const [confirm, confirmDialog] = useConfirm();
   const [habits, setHabits] = useState([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState('');
@@ -114,7 +116,8 @@ function HabitTracker({ view, onHabitsChange, searchRequest = null }) {
   const trashedHabits = habits.filter((habit) => habit.is_archived && matches(habit));
   const detailHabit = habits.find((habit) => habit.id === detailId) || null;
 
-  const loadHabits = useCallback(async () => {
+  // isCurrent is false once the page closed, so a late answer is ignored.
+  const loadHabits = useCallback(async (isCurrent = () => true) => {
     try {
       const [nextHabits, nextVacations] = await Promise.all([
         apiJson(HABITS_ENDPOINT),
@@ -122,19 +125,22 @@ function HabitTracker({ view, onHabitsChange, searchRequest = null }) {
       ]);
       // Saved lists are extra: if they cannot load, habits still show in their lists.
       const nextLists = await apiJson(HABIT_LISTS_ENDPOINT).catch(() => null);
+      if (!isCurrent()) return;
       if (Array.isArray(nextLists)) setOwnLists(nextLists);
       setHabits(nextHabits);
       setVacations(nextVacations);
       setLoadError('');
-    } catch (err) {
-      setLoadError(`Could not load habits: ${err.message}`);
+    } catch (requestError) {
+      if (isCurrent()) setLoadError(`Could not load habits: ${requestError.message}`);
     } finally {
-      setLoading(false);
+      if (isCurrent()) setLoading(false);
     }
   }, []);
 
   useEffect(() => {
-    loadHabits();
+    let isActive = true;
+    loadHabits(() => isActive);
+    return () => { isActive = false; };
   }, [loadHabits]);
 
   // Like Notes and Reminders, switching tabs starts with an empty search.
@@ -253,7 +259,8 @@ function HabitTracker({ view, onHabitsChange, searchRequest = null }) {
   }
 
   async function deleteList(list) {
-    if (!window.confirm(`Delete the list “${list.name}”? Its habits move to ${DEFAULT_HABIT_LIST}.`)) return;
+    if (!(await confirm({ title: `Delete the list “${list.name}”?`, message: `Its habits move to ${DEFAULT_HABIT_LIST}.`,
+      confirmLabel: 'Delete list' }))) return;
     setBusy(true);
     setError('');
     try {
@@ -330,7 +337,8 @@ function HabitTracker({ view, onHabitsChange, searchRequest = null }) {
   }
 
   async function deleteHabit(habit) {
-    if (!window.confirm(`Delete "${habit.name}" and its completion history? This cannot be undone.`)) return;
+    if (!(await confirm({ title: `Delete "${habit.name}" and its completion history?`, message: 'This cannot be undone.',
+      confirmLabel: 'Delete' }))) return;
     setError('');
     try {
       await apiJson(`${HABITS_ENDPOINT}/${habit.id}`, { method: 'DELETE' });
@@ -359,7 +367,8 @@ function HabitTracker({ view, onHabitsChange, searchRequest = null }) {
   }
 
   async function deleteVacation(vacation) {
-    if (!window.confirm('Delete this vacation? Habit notifications will resume on those dates.')) return;
+    if (!(await confirm({ title: 'Delete this vacation?', message: 'Habit notifications will resume on those dates.',
+      confirmLabel: 'Delete' }))) return;
     setError('');
     try {
       await apiJson(`${VACATIONS_ENDPOINT}/${vacation.id}`, { method: 'DELETE' });
@@ -615,6 +624,7 @@ function HabitTracker({ view, onHabitsChange, searchRequest = null }) {
     {sharing && <ShareDialog module={sharing.module} itemType={sharing.itemType} item={sharing.item}
       title={sharing.title} onClose={() => { setSharing(null); loadHabits(); }} />}
     {undo && <UndoToast key={undo.id} message={undo.message} onUndo={undo.action} onDismiss={() => setUndo(null)} />}
+    {confirmDialog}
   </div>;
 }
 

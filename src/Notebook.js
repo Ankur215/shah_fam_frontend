@@ -24,6 +24,7 @@ import { reminderDate } from './reminderDates';
 import { readNotificationSettings } from './reminderNotifications';
 import { duplicateTitle, exportFileName, formatNoteDate } from './noteActions';
 import './Notebook.css';
+import useConfirm from './useConfirm';
 
 const EMPTY = { notebooks: [], reminders: [], trashNotebooks: [], trashReminders: [] };
 
@@ -50,6 +51,7 @@ function matches(notebook, reminders, query) {
 // onRemindersChange receives the notebooks' reminders whenever they load, for
 // the count on the Notebook tab.
 export default function Notebook({ searchRequest = null, createRequest = null, onCreateHandled = () => {}, onRemindersChange }) {
+  const [confirm, confirmDialog] = useConfirm();
   const [data, setData] = useState(EMPTY);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -338,9 +340,10 @@ export default function Notebook({ searchRequest = null, createRequest = null, o
     return change(() => (item.type === 'notebook' ? restoreNotebook(item.id) : restoreReminder(item.id)), 'Could not restore');
   }
 
-  function deleteForever(item) {
+  async function deleteForever(item) {
     const what = item.type === 'notebook' ? `"${item.title}" and its reminders` : `"${item.title}"`;
-    if (!window.confirm(`Permanently delete ${what}? This cannot be undone.`)) return;
+    if (!(await confirm({ title: `Permanently delete ${what}?`, message: 'This cannot be undone.',
+      confirmLabel: 'Delete forever' }))) return;
     change(() => (item.type === 'notebook' ? trashNotebook(item.id, true) : trashReminder(item.id, true)),
       'Could not permanently delete');
   }
@@ -485,5 +488,6 @@ export default function Notebook({ searchRequest = null, createRequest = null, o
     {notice && <UndoToast key={notice.id} message={notice.message} onUndo={notice.onUndo} onDismiss={() => setNotice(null)} />}
     {sharing && <ShareDialog module="notebook" itemType="item" item={sharing} title={`Share ${sharing.title}`}
       onClose={() => { setSharing(null); reload().catch((err) => setError(`Could not refresh notebooks: ${err.message}`)); }} />}
+    {confirmDialog}
   </div>;
 }

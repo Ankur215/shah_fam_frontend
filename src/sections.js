@@ -20,6 +20,10 @@ import { plannerDescription, plannerTabOn } from './plannerTabs';
 //                 Travel); Your access says so
 export const REMINDERS_ICON_COLOR = 'amber';
 export const ACCOUNTS_ICON_COLOR = 'slate';
+// Tabs of the Household page besides Milestones. Kept here, not in their page
+// files, so the app shell can draw the tabs without loading those pages.
+export const CONTACTS_TAB = { label: 'Go-to Contacts', icon: '☎', color: 'cyan' };
+export const SUBSCRIPTIONS_TAB = { label: 'Subscriptions', icon: '↻', color: 'slate' };
 
 export const SECTIONS = [
   {

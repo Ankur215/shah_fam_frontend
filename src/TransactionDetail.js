@@ -8,10 +8,12 @@ import { formatFileSize, uploadWithProgress } from './uploads';
 import {
   EXPENSES_URL, KINDS, REIMBURSEMENT_LABELS, SCOPE_LABELS, fetchTransaction, patchTransaction, receiptUrl, removeReceipt,
 } from './expensesApi';
+import useConfirm from './useConfirm';
 
 const ACTION_LABELS = { created: 'Added', updated: 'Changed', deleted: 'Deleted', duplicated: 'Added as a copy', receipt: 'Receipt' };
 
 export default function TransactionDetail({ id, onClose, onChanged, onEdit, onDuplicate, onDelete, onShare }) {
+  const [confirm, confirmDialog] = useConfirm();
   const [item, setItem] = useState(null);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
@@ -86,8 +88,9 @@ export default function TransactionDetail({ id, onClose, onChanged, onEdit, onDu
           <div className="exp-actions">
             <a className="secondary-button" href={receiptUrl(item.id)} target="_blank" rel="noreferrer">Open</a>
             <a className="secondary-button" href={receiptUrl(item.id, true)}>Download</a>
-            {canEdit && <button type="button" className="secondary-button exp-danger" disabled={busy} onClick={() => {
-              if (window.confirm('Remove this receipt? It moves to the Documents Vault trash.')) run(() => removeReceipt(item.id));
+            {canEdit && <button type="button" className="secondary-button exp-danger" disabled={busy} onClick={async () => {
+              if (await confirm({ title: 'Remove this receipt?', message: 'It moves to the Documents Vault trash.',
+                confirmLabel: 'Remove' })) run(() => removeReceipt(item.id));
             }}>Remove</button>}
           </div>
         </> : <p className="exp-help">No receipt attached.</p>}
@@ -112,5 +115,6 @@ export default function TransactionDetail({ id, onClose, onChanged, onEdit, onDu
         </ol>
       </section>
     </div>}
+    {confirmDialog}
   </FormDialog>;
 }

@@ -231,19 +231,25 @@ export default function RestaurantsPage({ onOpenTrip }) {
 
   const notify = useCallback((message, onUndo) => setNotice({ id: Date.now(), message, onUndo }), []);
 
-  const load = useCallback(async () => {
+  // isCurrent is false once the page closed, so a late answer is ignored.
+  const load = useCallback(async (isCurrent = () => true) => {
     try {
       const [restaurantRows, tripRows] = await Promise.all([travelApi.restaurants(), travelApi.trips()]);
+      if (!isCurrent()) return;
       setRestaurants(restaurantRows);
       setTrips(tripRows);
       setLoadError('');
     } catch (error) {
-      setLoadError(error.message);
+      if (isCurrent()) setLoadError(error.message);
     } finally {
-      setLoading(false);
+      if (isCurrent()) setLoading(false);
     }
   }, []);
-  useEffect(() => { load(); }, [load]);
+  useEffect(() => {
+    let isActive = true;
+    load(() => isActive);
+    return () => { isActive = false; };
+  }, [load]);
 
   // A deleted folder (here or by family) falls back to every restaurant.
   const folder = folders.find((item) => item.id === folderId);
@@ -349,13 +355,13 @@ export default function RestaurantsPage({ onOpenTrip }) {
     <h1 id="restaurants-heading" className="visually-hidden">Restaurants</h1>
     <ViewTabs restaurants={restaurants} starredFolders={starredFolders} selected={selected} onSelect={selectFolder} />
     {folderError && <p className="error-message" role="alert">Could not load restaurant folders. {folderError}
-      <button type="button" className="retry-button" onClick={reloadFolders}>Retry</button></p>}
+      <button type="button" className="retry-button" onClick={() => reloadFolders()}>Retry</button></p>}
     {loadError && <p className="error-message" role="alert">Could not load your restaurants. {loadError}
-      <button type="button" className="retry-button" onClick={load}>Retry</button></p>}
+      <button type="button" className="retry-button" onClick={() => load()}>Retry</button></p>}
 
     {detailId ? <RestaurantDetail key={detailId} restaurantId={detailId} restaurants={restaurants} trips={trips}
       companions={companions} backLabel={folder ? folder.name : 'Restaurants'} onBack={() => setDetailId(null)}
-      onChanged={load} onDeleted={deleted} onOpenTrip={onOpenTrip} notify={notify} />
+      onChanged={() => load()} onDeleted={deleted} onOpenTrip={onOpenTrip} notify={notify} />
       : <>
         <RestaurantJournal restaurants={shown} tagFilter={<TagFilter tags={tags} selected={tag} onSelect={setTag} />}
           folderGroup={<>

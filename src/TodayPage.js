@@ -3,9 +3,8 @@
 // place where the item lives.
 import { useEffect, useState } from 'react';
 import { API_URL, apiJson } from './api';
-import { localDateString } from './dates';
+import { localDateString, nextDate } from './dates';
 import { isDoneOn, isHabitDue } from './habits';
-import { nextDate } from './ImportantDates';
 import { memberFullName } from './members';
 import { REMINDERS_ICON_COLOR } from './sections';
 import { BadgeGlyph } from './icons';
