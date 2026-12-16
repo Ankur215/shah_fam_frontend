@@ -40,8 +40,8 @@ export const SECTIONS = [
     accessPages: ['family', 'milestones'],
     pages: ['members'],
     parts: [
-      { access: 'family', label: 'Family members' },
       { access: 'family', label: 'Family hierarchy' },
+      { access: 'family', label: 'Family members' },
       { access: 'milestones', label: 'Milestones' },
       { access: 'milestones', label: CONTACTS_TAB.label },
       { access: 'milestones', label: SUBSCRIPTIONS_TAB.label },

@@ -59,8 +59,8 @@ const FAMILY_MEMBERS_ENDPOINT = `${API_URL}/api/family-members`;
 // The Family page's tabs. The members and the hierarchy need Family access;
 // the household tabs (milestones, contacts, subscriptions) are for everyone.
 const FAMILY_TABS = [
-  { id: 'members', label: 'Family members', icon: HomeIcon, color: 'teal', needsFamilyAccess: true },
   { id: 'graph', label: 'Family hierarchy', icon: FamilyTreeIcon, color: 'blue', needsFamilyAccess: true },
+  { id: 'members', label: 'Family members', icon: HomeIcon, color: 'teal', needsFamilyAccess: true },
   { id: 'milestones', label: 'Milestones', glyph: '⚑', color: 'purple' },
   { id: 'contacts', label: CONTACTS_TAB.label, glyph: CONTACTS_TAB.icon, color: CONTACTS_TAB.color },
   { id: 'subscriptions', label: SUBSCRIPTIONS_TAB.label, glyph: SUBSCRIPTIONS_TAB.icon, color: SUBSCRIPTIONS_TAB.color },
@@ -94,7 +94,7 @@ function App() {
   const [logoutError, setLogoutError] = useState('');
   const [activePage, setActivePage] = useState('intro');
   const [familyTab, setFamilyTab] = useState(
-    () => (window.location.pathname.startsWith(`/${LEGACY_HOUSEHOLD_PAGE}`) ? 'milestones' : 'members'),
+    () => (window.location.pathname.startsWith(`/${LEGACY_HOUSEHOLD_PAGE}`) ? 'milestones' : FAMILY_TABS[0].id),
   );
   const notesModuleRef = useRef(null);
   const medicalModuleRef = useRef(null);
@@ -628,7 +628,8 @@ function App() {
 
   // Opens the place an item on the Today page lives.
   function openFromToday(target, query) {
-    if (target === 'members') navigateTo('members', { resetFamily: true });
+    // Birthdays and other member items open the members list.
+    if (target === 'members') openFamilyTab('members');
     else if (target === 'milestones') openFamilyTab('milestones');
     else if (['Notebook', 'Notes', 'Reminders', 'Habits'].includes(target)) {
       if (query) openSearchResult({ section: target.toLowerCase(), query });
@@ -661,7 +662,8 @@ function App() {
   } = {}) {
     if (activePage === 'notes' && page !== 'notes' &&
         notesModuleRef.current && !(await notesModuleRef.current.flush())) return;
-    if (resetFamily) setFamilyTab('members');
+    // Family opens at its first tab, Family hierarchy.
+    if (resetFamily) setFamilyTab(FAMILY_TABS[0].id);
     setSearchRequest(nextSearchRequest);
     setCreateRequest(nextCreateRequest);
     setActivePage(page);

@@ -100,7 +100,7 @@ export default function HelpPage({ accessPages, onOpenSection, onOpenAccess, onO
         <div><dt>Search everything</dt><dd>At the top right. Enter at least two characters to find items in sections you can open, then choose a result.</dd></div>
         <div><dt>The path at the top</dt><dd>Shows where you are, like Home › Family › Milestones. Click an earlier step to go back.</dd></div>
         <div><dt>Your name</dt><dd>At the bottom of the menu (at the top on a phone). Open Your access to see which sections you can open, Sharing to share whole sections, or sign out.</dd></div>
-        <div><dt>Tabs</dt><dd>Some sections have tabs along the top, like Family members and Family hierarchy.</dd></div>
+        <div><dt>Tabs</dt><dd>Some sections have tabs along the top, like Family hierarchy and Family members.</dd></div>
       </dl>
     </section>
 
