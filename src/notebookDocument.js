@@ -63,13 +63,25 @@ export function newNotebookContent(sections) {
   return RICH_DOCUMENT_PREFIX + JSON.stringify({ document: { type: 'doc', content }, markdown });
 }
 
-// Whether a reminder is open and due after today but within the next `days` days.
-export function dueSoon(reminder, now, days = 7) {
-  if (reminder.is_completed) return false;
-  const due = reminderDate(reminder);
-  const startOfTomorrow = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
-  return Boolean(due) && due >= startOfTomorrow
-    && due < new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1 + days);
+// The reminder sections of a notebook's stored text, in order: [{ blockId, label }],
+// each named after the heading above it ("Reminders", "To do"…). Several with
+// the same name are numbered so they can be told apart.
+export function notebookReminderSections(stored = '') {
+  const rich = richDocument(stored);
+  if (!rich) return [];
+  const sections = [];
+  let heading = '';
+  (function visit(node) {
+    if (node.type === 'heading') heading = (node.content || []).map((part) => part.text || '').join('').trim();
+    if (node.type === NOTE_REMINDERS_NODE && node.attrs?.blockId) {
+      sections.push({ blockId: node.attrs.blockId, label: heading || 'Reminders' });
+    }
+    node.content?.forEach(visit);
+  }(rich.document));
+  return sections.map((section) => {
+    const same = sections.filter((other) => other.label === section.label);
+    return same.length > 1 ? { ...section, label: `${section.label} (${same.indexOf(section) + 1})` } : section;
+  });
 }
 
 // One line of plain text, for the list and for search.
@@ -77,7 +89,7 @@ export function notebookText(stored) {
   return noteListText(stored || '');
 }
 
-// Whether a reminder belongs in the Notebook's Today list at `now`: open and
+// Whether a reminder belongs in the Reminders tab's Today view at `now`: open and
 // due (or snoozed until) by the end of today, or completed today.
 export function dueToday(reminder, now) {
   const endOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);

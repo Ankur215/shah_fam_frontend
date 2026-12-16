@@ -8,8 +8,9 @@ import usePersistentState from './persistentState';
 import EmptyState from './EmptyState';
 import MoreMenu from './MoreMenu';
 import { NewReminderLine, ReminderLine } from './ReminderLine';
+import { NO_FILTERS, ReminderFilters, ViewTools } from './ReminderFilters';
 import {
-  PRIORITIES, SMART_VIEWS, SORT_OPTIONS, applyReminderFilters, groupSmartView, inSmartView, localDateString,
+  SMART_VIEWS, SORT_OPTIONS, applyReminderFilters, groupSmartView, inSmartView, localDateString,
   matchesReminderSearch, sortReminders, tagCounts,
 } from './reminderDates';
 
@@ -17,7 +18,6 @@ export { formatDay, isReminderOverdue, reminderDate } from './reminderDates';
 export { ReminderEditor } from './ReminderEditor';
 
 export const LIST_COLORS = ['green', 'blue', 'purple', 'red', 'orange', 'yellow', 'brown', 'gray'];
-const NO_FILTERS = { text: '', tag: '', priority: '', listId: null, status: '' };
 const SMART_VIEW_KEYS = SMART_VIEWS.map((view) => view.key);
 export const isSmartViewKey = (value) => value === null || SMART_VIEW_KEYS.includes(value);
 
@@ -33,48 +33,6 @@ const SMART_EMPTY = {
 
 function ListDot({ color }) {
   return <span className={`nr-list-dot nr-list-color-${color || 'green'}`} aria-hidden="true" />;
-}
-
-function ReminderFilters({ filters, setFilters, tags, lists, showList, showStatus }) {
-  const set = (changes) => setFilters({ ...filters, ...changes });
-  return <div className="nr-filters" role="group" aria-label="Reminder filters">
-    <label>Find<input type="search" value={filters.text} placeholder="Title, notes, tag…"
-      onChange={(event) => set({ text: event.target.value })} /></label>
-    <label>Tag<select value={filters.tag} onChange={(event) => set({ tag: event.target.value })}>
-      <option value="">Any tag</option>
-      {tags.map(({ tag, count }) => <option key={tag} value={tag}>#{tag} ({count})</option>)}
-    </select></label>
-    <label>Priority<select value={filters.priority} onChange={(event) => set({ priority: event.target.value })}>
-      <option value="">Any priority</option>
-      {PRIORITIES.map((value) => <option key={value} value={value}>{value}</option>)}
-    </select></label>
-    {showList && <label>List<select value={filters.listId ?? ''}
-      onChange={(event) => set({ listId: event.target.value ? Number(event.target.value) : null })}>
-      <option value="">Any list</option>
-      {lists.map((list) => <option key={list.id} value={list.id}>{list.name}</option>)}
-    </select></label>}
-    {showStatus && <label>Status<select value={filters.status} onChange={(event) => set({ status: event.target.value })}>
-      <option value="">Open and completed</option>
-      <option value="open">Open</option>
-      <option value="completed">Completed</option>
-    </select></label>}
-  </div>;
-}
-
-// Sort choice, the Filter toggle, and Clear filters, shown under a list's title.
-function ViewTools({ sort, onSort, manual, filtersOpen, onToggleFilters, activeCount, onClear }) {
-  const sortId = useId();
-  return <div className="nr-view-tools">
-    <label htmlFor={sortId} className="nr-view-tools-label">Sort</label>
-    <select id={sortId} aria-label="Sort by" value={sort} onChange={(event) => onSort(event.target.value)}>
-      {manual && <option value="manual">Manual order</option>}
-      {SORT_OPTIONS.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
-    </select>
-    <button type="button" className="nr-chip" aria-expanded={filtersOpen} onClick={onToggleFilters}>
-      Filter{activeCount ? ` (${activeCount})` : ''}
-    </button>
-    {activeCount > 0 && <button type="button" className="nr-link" onClick={onClear}>Clear filters</button>}
-  </div>;
 }
 
 export function ReminderWorkspace({

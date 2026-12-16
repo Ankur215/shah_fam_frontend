@@ -82,9 +82,10 @@ function LineMeta({ item, now, listName }) {
 }
 
 // Enter or leaving the title saves it (Enter then moves to the new-reminder
-// line); Escape restores it; an empty title is not saved.
+// line); Escape restores it; an empty title is not saved. `moveTarget` names where
+// ⇄ moves it ("list", or "notebook or section" in a notebook).
 export function ReminderLine({
-  item, disabled, busy, now, listName, snoozeTime,
+  item, disabled, busy, now, listName, snoozeTime, moveTarget = 'list',
   onSave, onToggle, onUpdate, onDetails, onMove, onMoveUp, onMoveDown, onTrash, onEnter, onSkip,
 }) {
   const [draft, setDraft] = useState(item.title);
@@ -158,7 +159,7 @@ export function ReminderLine({
         <button type="button" aria-label={`Move ${item.title} down`} title="Move down" disabled={busy || !onMoveDown} onClick={onMoveDown}>↓</button>
       </>}
       <button type="button" aria-label={`Details for ${item.title}`} title="Details" onClick={onDetails}>ⓘ</button>
-      {onMove && <button type="button" aria-label={`Move ${item.title} to another list`} title="Move to another list"
+      {onMove && <button type="button" aria-label={`Move ${item.title} to another ${moveTarget}`} title={`Move to another ${moveTarget}`}
         disabled={busy} onClick={onMove}>⇄</button>}
       <ReminderActionsMenu item={item} now={now} snoozeTime={snoozeTime} busy={busy}
         onUpdate={onUpdate} onSkip={onSkip} />

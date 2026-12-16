@@ -798,9 +798,13 @@ const NotesReminders = forwardRef(function NotesReminders({
   const [focusNewReminderAt, setFocusNewReminderAt] = useState(null);
   const [notebookCreateRequest, setNotebookCreateRequest] = useState(null);
   useEffect(() => {
-    if (!createRequest || !hasLoaded || handledCreate.current === createRequest.at) return;
+    // The Notebook loads its own data; only notes and the Reminders tab wait for
+    // theirs (which never load while those tabs are off).
+    const forNotebook = createRequest?.kind === 'notebook'
+      || (createRequest?.kind === 'reminder' && !plannerTabOn('Reminders'));
+    if (!createRequest || (!hasLoaded && !forNotebook) || handledCreate.current === createRequest.at) return;
     handledCreate.current = createRequest.at;
-    if (createRequest.kind === 'notebook') {
+    if (forNotebook) {
       switchView('Notebook').then((switched) => { if (switched) setNotebookCreateRequest(createRequest); });
     } else if (createRequest.kind === 'note') {
       changeSelection({}).then((changed) => {

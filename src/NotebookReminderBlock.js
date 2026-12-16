@@ -2,7 +2,7 @@
 // notifications) placed between the notebook's text. The block keeps only its
 // id in the notebook; each reminder stores the notebook and block it is in
 // (notebook_id, block_id), so the reminders are not part of the text.
-import { createContext, useContext, useRef } from 'react';
+import { Fragment, createContext, useContext, useRef, useState } from 'react';
 import { Node } from '@tiptap/core';
 import { NodeViewWrapper, ReactNodeViewRenderer, useEditorState } from '@tiptap/react';
 import { NewReminderLine, ReminderLine } from './ReminderLine';
@@ -34,9 +34,13 @@ export function blockOrder(items) {
 }
 
 // The reminder lines of one section. Without `canReorder` (the Today list, which
-// mixes sections) there is no ↑/↓.
-export function NoteReminderLines({ items, context, onEnter, canReorder = true }) {
-  const { busy, now, snoozeTime, onUpdateItem, onEditItem, onTrashItem, onSkipItem, onReorder } = context;
+// mixes sections) there is no ↑/↓. `onEnter(item)` runs on Enter in a line, and
+// `renderBelow(item)` draws what goes under it (the new line Enter opens).
+// `placeOf(item)` names where a line comes from, in lists that mix notebooks.
+export function NoteReminderLines({ items, context, onEnter, renderBelow, placeOf, canReorder = true }) {
+  const {
+    busy, now, snoozeTime, onUpdateItem, onEditItem, onTrashItem, onSkipItem, onReorder, onMoveItem, canMove,
+  } = context;
   // ↑/↓ swap a reminder with its neighbour when both can be edited and are
   // both open (or both completed), since completed reminders stay last.
   function neighbour(index, offset) {
@@ -51,42 +55,69 @@ export function NoteReminderLines({ items, context, onEnter, canReorder = true }
   return items.map((item, index) => {
     const above = neighbour(index, -1);
     const below = neighbour(index, 1);
-    return <ReminderLine key={item.id} item={item} busy={busy} now={now} snoozeTime={snoozeTime}
-      disabled={item.access === 'view'}
+    return <Fragment key={item.id}><ReminderLine item={item} busy={busy} now={now} snoozeTime={snoozeTime}
+      disabled={item.access === 'view'} listName={placeOf?.(item)}
+      onMove={onMoveItem && canMove?.(item) ? () => onMoveItem(item) : null} moveTarget="notebook or section"
       onSave={(title) => onUpdateItem(item, { title })}
       onToggle={() => onUpdateItem(item, { is_completed: !item.is_completed })}
       onUpdate={(changes) => onUpdateItem(item, changes)}
       onDetails={() => onEditItem(item)}
       onTrash={() => onTrashItem(item)}
       onSkip={() => onSkipItem(item)}
-      onEnter={onEnter}
-      onMoveUp={above ? swap(item, above) : null} onMoveDown={below ? swap(item, below) : null} />;
+      onEnter={onEnter && (() => onEnter(item))}
+      onMoveUp={above ? swap(item, above) : null} onMoveDown={below ? swap(item, below) : null} />
+    {renderBelow?.(item)}</Fragment>;
   });
 }
 
 function NoteReminderBlockView({ node, deleteNode, editor }) {
   const context = useContext(NoteRemindersContext);
   const newLine = useRef(null);
+  // Enter on a reminder opens a new line directly below it (this reminder's id).
+  const [insertAfter, setInsertAfter] = useState(null);
   const { blockId } = node.attrs;
   if (!context) {
     return <NodeViewWrapper className="nr-note-reminders" contentEditable={false}>
       <p className="help-text">◷ Reminders: open this notebook in the Notebook tab to see and change them.</p>
     </NodeViewWrapper>;
   }
-  const items = blockOrder(context.reminders.filter((item) => item.block_id === blockId));
+  const allItems = blockOrder(context.reminders.filter((item) => item.block_id === blockId));
+  const completed = allItems.filter((item) => item.is_completed);
+  const items = context.showCompleted ? allItems : allItems.filter((item) => !item.is_completed);
   const canAdd = context.canEdit && editor.isEditable;
+  // The section's last line adds below its last open reminder.
+  const lastOpenId = allItems.filter((item) => !item.is_completed).at(-1)?.id;
+  // The line under a reminder after Enter: the new reminder goes directly below
+  // it, and the line moves below the new one, so several can be typed in a row.
+  function lineBelow(item) {
+    if (insertAfter !== item.id) return null;
+    return <NewReminderLine autoFocus busy={context.busy} now={context.now} inputRef={{ current: null }}
+      label={`New reminder after ${item.title}`} placeholder="New reminder" onCancel={() => setInsertAfter(null)}
+      onAdd={async (fields) => {
+        const created = await context.onAdd({ ...fields, after_id: item.id }, blockId);
+        if (created) setInsertAfter(typeof created === 'number' ? created : null);
+        return Boolean(created);
+      }} />;
+  }
   return <NodeViewWrapper as="section" className="nr-note-reminders" contentEditable={false} aria-label="Reminders in this notebook">
-    {canAdd && !items.length && <div className="nr-note-reminders-head">
+    {canAdd && !allItems.length && <div className="nr-note-reminders-head">
       <span className="nr-note-reminders-title"><span aria-hidden="true">◷ </span>No reminders yet</span>
       <button type="button" className="nr-note-reminders-remove" onClick={deleteNode}>Remove reminders</button>
     </div>}
     <ul className="nr-lines" aria-label="Reminders">
-      <NoteReminderLines items={items} context={context} onEnter={() => newLine.current?.focus()} />
+      <NoteReminderLines items={items} context={context} renderBelow={lineBelow}
+        onEnter={(item) => (canAdd ? setInsertAfter(item.id) : newLine.current?.focus())} />
       {canAdd && <NewReminderLine inputRef={newLine} busy={context.busy} now={context.now}
         label="Add a reminder to this notebook" placeholder="Add a reminder (try “Friday 9am every month”)"
-        onAdd={(fields) => context.onAdd(fields, blockId)} />}
+        onAdd={(fields) => context.onAdd({ ...fields, ...(lastOpenId ? { after_id: lastOpenId } : {}) }, blockId)} />}
     </ul>
-    {!items.length && !canAdd && <p className="help-text">◷ No reminders here yet.</p>}
+    {!allItems.length && !canAdd && <p className="help-text">◷ No reminders here yet.</p>}
+    {completed.length > 0 && <div className="nr-note-reminders-foot">
+      <button type="button" onClick={context.onToggleCompleted}>
+        {context.showCompleted ? 'Hide' : 'Show'} completed ({completed.length})</button>
+      {canAdd && <button type="button" disabled={context.busy} onClick={() => context.onClearCompleted(completed)}>
+        Clear completed ({completed.length})</button>}
+    </div>}
   </NodeViewWrapper>;
 }
 

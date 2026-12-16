@@ -21,16 +21,16 @@
 .nr-rich-editor .tiptap .ProseMirror-selectednode > .nr-note-reminders { outline: 2px solid var(--family-focus); }
 .nr-note-reminders-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 4px; }
 .nr-note-reminders-title { color: var(--family-heading); font-weight: 700; font-size: 13px; }
-.nr-note-reminders-head button { padding: 4px 10px; border: 1px solid var(--family-border); border-radius: 8px; background: var(--family-canvas); color: var(--family-text); font: inherit; font-size: 12px; cursor: pointer; }
+.nr-note-reminders-foot { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; margin-top: 8px; }
+.nr-note-reminders-head button, .nr-note-reminders-foot button { padding: 4px 10px; border: 1px solid var(--family-border); border-radius: 8px; background: var(--family-canvas); color: var(--family-text); font: inherit; font-size: 12px; cursor: pointer; }
 .nr-note-reminders .nr-lines { margin: 0; padding: 0; }
 .nr-note-reminders-loose { margin-top: 12px; }
 
-/* Today: reminders due across notebooks, grouped by notebook. */
-.nb-today .panel-heading { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+/* The Reminders tab: reminders across notebooks, grouped by notebook or day. */
+.nb-reminders .panel-heading { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
 .nb-today-summary { color: var(--family-primary-strong); font-size: 13px; font-weight: 600; }
 .nb-today-group + .nb-today-group { margin-top: 12px; }
-.nb-soon { margin-top: 16px; }
-.nb-soon > summary { cursor: pointer; font-weight: 600; margin-bottom: 8px; }
+.nb-reminder-views { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 18px; }
 
 /* Roomier Notebook on tablets and computers (phones keep the compact layout in
    NotesReminders.css). Scoped to .nb-page so the Notes tab does not change. */
@@ -53,5 +53,4 @@
   .nb-page .nr-note-reminders-head { margin-bottom: 8px; }
   .nb-page .nr-note-reminders .nr-line { gap: 12px; padding: 10px 6px; }
   .nb-page .nb-today-group + .nb-today-group { margin-top: 16px; }
-  .nb-page .nb-soon { margin-top: 22px; }
 }

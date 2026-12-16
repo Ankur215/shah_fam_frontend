@@ -2483,17 +2483,22 @@ body .form-dialog-backdrop, body .modal-backdrop, body .tx-lightbox { z-index: 4
 .your-access-included { margin: 4px 0 0; color: #66706a; font-size: 12px; font-weight: 600; }
 
 /* Collapsible sidebar (desktop): a handle on the sidebar's edge narrows it to
-   the section icons. Names stay available to screen readers and as tooltips. */
+   the section icons. Names stay available to screen readers and as tooltips.
+   The handle is fixed, not absolute: the sidebar scrolls (overflow-y: auto),
+   which clips anything that sticks out past its edge, as half the handle does.
+   Its left follows the sidebar's width: 246px, 205px below 1000px, 84px collapsed. */
 .sidebar-toggle {
-  position: absolute; top: 34px; right: -13px; z-index: 3;
+  position: fixed; top: 34px; left: calc(246px - 13px); z-index: 3;
   display: grid; width: 26px; height: 26px; place-items: center; padding: 0;
   border: 1px solid var(--family-border); border-radius: 50%; background: #fff;
   color: #526357; font-size: 16px; line-height: 1; cursor: pointer;
 }
 .sidebar-toggle:hover { background: var(--family-tint); }
 .sidebar-toggle:focus-visible { outline: 2px solid var(--family-focus); outline-offset: 2px; }
+@media (max-width: 1000px) { .sidebar-toggle { left: calc(205px - 13px); } }
 @media (max-width: 740px) { .sidebar-toggle { display: none; } }
 @media (min-width: 741px) {
+  .sidebar-collapsed .sidebar-toggle { left: calc(84px - 13px); }
   .sidebar-collapsed .sidebar { width: 84px; padding: 28px 10px 20px; }
   .sidebar-collapsed .main-content { margin-left: 84px; }
   .sidebar-collapsed .brand { justify-content: center; margin: 1px 0 51px; }

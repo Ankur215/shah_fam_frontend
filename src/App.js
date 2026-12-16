@@ -645,7 +645,9 @@ function App() {
       navigateTo('expenses', { createRequest: request });
       return;
     }
-    if (activePage !== 'notes') setNotesStartView({ notebook: 'Notebook', note: 'Notes', reminder: 'Reminders' }[kind]);
+    if (activePage !== 'notes') {
+      setNotesStartView({ notebook: 'Notebook', note: 'Notes', reminder: plannerTabOn('Reminders') ? 'Reminders' : 'Notebook' }[kind]);
+    }
     navigateTo('notes', { createRequest: request });
   }
 
@@ -724,8 +726,9 @@ function App() {
   const createActions = [
     hasNotesPageAccess && plannerTabOn('Notebook') && { kind: 'notebook', label: 'New notebook', icon: '❏', color: 'indigo' },
     hasNotesPageAccess && plannerTabOn('Notes') && { kind: 'note', label: 'New note', icon: '✎', color: 'blue' },
-    hasNotesPageAccess && plannerTabOn('Reminders')
-      && { kind: 'reminder', label: 'New reminder or task', icon: '◷', color: REMINDERS_ICON_COLOR },
+    // Without the Reminders tab, a new reminder goes into a notebook.
+    hasNotesPageAccess && { kind: 'reminder', label: plannerTabOn('Reminders') ? 'New reminder or task' : 'New reminder',
+      icon: '◷', color: REMINDERS_ICON_COLOR },
     hasExpensesPageAccess && { kind: 'expense', label: 'New expense', icon: expensesSection.icon, color: expensesSection.color },
   ].filter(Boolean);
   const isAdmin = ['admin', 'super_admin'].includes(authUser.role);

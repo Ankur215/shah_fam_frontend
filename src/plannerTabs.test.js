@@ -39,6 +39,20 @@ test('the Daily Planner offers only Notebook and Habits, and opens Notebook for 
   expect(await screen.findByRole('navigation', { name: 'Notebook sections' })).toBeInTheDocument();
 });
 
+test('Quick Add makes a notebook even though Notes and Reminders do not load', async () => {
+  global.fetch = jest.fn((url, options) => respond(options?.method === 'POST' ? { id: 3 } : []));
+  render(<NotesReminders createRequest={{ kind: 'notebook', at: 1 }} />);
+  await waitFor(() => expect(global.fetch.mock.calls.filter(([url, options]) =>
+    url === '/api/notebooks' && options?.method === 'POST')).toHaveLength(1));
+});
+
+test('Quick Add for a reminder opens New reminder in the Notebook', async () => {
+  render(<NotesReminders createRequest={{ kind: 'reminder', at: 1 }} />);
+  const dialog = within(await screen.findByRole('dialog', { name: 'New reminder' }));
+  expect(dialog.getByText('No notebook has a reminders section yet.')).toBeInTheDocument();
+  expect(fetchedUrls()).not.toContain('/api/reminders');
+});
+
 test('the Daily Planner loads nothing for the tabs that are off', async () => {
   global.fetch = jest.fn(() => Promise.reject(new Error('offline')));
   render(<NotesReminders />);
