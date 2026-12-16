@@ -120,9 +120,15 @@ async function findNotesMainTab(name) {
     .getByRole('button', { name });
 }
 
+// Family opens on Generations; this opens its Members tab.
+function openFamilyMembersTab() {
+  fireEvent.click(within(screen.getByRole('navigation', { name: 'Family sections' })).getByRole('button', { name: 'Members' }));
+}
+
 async function renderOnFamilyMembers() {
   const view = render(<App />);
   fireEvent.click(await screen.findByRole('button', { name: 'Family', exact: true }));
+  openFamilyMembersTab();
   return view;
 }
 
@@ -154,7 +160,7 @@ test('orders the main sections consistently in navigation and introduction', asy
     .toBe('✓ Earnings, Savings & Expenses: available✓ Gifts: available✓ Charity: available');
   // Family lists its tabs the same way: members and hierarchy, then the household tabs.
   expect(within(sections).getByRole('list', { name: 'Family parts' }).textContent)
-    .toBe('✓ Family members: available✓ Family hierarchy: available'
+    .toBe('✓ Generations: available✓ Members: available'
       + '✓ Milestones: available✓ Go-to Contacts: available✓ Subscriptions: available');
   expect(within(sections).getByRole('list', { name: 'Travel & Experiences parts' }).textContent)
     .toBe('✓ Overview: available✓ Trips: available✓ Map: available'
@@ -216,13 +222,13 @@ test('keeps Family navigation and breadcrumb without a repeated banner', async (
   expect(sidebarButton('Family')).toHaveAttribute('aria-current', 'page');
   expect(screen.getByRole('heading', { name: 'Family', level: 1 })).toHaveClass('visually-hidden');
   const crumbs = () => [...container.querySelectorAll('.breadcrumb li')].map((item) => item.textContent);
-  expect(crumbs()).toEqual(['Home', 'Family', 'Family members']);
-  expect(within(screen.getByRole('navigation', { name: 'You are here' })).getByText('Family members'))
+  expect(crumbs()).toEqual(['Home', 'Family', 'Members']);
+  expect(within(screen.getByRole('navigation', { name: 'You are here' })).getByText('Members'))
     .toHaveAttribute('aria-current', 'page');
   expect(container.querySelector('#members .section-header')).not.toBeInTheDocument();
 
-  fireEvent.click(screen.getByRole('button', { name: 'Family hierarchy' }));
-  expect(crumbs()).toEqual(['Home', 'Family', 'Family hierarchy']);
+  fireEvent.click(screen.getByRole('button', { name: 'Generations' }));
+  expect(crumbs()).toEqual(['Home', 'Family', 'Generations']);
   fireEvent.click(familyTab('Milestones'));
   expect(crumbs()).toEqual(['Home', 'Family', 'Milestones']);
   expect(familyTab('Milestones')).toHaveAttribute('aria-pressed', 'true');
@@ -235,8 +241,9 @@ test('keeps Family navigation and breadcrumb without a repeated banner', async (
   fireEvent.click(familyTab('Milestones'));
   expect(sidebarButton('Family')).toHaveAttribute('aria-current', 'page');
   await screen.findByText('No milestones yet');
+  // The sidebar opens Family at its first tab, Generations.
   fireEvent.click(sidebarButton('Family'));
-  expect(crumbs()).toEqual(['Home', 'Family', 'Family members']);
+  expect(crumbs()).toEqual(['Home', 'Family', 'Generations']);
   await openMedicalPage();
   expect(screen.getByRole('heading', { name: 'Medical reports', level: 1 }))
     .toHaveClass('visually-hidden');
@@ -249,15 +256,17 @@ test('switches between family members, family graph, and milestones', async () =
         apiResponse([])
   ));
   await renderOnFamilyMembers();
-  fireEvent.click(screen.getByRole('button', { name: 'Family hierarchy' }));
-  expect(screen.getByRole('button', { name: 'Family hierarchy' })).toHaveAttribute('aria-pressed', 'true');
-  expect(screen.getByRole('region', { name: 'Family hierarchy' })).toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button', { name: 'Generations' }));
+  expect(screen.getByRole('button', { name: 'Generations' })).toHaveAttribute('aria-pressed', 'true');
+  expect(screen.getByRole('region', { name: 'Generations' })).toBeInTheDocument();
   fireEvent.click(familyTab('Milestones'));
   expect(await within(screen.getByRole('region', { name: 'Milestones' }))
     .findByText('No milestones yet')).toBeInTheDocument();
   expect(screen.queryByText("Asha Shah's birthday")).not.toBeInTheDocument();
   expect(screen.getByRole('button', { name: /add milestone/i })).toBeInTheDocument();
   fireEvent.click(sidebarButton('Family'));
+  expect(screen.getByRole('region', { name: 'Generations' })).toBeInTheDocument();
+  openFamilyMembersTab();
   expect(screen.getByRole('heading', { name: 'Your people' })).toBeInTheDocument();
   expect(screen.getByText('Feb 29, 2000')).toBeInTheDocument();
 });
@@ -284,11 +293,11 @@ test('sidebar opens the first tab of family, giving, accounts, and notes', async
   fireEvent.click(familyTab('Milestones'));
   await screen.findByText('No milestones yet');
   fireEvent.click(within(sidebar).getByRole('button', { name: 'Family', exact: true }));
-  expect(screen.getByRole('button', { name: 'Family members' })).toHaveAttribute('aria-pressed', 'true');
-  fireEvent.click(screen.getByRole('button', { name: 'Family hierarchy' }));
+  expect(screen.getByRole('button', { name: 'Generations' })).toHaveAttribute('aria-pressed', 'true');
+  openFamilyMembersTab();
   await openMedicalPage(within(sidebar).getByRole('button', { name: 'Medical', exact: true }));
   fireEvent.click(within(sidebar).getByRole('button', { name: 'Family', exact: true }));
-  expect(screen.getByRole('button', { name: 'Family members' })).toHaveAttribute('aria-pressed', 'true');
+  expect(screen.getByRole('button', { name: 'Generations' })).toHaveAttribute('aria-pressed', 'true');
 
   fireEvent.click(within(sidebar).getByRole('button', { name: 'FinTrack' }));
   fireEvent.click(expensesTab('Charity'));
@@ -342,6 +351,7 @@ test('shows the family member empty state after loading members from the API', a
     await screen.findByRole('heading', { name: 'Today', level: 1 })
   ).toBeInTheDocument();
   fireEvent.click(sidebarButton('Family'));
+  openFamilyMembersTab();
   expect(
     await screen.findByText(/your family story starts here/i)
   ).toBeInTheDocument();
@@ -356,10 +366,10 @@ test('shows the family member empty state after loading members from the API', a
   ).toBeTruthy();
   const familyTabs = screen.getByRole('navigation', { name: 'Family sections' });
   expect(
-    within(familyTabs).getByRole('button', { name: 'Family members' })
+    within(familyTabs).getByRole('button', { name: 'Members' })
   ).toBeInTheDocument();
   expect(
-    within(familyTabs).getByRole('button', { name: 'Family hierarchy' })
+    within(familyTabs).getByRole('button', { name: 'Generations' })
   ).toBeInTheDocument();
   expect(within(familyTabs).getByRole('button', { name: 'Milestones' })).toBeInTheDocument();
   expect(
@@ -550,7 +560,7 @@ test('lets admins view family information without edit controls', async () => {
   expect(screen.queryByRole('button', { name: /add family member/i })).not.toBeInTheDocument();
   expect(screen.queryByRole('button', { name: 'Edit Asha Shah' })).not.toBeInTheDocument();
   expect(screen.queryByRole('button', { name: 'Delete Asha Shah' })).not.toBeInTheDocument();
-  fireEvent.click(screen.getByRole('button', { name: 'Family hierarchy' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Generations' }));
   fireEvent.click(screen.getByRole('button', { name: 'View family members' }));
   expect(screen.getByRole('heading', { name: 'Your people' })).toBeInTheDocument();
   fireEvent.click(familyTab('Milestones'));
@@ -630,7 +640,7 @@ test('shows only pages granted to a regular user', async () => {
   // Family is offered for its household tabs, without the family members.
   fireEvent.click(sidebarButton('Family'));
   await screen.findByText('No milestones yet');
-  expect(screen.queryByRole('button', { name: 'Family members' })).not.toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: 'Members' })).not.toBeInTheDocument();
   expect(screen.queryByRole('button', { name: 'FinTrack' })).not.toBeInTheDocument();
   expect(screen.queryByRole('button', { name: 'Habits' })).not.toBeInTheDocument();
   expect(global.fetch).not.toHaveBeenCalledWith('/api/family-members');
@@ -891,6 +901,7 @@ test('does not leave or duplicate giving sections when navigating between family
     expect(await screen.findAllByRole('heading', { name: 'Gifts by person' })).toHaveLength(1);
     expect(await screen.findAllByRole('button', { name: /Maya Patel/ })).toHaveLength(1);
     fireEvent.click(within(sidebar).getByRole('button', { name: 'Family', exact: true }));
+    openFamilyMembersTab();
     expect(screen.getByRole('heading', { name: 'Your people' })).toBeInTheDocument();
     expect(screen.queryByRole('heading', { name: 'Gifts by person', hidden: true })).not.toBeInTheDocument();
     expect(screen.queryByRole('heading', { name: 'All charity records', hidden: true })).not.toBeInTheDocument();
@@ -1071,7 +1082,7 @@ test('a cleared milestone search does not reappear after leaving and returning',
   const search = await screen.findByPlaceholderText('Search by title, member, or date...');
   expect(search).toHaveValue('Family reunion');
   fireEvent.change(search, { target: { value: '' } });
-  fireEvent.click(familyTab('Family members'));
+  fireEvent.click(familyTab('Members'));
   fireEvent.click(familyTab('Milestones'));
   expect(await screen.findByPlaceholderText('Search by title, member, or date...')).toHaveValue('');
 });
@@ -1107,7 +1118,7 @@ test('shows connected family members by generation in the family graph', async (
   );
 
   const { container } = await renderOnFamilyMembers();
-  fireEvent.click(await screen.findByRole('button', { name: /family hierarchy/i }));
+  fireEvent.click(await screen.findByRole('button', { name: /^generations$/i }));
 
   const graph = await screen.findByRole('group', { name: 'Family members arranged by generation' });
   expect(screen.getByRole('heading', { name: 'Generation 1' })).toBeInTheDocument();
@@ -1162,7 +1173,7 @@ describe('interactive family graph', () => {
 
   async function openGraph() {
     await renderOnFamilyMembers();
-    fireEvent.click(await screen.findByRole('button', { name: /family hierarchy/i }));
+    fireEvent.click(await screen.findByRole('button', { name: /^generations$/i }));
     return screen.findByRole('region', { name: 'Family relationships' });
   }
 
@@ -1267,8 +1278,8 @@ describe('interactive family graph', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Show Rohan Shah in the tree' }));
     expect(await screen.findByRole('complementary', { name: 'Rohan Shah details' })).toBeInTheDocument();
     // Opening the graph tab by hand later does not reselect him.
-    fireEvent.click(screen.getByRole('button', { name: 'Family members' }));
-    fireEvent.click(screen.getByRole('button', { name: /family hierarchy/i }));
+    fireEvent.click(screen.getByRole('button', { name: 'Members' }));
+    fireEvent.click(screen.getByRole('button', { name: /^generations$/i }));
     expect(screen.queryByRole('complementary', { name: 'Rohan Shah details' })).not.toBeInTheDocument();
   });
 
@@ -1393,7 +1404,7 @@ test('orders family graph branches and members as Binal, Ankur, Palak, Akhil', a
   global.fetch.mockResolvedValueOnce(apiResponse(members));
 
   const { container } = await renderOnFamilyMembers();
-  fireEvent.click(await screen.findByRole('button', { name: /family hierarchy/i }));
+  fireEvent.click(await screen.findByRole('button', { name: /^generations$/i }));
 
   const childGeneration = container.querySelectorAll('.family-graph-generation')[1];
   const names = within(childGeneration)
@@ -1494,7 +1505,7 @@ test('keeps spouse pairs adjacent and aligns parents above their children', asyn
   global.fetch.mockResolvedValueOnce(apiResponse(members));
 
   const { container } = await renderOnFamilyMembers();
-  fireEvent.click(await screen.findByRole('button', { name: /family hierarchy/i }));
+  fireEvent.click(await screen.findByRole('button', { name: /^generations$/i }));
 
   const generationTwo = container.querySelectorAll('.family-graph-generation')[1];
   const names = within(generationTwo)
@@ -1968,13 +1979,13 @@ test('each side navigation item opens its first section', async () => {
   go('Daily Planner');
   await waitFor(async () => expect(await findNotesMainTab('Notebook')).toHaveAttribute('aria-current', 'page'));
 
-  // Family: Milestones, then back to Family members.
+  // Family: Milestones, then back to its first tab, Generations.
   go('Family');
-  await screen.findByRole('button', { name: 'Family members' });
+  await screen.findByRole('button', { name: 'Generations' });
   fireEvent.click(familyTab('Milestones'));
   await screen.findByText('No milestones yet');
   go('Family');
-  expect(screen.getByRole('button', { name: 'Family members' })).toHaveAttribute('aria-pressed', 'true');
+  expect(screen.getByRole('button', { name: 'Generations' })).toHaveAttribute('aria-pressed', 'true');
 
   // Expenses: Charity, then back to the overview.
   go('FinTrack');
@@ -2016,7 +2027,7 @@ test('Notes, Reminders and Habits come together with Notes access', async () => 
     'Restaurants']);
   // Family opens for its household tabs; the members and the hierarchy need Family access.
   expect(access.getByRole('list', { name: 'Family parts' }).textContent)
-    .toBe('– Family members: Ask your super admin– Family hierarchy: Ask your super admin'
+    .toBe('– Generations: Ask your super admin– Members: Ask your super admin'
       + '✓ Milestones: available✓ Go-to Contacts: available✓ Subscriptions: available');
 });
 

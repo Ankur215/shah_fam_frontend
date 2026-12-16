@@ -678,7 +678,7 @@ function FamilyGraph({
   // the left, point of view and actions on the right.
   const header = (
     <div className="content-panel search-panel family-graph-header">
-      <h2 id="family-graph-title" className="visually-hidden">Family hierarchy</h2>
+      <h2 id="family-graph-title" className="visually-hidden">Generations</h2>
       <div className="panel-toolbar search-toolbar">
         <form className="search-box family-graph-search" role="search" onSubmit={(event) => {
           event.preventDefault();

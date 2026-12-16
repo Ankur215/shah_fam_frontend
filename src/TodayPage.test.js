@@ -54,6 +54,9 @@ test('shows what needs attention today, from real records only', async () => {
   const coming = await screen.findByRole('region', { name: 'Coming up' });
   expect(await within(coming).findByText('Birthday: Asha Patel')).toBeInTheDocument();
   expect(within(coming).getByText('In 2 days')).toBeInTheDocument();
+  // A birthday opens the members list (App shows its Family members tab).
+  fireEvent.click(within(coming).getByText('Birthday: Asha Patel'));
+  expect(onOpen).toHaveBeenLastCalledWith('members');
   expect(within(coming).getByText('Moved into our home')).toBeInTheDocument();
   // No birthdays for family members who have passed away.
   expect(within(coming).queryByText(/Late Uncle/)).not.toBeInTheDocument();

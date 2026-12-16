@@ -59,8 +59,8 @@ const FAMILY_MEMBERS_ENDPOINT = `${API_URL}/api/family-members`;
 // The Family page's tabs. The members and the hierarchy need Family access;
 // the household tabs (milestones, contacts, subscriptions) are for everyone.
 const FAMILY_TABS = [
-  { id: 'graph', label: 'Family hierarchy', icon: FamilyTreeIcon, color: 'blue', needsFamilyAccess: true },
-  { id: 'members', label: 'Family members', icon: HomeIcon, color: 'teal', needsFamilyAccess: true },
+  { id: 'graph', label: 'Generations', icon: FamilyTreeIcon, color: 'blue', needsFamilyAccess: true },
+  { id: 'members', label: 'Members', icon: HomeIcon, color: 'teal', needsFamilyAccess: true },
   { id: 'milestones', label: 'Milestones', glyph: '⚑', color: 'purple' },
   { id: 'contacts', label: CONTACTS_TAB.label, glyph: CONTACTS_TAB.icon, color: CONTACTS_TAB.color },
   { id: 'subscriptions', label: SUBSCRIPTIONS_TAB.label, glyph: SUBSCRIPTIONS_TAB.icon, color: SUBSCRIPTIONS_TAB.color },
@@ -662,7 +662,7 @@ function App() {
   } = {}) {
     if (activePage === 'notes' && page !== 'notes' &&
         notesModuleRef.current && !(await notesModuleRef.current.flush())) return;
-    // Family opens at its first tab, Family hierarchy.
+    // Family opens at its first tab, Generations.
     if (resetFamily) setFamilyTab(FAMILY_TABS[0].id);
     setSearchRequest(nextSearchRequest);
     setCreateRequest(nextCreateRequest);

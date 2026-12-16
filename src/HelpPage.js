@@ -7,7 +7,7 @@ import { plannerTabOn } from './plannerTabs';
 
 const SECTIONS = [
   { id: 'family', access: 'family', title: 'Family', icon: '⌂', color: 'teal',
-    text: 'Everyone in the family, their birthdays and anniversaries, and the family hierarchy. Only the super admin adds or changes family members.' },
+    text: 'Everyone in the family, their birthdays and anniversaries, and Generations, which shows how everyone is related. Only the super admin adds or changes family members.' },
   { id: 'milestones', access: 'milestones', title: 'Milestones, contacts & subscriptions', icon: '⚑', color: 'purple',
     text: 'Tabs of Family, open to every account. Keep important dates private or share them with selected family accounts for viewing or editing. Only the creator can delete or share a milestone. Older milestones retain their previous family visibility until their owner turns it off. The Go-to Contacts tab keeps the phone numbers your home relies on, like the plumber, electrician or family doctor. They work the same way, and you can tap a number to call it. The Subscriptions tab tracks the services the family pays for, what each costs, when it renews and which login to use. Share one, or the whole tab, so family members can use it too. Keep passwords in a password manager, not here.' },
   { id: 'Notebook', access: 'notes', title: 'Notebook', icon: '❏', color: 'indigo',
@@ -100,7 +100,7 @@ export default function HelpPage({ accessPages, onOpenSection, onOpenAccess, onO
         <div><dt>Search everything</dt><dd>At the top right. Enter at least two characters to find items in sections you can open, then choose a result.</dd></div>
         <div><dt>The path at the top</dt><dd>Shows where you are, like Home › Family › Milestones. Click an earlier step to go back.</dd></div>
         <div><dt>Your name</dt><dd>At the bottom of the menu (at the top on a phone). Open Your access to see which sections you can open, Sharing to share whole sections, or sign out.</dd></div>
-        <div><dt>Tabs</dt><dd>Some sections have tabs along the top, like Family hierarchy and Family members.</dd></div>
+        <div><dt>Tabs</dt><dd>Some sections have tabs along the top, like Generations and Members.</dd></div>
       </dl>
     </section>
 

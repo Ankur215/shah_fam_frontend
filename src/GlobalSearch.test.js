@@ -35,7 +35,7 @@ test('searches every allowed section and groups the matches', async () => {
   expect(within(notes).queryByText('Bank details')).not.toBeInTheDocument();
   expect(within(dialog).getByRole('region', { name: 'Reminders' })).toHaveTextContent('Buy rice');
   expect(within(dialog).getByRole('region', { name: 'Gifts' })).toHaveTextContent('Rice cooker — Asha Patel');
-  expect(within(dialog).getByRole('region', { name: 'Family members' })).toHaveTextContent('Ravi Rice');
+  expect(within(dialog).getByRole('region', { name: 'Members' })).toHaveTextContent('Ravi Rice');
   // Sections the person cannot open are never fetched.
   expect(global.fetch).not.toHaveBeenCalledWith(expect.stringContaining('/api/medical'));
 

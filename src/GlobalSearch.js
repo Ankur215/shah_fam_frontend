@@ -29,7 +29,7 @@ const isMac = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigat
 
 // Sections, in sidebar order, with how to load and read their records.
 const SOURCES = [
-  { id: 'members', label: 'Family members', icon: '⌂', color: 'teal', access: 'family' },
+  { id: 'members', label: 'Members', icon: '⌂', color: 'teal', access: 'family' },
   { id: 'milestones', label: 'Milestones', icon: '⚑', color: 'purple', access: 'milestones', url: '/api/important-dates' },
   { id: 'contacts', label: 'Go-to Contacts', icon: '☎', color: 'cyan', access: 'milestones', url: '/api/household-contacts' },
   { id: 'subscriptions', label: 'Subscriptions', icon: '↻', color: 'slate', access: 'milestones', url: '/api/subscriptions' },
