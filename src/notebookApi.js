@@ -2,6 +2,7 @@
 // reminders in them have their own endpoints, apart from notes and reminder lists;
 // each reminder names its notebook (notebook_id) and reminders section (block_id).
 import { API_URL, apiJson } from './api';
+import { isEncrypted } from './noteLock';
 
 const NOTEBOOKS = `${API_URL}/api/notebooks`;
 const REMINDERS = `${API_URL}/api/notebook-reminders`;
@@ -21,8 +22,9 @@ export function loadNotebookReminders() {
   return apiJson(REMINDERS);
 }
 
-export function createNotebook(title, content = '') {
-  return apiJson(NOTEBOOKS, { method: 'POST', body: JSON.stringify({ title, content }) });
+// `lock` is { is_locked, lock_hint } for a copy of a locked notebook.
+export function createNotebook(title, content = '', lock = {}) {
+  return apiJson(NOTEBOOKS, { method: 'POST', body: JSON.stringify({ title, content, ...lock }) });
 }
 
 // What a copied reminder keeps: everything but its place, completion and history.
@@ -32,9 +34,11 @@ const COPIED_REMINDER_FIELDS = [
 ];
 
 // A new notebook with the text of `notebook` and copies of its open reminders,
-// each in the same section. Returns the new notebook.
+// each in the same section. A copy of a locked notebook keeps its encrypted
+// text, so it opens with the same password. Returns the new notebook.
 export async function duplicateNotebook(notebook, title, reminders) {
-  const created = await createNotebook(title, notebook.content || '');
+  const lock = notebook.is_locked || isEncrypted(notebook.content) ? { is_locked: true, lock_hint: notebook.lock_hint || null } : {};
+  const created = await createNotebook(title, notebook.content || '', lock);
   const open = reminders.filter((item) => !item.is_completed)
     .sort((a, b) => (a.sort_order ?? 0) - (b.sort_order ?? 0));
   for (const reminder of open) {

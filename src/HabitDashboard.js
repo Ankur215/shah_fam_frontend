@@ -6,7 +6,7 @@ import EmptyState from './EmptyState';
 import SwipeRow from './SwipeRow';
 import {
   addDays, daySummary, describeGoal, describeSchedule, formatHabitDay, habitProgress, habitStreaks,
-  isDoneOn, isMeasured, matchesHabitSearch, pauseOn, percent, vacationOn, weekStart,
+  describePause, isDoneOn, isMeasured, matchesHabitSearch, pauseOn, percent, vacationOn, weekStart,
 } from './habits';
 
 const RANGE = { month: 'short', day: 'numeric' };
@@ -36,7 +36,7 @@ function WeekStrip({ habits, today, vacations, selected, onSelect }) {
   </nav>;
 }
 
-function DashboardRow({ habit, day, today, vacations, busy, onUpdate, onDetails, onTrash }) {
+function DashboardRow({ habit, day, today, vacations, busy, onUpdate, onDetails, onSkip }) {
   const { current } = habitStreaks(habit, today, vacations);
   const done = isDoneOn(habit, day);
   const progress = isMeasured(habit) ? habitProgress(habit, day) : null;
@@ -45,11 +45,11 @@ function DashboardRow({ habit, day, today, vacations, busy, onUpdate, onDetails,
   // The stepper and the check are separate so on phones the check stays on the
   // habit's first line and the stepper takes a second line.
   // On a touch screen: swipe right to mark the day done (or undo it, like the
-  // check; never for a day still to come), left to move the habit to Trash.
+  // check; never for a day still to come), left to skip today without breaking the streak.
   return <SwipeRow className={`habit-row-card habit-row-card-day${done ? ' habit-row-card-done' : ''}`}
     disabled={busy || locked}
     right={day <= today && { label: done ? 'Undo' : 'Done', tone: 'complete', run: () => onUpdate({ completed: !done }) }}
-    left={onTrash && { label: 'Trash', tone: 'delete', run: onTrash }}>
+    left={onSkip && day === today && !done && { label: 'Skip today', tone: 'favorite', run: onSkip }}>
     <HabitIcon habit={habit} />
     <div className="habit-row-text">
       <button type="button" className="habit-row-name" onClick={onDetails} aria-label={`Details for ${habit.name}`}>{habit.name}</button>
@@ -65,7 +65,7 @@ function DashboardRow({ habit, day, today, vacations, busy, onUpdate, onDetails,
 }
 
 export default function HabitDashboard({
-  habits, today, vacations, busy, query = '', onUpdateDay, onDetails, onNewHabit, onResume, onTrash,
+  habits, today, vacations, busy, query = '', onUpdateDay, onDetails, onNewHabit, onResume, onSkip,
 }) {
   const [day, setDay] = useState(today);
   const [category, setCategory] = useState('');
@@ -116,23 +116,23 @@ export default function HabitDashboard({
         : <ul className="habit-row-list">
           {doneLast.map((habit) => <DashboardRow key={habit.id} habit={habit} day={day} today={today} vacations={vacations}
             busy={busy} onUpdate={(changes) => onUpdateDay(habit, day, changes)} onDetails={() => onDetails(habit)}
-            onTrash={onTrash && (() => onTrash(habit))} />)}
+            onSkip={onSkip && (() => onSkip(habit))} />)}
         </ul>}
     </section>
     {paused.length > 0 && <section className="content-panel habit-paused-list" aria-label="Paused habits">
-      <div className="panel-heading"><h2>Paused</h2><span className="item-count">{paused.length}</span></div>
+      <div className="panel-heading"><h2>Paused or skipped</h2><span className="item-count">{paused.length}</span></div>
       <ul className="habit-row-list">
         {paused.map((habit) => {
-          const pause = pauseOn(habit, today);
+          const pause = describePause(pauseOn(habit, today), today);
           return <li key={habit.id} className="habit-row-card habit-row-card-paused">
             <HabitIcon habit={habit} muted />
             <div className="habit-row-text">
               <button type="button" className="habit-row-name" onClick={() => onDetails(habit)}
                 aria-label={`Details for ${habit.name}`}>{habit.name}</button>
-              <small>Paused {pause.until ? `until ${formatHabitDay(pause.until, RANGE)}` : 'until you resume it'}</small>
+              <small>{pause}</small>
             </div>
             {habit.access !== 'view' && <button type="button" className="nr-chip" disabled={busy}
-              onClick={() => onResume(habit)}>Resume</button>}
+              onClick={() => onResume(habit)}>{pause === 'Skipped today' ? 'Undo skip' : 'Resume'}</button>}
           </li>;
         })}
       </ul>

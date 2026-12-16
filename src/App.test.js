@@ -1028,7 +1028,7 @@ test.each([
       expect(await screen.findByText('Drink water')).toBeInTheDocument();
     },
   },
-])('habit search opens the matching view (in Trash: $inTrash) and does not hijack later Daily Planner navigation', async ({ inTrash, expectHabitShown }) => {
+])('habit search opens the matching view (finished: $inTrash) and does not hijack later Daily Planner navigation', async ({ inTrash, expectHabitShown }) => {
   const habit = {
     id: 7, name: 'Drink water', description: '', group_name: 'Health', schedule_type: 'daily',
     schedule_days: [], start_date: '2020-01-01', is_archived: inTrash, completed_dates: [dateFromToday(0)],
@@ -1047,7 +1047,7 @@ test.each([
   fireEvent.change(dialog.getByRole('searchbox'), { target: { value: 'water' } });
   fireEvent.click(await dialog.findByRole('button', { name: /Drink water/ }));
   const tabs = within(await screen.findByRole('navigation', { name: 'Habits sections' }));
-  expect(tabs.getByRole('button', { name: inTrash ? 'Trash' : 'All Habits' })).toHaveAttribute('aria-current', 'page');
+  expect(tabs.getByRole('button', { name: inTrash ? 'Finished' : 'All Habits' })).toHaveAttribute('aria-current', 'page');
   expect(await screen.findByLabelText('Search habits')).toHaveValue('Drink water');
   await expectHabitShown();
   fireEvent.click(sidebarButton('Family'));

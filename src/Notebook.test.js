@@ -6,7 +6,7 @@ import { noteReminderBlockIds } from './NotebookReminderBlock';
 import { swipe } from './swipeTestHelpers';
 import {
   NOTEBOOK_TEMPLATES, dueToday, newNotebookContent, notebookEditorContent, notebookExportText,
-  notebookReminderSections,
+  notebookReminderSections, reminderStatus, sortNotebooks,
 } from './notebookDocument';
 import { answerConfirmation } from './confirmTestHelpers';
 
@@ -359,7 +359,7 @@ test('the More menu copies the notebook text, and leaves pinning and copying to 
 
     fireEvent.click(screen.getByText('More'));
     const menu = within(screen.getByLabelText('More notebook actions'));
-    expect(menu.getAllByRole('button').map((button) => button.textContent)).toEqual(['Copy text', 'Export as text file']);
+    expect(menu.getAllByRole('button').map((button) => button.textContent)).toEqual(['Copy text', 'Export as text file', 'Lock notebook…']);
   } finally {
     delete navigator.clipboard;
   }
@@ -769,7 +769,7 @@ test('the Reminders tab shows every notebook’s reminders by view, with filters
   renderReminders();
   const views = within(await screen.findByRole('group', { name: 'Reminder views' }));
   expect(views.getAllByRole('button').map((button) => button.textContent))
-    .toEqual(['Today (0)', 'Scheduled (1)', 'All (3)', 'Flagged (1)', 'Overdue (0)', 'Completed (1)']);
+    .toEqual(['Today (0)', 'Scheduled (1)', 'All (3)', 'Flagged (1)', 'Completed (1)']);
   // Scheduled groups by day and names each reminder's notebook.
   fireEvent.click(views.getByRole('button', { name: 'Scheduled (1)' }));
   expect(screen.getByRole('textbox', { name: 'Reminder Refill tablets' }).closest('.nr-line')).toHaveTextContent('Mom');
@@ -789,8 +789,8 @@ test('the Reminders tab shows every notebook’s reminders by view, with filters
   fireEvent.click(screen.getByRole('button', { name: 'Clear filters' }));
   expect(screen.getByRole('textbox', { name: 'Reminder Buy socks' })).toBeInTheDocument();
 
-  fireEvent.click(views.getByRole('button', { name: 'Overdue (0)' }));
-  expect(screen.getByText('Nothing overdue.')).toBeInTheDocument();
+  fireEvent.click(views.getByRole('button', { name: 'Completed (1)' }));
+  expect(screen.getByRole('textbox', { name: 'Reminder Done thing' })).toBeInTheDocument();
 });
 
 test('Quick Add asks for a new reminder and adds it below the section’s last open one', async () => {
@@ -830,4 +830,118 @@ test('"n" jumps to the new-reminder line, but not while typing', async () => {
   expect(search).toHaveFocus();
   fireEvent.keyDown(screen.getByRole('complementary', { name: 'Notebook list' }), { key: 'n' });
   expect(line).toHaveFocus();
+});
+
+test('a notebook’s reminder status counts what is open and what is overdue', () => {
+  const now = new Date(2026, 5, 10, 9, 0);
+  expect(reminderStatus([
+    notebookReminder({ due_date: '2026-06-01' }),
+    notebookReminder({ due_date: '2026-06-20' }),
+    notebookReminder({ due_date: null }),
+    notebookReminder({ due_date: '2026-06-01', is_completed: true }),
+  ], now)).toEqual({ open: 3, overdue: 1 });
+  expect(reminderStatus([], now)).toEqual({ open: 0, overdue: 0 });
+});
+
+test('notebooks sort by recent edits, title or open reminders, starred first', () => {
+  const notebooks = [
+    momNotebook({ id: 1, title: 'mom', updated_at: '2026-01-02T00:00:00' }),
+    momNotebook({ id: 2, title: 'Dad', updated_at: '2026-01-03T00:00:00' }),
+    momNotebook({ id: 3, title: 'Zed', updated_at: '2026-01-01T00:00:00', is_pinned: true }),
+  ];
+  const open = { 1: 5, 2: 1, 3: 0 };
+  const ids = (sort) => sortNotebooks(notebooks, sort, (notebook) => open[notebook.id]).map((notebook) => notebook.id);
+  expect(ids('recent')).toEqual([3, 2, 1]);
+  expect(ids('title')).toEqual([3, 2, 1]);
+  expect(ids('reminders')).toEqual([3, 1, 2]);
+  expect(ids('unknown')).toEqual([3, 2, 1]);
+});
+
+test('each notebook in the list says how its reminders stand, and the list can be sorted', async () => {
+  mockApi({
+    notebooks: [momNotebook({ updated_at: '2026-01-02T00:00:00' }),
+      dadNotebook({ title: 'Ann', updated_at: '2026-01-03T00:00:00' })],
+    reminders: [notebookReminder({ due_date: '2020-01-01' }), notebookReminder({ id: 6, title: 'Later', due_date: '2099-01-01' }),
+      notebookReminder({ id: 7, notebook_id: 2, block_id: 'b2', is_completed: true })],
+  });
+  renderNotebooks();
+  const list = within(await screen.findByRole('complementary', { name: 'Notebook list' }));
+  const rows = () => list.getAllByRole('button', { name: /^(Mom|Ann)/ }).map((button) => button.textContent);
+  expect(rows()[1]).toMatch(/◷ 2 open · 1 overdue$/);
+  // All of Ann's reminders are done: no status.
+  expect(rows()[0]).not.toMatch(/open/);
+  const sortBy = list.getByRole('combobox', { name: 'Sort notebooks by' });
+  expect(sortBy).toHaveDisplayValue('Recently edited');
+  fireEvent.change(sortBy, { target: { value: 'reminders' } });
+  expect(rows()[0]).toMatch(/^Mom/);
+  expect(JSON.parse(window.localStorage.getItem('shahFamily.notebook.sort'))).toBe('reminders');
+});
+
+// jsdom has no PointerEvent; a MouseEvent with the pointer fields is enough here.
+class TestPointerEvent extends MouseEvent {
+  constructor(type, init = {}) {
+    super(type, init);
+    this.pointerType = init.pointerType || 'mouse';
+    this.pointerId = init.pointerId || 1;
+  }
+}
+
+test('drags a reminder into place, or moves it with the arrow keys on its handle', async () => {
+  const original = window.PointerEvent;
+  window.PointerEvent = TestPointerEvent;
+  // Reminder lines are 40px tall, one under the other (other elements keep jsdom's empty box).
+  const realBox = HTMLElement.prototype.getBoundingClientRect;
+  jest.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function box() {
+    if (!this.classList.contains('nr-line')) return realBox.call(this);
+    const index = [...this.parentElement.children].indexOf(this);
+    return { top: index * 40, height: 40, bottom: index * 40 + 40, left: 0, right: 0, width: 0, x: 0, y: index * 40 };
+  });
+  try {
+    mockApi({ reminders: [
+      notebookReminder({ id: 5, title: 'First', sort_order: 0 }),
+      notebookReminder({ id: 6, title: 'Second', sort_order: 1 }),
+      notebookReminder({ id: 7, title: 'Third', sort_order: 2 }),
+      notebookReminder({ id: 8, title: 'Done', sort_order: 3, is_completed: true }),
+    ] });
+    renderNotebooks();
+    const block = within(await screen.findByRole('region', { name: 'Reminders in this notebook' }));
+    // Completed reminders stay last, so they have no handle.
+    expect(block.queryByRole('button', { name: /^Reorder Done/ })).toBeNull();
+    const handle = block.getByRole('button', { name: 'Reorder First (drag, or use the arrow keys)' });
+    await waitFor(() => expect(handle).toBeEnabled());
+
+    // Drag First below Second (Second's middle is at 60px, Third's at 100px).
+    fireEvent.pointerDown(handle, { clientY: 20, button: 0 });
+    fireEvent.pointerMove(window, { clientY: 90 });
+    expect(block.getByRole('textbox', { name: 'Reminder First' }).closest('.nr-line')).toHaveClass('nr-line-dragging');
+    expect(block.getByRole('textbox', { name: 'Reminder Third' }).closest('.nr-line')).toHaveClass('nr-line-drop-before');
+    fireEvent.pointerUp(window, { clientY: 90 });
+    await waitFor(() => expect(calls('PUT', '/api/notebook-reminders/order')).toEqual([
+      ['/api/notebook-reminders/order', { ids: [6, 5, 7, 8] }],
+    ]));
+
+    // A cancelled drag changes nothing.
+    fireEvent.pointerDown(handle, { clientY: 20, button: 0 });
+    fireEvent.pointerMove(window, { clientY: 130 });
+    fireEvent(window, new TestPointerEvent('pointercancel'));
+    expect(calls('PUT', '/api/notebook-reminders/order')).toHaveLength(1);
+
+    // The arrow keys move one place; nothing moves past the end.
+    await waitFor(() => expect(handle).toBeEnabled());
+    fireEvent.keyDown(block.getByRole('button', { name: /^Reorder Third/ }), { key: 'ArrowDown' });
+    fireEvent.keyDown(block.getByRole('button', { name: /^Reorder Third/ }), { key: 'ArrowUp' });
+    await waitFor(() => expect(calls('PUT', '/api/notebook-reminders/order')).toHaveLength(2));
+    expect(calls('PUT', '/api/notebook-reminders/order')[1][1]).toEqual({ ids: [5, 7, 6, 8] });
+  } finally {
+    window.PointerEvent = original;
+  }
+});
+
+test('a view-only notebook’s reminders have no drag handle', async () => {
+  mockApi({ notebooks: [momNotebook({ access: 'view', is_owner: false })], reminders: [
+    notebookReminder({ id: 5, title: 'First', access: 'view' }), notebookReminder({ id: 6, title: 'Second', access: 'view' }),
+  ] });
+  renderNotebooks();
+  const block = within(await screen.findByRole('region', { name: 'Reminders in this notebook' }));
+  expect(block.queryByRole('button', { name: /^Reorder/ })).toBeNull();
 });

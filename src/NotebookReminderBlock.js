@@ -7,6 +7,7 @@ import { Node } from '@tiptap/core';
 import { NodeViewWrapper, ReactNodeViewRenderer, useEditorState } from '@tiptap/react';
 import { NewReminderLine, ReminderLine } from './ReminderLine';
 import { insertNamedSection } from './notebookSections';
+import useDragReorder from './useDragReorder';
 
 export const NOTE_REMINDERS_NODE = 'noteReminders';
 
@@ -52,11 +53,21 @@ export function NoteReminderLines({ items, context, onEnter, renderBelow, placeO
   function swap(item, other) {
     return () => onReorder(items.map((entry) => (entry.id === item.id ? other : entry.id === other.id ? item : entry).id));
   }
+  // Open reminders can be dragged into place; completed ones stay last, in their order.
+  const movable = canReorder ? items.filter((item) => !item.is_completed && item.access !== 'view').map((item) => item.id) : [];
+  const { draggingId, drop, handleProps } = useDragReorder(movable, (order) =>
+    onReorder([...order, ...items.filter((item) => !movable.includes(item.id)).map((item) => item.id)]));
+  const dragClass = (item) => [
+    item.id === draggingId && 'nr-line-dragging',
+    item.id === drop?.beforeId && 'nr-line-drop-before',
+    item.id === drop?.afterId && 'nr-line-drop-after',
+  ].filter(Boolean).join(' ');
   return items.map((item, index) => {
     const above = neighbour(index, -1);
     const below = neighbour(index, 1);
     return <Fragment key={item.id}><ReminderLine item={item} busy={busy} now={now} snoozeTime={snoozeTime}
-      disabled={item.access === 'view'} listName={placeOf?.(item)}
+      disabled={item.access === 'view'} listName={placeOf?.(item)} className={dragClass(item)}
+      dragHandle={movable.length > 1 && movable.includes(item.id) ? handleProps(item.id, item.title) : null}
       onMove={onMoveItem && canMove?.(item) ? () => onMoveItem(item) : null} moveTarget="notebook or section"
       onSave={(title) => onUpdateItem(item, { title })}
       onToggle={() => onUpdateItem(item, { is_completed: !item.is_completed })}

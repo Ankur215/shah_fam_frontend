@@ -230,7 +230,7 @@ export default function GlobalSearch({ access, members, onOpen, commands = [], r
       }
       if (source.id === 'habits') {
         return [false, true].map((inTrash) => ({
-          ...source, key: `${source.id}:${inTrash}`, label: inTrash ? 'Habits in Trash' : source.label,
+          ...source, key: `${source.id}:${inTrash}`, label: inTrash ? 'Finished habits' : source.label,
           habitInTrash: inTrash, items: items.filter((item) => item.habitInTrash === inTrash),
         }));
       }

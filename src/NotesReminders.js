@@ -6,7 +6,7 @@ import { NoteEditor, NoteFormatting } from './NoteEditor';
 import { NoteInfoBar, NoteMoreMenu } from './NoteDetailBar';
 import { NoteLockDialog, NoteLockScreen, RecoveryKeyDialog } from './NoteLockViews';
 import {
-  WrongPasswordError, canLockNotes, createLock, encryptWithSession, unlockContent, unlockWithRecoveryKey,
+  AUTO_LOCK_MS, WrongPasswordError, canLockNotes, createLock, encryptWithSession, unlockContent, unlockWithRecoveryKey,
 } from './noteLock';
 import NoteSidebar from './NoteSidebar';
 import {
@@ -42,10 +42,6 @@ import { REMINDERS_ICON_COLOR } from './sections';
 import { FIRST_MAIN_VIEW, MAIN_VIEWS, notesAndRemindersOn, plannerTabOn } from './plannerTabs';
 import useConfirm from './useConfirm';
 
-// Unlocked notes lock again after this long without being opened or edited.
-const NOTE_AUTO_LOCK_MS = 10 * 60000;
-
-
 // One-line definition shown under the tabs so the three sections are easy to tell apart.
 const MAIN_VIEW_DESCRIPTIONS = {
   Notebook: 'Notebooks are made of sections that fold: text to keep, and reminders with due dates and repeats.',
@@ -74,7 +70,7 @@ const SUB_VIEW_ICONS = {
   Notes: ['✎', 'blue'], Starred: [StarIcon, 'amber'], 'Notes Trash': [TrashIcon, 'gray'],
   Reminders: ['◷', REMINDERS_ICON_COLOR], 'Reminder Calendar': [CalendarIcon, 'teal'], 'Reminders Trash': [TrashIcon, 'gray'],
   Today: ['✓', 'green'], 'All Habits': [ListIcon, 'blue'], Insights: [TrendIcon, 'teal'], Vacations: [PlaneIcon, 'indigo'],
-  'Habits Trash': [TrashIcon, 'gray'],
+  'Habits Trash': ['⚑', 'gray'],
 };
 
 // Sub-views that show the note list beside the editor.
@@ -201,7 +197,7 @@ const NotesReminders = forwardRef(function NotesReminders({
   // Unlocked notes lock again after a while without use. Only the minute
   // tick should trigger the check; lockNotes is rebuilt on every render.
   useEffect(() => {
-    if (unlockedNotes.current.size && now - lastLockActivity.current > NOTE_AUTO_LOCK_MS) lockNotes();
+    if (unlockedNotes.current.size && now - lastLockActivity.current > AUTO_LOCK_MS) lockNotes();
   }, [now]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // The counts on the Habits and Notebook tabs are extra: without them the
@@ -879,7 +875,7 @@ const NotesReminders = forwardRef(function NotesReminders({
           {SUB_VIEW_ICONS[item] && (typeof SUB_VIEW_ICONS[item][0] === 'string'
             ? <TabIcon glyph={SUB_VIEW_ICONS[item][0]} color={SUB_VIEW_ICONS[item][1]} />
             : <TabIcon icon={SUB_VIEW_ICONS[item][0]} color={SUB_VIEW_ICONS[item][1]} />)}
-          {item === 'Notes' ? 'All notes' : item.endsWith(' Trash') ? 'Trash' : item}</button>)}
+          {item === 'Notes' ? 'All notes' : item === 'Habits Trash' ? 'Finished' : item.endsWith(' Trash') ? 'Trash' : item}</button>)}
       </nav>}
     </div>
     <SearchToolbar hidden={activeMainView === 'Habits' || activeMainView === 'Notebook'} label="Search notes and reminders"

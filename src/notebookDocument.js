@@ -5,7 +5,7 @@ import { getSchema } from '@tiptap/core';
 import { NOTE_EXTENSIONS, RICH_DOCUMENT_PREFIX, RICH_MARKDOWN_PREFIX, noteListText, richDocument } from './noteDocument';
 import { NOTE_REMINDERS_NODE, NoteReminderBlock, newBlockId } from './NotebookReminderBlock';
 import { noteExportText } from './noteActions';
-import { reminderDate } from './reminderDates';
+import { isReminderOverdue, reminderDate } from './reminderDates';
 
 export const NOTEBOOK_EXTENSIONS = [...NOTE_EXTENSIONS, NoteReminderBlock];
 
@@ -82,6 +82,27 @@ export function notebookReminderSections(stored = '') {
     const same = sections.filter((other) => other.label === section.label);
     return same.length > 1 ? { ...section, label: `${section.label} (${same.indexOf(section) + 1})` } : section;
   });
+}
+
+// How a notebook's reminders stand, for its row in the list: { open, overdue }.
+export function reminderStatus(reminders, now) {
+  const open = reminders.filter((item) => !item.is_completed);
+  return { open: open.length, overdue: open.filter((item) => isReminderOverdue(item, now)).length };
+}
+
+// The ways to order the notebook list; starred notebooks always come first.
+export const NOTEBOOK_SORTS = [['recent', 'Recently edited'], ['title', 'Title A–Z'], ['reminders', 'Most open reminders']];
+const NOTEBOOK_ORDER = {
+  recent: (a, b) => String(b.updated_at || '').localeCompare(String(a.updated_at || '')),
+  title: (a, b) => a.title.localeCompare(b.title, undefined, { sensitivity: 'base' }),
+};
+
+// `openCount(notebook)` gives its open reminders, for "Most open reminders";
+// ties keep the most recently edited first.
+export function sortNotebooks(notebooks, sort, openCount) {
+  const order = sort === 'reminders' ? (a, b) => openCount(b) - openCount(a) : NOTEBOOK_ORDER[sort] || NOTEBOOK_ORDER.recent;
+  return [...notebooks].sort((a, b) => Number(Boolean(b.is_pinned)) - Number(Boolean(a.is_pinned))
+    || order(a, b) || NOTEBOOK_ORDER.recent(a, b));
 }
 
 // One line of plain text, for the list and for search.

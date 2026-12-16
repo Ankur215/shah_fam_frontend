@@ -2,7 +2,9 @@ import {
   combinedStats, completionStats, dayStatus, daySummary, describeGoal, habitEntry, habitProgress,
   habitIconText, isHabitScheduled, rankHabits, scheduleChoice, scheduleFields, weekStart,
 } from './habits';
-import { addDays, describeSchedule, habitStreaks, isHabitDue, recentCompletionRate } from './habits';
+import {
+  HABIT_HISTORY_HEADER, addDays, describePause, describeSchedule, habitHistoryRows, habitStreaks, isHabitDue, recentCompletionRate,
+} from './habits';
 
 function habit(overrides = {}) {
   return {
@@ -162,4 +164,31 @@ test('a habit without its own icon uses its category icon, then its first letter
   expect(habitIconText(habit({ icon: '🎵', category: 'Health' }))).toBe('🎵');
   expect(habitIconText(habit({ category: ' fitness ' }))).toBe('💪');
   expect(habitIconText(habit({ name: 'walk', category: 'Errands' }))).toBe('W');
+});
+
+test('habit history rows list every scheduled day, with missed, paused and vacation days', () => {
+  const today = '2026-03-05';
+  const rows = habitHistoryRows([
+    habit({ name: 'Walk', group_name: 'Health', completed_dates: ['2026-03-01'],
+      pauses: [{ from: '2026-03-03', until: '2026-03-03' }] }),
+    habit({ name: 'Drink water', goal_type: 'count', target_value: 8, target_unit: 'glasses', start_date: '2026-03-04',
+      completed_dates: ['2026-03-04'], entries: [{ date: '2026-03-04', value: 8, note: 'Easy, "really"' }], is_archived: true }),
+    habit({ name: 'Later', start_date: '2026-04-01' }),
+  ], today, [{ start_date: '2026-03-04', end_date: '2026-03-04' }], (item) => item.group_name || 'Personal');
+  expect(HABIT_HISTORY_HEADER).toEqual(['Habit', 'List', 'Date', 'Status', 'Amount', 'Unit', 'Note', 'Finished habit']);
+  expect(rows).toEqual([
+    ['Drink water', 'Personal', '2026-03-04', 'Done', 8, 'glasses', 'Easy, "really"', 'Yes'],
+    ['Drink water', 'Personal', '2026-03-05', 'Open today', '', 'glasses', '', 'Yes'],
+    ['Walk', 'Health', '2026-03-01', 'Done', '', '', '', 'No'],
+    ['Walk', 'Health', '2026-03-02', 'Missed', '', '', '', 'No'],
+    ['Walk', 'Health', '2026-03-03', 'Paused', '', '', '', 'No'],
+    ['Walk', 'Health', '2026-03-04', 'Vacation', '', '', '', 'No'],
+    ['Walk', 'Health', '2026-03-05', 'Open today', '', '', '', 'No'],
+  ]);
+});
+
+test('a one-day pause reads as skipped today', () => {
+  expect(describePause({ from: '2026-03-05', until: '2026-03-05' }, '2026-03-05')).toBe('Skipped today');
+  expect(describePause({ from: '2026-03-05', until: null }, '2026-03-05')).toBe('Paused until you resume it');
+  expect(describePause({ from: '2026-03-05', until: '2026-03-09' }, '2026-03-05')).toMatch(/^Paused until /);
 });

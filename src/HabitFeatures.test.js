@@ -174,6 +174,61 @@ test('habit details: history calendar, a note for a past day, and pausing', asyn
   expect(await screen.findByText('Paused “Journal”.')).toBeInTheDocument();
 });
 
+test('habit details show a whole year at a glance and open a month from it', async () => {
+  const start = `${today.slice(0, 4)}-01-01`;
+  fakeServer([habit({ id: 5, name: 'Journal', start_date: start, completed_dates: [start] })]);
+  render(<HabitTracker view="Today" />);
+  fireEvent.click(await screen.findByRole('button', { name: 'Details for Journal' }));
+  const dialog = within(screen.getByRole('dialog', { name: 'Journal' }));
+  fireEvent.click(dialog.getByRole('button', { name: 'Year' }));
+  const year = within(dialog.getByRole('region', { name: `Journal in ${today.slice(0, 4)}` }));
+  // Every day from 1 January to today is scheduled; only the first was done.
+  const due = Math.round((new Date(`${today}T00:00`) - new Date(`${start}T00:00`)) / 86400000) + 1;
+  expect(year.getByText(new RegExp(`^1 of ${due} scheduled days done`))).toBeInTheDocument();
+  expect(year.getByRole('button', { name: 'Previous year' })).toBeDisabled();
+  expect(year.getByRole('button', { name: 'Next year' })).toBeDisabled();
+
+  const january = new Date(2000, 0, 1).toLocaleDateString(undefined, { month: 'long' });
+  fireEvent.click(year.getByRole('button', { name: `Open ${january} ${today.slice(0, 4)}` }));
+  expect(dialog.getByRole('button', { name: 'Month' })).toHaveAttribute('aria-pressed', 'true');
+  expect(dialog.getByRole('region', { name: `Journal in ${january} ${today.slice(0, 4)}` })).toBeInTheDocument();
+});
+
+test('Skip today excuses only today, keeps the streak, and can be undone', async () => {
+  const state = fakeServer([
+    habit({ id: 5, name: 'Journal', completed_dates: [addDays(today, -2), addDays(today, -1)] }),
+    habit({ id: 6, name: 'Stretch', completed_dates: [today] }),
+  ]);
+  render(<HabitTracker view="Today" />);
+  // A habit already done today has nothing to skip.
+  fireEvent.click(await screen.findByRole('button', { name: 'Details for Stretch' }));
+  expect(within(screen.getByRole('dialog', { name: 'Stretch' })).queryByRole('button', { name: 'Skip today' })).not.toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button', { name: 'Close form' }));
+
+  fireEvent.click(screen.getByRole('button', { name: 'Details for Journal' }));
+  fireEvent.click(within(screen.getByRole('dialog', { name: 'Journal' })).getByRole('button', { name: 'Skip today' }));
+  await waitFor(() => expect(putBody('/api/habits/5')).toEqual({ pause: { until: today } }));
+  expect(await screen.findByText('Skipped “Journal” today. Its streak is kept.')).toBeInTheDocument();
+  const dialog = within(screen.getByRole('dialog', { name: 'Journal' }));
+  expect(await dialog.findByText(/Skipped today\./)).toBeInTheDocument();
+  expect(dialog.getByText('Current streak').nextSibling).toHaveTextContent('2');
+  expect(dialog.queryByRole('button', { name: 'Skip today' })).not.toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button', { name: 'Close form' }));
+
+  const paused = within(screen.getByRole('region', { name: 'Paused habits' }));
+  expect(paused.getByText('Skipped today')).toBeInTheDocument();
+  fireEvent.click(paused.getByRole('button', { name: 'Undo skip' }));
+  await waitFor(() => expect(state.habits.find((item) => item.id === 5).pauses).toEqual([]));
+});
+
+test('someone who can only view a habit cannot skip it', async () => {
+  fakeServer([habit({ id: 7, name: 'Shared walk', access: 'view', is_owner: false })]);
+  render(<HabitTracker view="Today" />);
+  fireEvent.click(await screen.findByRole('button', { name: 'Details for Shared walk' }));
+  expect(within(screen.getByRole('dialog', { name: 'Shared walk' })).queryByRole('button', { name: 'Skip today' }))
+    .not.toBeInTheDocument();
+});
+
 test('the editor creates a quick habit and a measured habit on a custom schedule', async () => {
   fakeServer([]);
   render(<HabitTracker view="Today" />);
@@ -263,6 +318,33 @@ test('the Habits toolbar has search, notifications, and + New Habit like Reminde
   expect(await screen.findByRole('button', { name: 'Habit List' })).toBeInTheDocument();
   expect(screen.queryByRole('button', { name: 'Habit' })).not.toBeInTheDocument();
   expect(screen.getByLabelText('Search habits')).toBeInTheDocument();
+});
+
+test('exports every habit’s history, finished ones included, as a CSV file', async () => {
+  fakeServer([
+    habit({ id: 1, name: 'Read', start_date: addDays(today, -1), completed_dates: [addDays(today, -1)] }),
+    habit({ id: 2, name: 'Old diary', start_date: today, is_archived: true }),
+  ]);
+  render(<HabitTracker view="All Habits" />);
+  const createObjectURL = jest.fn(() => 'blob:habits');
+  Object.assign(URL, { createObjectURL, revokeObjectURL: jest.fn() });
+  const click = jest.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
+  fireEvent.click(await screen.findByRole('button', { name: 'Export habit history as CSV' }));
+  expect(click).toHaveBeenCalled();
+  const csv = await new Promise((resolve) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(reader.result);
+    reader.readAsText(createObjectURL.mock.calls[0][0]);
+  });
+  expect(csv).toContain('Habit,List,Date,Status,Amount,Unit,Note,Finished habit');
+  expect(csv).toContain(`Old diary,Personal,${today},Open today,,,,Yes`);
+  expect(csv).toContain(`Read,Personal,${addDays(today, -1)},Done,,,,No`);
+});
+
+test('there is nothing to export before the first habit', async () => {
+  fakeServer([]);
+  render(<HabitTracker view="Insights" />);
+  expect(await screen.findByRole('button', { name: 'Export habit history as CSV' })).toBeDisabled();
 });
 
 test('Insights shows the toolbar without a search box', async () => {

@@ -30,6 +30,13 @@
 .nb-reminders .panel-heading { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
 .nb-today-summary { color: var(--family-primary-strong); font-size: 13px; font-weight: 600; }
 .nb-today-group + .nb-today-group { margin-top: 12px; }
+/* Dragging a reminder into place (useDragReorder.js). */
+.nr-drag-handle { cursor: grab; touch-action: none; }
+.nr-line-dragging { opacity: .45; }
+.nr-line-drop-before { box-shadow: inset 0 3px 0 var(--family-primary); }
+.nr-line-drop-after { box-shadow: inset 0 -3px 0 var(--family-primary); }
+.nb-sort { display: block; margin: 0 10px 12px; }
+.nb-reminder-status { color: #66766b; }
 .nb-reminder-views { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 18px; }
 
 /* Roomier Notebook on tablets and computers (phones keep the compact layout in

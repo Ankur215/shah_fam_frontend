@@ -1,5 +1,5 @@
 // The Notebook's Reminders tab: every notebook's reminders in one place, by view
-// (Today, Scheduled, All, Flagged, Overdue, Completed), with the sort and filters
+// (Today, Scheduled, All, Flagged, Completed), with the sort and filters
 // of the Reminders tab. Today also keeps what was done today, with a count of
 // how much is done. Scheduled groups by day and names each reminder's notebook;
 // the other views group by notebook.
@@ -14,12 +14,13 @@ import {
   tagCounts,
 } from './reminderDates';
 
+// Overdue reminders lead Today (and Scheduled), so there is no Overdue view.
+const VIEWS = SMART_VIEWS.filter((view) => view.key !== 'overdue');
 const EMPTY = {
   today: 'Nothing due today.',
   scheduled: 'No reminders with a date.',
   all: 'No open reminders.',
   flagged: 'No flagged reminders.',
-  overdue: 'Nothing overdue.',
   completed: 'No completed reminders.',
 };
 
@@ -43,7 +44,7 @@ function byNotebook(notebooks, items, viewKey, sort) {
 
 export default function NotebookRemindersView({ reminders, notebooks, context, query, now, onOpen }) {
   const [viewKey, setViewKey] = usePersistentState('notebook.remindersView', 'today',
-    (value) => SMART_VIEWS.some((view) => view.key === value));
+    (value) => VIEWS.some((view) => view.key === value));
   const [sort, setSort] = usePersistentState('notebook.remindersSort', 'due',
     (value) => SORT_OPTIONS.some(([key]) => key === value));
   const [filters, setFilters] = useState(NO_FILTERS);
@@ -66,7 +67,7 @@ export default function NotebookRemindersView({ reminders, notebooks, context, q
       {viewKey === 'today' && items.length > 0 && <span className="nb-today-summary">{doneToday} of {items.length} done</span>}
     </div>
     <div className="nb-reminder-views" role="group" aria-label="Reminder views">
-      {SMART_VIEWS.map((view) => <button type="button" key={view.key} aria-pressed={viewKey === view.key}
+      {VIEWS.map((view) => <button type="button" key={view.key} aria-pressed={viewKey === view.key}
         className="nr-chip" onClick={() => setViewKey(view.key)}>
         {view.label} ({view.key === 'completed'
           ? matching.filter((item) => item.is_completed).length : openCount(view.key)})

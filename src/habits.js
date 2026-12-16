@@ -139,6 +139,13 @@ export function pauseOn(habit, day) {
   return (habit.pauses || []).find((pause) => day >= pause.from && (!pause.until || day <= pause.until)) || null;
 }
 
+// "Skipped today" for a one-day pause (Skip today), otherwise how long it lasts.
+export function describePause(pause, today) {
+  if (pause.from === today && pause.until === today) return 'Skipped today';
+  return `Paused ${pause.until
+    ? `until ${formatHabitDay(pause.until, { month: 'short', day: 'numeric', year: 'numeric' })}` : 'until you resume it'}`;
+}
+
 export function isPausedOn(habit, day) {
   return Boolean(pauseOn(habit, day));
 }
@@ -227,6 +234,33 @@ export function habitProgress(habit, day) {
 //   open     – today, not done yet
 //   future   – scheduled after today
 //   missed   – scheduled in the past and not done
+// How each dayStatus() reads in the history calendar and in exports.
+export const DAY_STATUS_LABELS = {
+  done: 'Done', missed: 'Missed', vacation: 'Vacation', paused: 'Paused', open: 'Open today',
+  future: 'Coming up', off: 'Not scheduled',
+};
+
+export const HABIT_HISTORY_HEADER = ['Habit', 'List', 'Date', 'Status', 'Amount', 'Unit', 'Note', 'Finished habit'];
+
+// The history of habits as CSV rows: every scheduled day from each habit's start
+// to today (or its end date), so missed days show too. `listName(habit)` names its list.
+export function habitHistoryRows(habits, today, vacations, listName) {
+  const rows = [];
+  [...habits].sort((a, b) => a.name.localeCompare(b.name)).forEach((habit) => {
+    const last = habit.end_date && habit.end_date < today ? habit.end_date : today;
+    if (habit.start_date > last) return;
+    eachDay(habit.start_date, last, (day) => {
+      const status = dayStatus(habit, day, today, vacations);
+      if (status === 'off') return;
+      const entry = habitEntry(habit, day);
+      rows.push([habit.name, listName(habit), day, DAY_STATUS_LABELS[status],
+        isMeasured(habit) ? entry.value ?? '' : '', isMeasured(habit) ? goalUnit(habit) : '', entry.note,
+        habit.is_archived ? 'Yes' : 'No']);
+    });
+  });
+  return rows;
+}
+
 export function dayStatus(habit, day, today, vacations = []) {
   if (!isHabitScheduled(habit, day)) return 'off';
   if (isDoneOn(habit, day)) return 'done';

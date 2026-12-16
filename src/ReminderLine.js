@@ -83,9 +83,10 @@ function LineMeta({ item, now, listName }) {
 
 // Enter or leaving the title saves it (Enter then moves to the new-reminder
 // line); Escape restores it; an empty title is not saved. `moveTarget` names where
-// ⇄ moves it ("list", or "notebook or section" in a notebook).
+// ⇄ moves it ("list", or "notebook or section" in a notebook). `dragHandle`
+// (props for a button, see useDragReorder.js) adds a handle to drag it into place.
 export function ReminderLine({
-  item, disabled, busy, now, listName, snoozeTime, moveTarget = 'list',
+  item, disabled, busy, now, listName, snoozeTime, moveTarget = 'list', dragHandle, className = '',
   onSave, onToggle, onUpdate, onDetails, onMove, onMoveUp, onMoveDown, onTrash, onEnter, onSkip,
 }) {
   const [draft, setDraft] = useState(item.title);
@@ -110,7 +111,7 @@ export function ReminderLine({
   const mark = PRIORITY_MARKS[item.priority];
   const hasChips = mark || item.is_flagged || item.tags?.length || progress;
   // On a touch screen: swipe right to complete (or reopen), left to trash.
-  return <SwipeRow className={`nr-line${item.is_completed ? ' nr-line-done' : ''}${overdue ? ' nr-line-overdue' : ''}${item.is_flagged ? ' nr-line-flagged' : ''}`}
+  return <SwipeRow className={`nr-line${item.is_completed ? ' nr-line-done' : ''}${overdue ? ' nr-line-overdue' : ''}${item.is_flagged ? ' nr-line-flagged' : ''} ${className}`.trim()}
     disabled={busy || disabled}
     right={{ label: item.is_completed ? 'Reopen' : 'Complete', tone: 'complete', run: onToggle }}
     left={onTrash && { label: 'Trash', tone: 'delete', run: onTrash }}>
@@ -154,6 +155,7 @@ export function ReminderLine({
       </ul>}
     </div>
     {!disabled && <div className="nr-line-actions">
+      {dragHandle && <button type="button" className="nr-drag-handle" disabled={busy} {...dragHandle}>⠿</button>}
       {(onMoveUp !== undefined || onMoveDown !== undefined) && <>
         <button type="button" aria-label={`Move ${item.title} up`} title="Move up" disabled={busy || !onMoveUp} onClick={onMoveUp}>↑</button>
         <button type="button" aria-label={`Move ${item.title} down`} title="Move down" disabled={busy || !onMoveDown} onClick={onMoveDown}>↓</button>

@@ -5,6 +5,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import EmptyState from './EmptyState';
 import MoreMenu from './MoreMenu';
+import { NoteLockScreen } from './NoteLockViews';
 import { NoteRemindersContext } from './NotebookReminderBlock';
 import { NotebookEditor } from './NotebookEditor';
 import { MoveNotebookReminderDialog, NewNotebookReminderDialog, movePlaces, reminderPlaces } from './NotebookReminderDialogs';
@@ -20,13 +21,14 @@ import {
   saveNotebook, skipReminder, trashNotebook, trashReminder, updateReminder,
 } from './notebookApi';
 import {
-  NOTEBOOK_TEMPLATES, newNotebookContent, notebookExportText, notebookText,
+  NOTEBOOK_SORTS, NOTEBOOK_TEMPLATES, newNotebookContent, reminderStatus, sortNotebooks, notebookExportText, notebookText,
 } from './notebookDocument';
 import { readNotificationSettings } from './reminderNotifications';
 import { duplicateTitle, exportFileName, formatNoteDate } from './noteActions';
 import './Notebook.css';
 import usePersistentState from './persistentState';
 import useConfirm from './useConfirm';
+import useNotebookLocks, { hasLock } from './useNotebookLocks';
 
 const EMPTY = { notebooks: [], reminders: [], trashNotebooks: [], trashReminders: [] };
 
@@ -39,8 +41,17 @@ const TABS = [
   ['trash', 'Trash', <TabIcon icon={TrashIcon} color="gray" />],
 ];
 
+// A notebook row's reminders: "3 open · 1 overdue" (overdue in red, with the
+// word, so it does not rely on color). Nothing when all are done.
+function ReminderStatus({ open, overdue }) {
+  if (!open) return null;
+  return <small className="nb-reminder-status">◷ {open} open
+    {overdue > 0 && <> · <span className="nr-overdue">{overdue} overdue</span></>}</small>;
+}
+
+// A locked notebook's text is encrypted, so only its title and reminders are searched.
 function matches(notebook, reminders, query) {
-  return [notebook.title, notebookText(notebook.content), ...reminders.map((item) => item.title)]
+  return [notebook.title, hasLock(notebook) ? '' : notebookText(notebook.content), ...reminders.map((item) => item.title)]
     .some((value) => String(value || '').toLowerCase().includes(query));
 }
 
@@ -65,6 +76,8 @@ export default function Notebook({ searchRequest = null, createRequest = null, o
   const [showCompleted, setShowCompleted] = usePersistentState('notebook.showCompleted', true,
     (value) => typeof value === 'boolean');
   const pageRef = useRef(null);
+  const [sort, setSort] = usePersistentState('notebook.sort', 'recent',
+    (value) => NOTEBOOK_SORTS.some(([key]) => key === value));
   const [now, setNow] = useState(() => new Date());
   const [notice, setNotice] = useState(null);
   // The notebook whose row menu (Star, Duplicate) is open.
@@ -73,6 +86,10 @@ export default function Notebook({ searchRequest = null, createRequest = null, o
   const templatesRef = useRef(null);
   const editorRef = useRef(null);
   const noticeCounter = useRef(0);
+  const locks = useNotebookLocks({
+    now, reload: () => reload(), onNotice: (message) => showNotice(message), onError: setError,
+    flushEditor: async () => !editorRef.current || editorRef.current.flush(),
+  });
 
   const reload = useCallback(async () => {
     const next = await loadNotebookData();
@@ -191,9 +208,13 @@ export default function Notebook({ searchRequest = null, createRequest = null, o
 
   // The notebook as plain text, with any changes still being saved.
   async function exportText(notebook) {
+    if (locks.isLocked(notebook)) {
+      setError(`Unlock "${notebook.title}" first.`);
+      return null;
+    }
     if (editorRef.current && !(await editorRef.current.flush())) return null;
     const latest = (await reload()).notebooks.find((item) => item.id === notebook.id) || notebook;
-    return notebookExportText(latest, remindersOf(notebook.id));
+    return notebookExportText(locks.readable(latest), remindersOf(notebook.id));
   }
 
   async function copyText(notebook) {
@@ -330,13 +351,17 @@ export default function Notebook({ searchRequest = null, createRequest = null, o
   const query = search.trim().toLowerCase();
   const remindersOf = (notebookId) => data.reminders.filter((item) => item.notebook_id === notebookId);
   // The notebooks and sections reminders can be added or moved to.
-  const places = useMemo(() => reminderPlaces(data.notebooks), [data.notebooks]);
+  // A locked notebook's sections are only known while it is unlocked.
+  const places = useMemo(() => reminderPlaces(data.notebooks.map(locks.readable)),
+    [data.notebooks, locks.version]); // eslint-disable-line react-hooks/exhaustive-deps
   // Starred notebooks first, then the most recently changed.
   const shown = view === 'starred' ? data.notebooks.filter((notebook) => notebook.is_pinned) : data.notebooks;
-  const listed = shown.filter((notebook) => !query || matches(notebook, remindersOf(notebook.id), query))
-    .sort((a, b) => Number(Boolean(b.is_pinned)) - Number(Boolean(a.is_pinned)));
+  const statusOf = (notebook) => reminderStatus(remindersOf(notebook.id), now);
+  const listed = sortNotebooks(shown.filter((notebook) => !query || matches(notebook, remindersOf(notebook.id), query)),
+    sort, (notebook) => statusOf(notebook).open);
   const selected = ['reminders', 'trash'].includes(view) ? null : shown.find((notebook) => notebook.id === selectedId) || listed[0] || null;
   const canEdit = Boolean(selected) && selected.access !== 'view';
+  const selectedLocked = locks.isLocked(selected);
 
   // What a reminder line can do, in a notebook's sections and in Today.
   const reminderActions = {
@@ -365,6 +390,28 @@ export default function Notebook({ searchRequest = null, createRequest = null, o
     onAdd: (fields, blockId) => change(async () => (await addNotebookReminder(selected.id, blockId, fields)).id,
       'Could not add the reminder'),
   } : null;
+
+  const backButton = <button type="button" className="nr-note-back" onClick={async () => {
+    if (!editorRef.current || await editorRef.current.flush()) setShowDetail(false);
+  }}>‹ Notebooks</button>;
+  // Share, Trash, Lock now, and the More menu of the open notebook.
+  const detailActions = selected && <div className="nr-actions">
+    {hasLock(selected) && !selectedLocked && <button type="button" disabled={busy} title="Lock this notebook again"
+      onClick={() => locks.lock(selected.id)}>Lock now</button>}
+    {selected.is_owner !== false && <ActionIconButton action="share" label="Share notebook" disabled={busy}
+      onClick={() => setSharing(selected)} />}
+    {canEdit && <ActionIconButton action="delete" label="Move notebook to Trash" disabled={busy}
+      onClick={() => moveToTrash(selected)} />}
+    <MoreMenu disabled={busy} label="More notebook actions" items={[
+      !selectedLocked && ['Copy text', () => copyText(selected)],
+      !selectedLocked && ['Export as text file', () => exportFile(selected)],
+      !selectedLocked && typeof navigator !== 'undefined' && typeof navigator.share === 'function'
+        && ['Send a copy…', () => sendCopy(selected)],
+      canEdit && !hasLock(selected) && ['Lock notebook…', () => locks.openDialog('set', selected)],
+      canEdit && hasLock(selected) && !selectedLocked && ['Change password…', () => locks.openDialog('change', selected)],
+      canEdit && hasLock(selected) && ['Remove lock…', () => locks.openDialog('remove', selected)],
+    ]} />
+  </div>;
 
   function openNotebook(notebookId) {
     setView('all');
@@ -433,6 +480,12 @@ export default function Notebook({ searchRequest = null, createRequest = null, o
         <aside className="nr-note-sidebar" aria-label="Notebook list">
           <div className="nr-note-sidebar-heading"><h2>{view === 'starred' ? 'Starred notebooks' : 'Notebooks'}</h2>
             <span>{shown.length}</span></div>
+          {shown.length > 1 && <label className="nr-note-sort nb-sort">
+            <span className="visually-hidden">Sort notebooks by</span>
+            <select value={sort} onChange={(event) => setSort(event.target.value)} aria-label="Sort notebooks by">
+              {NOTEBOOK_SORTS.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+            </select>
+          </label>}
           {!listed.length && <p className="nr-note-list-empty">{query ? 'No matching notebooks.'
             : view === 'starred' ? 'Star a notebook to keep it close.'
               : 'No notebooks yet. Create one to keep notes and reminders together.'}</p>}
@@ -444,9 +497,10 @@ export default function Notebook({ searchRequest = null, createRequest = null, o
               left={{ label: 'Trash', tone: 'delete', run: () => swipeToTrash(notebook) }}><button type="button" className={`nr-note-list-item${selected?.id === notebook.id ? ' nr-note-list-selected' : ''}`}
               aria-current={selected?.id === notebook.id ? 'true' : undefined} onClick={() => open(notebook.id)}>
               <strong>{notebook.title}</strong>
-              <span>{notebookText(notebook.content) || 'No additional text'}</span>
+              <span>{hasLock(notebook) ? '🔒 Locked' : notebookText(notebook.content) || 'No additional text'}</span>
               <small>{formatNoteDate(notebook.updated_at, now)}{notebook.is_pinned ? ' · Starred' : ''}
                 {notebook.is_owner === false ? ' · Shared with you' : ''}</small>
+              <ReminderStatus {...statusOf(notebook)} />
             </button>
             <button type="button" className="nr-note-menu-trigger" aria-label={`Options for ${notebook.title}`}
               aria-expanded={menuId === notebook.id}
@@ -461,25 +515,20 @@ export default function Notebook({ searchRequest = null, createRequest = null, o
         <section className="nr-note-detail" aria-label="Notebook editor">
           {selected ? <>
             {selected.is_owner === false && <p className="help-text">Shared with you{canEdit ? '' : ' (view only)'}.</p>}
-            <NoteRemindersContext.Provider value={reminderSections}>
-              <NotebookEditor key={selected.id} ref={editorRef} notebook={selected} canEdit={canEdit}
-                onSave={(changes) => saveNotebook(selected.id, changes).then(() => savedLocally(selected.id, changes))}
-                toolbarStart={<button type="button" className="nr-note-back" onClick={async () => {
-                  if (!editorRef.current || await editorRef.current.flush()) setShowDetail(false);
-                }}>‹ Notebooks</button>}
-                toolbarEnd={<div className="nr-actions">
-                  {selected.is_owner !== false && <ActionIconButton action="share" label="Share notebook" disabled={busy}
-                    onClick={() => setSharing(selected)} />}
-                  {canEdit && <ActionIconButton action="delete" label="Move notebook to Trash" disabled={busy}
-                    onClick={() => moveToTrash(selected)} />}
-                  <MoreMenu disabled={busy} label="More notebook actions" items={[
-                    ['Copy text', () => copyText(selected)],
-                    ['Export as text file', () => exportFile(selected)],
-                    typeof navigator !== 'undefined' && typeof navigator.share === 'function'
-                      && ['Send a copy…', () => sendCopy(selected)],
-                  ]} />
-                </div>} />
-            </NoteRemindersContext.Provider>
+            {selectedLocked ? <div className="nr-form nr-inline-editor nb-editor">
+              <div className="nb-toolbar">{backButton}{detailActions}</div>
+              <NoteLockScreen key={selected.id} kind="notebook" note={selected}
+                onUnlock={(password) => locks.unlock(selected, password)}
+                onRecover={(recoveryKey) => locks.recover(selected, recoveryKey)} />
+            </div> : <NoteRemindersContext.Provider value={reminderSections}>
+              <NotebookEditor key={selected.id} ref={editorRef} notebook={locks.readable(selected)} canEdit={canEdit}
+                onSave={async (changes) => {
+                  const sent = await locks.prepareSave(selected, changes);
+                  await saveNotebook(selected.id, sent);
+                  savedLocally(selected.id, sent);
+                }}
+                toolbarStart={backButton} toolbarEnd={detailActions} />
+            </NoteRemindersContext.Provider>}
           </> : <div className="nr-note-detail-empty">
             {query && data.notebooks.length ? <EmptyState icon="⌕" title="No notebook matches your search." />
               : view === 'starred' && data.notebooks.length ? <EmptyState icon="★" color="amber" title="No starred notebooks">
@@ -505,6 +554,7 @@ export default function Notebook({ searchRequest = null, createRequest = null, o
     {notice && <UndoToast key={notice.id} message={notice.message} onUndo={notice.onUndo} onDismiss={() => setNotice(null)} />}
     {sharing && <ShareDialog module="notebook" itemType="item" item={sharing} title={`Share ${sharing.title}`}
       onClose={() => { setSharing(null); reload().catch((err) => setError(`Could not refresh notebooks: ${err.message}`)); }} />}
+    {locks.dialogs}
     {confirmDialog}
   </div>;
 }

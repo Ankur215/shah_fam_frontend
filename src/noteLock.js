@@ -19,6 +19,8 @@ const ITERATIONS = 600000;
 // Recovery keys are long random values, so fewer derivation rounds are enough.
 const RECOVERY_ITERATIONS = 100000;
 export const MIN_PASSWORD_LENGTH = 4;
+// An unlocked note or notebook locks again after this long without use.
+export const AUTO_LOCK_MS = 10 * 60000;
 // Recovery key alphabet without look-alikes (no 0/O, 1/I/L).
 const KEY_ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
 
